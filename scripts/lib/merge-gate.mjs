@@ -5,6 +5,7 @@
 // Everything fails toward the owner: a path no rule names, a file that can't be
 // read and a check that can't be found all mean "not by itself".
 import { dependencyChange, notDependabots, releaseProblems } from "./dependency-gate.mjs";
+import { FULL_E2E_LABEL } from "./ci-scope.mjs";
 
 /** How many self-merged pull requests may wait for the owner's look. */
 export const UNREVIEWED_LIMIT = 8;
@@ -197,12 +198,15 @@ const pick = (fm) => ({ title: fm.title ?? "", lane: fm.lane ?? "", merge: fm.me
  * before it, whose red marks stay there for good. A run that skipped itself
  * replaces nothing. A push and a label at the same moment start two runs, and
  * GitHub may cancel the one with the higher number (PR #693): the other counts.
+ * Not with the label e2e:full: a run reads its labels as it starts, so the one
+ * left may be the push's, without the full browser suite the label asked for.
  *   checkRuns  GitHub's check runs; workflowRuns  its workflow runs on the commit
+ *   labels     the pull request's label names
  */
-export function currentChecks(checkRuns, workflowRuns) {
+export function currentChecks(checkRuns, workflowRuns, labels = []) {
   const key = (r) => `${r.workflow_id} ${r.event}`;
   const together = (a, b) => Math.abs(Date.parse(a.created_at) - Date.parse(b.created_at)) < 60_000;
-  const lostToTwin = (r) => r.conclusion === "cancelled" && workflowRuns.some((o) => key(o) === key(r) && !["skipped", "cancelled"].includes(o.conclusion) && together(o, r));
+  const lostToTwin = (r) => !labels.includes(FULL_E2E_LABEL) && r.conclusion === "cancelled" && workflowRuns.some((o) => key(o) === key(r) && !["skipped", "cancelled"].includes(o.conclusion) && together(o, r));
   const newest = new Map();
   for (const r of workflowRuns) {
     if (r.conclusion !== "skipped" && !lostToTwin(r) && !(newest.get(key(r))?.id > r.id)) newest.set(key(r), r);

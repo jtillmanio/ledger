@@ -191,6 +191,9 @@ describe("what the script reads from GitHub", () => {
     const later = { created_at: "2026-12-29T17:30:00Z" };
     expect(currentChecks(all, [run(1, "success"), run(2, "cancelled", later)])).toEqual([check("tests", 20)]);
     expect(currentChecks(all, [run(1, "cancelled"), run(2, "cancelled")])).toEqual([check("tests", 20)]);
+    // The run e2e:full asked for checks more than the push's, so nothing stands in for it.
+    expect(currentChecks(all, [run(2, "cancelled"), run(1, "success")], ["review:again", "e2e:full"])).toEqual([check("tests", 20)]);
+    expect(currentChecks(all, [run(2, "cancelled"), run(1, "success")], ["review:again"])).toEqual([check("tests", 10)]);
     // Another workflow's run is no stand-in.
     expect(currentChecks([check("tests", 20)], [run(2, "cancelled"), run(1, "success", { workflow_id: 2 })])).toEqual([check("tests", 20)]);
   });

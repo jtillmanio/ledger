@@ -53,6 +53,7 @@ export const REVIEW_STEP: string;
 export function currentChecks<C extends { check_suite?: { id: number } | null }>(
   checkRuns: C[],
   workflowRuns: { id: number; workflow_id: number; event: string; conclusion: string | null; check_suite_id: number; created_at: string }[],
+  labels?: string[],
 ): C[];
 export function reviewRan(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]): boolean;
 type OpenPull = { state: string; title: string; draft: boolean; head: { sha: string }; base: { ref: string }; labels: { name: string }[] };
