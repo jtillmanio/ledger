@@ -11,6 +11,12 @@ export type Held = Omit<LaneTask, "model"> & {
   on?: string | null;
   pr?: number | null;
   fixes?: number;
+  /** What its session is there for, as the Lanes issue says it. */
+  doing?: string;
+  /** Its last notes, oldest first. */
+  steps?: { at: number; text: string }[];
+  /** How long the lane has been on it, in ms. */
+  spent?: number;
   ask?: { key: string; title: string; text: string; issue: number | null } | null;
 };
 export type State = {
@@ -49,5 +55,5 @@ export function newState(lane: string): State;
 export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean }): {
   go(): Promise<string>;
   turn(): Promise<string>;
-  checkIn(task: string, note: string, laneState?: string): void;
+  checkIn(held: Held | null, status: string, note?: string, laneState?: string): void;
 };

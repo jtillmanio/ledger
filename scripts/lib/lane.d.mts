@@ -19,6 +19,7 @@ export type Watch = {
   result: Record<string, unknown> | null;
   resultAt: number | null;
   shells: string[] | null;
+  note: string;
 };
 export type Outcome = { outcome: string; pr: number | null; summary: string; question: string | null };
 export type Ending =
@@ -42,6 +43,9 @@ export function ownerApprovesPlan(task: Pick<LaneTask, "merge" | "planStatus">):
 export function pickTask(tasks: LaneTask[], lane: string, held: Set<string>, level4Busy: boolean): LaneTask | null;
 export function laneList(tasks: LaneTask[], lane: string): (LaneTask & { waitsFor: string[] })[];
 export function sharesSession(task: Pick<LaneTask, "dependsOn" | "model">, last: { id: string; model: string; count: number } | null): boolean;
+export function laneProgress(input: { tasks: LaneTask[]; lane: string; inHand: boolean; parked: { id: string; issue: number; answered: boolean }[]; merged: Set<string>; gone: Set<string> }): string;
+export function brief(text: string): string;
+export function pausing(watch: Watch): boolean;
 export function laneRules(lane: string): string;
 export function planPrompt(task: LaneTask): string;
 export function workPrompt(task: Pick<LaneTask, "id">): string;

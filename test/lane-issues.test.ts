@@ -75,13 +75,28 @@ describe("leaks: what may not go on a public page", () => {
 
 describe("the lanes' check-ins", () => {
   const now = at("2026-12-28T18:00:00Z");
-  const status = (lane: string, state: string, iso: string) => statusBody({ lane, state, at: iso, task: "TASK-431", note: "Waiting for CI." });
+  const status = (lane: string, state: string, iso: string) => statusBody({ lane, state, at: iso, task: "TASK-431", status: "Waiting for CI and review" });
 
   it("a status comment reads back", () => {
     const body = status("music", "running", "2026-12-28T17:40:00.000Z");
     expect(body).toContain("### music: running");
-    expect(body).toContain("Checked in 28 Dec, 12:40");
+    expect(body).toContain("Updated 28 Dec, 12:40");
     expect(laneStatuses([comment(body, { id: 7 })], OWNER)).toEqual([{ lane: "music", state: "running", at: "2026-12-28T17:40:00.000Z", id: 7 }]);
+  });
+
+  it("says what the lane does now, its latest step and the ones before it, newest first", () => {
+    const steps = ["The plan is done.", "The page is built.", "Its tests pass."].map((text, i) => ({ at: at(`2026-12-28T17:1${i}:00Z`), text }));
+    const body = statusBody({ lane: "music", state: "running", at: "2026-12-28T17:40:00Z", task: "8.1 Songs (TASK-431)", status: "Building", steps, progress: "0 of 3 done" });
+    expect(body.split("\n\n").slice(2)).toEqual([
+      "**Now:** 8.1 Songs (TASK-431)", "**Status:** Building", "**Latest:** Its tests pass.",
+      "**Earlier steps:**\n- 12:11 The page is built.\n- 12:10 The plan is done.", "**Lane:** 0 of 3 done", "*Updated 28 Dec, 12:40*",
+    ]);
+  });
+
+  it("a session's words notify nobody and can't hide what follows them", () => {
+    const body = statusBody({ lane: "music", state: "running", at: "2026-12-28T17:40:00Z", steps: [{ at: 0, text: "The <!-- in <details> confuses @types/node" }] });
+    expect(body).toContain("The &lt;!-- in &lt;details>");
+    expect(body).not.toMatch(/@[a-z]/);
   });
 
   it("a running lane is quiet after two hours, a stopped one never", () => {

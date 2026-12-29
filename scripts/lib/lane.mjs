@@ -62,6 +62,37 @@ export function laneList(tasks, lane) {
 /** Whether `task` goes on in the session that finished `last`: it builds on it, on the same model, and the chain isn't full. */
 export const sharesSession = (task, last) => Boolean(last && task.dependsOn.includes(last.id) && task.model === last.model && last.count < CHAIN);
 
+/**
+ * How far a lane is, in a line. `parked`: its tasks that wait for the owner, in
+ * the order it goes back to them, `{ id, issue, answered }`. `gone`: the ids it
+ * won't take next (in hand, parked, skipped, merged by it).
+ */
+export function laneProgress({ tasks, lane, inHand, parked, merged, gone }) {
+  const mine = tasks.filter((t) => t.lane === lane);
+  const done = mine.filter((t) => t.status === "Done" || merged.has(t.id)).length;
+  const next = laneList(tasks, lane).filter((t) => !gone.has(t.id)).map((t) => t.id);
+  const more = next.length > 5 ? ` and ${next.length - 5} more` : "";
+  // The task in hand goes first, then the first answered one.
+  const first = parked.find((p) => p.answered)?.id;
+  return [
+    `${done} of ${mine.length} done`,
+    ...parked.map((p) => (p.answered ? `${p.id} has your answer${p.id === first ? " and goes next" : ""}` : `${p.id} waits for you in #${p.issue}`)),
+    ...(next.length ? [`${inHand || parked.length ? "then" : "next"} ${next.slice(0, 5).join(", ")}${more}`] : []),
+  ].join(" · ");
+}
+
+/** The longest a note on the Lanes issue gets. */
+const NOTE = 200;
+/** What a session wrote, as one short plain line: its first paragraph, cut at a sentence when it is long. */
+export function brief(text) {
+  const paragraphs = text.replace(/```[\s\S]*?(?:```|$)/g, "").split(/\n\s*\n/).map((p) => p.replace(/^#+ .*$/gm, "").replace(/\*\*|`/g, "").replace(/\s+/g, " ").trim());
+  const line = paragraphs.find(Boolean) ?? "";
+  if (line.length <= NOTE) return line;
+  const cut = line.slice(0, NOTE);
+  const sentence = cut.match(/^.*[.!?](?= )/)?.[0] ?? "";
+  return sentence.length > NOTE / 4 ? sentence : `${cut.replace(/\s+\S*$/, "")}…`;
+}
+
 // ---- What a session is told -------------------------------------------------
 
 /** `waiting` isn't an end. A session has to give an outcome each time it pauses, also while its own check runs. */
@@ -87,6 +118,7 @@ export function laneRules(lane) {
 - Nobody can approve a command: one that would ask is refused. Don't get it done another way. Do the rest, and if the task needs it, end with the outcome "blocked" and say what was refused.
 - Change files with Edit and Write, never with an inline python, node or shell script: the guard can't tell the text you write from code that runs, and refuses it.
 - When nothing is left to do until a command or subagent you started reports (the full local checks take about 10 minutes), give the outcome "waiting". It asks nobody anything and doesn't end the task: you are woken when it reports, and go on from there. Never give "blocked" or "question" for that. Waiting may take 90 minutes at most.
+- At each new step (the plan is done, a part is built, checks start, something fails, the PR is open), write one short sentence in plain English on how the task stands, as a normal message: "The page is built; its tests come next." The owner follows the lane by these on a public page: no secret, no personal detail, no code. Not one for each command.
 - Run only the browser specs the branch added or changed, and plan no others: CI runs the rest on the PR, and the lane wakes you if one fails.
 - Before you end with any other outcome: every subagent has reported, every process you started in the background (a dev server too) is stopped, and everything is committed, so that \`git status --porcelain\` is empty.
 - Never comment on, open, close or edit a GitHub issue, never change a repo variable, and never take off the labels \`hold\` or \`unreviewed\`. \`gh\` is the owner's account, so what you write reads as the owner's word.
@@ -118,7 +150,7 @@ export function fixPrompt(task, pr, reasons, branch) {
 // ---- A session's events and result ------------------------------------------
 
 /** What is known of a running session, from its stream of events. */
-export const newWatch = (now) => ({ at: now, limitedUntil: null, limitName: null, result: null, resultAt: null, shells: null });
+export const newWatch = (now) => ({ at: now, limitedUntil: null, limitName: null, result: null, resultAt: null, shells: null, note: "" });
 
 export function observe(watch, event, now) {
   const next = { ...watch, at: now };
@@ -130,6 +162,9 @@ export function observe(watch, event, now) {
     next.limitedUntil = null;
     // Working again: an earlier result was a pause for something in the background.
     next.resultAt = null;
+    // What it last wrote about the task. A subagent's words are to the session, not to the owner.
+    const text = event.parent_tool_use_id ? "" : (event.message?.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n\n");
+    if (text.trim()) next.note = text;
   }
   if (event.type === "result") {
     next.result = event;
@@ -138,11 +173,13 @@ export function observe(watch, event, now) {
   return next;
 }
 
+/** Whether a session has paused until its own check or subagent reports. */
+export const pausing = (watch) => Boolean(watch.resultAt) && watch.result?.structured_output?.outcome === "waiting";
+
 /** Why a running session should be ended, or null. */
 export function overdue(watch, now) {
   if (watch.limitedUntil && now < watch.limitedUntil + LINGER) return null;
-  const waiting = watch.result?.structured_output?.outcome === "waiting";
-  if (watch.resultAt && !waiting && now - watch.resultAt > LINGER) return "lingers";
+  if (watch.resultAt && !pausing(watch) && now - watch.resultAt > LINGER) return "lingers";
   return now - watch.at > HANG ? "hangs" : null;
 }
 

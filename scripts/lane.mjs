@@ -249,7 +249,7 @@ async function start({ lane, account: accountName, one }) {
   process.on("SIGINT", () => {
     say("Stopping. The work stays, and the same command goes on from here.");
     endSession();
-    runner.checkIn("", "Ended: it was stopped on the PC.", "stopped");
+    runner.checkIn(null, "Ended", "It was stopped on the PC.", "stopped");
     end();
     process.exit(130);
   });

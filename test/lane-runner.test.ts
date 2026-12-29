@@ -2,7 +2,7 @@
 // pretend sessions and a pretend clock. The real ones are in scripts/lane.mjs.
 import { describe, expect, it } from "vitest";
 import { ASK_LABEL, askBody, laneStatuses, type Comment } from "../scripts/lib/lane-issues.mjs";
-import { MAX_FIXES, type Ending, type LaneTask, type Reason } from "../scripts/lib/lane.mjs";
+import { MAX_FIXES, laneProgress, newWatch, type Ending, type LaneTask, type Reason, type Watch } from "../scripts/lib/lane.mjs";
 import { makeLane, newState, type Held, type Io, type State } from "../scripts/lib/lane-runner.mjs";
 
 const MIN = 60_000;
@@ -14,7 +14,8 @@ const START = Date.parse("2026-12-28T15:00:00Z");
 
 type Issue = { number: number; title: string; body: string; state: string; user: { type: string }; labels: string[]; comments: Comment[]; pull_request?: { merged_at: string } };
 type Pr = { number: number; state: string; merged: boolean; head: { sha: string; ref: string; repo: { full_name: string } }; task: string; labels: string[] };
-type Run = { id: string; prompt: string; model: string; resume: boolean; session: string };
+/** `tick` lets the clock run while the session does, and tells the lane what is known of it then. */
+type Run = { id: string; prompt: string; model: string; resume: boolean; session: string; tick(watch: Partial<Watch>, ms?: number): void };
 type Say = Ending | ((run: Run, held: Held) => Ending);
 
 const task = (n: number, over: Partial<LaneTask> = {}): LaneTask => ({ id: `TASK-${n}`, title: `6.${n} Work`, status: "Ready", lane: "music", merge: "2", model: "opus", planStatus: "none", dependsOn: [], branch: `task/6.${n}-work`, ...over });
@@ -160,9 +161,13 @@ function world(tasks: LaneTask[], sessions: Say[]) {
       if (!reasons.length) w.in(5 * MIN, () => w.merge(number));
       return { merge: !reasons.length, reasons };
     },
-    async runOnce(held, { prompt, model, resume }) {
+    async runOnce(held, { prompt, model, resume, onTick }) {
       const next = sessions.shift();
-      const run = { id: held.id, prompt, model, resume, session: held.session! };
+      const tick = (watch: Partial<Watch>, ms = 30_000) => {
+        clock += ms;
+        onTick({ ...newWatch(clock), ...watch });
+      };
+      const run = { id: held.id, prompt, model, resume, session: held.session!, tick };
       w.runs.push(run);
       if (!next) throw new Error(`no session was expected for: ${prompt.slice(0, 80)}`);
       clock += 10 * MIN;
@@ -216,6 +221,113 @@ describe("a lane with nothing in its way", () => {
     const w: World = world([task(1), task(2)], [opens(() => w, 11)]);
     expect(await w.go(true)).toBe("one task was asked for");
     expect(w.asks()).toEqual([]);
+  });
+});
+
+describe("what the owner can follow", () => {
+  const waiting = { result: { structured_output: { outcome: "waiting" } }, resultAt: 1 };
+  /** Runs one task whose session does `during`, and gives the comment after each of its ticks. */
+  async function follow(during: (tick: (watch: Partial<Watch>, ms?: number) => string) => void, more: LaneTask[] = [], ...rest: Say[]) {
+    const w: World = world([task(1), ...more], [(run, held) => {
+      during((watch, ms) => (run.tick(watch, ms), w.note()));
+      w.pr(11, held);
+      return said("pr", 11);
+    }, ...rest]);
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    await w.go();
+    return w;
+  }
+
+  it("the comment holds the task, its status, its latest note and the earlier ones", async () => {
+    await follow((tick) => {
+      expect(tick({ note: "The plan is done." }, 5 * MIN)).toContain("**Status:** Building, 15m on this task");
+      const note = tick({ note: "The page is **built**.\n\nDetails.", ...waiting }, 61 * MIN);
+      expect(note).toContain("**Now:** 6.1 Work (TASK-1)");
+      expect(note).toContain("**Status:** Running its checks, 1h 16m on this task");
+      expect(note).toContain("**Latest:** The page is built.\n");
+      expect(note).toMatch(/\*\*Earlier steps:\*\*\n- \d\d:\d\d The plan is done\.\n/);
+      expect(note).toContain("**Lane:** 0 of 2 done · then TASK-2");
+    }, [task(2)], said("question", null, "Which?"));
+  });
+
+  it("the terminal gets a line for each step, once", async () => {
+    const w = await follow((tick) => {
+      for (const note of ["Planned.", "Planned.", "Built."]) tick({ note });
+      tick({ note: "Built.", ...waiting });
+    });
+    expect(w.said.filter((l) => l.startsWith("TASK-1 · ")).slice(0, 4)).toEqual(["TASK-1 · Building", "TASK-1 · Building · Planned.", "TASK-1 · Building · Built.", "TASK-1 · Running its checks"]);
+  });
+
+  it("edits the comment at most once a minute, and what it held back follows", async () => {
+    await follow((tick) => {
+      tick({ note: "One." }, 2 * MIN);
+      expect(tick({ note: "Two." })).toContain("**Latest:** One.");
+      expect(tick({ note: "Two." })).toContain("**Latest:** Two.");
+    });
+  });
+
+  it("keeps six notes, and leaves one out that holds something private, also past where it would be cut", async () => {
+    const w = await follow((tick) => {
+      for (let i = 1; i <= 9; i++) tick({ note: `Step ${i}.` }, 2 * MIN);
+      const note = tick({ note: `Reading it. ${"More words ".repeat(18)}ghp_${"a".repeat(36)}` }, 2 * MIN);
+      expect(note).toContain("**Latest:** Step 9.");
+      expect(note).toContain("Step 4.");
+      expect(note).not.toContain("Step 3.");
+      expect(note).not.toContain("Reading it");
+    });
+    expect(w.saved.join()).not.toContain("ghp_");
+  });
+
+  it("says which round of fixes it is in and what is wrong", async () => {
+    let note = "";
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("red", "e2e full 2/10 failed")], []), (run) => {
+      run.tick({}, 2 * MIN);
+      note = w.note();
+      return said("pr", 11);
+    }]);
+    await w.go();
+    expect(note).toContain("(TASK-1, PR #11)");
+    expect(note).toContain(`**Status:** Fixing CI (round 1 of ${MAX_FIXES}), `);
+    expect(note).toContain("**Latest:** #11 can't merge yet: e2e full 2/10 failed");
+  });
+
+  it("says what waits for the owner, and when their answer has arrived", async () => {
+    const seen: string[] = [];
+    const w: World = world([task(1), task(2)], [said("question", null, "Which?"), (run, held) => {
+      run.tick({}, 2 * MIN);
+      seen.push(w.note());
+      w.comment(w.asks()[0]!, "A");
+      run.tick({ note: "Built." }, 2 * MIN);
+      seen.push(w.note());
+      w.pr(12, held);
+      return said("pr", 12);
+    }, opens(() => w, 11)]);
+    await w.go();
+    expect(seen[0]).toContain(`**Lane:** 0 of 2 done · TASK-1 waits for you in #${w.asks()[0]!.number}`);
+    expect(seen[1]).toContain("**Lane:** 0 of 2 done · TASK-1 has your answer and goes next");
+  });
+
+  it("the time on a task leaves out the time it was parked", async () => {
+    let note = "";
+    const w: World = world([task(1)], [(run) => {
+      run.tick({}, 7 * MIN);
+      return said("question", null, "Which?");
+    }, (run, held) => {
+      run.tick({ note: "Built." }, 2 * MIN);
+      note = w.note();
+      w.pr(11, held);
+      return said("pr", 11);
+    }]);
+    w.onAsk = (issue) => w.in(5 * HOUR, () => w.comment(issue, "A"));
+    await w.go();
+    expect(note).toContain("**Status:** Building, 29m on this task");
+  });
+
+  it("the lane's line: what is done, parked and next, with a long list cut", () => {
+    const tasks = [task(1, { status: "Done" }), ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => task(n)), task(99, { lane: "books" })];
+    const line = (over: object) => laneProgress({ tasks, lane: "music", inHand: false, parked: [], merged: new Set(), gone: new Set(), ...over });
+    expect(line({})).toBe("1 of 10 done · next TASK-2, TASK-3, TASK-4, TASK-5, TASK-6 and 4 more");
+    expect(line({ inHand: true, merged: new Set(["TASK-2"]), gone: new Set([2, 3, 4, 5, 6, 7, 8].map((n) => `TASK-${n}`)), parked: [{ id: "TASK-4", issue: 7, answered: false }] })).toBe("2 of 10 done · TASK-4 waits for you in #7 · then TASK-9, TASK-10");
   });
 });
 

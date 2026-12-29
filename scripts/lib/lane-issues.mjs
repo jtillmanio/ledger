@@ -71,14 +71,27 @@ export function askBody({ owner, key, text, reply }) {
   ].join("\n\n");
 }
 
-/** One lane's comment on the Lanes issue. `state` is `running` until the lane script ends, then `stopped`. */
-export function statusBody({ lane, state, at, task = "", note = "" }) {
-  const when = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(at));
+const clock = (at, more = {}) => new Intl.DateTimeFormat("en-GB", { ...more, hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(at));
+/** A session's words as plain text: they notify nobody, and an open tag in them hides nothing after it. */
+const plain = (text) => quiet(text).replaceAll("<", "&lt;");
+
+/**
+ * One lane's comment on the Lanes issue. `state` is `running` until the lane
+ * script ends, then `stopped`; `status` says what it does now. `steps` are the
+ * task's notes, `{ at, text }`, oldest first: the last one is the latest.
+ */
+export function statusBody({ lane, state, at, task = "", status = "", steps = [], progress = "" }) {
+  const line = (name, text) => (text ? [`**${name}:** ${plain(text)}`] : []);
+  const earlier = steps.slice(0, -1).reverse();
   return [
     marker("lane", JSON.stringify({ lane, state, at })),
     `### ${lane}: ${state}`,
-    [task, note].filter(Boolean).map(quiet).join("\n\n") || "Nothing in hand.",
-    `<sub>Checked in ${when}</sub>`,
+    ...line("Now", task),
+    ...line("Status", status),
+    ...line("Latest", steps.at(-1)?.text),
+    ...(earlier.length ? [`**Earlier steps:**\n${earlier.map((s) => `- ${clock(s.at)} ${plain(s.text)}`).join("\n")}`] : []),
+    ...line("Lane", progress),
+    `*Updated ${clock(at, { day: "numeric", month: "short" })}*`,
   ].join("\n\n");
 }
 

@@ -14,7 +14,7 @@
 // session made for a plan's or a drawing's PR.
 import { randomUUID } from "node:crypto";
 import { ASK_LABEL, leaks, markerOf, statusBody, ZONE } from "./lane-issues.mjs";
-import { MAX_FIXES, answerPrompt, backoff, fixPrompt, laneList, ownerApprovesPlan, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
+import { MAX_FIXES, answerPrompt, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
 import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
 
 const SECOND = 1000;
@@ -22,11 +22,17 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const POLL = 2 * MINUTE;
 const CHECK_IN = 20 * MINUTE;
+/** A task's notes on the Lanes issue: the latest and five before it. */
+const STEPS = 6;
 
 export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [], told: {}, last: null, comment: null });
 
 const when = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(ms));
-const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}.`;
+const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}`;
+const spentNote = (ms) => (ms < MINUTE ? "" : `, ${ms < HOUR ? "" : `${Math.floor(ms / HOUR)}h `}${Math.floor((ms % HOUR) / MINUTE)}m on this task`);
+const working = (held) => (held.job === "plan" ? "Planning" : "Building");
+/** What a round of fixes is about: a failed check first. */
+const fixing = (reasons) => (reasons.some((r) => r.code === "red") ? "Fixing CI" : reasons.some((r) => r.code === "threads") ? "Fixing the review's findings" : "Bringing the PR up to date");
 const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
 
 /** How a new session takes over a task that another one began. */
@@ -41,7 +47,8 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
   const at = `repos/${io.repo}`;
   const today = () => new Date(now()).toISOString().slice(0, 10);
   const stamp = () => now().toString(36);
-  let shown = { task: "", note: "", at: 0 };
+  let shown = { id: null, status: "", latest: "", at: 0 };
+  let posted = { key: "", at: 0 };
 
   // ---- Reaching the owner ----------------------------------------------------
 
@@ -82,24 +89,60 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     }
   }
 
-  /** Keeps the lane's comment on the Lanes issue up to date: when something changed, and every 20 minutes. */
-  function checkIn(task, note, laneState = "running") {
-    const changed = task !== shown.task || note !== shown.note || laneState !== "running";
-    if (!changed && now() - shown.at < CHECK_IN) return;
-    if (changed) say([task, note].filter(Boolean).join(": "));
-    const safe = leaks(`${task}\n${note}`).length === 0;
-    const body = statusBody({ lane: state.lane, state: laneState, at: new Date(now()).toISOString(), task: safe ? task : "", note: safe ? note : "Working." });
-    shown = { task, note, at: now() };
+  /** Adds a note to a task's steps. One that holds something private is left out: the whole text is looked at, before it is cut. */
+  function step(held, text) {
+    const note = leaks(text).length ? "" : brief(text);
+    if (note && note !== held.steps?.at(-1)?.text) held.steps = [...(held.steps ?? []), { at: now(), text: note }].slice(-STEPS);
+  }
+
+  /** How far the lane is, for its comment. */
+  function progress(held) {
+    const others = Object.values(state.tasks).filter((h) => h.id !== held?.id);
+    return laneProgress({
+      tasks: io.tasksOnMain(),
+      lane: state.lane,
+      inHand: Boolean(held),
+      parked: others.filter((h) => h.ask?.issue).map((h) => ({ id: h.id, issue: h.ask.issue, answered: Boolean(heard(h.ask.issue)) })),
+      merged: new Set(state.finished.map((f) => f.id)),
+      gone: new Set([...Object.keys(state.tasks), ...state.skipped, ...state.finished.map((f) => f.id)]),
+    });
+  }
+
+  /**
+   * Says how the lane stands: a line in the terminal for each change, and the
+   * lane's one comment on the Lanes issue, at most once a minute when something
+   * changed and every 20 minutes when nothing did. `note` is a new step of the
+   * task, or without a task what the lane waits for.
+   */
+  function checkIn(held, status, note = "", laneState = "running") {
+    const id = held?.id ?? null;
+    if (held) {
+      // Only while the lane is on it: not while it is parked, or the script is stopped.
+      if (shown.id === id) held.spent = (held.spent ?? 0) + now() - shown.at;
+      step(held, note);
+    }
+    const steps = held ? (held.steps ?? []) : note ? [{ at: now(), text: note }] : [];
+    const latest = steps.at(-1)?.text ?? "";
+    const moved = id !== shown.id || latest !== shown.latest;
+    if (moved || status !== shown.status) say([id, status, moved && latest].filter(Boolean).join(" · "));
+    shown = { id, status, latest, at: now() };
+
+    const key = JSON.stringify([id, status, latest]);
+    if (laneState === "running" && now() - posted.at < (key === posted.key ? CHECK_IN : MINUTE)) return;
     try {
+      const about = { lane: state.lane, state: laneState, at: new Date(now()).toISOString() };
+      const full = statusBody({ ...about, task: held ? `${held.title} (${id}${held.pr ? `, PR #${held.pr}` : ""})` : "", status: `${status}${spentNote(held?.spent ?? 0)}`, steps, progress: progress(held) });
+      const body = leaks(full).length ? statusBody({ ...about, status }) : full;
       if (state.comment) api(`${at}/issues/comments/${state.comment}`, { method: "PATCH", body: { body } });
       else {
         state.comment = api(`${at}/issues/${lanesIssue}/comments`, { method: "POST", body: { body } }).id;
         save();
       }
+      posted = { key, at: now() };
     } catch (e) {
       // The next check-in tries again; two hours of failures raise the alert.
-      shown.at = 0;
-      if (/HTTP 404/.test(e.message)) state.comment = null;
+      posted = { key: "", at: 0 };
+      if (/issues\/comments\/.*HTTP 404/s.test(e.message)) state.comment = null;
       say(`Couldn't check in: ${e.message}`);
     }
   }
@@ -128,7 +171,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       const resume = Boolean(held.begun);
       held.begun = true;
       save();
-      checkIn(held.title, doing);
+      checkIn(held, doing);
       const end = await io.runOnce(held, {
         prompt,
         model,
@@ -136,7 +179,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         onTick: (watch) => {
           noteBranch();
           if (watch.limitedUntil) void toldLimit(held, watch.limitedUntil);
-          checkIn(held.title, watch.limitedUntil ? limitNote(watch.limitedUntil) : doing);
+          checkIn(held, watch.limitedUntil ? limitNote(watch.limitedUntil) : pausing(watch) ? "Running its checks" : doing, watch.note);
         },
       });
       noteBranch();
@@ -147,7 +190,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       if (end.kind === "limit") {
         await toldLimit(held, end.until);
         while (now() < end.until) {
-          checkIn(held.title, limitNote(end.until));
+          checkIn(held, limitNote(end.until));
           await sleep(Math.min(MINUTE, end.until - now()));
         }
         prompt = resumePrompt(held, "a usage limit was reached");
@@ -168,6 +211,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
             question: `The session for **${held.title}** failed four times in a row. The last time: ${end.why}.\n\nIts work is in the lane's worktree, and its logs are in \`.claude/state/lanes/${state.lane}/\` on the PC.\n\n1. Try again (recommended if this looks like an outage)\n2. Leave the task: close this issue without a reply`,
           };
         }
+        step(held, `The session stopped: ${end.why}. It goes on by itself.`);
         await sleep(wait);
         prompt = resumePrompt(held, end.why);
       }
@@ -186,6 +230,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
   function settle(held, out) {
     say(`${held.id}: ${out.outcome}. ${out.summary}`);
     held.summary = out.summary;
+    step(held, out.summary);
     if (out.outcome === "planned") Object.assign(held, { planned: true, phase: "todo" });
     else if (out.outcome === "pr" || out.outcome === "owner-pr") {
       let pr = null;
@@ -215,11 +260,11 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     // Planning is Opus's work. An Opus task plans and builds in one session, unless the owner approves the plan between.
     const needsPlan = held.planStatus !== "approved" && !held.planned && (ownerApprovesPlan(held) || held.taskModel !== "opus");
     held.job = needsPlan ? "plan" : "work";
-    if (needsPlan) return settle(held, await session(held, { prompt: planPrompt(held), model: "opus", fresh: true, doing: "Planning." }));
+    if (needsPlan) return settle(held, await session(held, { prompt: planPrompt(held), model: "opus", fresh: true, doing: "Planning" }));
     const share = sharesSession({ ...held, model: held.taskModel }, state.last);
     if (share) Object.assign(held, { session: state.last.session, begun: true });
     held.chain = share ? state.last.count + 1 : 1;
-    settle(held, await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: "Building." }));
+    settle(held, await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: "Building" }));
   }
 
   /** Sends a task's own session back to work, on the model and the branch it left. */
@@ -247,6 +292,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     }
     // The prompt is saved with the task, so an answer is never lost between closing the issue and starting the session.
     Object.assign(held, { phase: "working", ask: null, fixes: 0, paused: answerPrompt(held, issue, said.text) });
+    step(held, `You answered in #${issue}.`);
     save();
     close(issue);
     return true;
@@ -271,6 +317,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     const task = io.tasksOnMain().find((t) => t.id === held.id);
     say(`#${held.pr} merged; ${held.id} is ${task?.status ?? "gone"} on main`);
     if (task && !["Done", "Review"].includes(task.status)) {
+      step(held, `#${held.pr} merged.`);
       Object.assign(held, { pr: null, on: held.branch, planStatus: task.planStatus, merge: task.merge, fixes: 0 });
       // Its plan starts a new session, to build it; its drawing goes back to the session that drew it.
       if (held.job === "plan") held.phase = "todo";
@@ -285,7 +332,8 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
   async function fix(held, reasons, branch) {
     held.fixes = (held.fixes ?? 0) + 1;
     if (held.fixes > MAX_FIXES) return question(held, `#${held.pr} still can't merge after ${MAX_FIXES} rounds of fixes:\n\n${bullets(reasons)}\n\n1. Keep trying\n2. Say what to do instead\n3. Close this issue without a reply to skip the task`, "is stuck");
-    await goOn(held, fixPrompt(held, held.pr, reasons, branch), `Fixing #${held.pr}.`);
+    step(held, `#${held.pr} can't merge yet: ${reasons.map((r) => r.text).join("; ")}`);
+    await goOn(held, fixPrompt(held, held.pr, reasons, branch), `${fixing(reasons)} (round ${held.fixes} of ${MAX_FIXES})`);
   }
 
   async function mainRed(why) {
@@ -314,18 +362,18 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       save();
     }
     const verdict = io.judge(held.pr);
-    const step = prStep({ ...verdict, since: held.since, reviews: held.reviews, now: now() });
-    switch (step.do) {
+    const next = prStep({ ...verdict, since: held.since, reviews: held.reviews, now: now() });
+    switch (next.do) {
       case "wait":
-        if (step.late) await tell(`late.${held.pr}.${held.head.slice(0, 8)}`, `#${held.pr} passes the merge gate and hasn't merged`, `The gate's rules say #${held.pr} may merge, and it hasn't after 45 minutes. Look at the newest run of the Merge gate workflow.`);
-        checkIn(held.title, `#${held.pr} waits for ${step.for}.`);
+        if (next.late) await tell(`late.${held.pr}.${held.head.slice(0, 8)}`, `#${held.pr} passes the merge gate and hasn't merged`, `The gate's rules say #${held.pr} may merge, and it hasn't after 45 minutes. Look at the newest run of the Merge gate workflow.`);
+        checkIn(held, "Waiting for CI and review", `#${held.pr} waits for ${next.for}.`);
         return false;
       case "rebase":
         // Only the task's own branch. A plan's or a drawing's PR has another one, which its session made.
         if (!(pr.head.ref === held.branch && io.rebase(held))) await fix(held, verdict.reasons.filter((r) => r.code === "drift"), pr.head.ref);
         return true;
       case "fix":
-        await fix(held, step.reasons, pr.head.ref);
+        await fix(held, next.reasons, pr.head.ref);
         return true;
       case "review":
         askForReview(held);
@@ -336,7 +384,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         held.ask ??= {
           key: `${state.lane}.${held.id}.pr${held.pr}.${stamp()}`,
           title: `${held.title}: merge #${held.pr}`,
-          text: `${held.why || held.summary}\n\n**#${held.pr} is ready, and only you can merge it:**\n\n${bullets(step.reasons)}\n\n1. Merge #${held.pr}, and the lane goes on\n2. Reply with what to change`,
+          text: `${held.why || held.summary}\n\n**#${held.pr} is ready, and only you can merge it:**\n\n${bullets(next.reasons)}\n\n1. Merge #${held.pr}, and the lane goes on\n2. Reply with what to change`,
           issue: null,
         };
         save();
@@ -344,13 +392,13 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         save();
         return true;
       case "main-red":
-        checkIn(held.title, `#${held.pr} is ready; ${await mainRed(step.why)}.`);
+        checkIn(held, "Waiting for main to be green", `#${held.pr} is ready; ${await mainRed(next.why)}.`);
         return false;
       case "unreviewed":
-        checkIn(held.title, `#${held.pr} is ready; ${await tooMany(step.why)}.`);
+        checkIn(held, "Waiting for you", `#${held.pr} is ready; ${await tooMany(next.why)}.`);
         return false;
       default:
-        question(held, `#${held.pr} is stuck: ${step.why}.\n\n1. Look again (recommended if you fixed something)\n2. Say what to do\n3. Close this issue without a reply to skip the task`, "is stuck");
+        question(held, `#${held.pr} is stuck: ${next.why}.\n\n1. Look again (recommended if you fixed something)\n2. Say what to do\n3. Close this issue without a reply to skip the task`, "is stuck");
         return true;
     }
   }
@@ -372,7 +420,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     if (held.phase === "working") {
       // It has something to go on with, or the lane script stopped while its session ran.
       const prompt = held.paused ?? resumePrompt(held, "the lane script was restarted");
-      await goOn(held, prompt, held.paused ? "Going on." : (held.doing ?? "Building."));
+      await goOn(held, prompt, held.paused ? working(held) : (held.doing ?? working(held)));
       held.paused = null;
       save();
       return true;
@@ -423,7 +471,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     if (next) {
       const why = await heldUp();
       if (why) {
-        checkIn("", `Waiting: ${why}.`);
+        checkIn(null, why.startsWith("main") ? "Waiting for main to be green" : "Waiting for you", `No task starts: ${why}.`);
         return "wait";
       }
       const { model, ...rest } = next;
@@ -432,7 +480,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       return "again";
     }
     if (all.length) {
-      checkIn("", `Waiting for the owner: ${all.map((h) => `#${h.ask.issue} (${h.id})`).join(", ")}.`);
+      checkIn(null, "Waiting for you", `Your answer is needed in ${all.map((h) => `#${h.ask.issue} (${h.id})`).join(", ")}.`);
       return "wait";
     }
     const left = laneList(tasks, state.lane);
@@ -452,7 +500,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
           await sleep(POLL);
           continue;
         }
-        checkIn("", `Ended: ${result}.`, "stopped");
+        checkIn(null, "Ended", `Why: ${result}.`, "stopped");
         if (!/^(the owner|one task)/.test(result)) await tell(`ended.${state.lane}.${stamp()}`, `Lane ${state.lane} has ended`, `Why: ${result}.\n\nMerged by it so far: ${state.finished.map((f) => `#${f.pr}`).join(", ") || "nothing"}.`);
         return result;
       } catch (e) {
