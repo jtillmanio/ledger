@@ -401,6 +401,38 @@ describe("a PR on its way to the merge", () => {
     expect(w.asks().filter((i) => i.title.includes("hasn't merged"))).toHaveLength(1);
   });
 
+  it.each([
+    ["nothing", () => {}],
+    ["a reply that comes too late", (w: World, issue: Issue) => w.comment(issue, "Resolved it, go on")],
+    ["the issue closed", (_: World, issue: Issue) => (issue.state = "closed")],
+  ])("a PR that merges while its question waits is finished, not skipped or worked on: %s", async (_, then) => {
+    const w: World = world([task(1), task(2, { dependsOn: ["TASK-1"] })], [opens(() => w, 11, [wait("threads", "1 review thread is open")]), said("question", null, "The review is wrong. Resolve it?"), opens(() => w, 12)]);
+    w.onAsk = (issue) => {
+      if (!issue.title.includes("question")) return;
+      w.in(HOUR, () => {
+        w.merge(11);
+        then(w, issue);
+      });
+    };
+    expect(await w.go()).toBe("every task in it is done");
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11, 12]);
+    expect(w.state.skipped).toEqual([]);
+    expect(w.left).toEqual(["task/6.1-work", "task/6.2-work"]);
+    expect(w.asks()[0]!.state).toBe("closed");
+  });
+
+  it("a PR that merged while the lane was stopped in the middle of a fix isn't worked on", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("red")]), () => { throw new Error("the PC went off"); }]);
+    const run = w.io.runOnce;
+    w.io.runOnce = async (held, how) => {
+      if (w.runs.length === 1) w.merge(11);
+      return run(held, how);
+    };
+    await w.go();
+    expect(w.runs).toHaveLength(2);
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11]);
+  });
+
   it("asks when the PR was closed, or the session names one that isn't there", async () => {
     const w: World = world([task(1), task(2)], [opens(() => w, 11, [wait("pending")]), said("pr", 999)]);
     w.in(HOUR, () => (w.prs.get(11)!.state = "closed"));

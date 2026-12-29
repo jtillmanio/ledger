@@ -361,6 +361,14 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       await begin(held);
       return true;
     }
+    // Its PR can merge while it waits for an answer, or while the lane script is stopped: nothing is left to ask or fix.
+    if (held.pr && held.phase !== "pr") {
+      const pr = api(`${at}/pulls/${held.pr}`);
+      if (pr.merged) {
+        merged(held, pr.head);
+        return true;
+      }
+    }
     if (held.phase === "working") {
       // It has something to go on with, or the lane script stopped while its session ran.
       const prompt = held.paused ?? resumePrompt(held, "the lane script was restarted");
