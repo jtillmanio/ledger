@@ -71,7 +71,7 @@ function ioFor(pull) {
     },
     async create() {
       if (dry) return { url: "https://a-new-one" };
-      const answer = await vercel("v13/deployments", {
+      const answer = await vercel("v13/deployments?forceNew=1", {
         method: "POST",
         body: JSON.stringify({ name: PROJECT, project: PROJECT, gitSource: { type: "github", org, repo: name, ref: pull.head.ref, sha: head } }),
       });
@@ -82,6 +82,7 @@ function ioFor(pull) {
       }
       throw refused("creating a deployment", answer);
     },
+    pause: () => new Promise((r) => setTimeout(r, dry ? 0 : 30_000)),
     async finish(url) {
       if (dry) return "READY";
       const host = new URL(url).hostname;

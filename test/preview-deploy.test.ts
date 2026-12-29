@@ -25,6 +25,7 @@ function world({ statuses = {}, diffs = {}, own = APP, found = null, limited = f
       find: async () => (asked.push("find"), found ? { url: found } : null),
       create: async () => (asked.push("create"), limited ? { limited: true as const } : { url: "https://new" }),
       finish: async (url: string) => (asked.push(`finish ${url}`), ends[url] ?? "READY"),
+      pause: async () => void asked.push("pause"),
       say: () => {},
     },
   };
@@ -101,6 +102,28 @@ describe("preview: a head's statuses, start to finish", () => {
     const diffs = { [B]: DOCS };
     expect(await run(world({ statuses, diffs }))).toEqual([["pending", "https://b"], ["success", "https://b"]]);
     expect(await run(world({ statuses, diffs, ends: { "https://b": "CANCELED" } }))).toEqual([["pending", "https://b"], ["pending", "https://new"], ["success", "https://new"]]);
+  });
+
+  it("looks for the deployment that replaces a canceled one: Neon cancels a branch's first to make its database", async () => {
+    const w = world({ found: "https://first", ends: { "https://first": "CANCELED" } });
+    const find = w.io.find;
+    let looks = 0;
+    w.io.find = async () => (looks++ ? { url: "https://second" } : find());
+    expect(await run(w)).toEqual([["pending", "https://first"], ["pending", "https://second"], ["success", "https://second"]]);
+    expect(w.asked).not.toContain("create");
+  });
+
+  it("asks itself when none replaces it, and waits for room if that is why", async () => {
+    const w = world({ ends: { "https://new": "CANCELED" } });
+    const create = w.io.create;
+    let made = 0;
+    w.io.create = async () => (made++ ? { limited: true as const } : create());
+    expect(await run(w)).toEqual([["pending", "https://new"], ["pending", null]]);
+    expect(waitsForRoom(w.posted.at(-1)!)).toBe(true);
+    // Canceled each time: it says so after three, and doesn't spend the day's deployments on it.
+    const never = world({ ends: { "https://new": "CANCELED" } });
+    expect((await run(never)).at(-1)).toEqual(["failure", "https://new"]);
+    expect(never.asked.filter((a) => a === "create")).toHaveLength(3);
   });
 
   it("keeps every description within GitHub's 140 characters", async () => {

@@ -55,6 +55,7 @@ export function plan({ head, earlier }, { statusOf, changed, own }) {
  *   find()        the head's deployment on Vercel, one already made for it, as `{ url }`, or null
  *   create()      asks Vercel for one: `{ url }`, or `{ limited: true }`
  *   finish(url)   waits for a deployment: "READY", "ERROR", "CANCELED" or "SLOW"
+ *   pause()       half a minute, for another deployment to appear
  *   say(line)     the log
  */
 export async function preview(pull, io) {
@@ -66,21 +67,27 @@ export async function preview(pull, io) {
     return io.post({ state: "success", url: next.url, description: next.url ? `${short(next.from)}'s preview serves the same app` : "Nothing the app is built from changed, so there is nothing to preview" });
   }
 
-  let { url } = next;
   if (next.do === "follow") {
+    const { url } = next;
     io.post({ state: "pending", url, description: next.from === pull.head ? "Building" : `Waiting for ${short(next.from)}'s preview, which serves the same app` });
     const end = await io.finish(url);
     if (end !== "CANCELED") return io.post(ending(end, url));
     io.say("that build was canceled, so this head needs its own");
   }
-  const made = (await io.find()) ?? (await io.create());
-  if (made.limited) {
-    io.say("Vercel has no room left today");
-    return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
+  for (let left = 2; ; left--) {
+    const made = (await io.find()) ?? (await io.create());
+    if (made.limited) {
+      io.say("Vercel has no room left today");
+      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
+    }
+    io.post({ state: "pending", url: made.url, description: "Building" });
+    const end = await io.finish(made.url);
+    if (end !== "CANCELED" || !left) return io.post(ending(end, made.url));
+    // Neon's integration cancels a branch's first deployment, makes its database and starts another.
+    // When Vercel had no room for that one, nothing comes and this asks itself.
+    io.say("canceled: looks for the one that replaces it");
+    await io.pause();
   }
-  url = made.url;
-  io.post({ state: "pending", url, description: "Building" });
-  return io.post(ending(await io.finish(url), url));
 }
 
 function ending(end, url) {

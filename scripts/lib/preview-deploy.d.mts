@@ -10,6 +10,7 @@ export type Io = Questions & {
   find(): Promise<{ url: string } | null>;
   create(): Promise<{ url: string; limited?: undefined } | { limited: true; url?: undefined }>;
   finish(url: string): Promise<"READY" | "ERROR" | "CANCELED" | "SLOW">;
+  pause(): Promise<void>;
   say(line: string): void;
 };
 export const PREVIEW_CONTEXT: string;
