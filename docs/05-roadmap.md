@@ -8535,7 +8535,8 @@ it is converted.
   the tap on *I own the audiobook* and *I don't own it on paper*, and each
   waits about 8 s for the toast to expire. D-144 says an open sheet makes
   room for the toast below 1024px. `library-owned.spec.ts`'s once-only toggle
-  test pays the 16 s.
+  test paid the 16 s until issue #667's trim, which presses those two items
+  by keyboard; this fix makes them clicks again.
   *From 5.53 (TASK-280, PR #513):* the same menu opens downward whatever room
   is under it: at 390×844, on the Library's first row, its last item
   (*Audiobook copies (2)…* or the audiobook's toggle) starts at y 842, below

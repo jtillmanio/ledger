@@ -31,7 +31,7 @@ import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { easternYear } from "../../src/lib/settings";
 import { testSql, type TestSql } from "../db";
 import {
-  computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour,
+  atRest, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot, tokenColour,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -141,8 +141,7 @@ async function openFrom(page: Page, title: string) {
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page).getByRole("heading", { level: 2, name: title })).toBeVisible();
   // Measured once it has risen: the enter is a translate (or a scale) over --dur-4.
-  await expect.poll(() => sheet(page).evaluate((el) =>
-    el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+  await atRest(sheet(page));
 }
 
 test("opens over the Library past its 40th row; Back closes it with the list's scroll and focus where they were (AC-1, AC-2)", async ({ page }) => {
