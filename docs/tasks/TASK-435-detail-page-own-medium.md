@@ -1,7 +1,7 @@
 ---
 id: TASK-435
 title: 6.44 A detail page loaded directly shows its own medium
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
@@ -223,6 +223,9 @@ back by `releases.spec.ts`. The new tests only read.
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Tests before the change: 4 vitest and 2 browser tests failed as the plan says. Guards proved by a temporary break, then restored: step 5's (rail and sidebar given the cookie) failed at its new line; AC-2's (`startsWith("book")`) failed on `/bookish/x`.
+- Verify R1 PASS (`verify.full`; the four touched test files, specs in `w390-light` and `w360-light`)
 
 ## Blocked
 

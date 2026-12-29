@@ -9,7 +9,8 @@ import { NAV_ITEMS } from "../../src/components/nav/items";
 import { MEDIUM_COOKIE } from "../../src/lib/last-medium";
 import { testSql } from "../db";
 import {
-  E2E_INBOX_COUNT, E2E_LONG_RUN_ID, E2E_RUN_ID, FLOOR, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot,
+  E2E_INBOX_COUNT, E2E_LONG_RUN_ID, E2E_RUN_ID, E2E_UNLISTED_ID, E2E_UNLISTED_TITLE, FLOOR, expectNoAxeViolations,
+  expectNoHorizontalScroll, hydrated, screenshot,
 } from "./helpers";
 
 // Sets its own viewport: runs once, in w390-light.
@@ -839,11 +840,54 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await expect(list.getByRole("link", { name: "Books" })).toHaveAttribute("href", "/books");
   });
 
+  // 6.44: a book's page is Books' own, though its path isn't under /books. The cookie is cleared before
+  // every load, since each load now sets it.
+  test("a book opened directly, with no medium cookie, names Books in the bar, the rail, the switch and the sidebar; axe (6.44, AC-1, AC-5)", THEMES, async ({ page, context }, testInfo) => {
+    test.setTimeout(60_000);
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await size(page, width, height);
+      await context.clearCookies({ name: MEDIUM_COOKIE });
+      await page.goto(`/book/${E2E_UNLISTED_ID}`);
+      await expect(page.getByRole("heading", { level: 1, name: E2E_UNLISTED_TITLE })).toBeVisible();
+      let shownNav = ".bar";
+      if (width < 768) {
+        const button = page.locator(".bar .medbtn");
+        await expect(button).toBeVisible();
+        await expect(button).toHaveAccessibleName("Books, switch medium");
+        await expect(page.locator(".tabrow a[href='/books/list']")).toHaveCount(1);
+        await expect(page.locator(".tabrow a[href='/comics/runs']")).toHaveCount(0);
+      } else if (width === 768) {
+        shownNav = "nav.rail";
+        const rail = page.locator("nav.rail");
+        const current = rail.getByRole("group", { name: "Medium" }).locator('[aria-current="page"]');
+        await expect(current).toHaveCount(1);
+        await expect(current).toHaveText("Books");
+        await expect(rail.locator('a[href="/books/list"]')).toHaveCount(1);
+        await expect(rail.locator('a[href="/comics/runs"]')).toHaveCount(0);
+      } else if (width === 1024) {
+        shownNav = "nav.side";
+        await expect(switchButton(page)).toHaveAccessibleName("Books, switch medium");
+      } else {
+        shownNav = "nav.side";
+        const list = page.locator(".side ul.side-media");
+        const open = list.getByRole("button", { name: "Books" });
+        await expect(open).toBeVisible();
+        await expect(open).toHaveAttribute("aria-expanded", "true");
+        await expect(list.locator("li.side-open").getByRole("link")).toHaveText(BOOKS.map((i) => i.sideLabel ?? i.label));
+      }
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, testInfo, `book-direct-${width}`);
+      if ([390, 768, 1024, 1280].includes(width)) await expectNoAxeViolations(page, RULES, shownNav);
+    }
+    await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+  });
+
   // 6.30: on a screen under no medium the rail, the switch and the sidebar draw the medium you came from,
   // with none current; comics before any medium is known. They take the medium visited since the page
-  // loaded, not the cookie, which streams in after the first paint (a layout shift there: book-detail's
-  // no-shift test on a direct load of /book/<id>), so /inbox is reached the way the owner reached Settings.
+  // loaded, not the cookie, which streams in after the first paint and would move the page (the end of this
+  // test holds that), so /inbox is reached the way the owner reached Settings.
   test("after /books, /inbox draws Books in the rail at 834, the switch at 1024 and the sidebar at 1280, none current; with no medium cookie, comics; axe (6.30)", ONCE, async ({ page, context }) => {
+    test.setTimeout(60_000); // three passes over three widths
     const booksScreen = BOOKS.find((i) => i.id === "books-library")!.href;
     const check = async (medium: "Books" | "Comics") => {
       // Comics' Add points at the run list until a run is added to (1.19): /comics/runs may be there twice.
@@ -876,6 +920,12 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await check("Books");
     await context.clearCookies({ name: MEDIUM_COOKIE });
     await page.goto("/inbox");
+    await check("Comics");
+    // A full load of /inbox after Books: the cookie streams in and the phone's bar takes it, but the rail,
+    // the switch and the sidebar don't follow it. The attribute reads while the bar is hidden.
+    await page.goto("/books");
+    await page.goto("/inbox");
+    await expect(page.locator(".bar .medbtn")).toHaveAttribute("data-medium", "books");
     await check("Comics");
     await page.goto("/comics"); // the last-medium cookie back where other specs expect it
   });

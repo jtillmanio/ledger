@@ -5,7 +5,7 @@
 // need no layout run once (the w390-light project); the screenshots and the
 // sideways-scroll check run at every width, light and dark.
 import { expect, test } from "@playwright/test";
-import { E2E_RUN_ID, E2E_RUN_TITLE, FLOOR, expectNoHorizontalScroll, screenshot } from "./helpers";
+import { E2E_RUN_ID, E2E_RUN_TITLE, E2E_UNLISTED_ID, FLOOR, expectNoHorizontalScroll, screenshot } from "./helpers";
 
 // A check with no layout in it: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -110,6 +110,21 @@ test("a <Link> prefetch of a medium does not change the medium you last touched"
   // The same path as a visit does write it: the matcher, not the path, told them apart.
   const visited = await request.get("/books/list", { maxRedirects: 0 });
   expect(visited.headers()["set-cookie"]).toMatch(/^ledger_medium=books;.*HttpOnly;.*SameSite=lax/i);
+});
+
+test("opening a book makes Books the medium you last touched, and a prefetch of it doesn't (6.44)", ONCE, async ({ request }) => {
+  await request.get("/comics");
+  const book = `/book/${E2E_UNLISTED_ID}`;
+  const prefetch = { rsc: "1", "next-router-prefetch": "1" };
+  const prefetched = await request.get(book, { headers: prefetch, maxRedirects: 0 });
+  expect(prefetched.headers()["set-cookie"]).toBeUndefined();
+  const segment = await request.get(book, {
+    headers: { ...prefetch, "next-router-segment-prefetch": "/_tree" }, maxRedirects: 0,
+  });
+  expect(segment.headers()["set-cookie"]).toBeUndefined();
+  const visited = await request.get(book, { maxRedirects: 0 });
+  expect(visited.status()).toBe(200);
+  expect(visited.headers()["set-cookie"]).toMatch(/^ledger_medium=books;/);
 });
 
 test("no same-origin link on any page answers 404", ONCE, async ({ page }) => {
