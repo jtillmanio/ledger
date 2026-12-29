@@ -3,8 +3,8 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
-  CHAIN, HANG, LANE_DENY, LINGER, OUTCOMES, OUTCOME_SCHEMA, accountDir, backoff, ending, fixPrompt, laneList, laneRules, newWatch, observe,
-  overdue, ownerApprovesPlan, parseArgs, pickTask, planPrompt, prStep, readLaneTasks, reply, sessionEnv, sessionSettings, sharesSession,
+  CHAIN, HANG, LANE_DENY, LINGER, OUTCOMES, OUTCOME_SCHEMA, accountDir, backoff, brief, ending, fixPrompt, laneList, laneRules, newWatch, observe,
+  overdue, ownerApprovesPlan, parseArgs, pausing, pickTask, planPrompt, prStep, readLaneTasks, reply, sessionEnv, sessionSettings, sharesSession,
   stopAsked, workPrompt, type LaneTask, type Reason,
 } from "../scripts/lib/lane.mjs";
 import { marker } from "../scripts/lib/lane-issues.mjs";
@@ -141,6 +141,33 @@ describe("a session's events", () => {
     expect(overdue(after(waits), T + HANG + 1)).toBe("hangs");
     expect(overdue(after(waits, { type: "assistant" }, done({ outcome: "pr", pr: 12, summary: "s" })), T + LINGER + 1)).toBe("lingers");
     expect(laneRules("music")).toContain("Run only the browser specs the branch added or changed");
+  });
+
+  it("keeps what the session last wrote, not what its subagent wrote or a command", () => {
+    const wrote = (text: string, over: object = {}) => ({ type: "assistant", message: { content: [{ type: "text", text }] }, ...over });
+    const runs = { type: "assistant", message: { content: [{ type: "tool_use", name: "Bash", input: {} }] } };
+    expect(newWatch(T).note).toBe("");
+    expect(after(wrote("Planned."), wrote("Built."), runs, wrote("I read 3 files.", { parent_tool_use_id: "x" })).note).toBe("Built.");
+    expect(laneRules("music")).toContain("write one short sentence in plain English on how the task stands");
+  });
+
+  it("pauses only while its last word is that its own check runs", () => {
+    const waits = done({ outcome: "waiting", summary: "s" });
+    expect(pausing(newWatch(T))).toBe(false);
+    expect(pausing(after(waits))).toBe(true);
+    expect(pausing(after(waits, { type: "assistant" }))).toBe(false);
+    expect(pausing(after(done({ outcome: "planned", summary: "s" })))).toBe(false);
+  });
+
+  it("a note is one short plain line, cut at a sentence", () => {
+    expect(brief("## Summary\n\n**Done:** the `page` is\nbuilt.\n\nMore below.")).toBe("Done: the page is built.");
+    expect(brief("```\ncode\n```\nIt passes.")).toBe("It passes.");
+    expect(brief(" \n ")).toBe("");
+    const first = `${"It goes on ".repeat(10)}here.`;
+    expect(brief(`${first} ${"And then more ".repeat(20)}`)).toBe(first);
+    const cut = brief("word ".repeat(100));
+    expect(cut).toMatch(/^(word )+word…$/);
+    expect(cut.length).toBeLessThanOrEqual(201);
   });
 
   it("tries again after 1, 5 and 15 minutes, then asks", () => {

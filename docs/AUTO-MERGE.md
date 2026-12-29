@@ -212,9 +212,14 @@ account does, and Claude's `gh` is the owner's account.
 GitHub: the lane script starts it with the text. Every half hour it also looks at
 the **Lanes** issue (label `lanes`):
 
-- Each lane keeps one comment there saying what it is doing. A lane that says
-  `running` and hasn't checked in for **2 hours** gets a `needs-you` issue: the
-  PC is off or offline, or the script died.
+- Each lane keeps one comment there: the task in hand, its status (planning,
+  building, running its checks, waiting for CI and review, fixing CI, waiting
+  for you or for the usage limit, ended), the last sentences its session wrote,
+  and what the lane does next. It is edited in place, at most once a minute, so
+  it notifies nobody. A sentence that looks like it holds something private is
+  left out.
+- A lane that says `running` and hasn't checked in for **2 hours** gets a
+  `needs-you` issue: the PC is off or offline, or the script died.
 - The digest is a comment there, on the first run after **8:00** New York time.
   It holds what merged itself since the last one, with the **Judgment calls** and
   **Follow-ups** parts of each PR's description, so a lane's PR has a **Judgment
@@ -235,6 +240,8 @@ npm run lane -- music --dry-run    # what it would start
 - **One lane per account, one terminal per lane.** The PC has to stay on and
   online. Stop it any time with Ctrl+C or a restart: the same command goes on
   from where it was. A skipped task is tried again then.
+- **The terminal says the same as the Lanes issue**, a line for each step:
+  `02:49  TASK-408 · Fixing CI (round 1 of 6) · It reproduces locally.`
 - **Waiting costs no tokens.** A session ends once its PR is open. The script
   asks GitHub every two minutes, and starts the session again only with
   something to do: a failed check, an open thread, an answer. While its own

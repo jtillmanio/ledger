@@ -15,7 +15,7 @@ export function markerOf(body: string | null, kind: string): string | null;
 export function leaks(text: string): string[];
 export function quiet(text: string): string;
 export function askBody(ask: { owner: string; key: string; text: string; reply: boolean }): string;
-export function statusBody(status: { lane: string; state: string; at: string; task?: string; note?: string }): string;
+export function statusBody(status: { lane: string; state: string; at: string; task?: string; status?: string; steps?: { at: number; text: string }[]; progress?: string }): string;
 export function laneStatuses(comments: Comment[], owner: string): LaneStatus[];
 export function staleLanes(statuses: LaneStatus[], now: number): LaneStatus[];
 export function staleAsk(status: { lane: string; at: string }): Ask;
