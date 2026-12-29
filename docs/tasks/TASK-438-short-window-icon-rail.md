@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: pilot
 merge: 3
-plan_status: proposed
-planned_at_commit: 8691744e
+plan_status: checked
+planned_at_commit: 71fd30cc
 ---
 
 # TASK-438 — 6.47 The Books rail keeps every item on a short window
@@ -70,7 +70,9 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-**Proposed, not checked: waiting for the owner's layout choice** (2026-12-29, against `8691744e`). No code is written.
+**The owner chose option 1** (issue #689, 2026-12-29), which carried two defaults the reply left standing: 44px holds in
+short windows only, and the 224px sidebar's squashed rows are cured here, although *Out of scope* names that sidebar.
+Lane plan (`docs/AUTO-MERGE.md`), written against `71fd30cc`. An agent that didn't write it checked it; its four findings are in the text below.
 
 **Measured** in Chromium at 1024 × 560 on the test database, on the 64px rail. *Fits from* is the window height at which
 nothing is cut or shrunk, down to the sync dot under *Settings* (measured with shrinking turned off).
@@ -88,24 +90,76 @@ nothing is cut or shrunk, down to the sync dot under *Settings* (measured with s
   children before it overflows. At 1024 × 560 on `/books`, *Search* is 22px tall and *Settings* 20px. At 1280 × 800 the
   sidebar's are 20px and 21px (its content is 823px). `flex:none` on `.side .si` and `.side .brand` cures both.
 
-**The proposal** (option 1 of the question):
+**Steps**
 
-1. `globals.css`, 1024 to 1279px and under 808px tall: items 44px, no gaps, 8px padding. From 808px up nothing changes.
-2. The logo, Search and the medium switch stay at the top and Settings at the foot; only the items between them scroll,
-   as the tablet's `.rail-mid` does, with its own `scroll-padding` and `overscroll-behavior:contain`. The medium menu is
-   then outside the scrolling box and isn't clipped. The cut edge has the short grey fade already settled for TASK-400.
-3. The tooltips of the scrolling items are drawn outside that box, placed from the item's position on hover and focus.
-   Same look and delay.
-4. Nothing in the rail shrinks (`flex:none`). It cures the 224px sidebar too, if the owner takes that here.
-5. Tests first, in `test/e2e/shell.spec.ts`: AC-1 at 1024 × 560 and 1279 × 560 on `/books` (each item in view, pressed by
-   mouse and by key, 44px, tooltip inside the window and on top, axe) and the rail's boxes at 1024 × 900; AC-2 for the
-   other three media; AC-3 the open menu; AC-4 the Tab walk with the page's `scrollY` at 0; AC-5 screenshots.
+1. **Tests first** (below); see each fail for its reason, or pass where it is marked a guard.
+2. **`src/components/nav/SideMid.tsx`, new:** a client component that wraps the *Media* heading, the media list and the
+   *Across media* group in `<div class="side-mid">`, and draws their tooltips after that box, still inside `nav.side`.
+   - Everywhere but the short icon rail, `.side-mid` is `display:contents`, so the rail and the sidebar lay out as now.
+   - It sets `data-more` (`up`, `down` or both) from the scroll position, on scroll and through a `ResizeObserver` on the
+     box and its children (skipped where there is none, as `ChoiceBar` does).
+   - Tooltips: `<span class="side-tip" aria-hidden="true" data-by="hover|focus">`, its `top` the item's middle. Hover and
+     `:focus-visible` each have their own, as today; one that scrolls out of the box is not drawn.
+   - On a path change it sets the box's `scrollTop` so that the current item is in view, never `scrollIntoView`.
+3. **`Sidebar.tsx`:** use it. Order, names and items stay.
+4. **`globals.css`:**
+   - `.side .si,.side .brand,.side .sync{flex:none}`, at every width (the sidebar's rows too; without the sync pill in the
+     rule, it would take the whole squeeze).
+   - `.side-mid{display:contents}` and `.side-tip{display:none}`.
+   - `@media (min-width:1024px) and (max-width:1279.98px) and (max-height:807.98px)`: 8px padding, no gaps; items, the
+     logo and Search 44px tall (the Check says *no target*, so the logo's 36px goes too); `.side-mid` a column that
+     shrinks and scrolls, with no scrollbar, `overscroll-behavior:contain`, 4px padding for the focus ring and a
+     `scroll-padding` longer than the fade; the fade a 20px mask, only on the edge `data-more` names; the ring above its
+     neighbours; `.side-mid`'s `::after` tooltips off and `.side-tip` on, with the same look (one shared rule) and delay.
+   - `.side-mid` is `width:100%` with `overflow-x:hidden`, as `.rail-mid`: the current item's bar sits 10px left of it.
+   - *The delay:* a hover tip is a new element per item (`key`) with an opacity `animation` after `--dur-4`; a focus tip
+     has none. A transition wouldn't run on an element that has just been added.
+   - The medium menu's rows are 36px (`.menu .opt` wins over `.medmenu .opt`): `.side .medmenu .opt` makes them 44px here.
+   - Books then fits from 765px (the foot's padding is 4px), so 1024 × 768 has no fade.
+5. **`design/mockups-index.md` § *Not shown, and why*:** an item for the short icon rail, which no frame draws.
 
-**Files:** `src/app/globals.css`, `src/components/nav/Sidebar.tsx`, `test/e2e/shell.spec.ts`, `test/e2e/shard-times.json`.
-Level 3. **Test-audit findings:** none on this code.
+**Files:** `src/components/nav/SideMid.tsx` (new: a scroll box, its fade and its tooltips are state the sidebar doesn't
+need), `src/components/nav/Sidebar.tsx`, `src/app/globals.css`, `test/e2e/shell.spec.ts`, `test/e2e/shard-times.json`
+(the spec's new time), `design/mockups-index.md`. Level 3. No schema, stored date, dependency, service or key. No task in
+progress holds these files. `MediumMenu.tsx` needs no edit: it stays outside the scroll box.
 
-**Open for the owner:** the layout; whether 44px holds in short windows only (proposed: yes, since the Check keeps
-1024 × 900 as it was); whether the 224px sidebar's shrinking is cured here (proposed: yes, it is the same rule).
+**Test strategy** (`test/e2e/shell.spec.ts`, a new describe *the icon rail in a short window (6.47)*)
+
+Presses are recorded by a capture listener on `window` that cancels the click, so each item is pressed without leaving
+the page. A tooltip is checked by hit-testing its far end with `pointer-events` turned on for the test: a clipped one
+isn't there, wherever it is drawn from.
+
+| AC | Test |
+|---|---|
+| AC-1, AC-2 | *by mouse:* on `/books` at 1024 × 560 and 1279 × 560, and on `/comics`, `/watch` and `/music` at 1024 × 560: the wheel over the rail brings each item, logo to *Settings*, wholly into the window and the scroll box; it is at least 44 × 44; the pointer on it shows its tooltip whole and level with it (the logo has none); a click reaches it. *Fails on `main`*: *Search* is 22px tall, and items are out of the window |
+| AC-1, AC-2, AC-4 | *by keyboard:* the same five: Tab from the logo to *Settings*, then Shift+Tab back: every item in order takes focus, is wholly in view with its 4px ring and clear of the fade, shows its tooltip at once, and Enter reaches it; `scrollY` stays 0 on a page that can scroll. *Fails on `main`* |
+| AC-1 | *Settings* by a real click and by a real Enter opens `/settings` at 1024 × 560 |
+| AC-1 | *as it was:* at 1024 × 900 and at 1024 × 808 on `/books`, each item's box equals the numbers measured on `main` first, `.side-mid` makes no box, and no `.side-tip` is drawn. A guard: at 807px tall the same numbers must differ |
+| AC-3 | At 1024 × 560 with Books' rail scrolled to its end, the menu's box and each medium are inside the window, each is 44px tall and is what the pointer hits, and pressing *Watch* opens `/watch`. *Fails on `main`* on the height (36px); the rest guards |
+| AC-1, AC-5 | At 1024 × 560: `data-more` is `down` at the top, both in the middle, `up` at the end, and absent on `/comics`, which fits; `/books/add` loads with *Add* in view and the page not scrolled; the current item's bar is inside the scroll box; a hover tip isn't seen at once and is after the delay; axe with `RULES` on `/books` at 1024 and 1279 and on the other three media; the tooltip has no transition or animation time under reduced motion; screenshots, light and dark |
+| AC-5 | Screenshots of `/books` at each `ui.viewports` size, light and dark; the test above them has the 1024 × 560 ones |
+| Default 2 | At 1280 × 800 on `/books`, every row is at its drawn height (*Search* and *Settings* 36px, the sync pill 28px), and *Settings* can be scrolled to and pressed. *Fails on `main`* (20 and 21px) |
+
+*Test-audit findings:* none; `docs/review/test-audit.md` lists nothing on these components or these CSS rules.
+
+**Risks**
+
+- `.side`'s glass (`backdrop-filter`) and the fade's mask both change what a child is positioned and clipped by. So the
+  tooltips are the scroll box's siblings, not its children.
+- A window under about 300px tall leaves the scroll box about one item. It still scrolls; nothing is out of reach.
+- TASK-400 adds the same fade and *current item in view* to the tablet's `.rail-mid`. It gets a note, not a shared
+  helper now.
+
+**Size check:** 6 files, one layer. No split.
+
+**Judgment calls, for the PR:** the logo is 44px tall in a short window too; the rail opens with the current item in
+view, which no AC asks for; the new spacing starts at 807px for every medium, not only for Books, so the rail doesn't
+change shape when you switch medium.
+
+**Follow-ups, placed at close-out**
+
+- TASK-400 § Context: how the icon rail's fade and current item are done, to match on the tablet.
+- Candidate decision (the short icon rail; adds to D-33 and D-178) → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups.
 
 ## Review log
 
