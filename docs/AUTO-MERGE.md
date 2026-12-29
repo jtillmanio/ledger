@@ -225,6 +225,11 @@ it in `depends_on`.
 lane goes on after the reset, in the same session if it can be resumed, else in
 a new one that works from the task file and the commits.
 
+**So is Vercel's limit of 100 deployments a day.** Vercel then refuses a push
+with a red check, though nothing is wrong with the code. The lane starts no
+session for it. An hour after the push it pushes an empty commit, which asks
+Vercel again, and so on each hour until there is room.
+
 ## Asking the owner
 
 A lane asks by opening a GitHub issue with the label `needs-you`, assigned to
@@ -258,10 +263,10 @@ can start it hours late (on 2026-12-29 it ran twice all day):
 
 - Each lane keeps one comment there: the task in hand, its status (planning,
   building, running its checks, waiting for CI and review, fixing CI, waiting
-  for you or for the usage limit, ended), the last sentences its session wrote,
-  and what the lane does next. It is edited in place, at most once a minute, so
-  it notifies nobody. A sentence that looks like it holds something private is
-  left out.
+  for you, for the usage limit or for Vercel's, ended), the last sentences its
+  session wrote, and what the lane does next. It is edited in place, at most once
+  a minute, so it notifies nobody. A sentence that looks like it holds something
+  private is left out.
 - A lane that says `running` and hasn't checked in for **2 hours** gets a
   `needs-you` issue on the timer's next run: the PC is off or offline, or the
   script died.

@@ -27,7 +27,7 @@ export type Ending =
   | { kind: "limit"; until: number }
   | { kind: "lost" }
   | { kind: "crash"; why: string };
-export type Step = { do: string; for?: string; why?: string; late?: boolean; reasons?: Reason[] };
+export type Step = { do: string; for?: string; why?: string; late?: boolean; limit?: boolean; reasons?: Reason[] };
 type Settings = Record<string, unknown> & { permissions?: { allow?: string[]; deny?: string[]; ask?: string[]; defaultMode?: string } };
 
 export const CHAIN: number;

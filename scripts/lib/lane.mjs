@@ -212,6 +212,8 @@ const FIX = new Set(["red", "threads", "drift", "draft"]);
 const HARD_DRIFT = /conflict|migration/i;
 /** How long GitHub may take to start the checks of a push, or a review. */
 const GRACE = 15 * MINUTE;
+/** How long after a push that Vercel refused for its daily limit the next one is tried. Its limit counts the last 24 hours, so room comes back bit by bit. */
+const LIMIT_RETRY = 60 * MINUTE;
 
 /**
  * The next step for an open PR, from the gate's reasons (`{ kind, code, text }`).
@@ -222,10 +224,12 @@ export function prStep({ merge, reasons, since, reviews, now }) {
   const has = (code) => reasons.some((r) => r.code === code);
   const settled = now - since > GRACE;
   const fixes = reasons.filter((r) => FIX.has(r.code));
+  const limited = has("preview-limit") && now - since < LIMIT_RETRY ? { do: "wait", for: "Vercel's daily limit of deployments", limit: true } : null;
   if (has("pending") || has("review-running")) return { do: "wait", for: "CI and the review" };
   if (has("missing") && !fixes.length) return settled ? { do: "stuck", why: reasons.find((r) => r.code === "missing").text } : { do: "wait", for: "CI to start" };
   if (fixes.length) {
     const drift = fixes.every((r) => r.code === "drift");
+    if (drift && limited) return limited;
     return drift && !HARD_DRIFT.test(fixes[0].text) ? { do: "rebase" } : { do: "fix", reasons: fixes };
   }
   if (["review-none", "review-stale", "review-failed"].some(has)) {
@@ -235,6 +239,7 @@ export function prStep({ merge, reasons, since, reviews, now }) {
     if (reviews.count > 0 && now - reviews.at < 60 * MINUTE) return { do: "wait", for: "Claude's review" };
     return { do: "review" };
   }
+  if (has("preview-limit")) return limited ?? { do: "retry" };
   if (reasons.some((r) => r.kind === "owner")) return { do: "owner", reasons: reasons.filter((r) => r.kind === "owner") };
   if (has("main")) return { do: "main-red", why: reasons.find((r) => r.code === "main").text };
   if (has("unreviewed")) return { do: "unreviewed", why: reasons.find((r) => r.code === "unreviewed").text };

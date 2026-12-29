@@ -225,6 +225,7 @@ async function start({ lane, account: accountName, one }) {
       enter: tree.enter,
       branch: tree.branch,
       rebase: tree.rebase,
+      retry: tree.retry,
       leave: tree.leave,
       runOnce: sessions(state, account, tree.wt),
       level4Busy: () => otherLanes(lane).some((s) => Object.values(s?.tasks ?? {}).some((t) => t.merge === "4")),

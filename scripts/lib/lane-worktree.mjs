@@ -63,19 +63,35 @@ export function laneWorktree(state, { root, say, save, copy = [], commands = [] 
     setup();
   }
 
+  /** Puts the worktree on a branch, and gives its commit if that is what GitHub has, with nothing beside it. Else null. */
+  function atPushed(to) {
+    enter(to);
+    const ref = to.on ?? to.branch;
+    if (dirty() || branch() !== ref) return null;
+    git(wt, "fetch", "--quiet", "origin", ref);
+    const pushed = git(wt, "rev-parse", "FETCH_HEAD");
+    return git(wt, "rev-parse", "HEAD") === pushed ? pushed : null;
+  }
+
   /** Puts main under a pushed branch when that is clean, without a session. CI then runs every suite on the result. */
   function rebase(task) {
-    enter({ branch: task.branch });
-    if (dirty()) return false;
-    git(wt, "fetch", "--quiet", "origin", task.branch);
-    const pushed = git(wt, "rev-parse", "FETCH_HEAD");
-    if (git(wt, "rev-parse", "HEAD") !== pushed) return false;
+    const pushed = atPushed({ branch: task.branch });
+    if (!pushed) return false;
     if (!gitSays(wt, "rebase", "--quiet", "origin/main")) {
       gitSays(wt, "rebase", "--abort");
       return false;
     }
     git(wt, "push", "--quiet", `--force-with-lease=${task.branch}:${pushed}`, "origin", task.branch);
     say(`Rebased ${task.branch} on main`);
+    return true;
+  }
+
+  /** Pushes an empty commit to a PR's branch: Vercel answers only a push, and refused the last one. */
+  function retry(task, ref) {
+    if (!atPushed({ branch: task.branch, on: ref })) return false;
+    git(wt, "commit", "--quiet", "--allow-empty", "-m", "ci: ask Vercel for the preview again");
+    git(wt, "push", "--quiet", "origin", ref);
+    say(`Pushed an empty commit to ${ref}, to ask Vercel for its preview again`);
     return true;
   }
 
@@ -88,5 +104,5 @@ export function laneWorktree(state, { root, say, save, copy = [], commands = [] 
     else say(`${branch} holds commits that didn't merge, so it stays`);
   }
 
-  return { wt, enter, branch, rebase, leave };
+  return { wt, enter, branch, rebase, retry, leave };
 }

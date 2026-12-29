@@ -15,7 +15,7 @@ import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
 import { dependencyChange, isDependabot, notDependabots } from "./lib/dependency-gate.mjs";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
-import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
+import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, statusCheck, taskFile, verdict } from "./lib/merge-gate.mjs";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
@@ -67,7 +67,7 @@ function checksOn(repo, sha, labels) {
     own: runs.find((c) => c.name === GATE_CHECK),
     checks: [
       ...runs.filter((c) => !skip.has(c.name)).map((c) => ({ name: c.name, state: c.status === "completed" ? c.conclusion : "pending" })),
-      ...statuses.map((s) => ({ name: s.context, state: s.state })),
+      ...statuses.map(statusCheck),
     ],
   };
 }

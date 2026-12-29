@@ -249,6 +249,16 @@ export function changedSince(judged, now) {
   return null;
 }
 
+/**
+ * A commit status as a check. Vercel's free plan makes 100 deployments a day,
+ * skipped builds included, and refuses the rest with a red status. That one is
+ * "limited": nothing is wrong with the code, and a later push gets a new answer.
+ */
+export function statusCheck({ context, state, description }) {
+  const limited = context === "Vercel" && state !== "success" && /rate limited/i.test(description ?? "");
+  return { name: context, state: limited ? "limited" : state };
+}
+
 /** Checks that must be there and green, by name. `review` is judged on its own. */
 const REQUIRED = ["check", "Vercel"];
 const GREEN = new Set(["success", "neutral", "skipped"]);
@@ -264,7 +274,8 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  *   roadmap     the same for the roadmap
  *   tasks       see readTasks
  *   checks      { name, state } for each check run and status on the head:
- *               "success", "neutral", "skipped", "pending" or anything else
+ *               "success", "neutral", "skipped", "pending", "limited" (see
+ *               statusCheck) or anything else
  *   review      { state: "covers" | "running" | "failed" | "stale" | "none" }
  *   openThreads review threads not resolved
  *   drift       { update, reasons } from branch-drift.mjs, or null if unknown
@@ -326,8 +337,9 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
   const byName = ran.filter((c) => c.name !== GATE_CHECK);
   for (const name of REQUIRED) if (!byName.some((c) => c.name === name && c.state !== "skipped")) wait("missing", `\`${name}\` hasn't reported`);
   const pending = byName.filter((c) => c.state === "pending").map((c) => c.name);
-  const red = byName.filter((c) => c.state !== "pending" && !GREEN.has(c.state)).map((c) => c.name);
+  const red = byName.filter((c) => !["pending", "limited"].includes(c.state) && !GREEN.has(c.state)).map((c) => c.name);
   if (pending.length) wait("pending", `still running: ${[...new Set(pending)].join(", ")}`);
+  if (byName.some((c) => c.state === "limited")) wait("preview-limit", "Vercel has reached its daily limit of deployments");
   if (red.length) wait("red", `failed: ${[...new Set(red)].join(", ")}`);
   if (!dependabot && review.state !== "covers") {
     wait(
