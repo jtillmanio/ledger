@@ -58,8 +58,8 @@ function reviewState(repo, branch, head) {
   return { state: codeChange(newest.head_sha) === codeChange(head) ? "covers" : "stale" };
 }
 
-function checksOn(repo, sha) {
-  const runs = currentChecks(pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs"), pages(`repos/${repo}/actions/runs?head_sha=${sha}`, "workflow_runs").filter((r) => r.head_repository?.full_name === repo));
+function checksOn(repo, sha, labels) {
+  const runs = currentChecks(pages(`repos/${repo}/commits/${sha}/check-runs?filter=latest`, "check_runs"), pages(`repos/${repo}/actions/runs?head_sha=${sha}`, "workflow_runs").filter((r) => r.head_repository?.full_name === repo), labels);
   const statuses = pages(`repos/${repo}/commits/${sha}/status`, "statuses");
   // The review is judged by reviewState. The gate's own jobs run on a PR that changes the gate.
   const skip = new Set(["review", "gate", "try", GATE_CHECK]);
@@ -164,7 +164,7 @@ async function judge(repo, pr, shared) {
   const onMain = new Map(lines(git(["ls-tree", "-r", "--name-only", "origin/main", "docs/tasks/"])).map((p) => [taskFile(p), p]));
   const anywhere = (commit, name) => show(commit, `docs/tasks/${name}`) ?? show(commit, `docs/tasks/archive/${name}`);
   const bothSides = (path) => (files.includes(path) ? { before: show(point, path) ?? "", after: show(head, path) ?? "" } : null);
-  const { own, checks } = checksOn(repo, head);
+  const { own, checks } = checksOn(repo, head, pr.labels.map((l) => l.name));
   const result = verdict({
     pr: { title: pr.title, draft: pr.draft, base: pr.base.ref, sameRepo: pr.head.repo?.full_name === repo, labels: pr.labels.map((l) => l.name) },
     files,
