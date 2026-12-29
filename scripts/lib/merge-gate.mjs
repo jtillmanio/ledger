@@ -195,16 +195,19 @@ const pick = (fm) => ({ title: fm.title ?? "", lane: fm.lane ?? "", merge: fm.me
  * The check runs that count, of those on a commit: only each workflow's newest
  * run's. Adding a label starts CI again on the same commit and cancels the run
  * before it, whose red marks stay there for good. A run that skipped itself
- * replaces nothing.
+ * replaces nothing. A push and a label at the same moment start two runs, and
+ * GitHub may cancel the one with the higher number (PR #693): the other counts.
  *   checkRuns  GitHub's check runs; workflowRuns  its workflow runs on the commit
  */
 export function currentChecks(checkRuns, workflowRuns) {
+  const key = (r) => `${r.workflow_id} ${r.event}`;
+  const together = (a, b) => Math.abs(Date.parse(a.created_at) - Date.parse(b.created_at)) < 60_000;
+  const lostToTwin = (r) => r.conclusion === "cancelled" && workflowRuns.some((o) => key(o) === key(r) && !["skipped", "cancelled"].includes(o.conclusion) && together(o, r));
   const newest = new Map();
   for (const r of workflowRuns) {
-    const key = `${r.workflow_id} ${r.event}`;
-    if (r.conclusion !== "skipped" && !(newest.get(key)?.id > r.id)) newest.set(key, r);
+    if (r.conclusion !== "skipped" && !lostToTwin(r) && !(newest.get(key(r))?.id > r.id)) newest.set(key(r), r);
   }
-  const replaced = new Set(workflowRuns.filter((r) => newest.has(`${r.workflow_id} ${r.event}`) && newest.get(`${r.workflow_id} ${r.event}`) !== r).map((r) => r.check_suite_id));
+  const replaced = new Set(workflowRuns.filter((r) => newest.has(key(r)) && newest.get(key(r)) !== r).map((r) => r.check_suite_id));
   return checkRuns.filter((c) => !replaced.has(c.check_suite?.id));
 }
 
