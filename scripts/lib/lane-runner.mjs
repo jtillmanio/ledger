@@ -1,0 +1,469 @@
+// A lane's flow (D-287, docs/AUTO-MERGE.md § How a lane runs): what happens to
+// a task from its plan to its merge, and to the lane between tasks. It touches
+// nothing itself: `io` is GitHub, git, the sessions and the clock, real ones in
+// scripts/lane.mjs and pretend ones in test/lane-runner.test.ts. The single
+// decisions are in ./lane.mjs.
+//
+// `state` is saved after every step and holds everything, so a lane that was
+// stopped anywhere goes on from there. A task in hand is in one phase:
+//   todo      not begun, or planned and waiting to be built
+//   working   a session has it
+//   pr        its PR is open. With an issue in `ask`, only the owner can merge it
+//   asking    a question in `ask` waits for the owner
+// `on` is the branch its session works on: the task's own, or the one the
+// session made for a plan's or a drawing's PR.
+import { randomUUID } from "node:crypto";
+import { ASK_LABEL, leaks, markerOf, statusBody, ZONE } from "./lane-issues.mjs";
+import { MAX_FIXES, answerPrompt, backoff, fixPrompt, laneList, ownerApprovesPlan, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
+import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const POLL = 2 * MINUTE;
+const CHECK_IN = 20 * MINUTE;
+
+export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [], told: {}, last: null, comment: null });
+
+const when = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(ms));
+const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}.`;
+const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
+
+/** How a new session takes over a task that another one began. */
+const startOver = (held) => (held.job === "plan" ? planPrompt(held) : takeoverPrompt(held));
+/** Whether a held task waits for the owner, so that the lane may take another one. */
+const isParked = (held) => held.phase === "asking" || (held.phase === "pr" && Boolean(held.ask?.issue));
+
+export function makeLane(state, io, { lanesIssue, one = false } = {}) {
+  const { api, pages, say, sleep, now } = io;
+  const save = () => io.save(state);
+  const owner = io.repo.split("/")[0];
+  const at = `repos/${io.repo}`;
+  const today = () => new Date(now()).toISOString().slice(0, 10);
+  const stamp = () => now().toString(36);
+  let shown = { task: "", note: "", at: 0 };
+
+  // ---- Reaching the owner ----------------------------------------------------
+
+  const findAsk = (key) => pages(`${at}/issues?labels=${ASK_LABEL}&state=all`).find((i) => i.user?.type === "Bot" && markerOf(i.body, "ask") === key);
+  const close = (issue) => api(`${at}/issues/${issue}`, { method: "PATCH", body: { state: "closed" } });
+
+  /** Opens a needs-you issue, once per key, and returns its number. */
+  async function ask({ key, title, text }, waits = true) {
+    const held = findAsk(key);
+    if (held) return held.number;
+    const found = leaks(`${title}\n${text}`);
+    if (found.length) {
+      const file = io.keep(key, `${title}\n\n${text}\n`);
+      say(`The text for the owner holds ${found.join(" and ")}, so it stays on this PC: ${file}`);
+      title = `Lane ${state.lane} needs you`;
+      text = `The text looked like it held ${found.join(" and ")}, so it isn't shown here. It is on the PC, in \`.claude/state/lanes/${key}.md\`.`;
+    }
+    io.startIssues({ key, title: title.slice(0, 200), body: text.slice(0, 50_000), reply: String(waits) });
+    for (let i = 0; i < 36; i++) {
+      await sleep(10 * SECOND);
+      const issue = findAsk(key);
+      if (!issue) continue;
+      say(`Asked in #${issue.number}: ${title}`);
+      return issue.number;
+    }
+    throw new Error(`the issue "${title}" didn't appear: see the runs of the Lane issues workflow`);
+  }
+
+  /** Tells the owner something once: the key says what "once" means. Failing to tell never stops the lane. */
+  async function tell(key, title, text) {
+    if (state.told[key]) return;
+    try {
+      await ask({ key, title, text }, false);
+      state.told[key] = now();
+      save();
+    } catch (e) {
+      say(`Couldn't tell the owner "${title}": ${e.message}`);
+    }
+  }
+
+  /** Keeps the lane's comment on the Lanes issue up to date: when something changed, and every 20 minutes. */
+  function checkIn(task, note, laneState = "running") {
+    const changed = task !== shown.task || note !== shown.note || laneState !== "running";
+    if (!changed && now() - shown.at < CHECK_IN) return;
+    if (changed) say([task, note].filter(Boolean).join(": "));
+    const safe = leaks(`${task}\n${note}`).length === 0;
+    const body = statusBody({ lane: state.lane, state: laneState, at: new Date(now()).toISOString(), task: safe ? task : "", note: safe ? note : "Working." });
+    shown = { task, note, at: now() };
+    try {
+      if (state.comment) api(`${at}/issues/comments/${state.comment}`, { method: "PATCH", body: { body } });
+      else {
+        state.comment = api(`${at}/issues/${lanesIssue}/comments`, { method: "POST", body: { body } }).id;
+        save();
+      }
+    } catch (e) {
+      // The next check-in tries again; two hours of failures raise the alert.
+      shown.at = 0;
+      if (/HTTP 404/.test(e.message)) state.comment = null;
+      say(`Couldn't check in: ${e.message}`);
+    }
+  }
+
+  /** A wait of more than a day is news; a shorter one shows only on the Lanes issue. */
+  async function toldLimit(held, until) {
+    if (until - now() < 24 * HOUR) return;
+    await tell(`limit.${state.lane}.${Math.round(until / HOUR)}`, `Lane ${state.lane} waits for a usage limit until ${when(until)}`, `The account's usage limit is reached, so **${held.title}** waits. The lane goes on by itself after the reset, and nothing is lost.`);
+  }
+
+  // ---- Sessions --------------------------------------------------------------
+
+  /**
+   * Runs a session until it says how the task stands: it waits out limits and
+   * tries again after a crash. `fresh` starts a new session, else the task's
+   * own goes on.
+   */
+  async function session(held, { prompt, model, fresh, doing }) {
+    if (fresh || !held.session) Object.assign(held, { session: randomUUID(), begun: false });
+    // Its session is gone (another account, a cleared history): a new one needs the whole story.
+    if (!fresh && !held.begun) prompt = `${startOver(held)}\n\n${prompt}`;
+    Object.assign(held, { doing, phase: "working", model });
+    // Noted while it runs too: the lane script may be stopped before the session ends.
+    const noteBranch = () => (held.on = io.branch() ?? held.on);
+    for (;;) {
+      const resume = Boolean(held.begun);
+      held.begun = true;
+      save();
+      checkIn(held.title, doing);
+      const end = await io.runOnce(held, {
+        prompt,
+        model,
+        resume,
+        onTick: (watch) => {
+          noteBranch();
+          if (watch.limitedUntil) void toldLimit(held, watch.limitedUntil);
+          checkIn(held.title, watch.limitedUntil ? limitNote(watch.limitedUntil) : doing);
+        },
+      });
+      noteBranch();
+      if (end.kind === "done") {
+        held.crashes = 0;
+        return end.outcome;
+      }
+      if (end.kind === "limit") {
+        await toldLimit(held, end.until);
+        while (now() < end.until) {
+          checkIn(held.title, limitNote(end.until));
+          await sleep(Math.min(MINUTE, end.until - now()));
+        }
+        prompt = resumePrompt(held, "a usage limit was reached");
+      } else if (end.kind === "lost") {
+        say("That session is gone; a new one takes over");
+        Object.assign(held, { session: randomUUID(), begun: false });
+        prompt = `${startOver(held)}\n\n${prompt}`;
+      } else {
+        held.crashes = (held.crashes ?? 0) + 1;
+        const wait = backoff(held.crashes);
+        say(`${end.why} (${held.crashes})`);
+        if (wait === null) {
+          held.crashes = 0;
+          return {
+            outcome: "blocked",
+            pr: null,
+            summary: "The session failed four times in a row",
+            question: `The session for **${held.title}** failed four times in a row. The last time: ${end.why}.\n\nIts work is in the lane's worktree, and its logs are in \`.claude/state/lanes/${state.lane}/\` on the PC.\n\n1. Try again (recommended if this looks like an outage)\n2. Leave the task: close this issue without a reply`,
+          };
+        }
+        await sleep(wait);
+        prompt = resumePrompt(held, end.why);
+      }
+    }
+  }
+
+  /** Parks a task on a question. `issue` stays empty until the issue exists, so failing to open it is tried again. */
+  function question(held, text, what) {
+    if (held.ask?.issue) close(held.ask.issue);
+    held.phase = "asking";
+    held.ask = { key: `${state.lane}.${held.id}.${stamp()}`, title: `${held.title} ${what}`, text, issue: null };
+    save();
+  }
+
+  /** Records what a session ended with: the task then waits for GitHub or for the owner. */
+  function settle(held, out) {
+    say(`${held.id}: ${out.outcome}. ${out.summary}`);
+    held.summary = out.summary;
+    if (out.outcome === "planned") Object.assign(held, { planned: true, phase: "todo" });
+    else if (out.outcome === "pr" || out.outcome === "owner-pr") {
+      let pr = null;
+      try {
+        pr = api(`${at}/pulls/${out.pr}`);
+      } catch (e) {
+        if (!/HTTP 404/.test(e.message)) throw e;
+      }
+      if (pr?.head.repo?.full_name !== io.repo) question(held, `The session says its work is in #${out.pr}, which is no PR of this repo.\n\n1. Look again (recommended)\n2. Close this issue without a reply to skip the task`, "is stuck");
+      else Object.assign(held, { pr: out.pr, why: out.question, phase: "pr", head: null });
+    } else question(held, out.question || out.summary, out.outcome === "blocked" ? "is blocked" : "has a question");
+    save();
+  }
+
+  // ---- A held task -----------------------------------------------------------
+
+  /** Lets a task go: skipped by the owner, or finished. */
+  function release(held, skipped) {
+    delete state.tasks[held.id];
+    if (skipped) state.skipped.push(held.id);
+    save();
+  }
+
+  async function begin(held) {
+    held.on = held.branch;
+    io.enter(held);
+    // Planning is Opus's work. An Opus task plans and builds in one session, unless the owner approves the plan between.
+    const needsPlan = held.planStatus !== "approved" && !held.planned && (ownerApprovesPlan(held) || held.taskModel !== "opus");
+    held.job = needsPlan ? "plan" : "work";
+    if (needsPlan) return settle(held, await session(held, { prompt: planPrompt(held), model: "opus", fresh: true, doing: "Planning." }));
+    const share = sharesSession({ ...held, model: held.taskModel }, state.last);
+    if (share) Object.assign(held, { session: state.last.session, begun: true });
+    held.chain = share ? state.last.count + 1 : 1;
+    settle(held, await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: "Building." }));
+  }
+
+  /** Sends a task's own session back to work, on the model and the branch it left. */
+  async function goOn(held, prompt, doing) {
+    io.enter(held);
+    settle(held, await session(held, { prompt, model: held.model ?? held.taskModel, fresh: false, doing }));
+  }
+
+  /** The owner's answer on a held task's issue: its text, "skip" when they closed it without one, or null. */
+  function heard(issue) {
+    const text = reply(pages(`${at}/issues/${issue}/comments`), owner);
+    if (text) return { text };
+    return api(`${at}/issues/${issue}`).state === "closed" ? "skip" : null;
+  }
+
+  /** Acts on the owner's answer, when there is one. */
+  async function answered(held) {
+    const issue = held.ask?.issue;
+    const said = issue ? heard(issue) : null;
+    if (!said) return false;
+    if (said === "skip") {
+      say(`#${issue} was closed without a reply: ${held.id} is skipped`);
+      release(held, true);
+      return true;
+    }
+    // The prompt is saved with the task, so an answer is never lost between closing the issue and starting the session.
+    Object.assign(held, { phase: "working", ask: null, fixes: 0, paused: answerPrompt(held, issue, said.text) });
+    save();
+    close(issue);
+    return true;
+  }
+
+  function askForReview(held) {
+    const labels = api(`${at}/issues/${held.pr}/labels`).map((l) => l.name);
+    if (labels.includes("review:again")) api(`${at}/issues/${held.pr}/labels/review:again`, { method: "DELETE" });
+    api(`${at}/issues/${held.pr}/labels`, { method: "POST", body: { labels: ["review:again"] } });
+    held.reviews = { count: held.reviews.count + 1, at: now() };
+    save();
+    say(`Asked for Claude's review of #${held.pr} again`);
+  }
+
+  /** After a merge: the task is finished, or the PR was its plan or its drawing and the work goes on. */
+  function merged(held, head) {
+    io.fetch();
+    // Without the merged branch, whatever comes next starts from main.
+    io.leave(head.ref, head.sha);
+    if (held.ask?.issue) close(held.ask.issue);
+    held.ask = null;
+    const task = io.tasksOnMain().find((t) => t.id === held.id);
+    say(`#${held.pr} merged; ${held.id} is ${task?.status ?? "gone"} on main`);
+    if (task && !["Done", "Review"].includes(task.status)) {
+      Object.assign(held, { pr: null, on: held.branch, planStatus: task.planStatus, merge: task.merge, fixes: 0 });
+      // Its plan starts a new session, to build it; its drawing goes back to the session that drew it.
+      if (held.job === "plan") held.phase = "todo";
+      else Object.assign(held, { phase: "working", paused: resumePrompt(held, "you waited for the owner to merge your PR, and they did, which approves what it holds. The branch starts at main again, with what merged") });
+      return save();
+    }
+    state.last = { id: held.id, session: held.session, model: held.model, count: held.chain ?? 1 };
+    state.finished.push({ id: held.id, pr: held.pr, at: new Date(now()).toISOString() });
+    release(held, false);
+  }
+
+  async function fix(held, reasons, branch) {
+    held.fixes = (held.fixes ?? 0) + 1;
+    if (held.fixes > MAX_FIXES) return question(held, `#${held.pr} still can't merge after ${MAX_FIXES} rounds of fixes:\n\n${bullets(reasons)}\n\n1. Keep trying\n2. Say what to do instead\n3. Close this issue without a reply to skip the task`, "is stuck");
+    await goOn(held, fixPrompt(held, held.pr, reasons, branch), `Fixing #${held.pr}.`);
+  }
+
+  async function mainRed(why) {
+    await tell(`main-red.${today()}`, "main is red, so the lanes wait", `${why}. Nothing merges itself until \`main\`'s CI passes. The lanes go on by themselves then.`);
+    return "main is red";
+  }
+  async function tooMany(why) {
+    await tell(`unreviewed.${today()}`, "The lanes wait for your look", `${why}. Take the label \`unreviewed\` off the ones you've looked at, and the lanes go on.`);
+    return "too many merged PRs wait for the owner's look";
+  }
+
+  /** Looks at a task's open PR once. */
+  async function lookAtPr(held) {
+    const pr = api(`${at}/pulls/${held.pr}`);
+    if (pr.merged) {
+      merged(held, pr.head);
+      return true;
+    }
+    if (await answered(held)) return true;
+    if (pr.state === "closed") {
+      question(held, `#${held.pr} was closed without merging.\n\n1. Say what to change, and the task goes on\n2. Close this issue without a reply to skip the task`, "lost its PR");
+      return true;
+    }
+    if (held.head !== pr.head.sha) {
+      Object.assign(held, { head: pr.head.sha, since: now(), reviews: { count: 0, at: 0 } });
+      save();
+    }
+    const verdict = io.judge(held.pr);
+    const step = prStep({ ...verdict, since: held.since, reviews: held.reviews, now: now() });
+    switch (step.do) {
+      case "wait":
+        if (step.late) await tell(`late.${held.pr}.${held.head.slice(0, 8)}`, `#${held.pr} passes the merge gate and hasn't merged`, `The gate's rules say #${held.pr} may merge, and it hasn't after 45 minutes. Look at the newest run of the Merge gate workflow.`);
+        checkIn(held.title, `#${held.pr} waits for ${step.for}.`);
+        return false;
+      case "rebase":
+        // Only the task's own branch. A plan's or a drawing's PR has another one, which its session made.
+        if (!(pr.head.ref === held.branch && io.rebase(held))) await fix(held, verdict.reasons.filter((r) => r.code === "drift"), pr.head.ref);
+        return true;
+      case "fix":
+        await fix(held, step.reasons, pr.head.ref);
+        return true;
+      case "review":
+        askForReview(held);
+        return true;
+      case "owner":
+        if (held.ask?.issue) return false;
+        // Saved before it is sent, so a failure on the way asks the same question again, not a second one.
+        held.ask ??= {
+          key: `${state.lane}.${held.id}.pr${held.pr}.${stamp()}`,
+          title: `${held.title}: merge #${held.pr}`,
+          text: `${held.why || held.summary}\n\n**#${held.pr} is ready, and only you can merge it:**\n\n${bullets(step.reasons)}\n\n1. Merge #${held.pr}, and the lane goes on\n2. Reply with what to change`,
+          issue: null,
+        };
+        save();
+        held.ask.issue = await ask(held.ask);
+        save();
+        return true;
+      case "main-red":
+        checkIn(held.title, `#${held.pr} is ready; ${await mainRed(step.why)}.`);
+        return false;
+      case "unreviewed":
+        checkIn(held.title, `#${held.pr} is ready; ${await tooMany(step.why)}.`);
+        return false;
+      default:
+        question(held, `#${held.pr} is stuck: ${step.why}.\n\n1. Look again (recommended if you fixed something)\n2. Say what to do\n3. Close this issue without a reply to skip the task`, "is stuck");
+        return true;
+    }
+  }
+
+  /** Looks at a held task once, and does what is due. True when it did something. */
+  async function look(held) {
+    if (held.phase === "todo") {
+      await begin(held);
+      return true;
+    }
+    // Its PR can merge while it waits for an answer, or while the lane script is stopped: nothing is left to ask or fix.
+    if (held.pr && held.phase !== "pr") {
+      const pr = api(`${at}/pulls/${held.pr}`);
+      if (pr.merged) {
+        merged(held, pr.head);
+        return true;
+      }
+    }
+    if (held.phase === "working") {
+      // It has something to go on with, or the lane script stopped while its session ran.
+      const prompt = held.paused ?? resumePrompt(held, "the lane script was restarted");
+      await goOn(held, prompt, held.paused ? "Going on." : (held.doing ?? "Building."));
+      held.paused = null;
+      save();
+      return true;
+    }
+    if (held.phase === "asking") {
+      if (!held.ask.issue) {
+        held.ask.issue = await ask(held.ask);
+        save();
+      }
+      return answered(held);
+    }
+    return lookAtPr(held);
+  }
+
+  // ---- The lane --------------------------------------------------------------
+
+  function mustStop() {
+    if (stopAsked(pages(`${at}/issues/${lanesIssue}/comments`), owner, state.lane, state.started)) return "the owner commented `stop`";
+    const mode = api(`${at}/actions/variables/AUTO_MERGE`).value;
+    return mode === "on" ? null : `AUTO_MERGE is ${mode}`;
+  }
+
+  /** Why no lane may start a task now (docs/AUTO-MERGE.md, "A lane stops when"), or null. */
+  async function heldUp() {
+    const runs = (event) => api(`${at}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
+    const main = mainConclusion([...runs("push"), ...runs("schedule")], io.repo);
+    if (main !== "success") return mainRed(`main's newest finished CI run is ${main ?? "unknown"}`);
+    const waiting = pages(`${at}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at).length;
+    return waiting >= UNREVIEWED_LIMIT ? tooMany(`${waiting} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`) : null;
+  }
+
+  /** One turn: "again" when something was done, "wait" when nothing is due, else why the lane ends. */
+  async function turn() {
+    const stop = mustStop();
+    if (stop) return stop;
+    io.fetch();
+    // The task in hand first, and the parked ones only without one: they share a worktree.
+    const all = Object.values(state.tasks);
+    const inHand = all.filter((h) => !isParked(h));
+    for (const held of inHand.length ? inHand : all) if (await look(held)) return "again";
+    if (inHand.length) return "wait";
+    if (one && state.finished.length > state.finishedBefore) return "one task was asked for";
+
+    const tasks = io.tasksOnMain();
+    // One level 4 task at a time over all lanes, this one's parked tasks included.
+    const level4Busy = all.some((h) => h.merge === "4") || io.level4Busy();
+    const next = pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), level4Busy);
+    if (next) {
+      const why = await heldUp();
+      if (why) {
+        checkIn("", `Waiting: ${why}.`);
+        return "wait";
+      }
+      const { model, ...rest } = next;
+      state.tasks[next.id] = { ...rest, taskModel: model, phase: "todo", fixes: 0, reviews: { count: 0, at: 0 } };
+      save();
+      return "again";
+    }
+    if (all.length) {
+      checkIn("", `Waiting for the owner: ${all.map((h) => `#${h.ask.issue} (${h.id})`).join(", ")}.`);
+      return "wait";
+    }
+    const left = laneList(tasks, state.lane);
+    const why = (t) => (state.skipped.includes(t.id) ? "was skipped" : t.waitsFor.length ? `waits for ${t.waitsFor.join(", ")}` : t.status === "Ready" ? "waits for another lane's level 4 task" : `is ${t.status}`);
+    return left.length ? `nothing left can start: ${left.map((t) => `${t.id} ${why(t)}`).join("; ")}` : "every task in it is done";
+  }
+
+  /** Runs the lane to its end, and returns why it ended. */
+  async function go() {
+    let failures = 0;
+    for (;;) {
+      try {
+        const result = await turn();
+        failures = 0;
+        if (result === "again") continue;
+        if (result === "wait") {
+          await sleep(POLL);
+          continue;
+        }
+        checkIn("", `Ended: ${result}.`, "stopped");
+        if (!/^(the owner|one task)/.test(result)) await tell(`ended.${state.lane}.${stamp()}`, `Lane ${state.lane} has ended`, `Why: ${result}.\n\nMerged by it so far: ${state.finished.map((f) => `#${f.pr}`).join(", ") || "nothing"}.`);
+        return result;
+      } catch (e) {
+        failures++;
+        say(`${e.message} (${failures})`);
+        // GitHub or the network being away passes; the same failure for most of an hour doesn't.
+        if (failures === 12) await tell(`failing.${state.lane}.${today()}`, `Lane ${state.lane} keeps failing`, `The lane script has failed 12 times in a row. The last time:\n\n> ${leaks(e.message).length ? "(the message holds something private; it is in the terminal on the PC)" : e.message.slice(0, 500).replaceAll("\n", "\n> ")}\n\nIt tries again every five minutes.`);
+        await sleep(failures > 3 ? 5 * MINUTE : MINUTE);
+      }
+    }
+  }
+
+  return { go, turn, checkIn };
+}

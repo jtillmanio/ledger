@@ -2,6 +2,7 @@
 // looks at every open pull request and says whether it may merge itself.
 //   node scripts/merge-gate.mjs             prints the verdicts, changes nothing
 //   node scripts/merge-gate.mjs 669         one pull request, merged ones too
+//   node scripts/merge-gate.mjs 669 --json  the same as JSON, for the lane script
 //   node scripts/merge-gate.mjs --post      also writes each verdict to the PR's `merge-gate` check
 //   node scripts/merge-gate.mjs --post --merge   and merges the ones that pass
 // Needs git with origin/main fetched and `gh` signed in (GH_TOKEN in Actions).
@@ -18,6 +19,7 @@ import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, ma
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
 const post = args.includes("--post");
+const json = args.includes("--json");
 const mode = args.includes("--merge") ? "on" : "report";
 if (mode === "on" && !process.env.MERGE_TOKEN) {
   console.error("merge-gate: --merge needs MERGE_TOKEN, the GitHub App's token");
@@ -170,11 +172,13 @@ function main() {
   let unreviewed = pages(`repos/${repo}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at).length;
 
   const said = [`## Merge gate: ${mode === "on" ? "on" : "report only"}`, ""];
+  const verdicts = [];
   let failed = 0;
   for (const pr of prs) {
     let line;
     try {
       const { result, own } = judge(repo, pr, { mainCi, unreviewed });
+      verdicts.push({ number: pr.number, head: pr.head.sha, ...result });
       const words = describe(result, mode);
       line = `### #${pr.number} ${pr.title}\n\n**${words.title}**\n\n${words.summary}\n`;
       if (post && pr.state === "open") report(repo, pr.head.sha, own, words);
@@ -191,12 +195,13 @@ function main() {
     } catch (e) {
       failed++;
       line = `### #${pr.number} ${pr.title}\n\n**The gate failed, so it did not merge:** ${e.message}\n`;
-      console.log(`::error::merge gate, #${pr.number}: ${e.message.replaceAll("\n", " ")}`);
+      if (json) console.error(`merge-gate: #${pr.number}: ${e.message}`);
+      else console.log(`::error::merge gate, #${pr.number}: ${e.message.replaceAll("\n", " ")}`);
     }
     said.push(line);
   }
   if (prs.length === 0) said.push("No open pull request.");
-  console.log(said.join("\n"));
+  console.log(json ? JSON.stringify(verdicts) : said.join("\n"));
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${said.join("\n")}\n`);
   return failed ? 1 : 0;
 }

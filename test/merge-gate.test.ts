@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { prStep } from "../scripts/lib/lane.mjs";
 import {
   PATCH_ID, REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords,
   filesLevel, mainConclusion, newestReview, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
@@ -293,6 +294,25 @@ describe("the verdict", () => {
   ])("doesn't merge with %s", (_, over, reason) => {
     expect(verdict(good(over)).merge).toBe(false);
     expect(text(over)).toBe(reason);
+  });
+
+  it.each<[string, Partial<GateInput>, string]>([
+    ["everything green", {}, "wait"],
+    ["the owner's", { pr: { ...good().pr, labels: ["hold"] } }, "owner"],
+    ["a draft", { pr: { ...good().pr, draft: true } }, "fix"],
+    ["no check", { checks: [] }, "stuck"],
+    ["a red check", { checks: [...good().checks, { name: "x", state: "failure" }] }, "fix"],
+    ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait"],
+    ["a running review", { review: { state: "running" } }, "wait"],
+    ["code after the review", { review: { state: "stale" } }, "review"],
+    ["a failed review", { review: { state: "failed" } }, "review"],
+    ["no review", { review: { state: "none" } }, "review"],
+    ["an open thread", { openThreads: 1 }, "fix"],
+    ["drift", { drift: { update: true, reasons: ["behind 6"] } }, "rebase"],
+    ["a red main", { mainCi: "failure" }, "main-red"],
+    ["the limit", { unreviewed: UNREVIEWED_LIMIT }, "unreviewed"],
+  ])("the lane script acts on its reasons: %s", (_, over, step) => {
+    expect(prStep({ ...verdict(good(over)), since: 0, reviews: { count: 0, at: 0 }, now: 3_600_000 }).do).toBe(step);
   });
 
   it("its own check never holds it up, and the words fit a check run's title", () => {

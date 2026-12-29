@@ -1,0 +1,616 @@
+// A lane from its first task to its last (D-287, docs/AUTO-MERGE.md § How a lane runs), with a pretend GitHub,
+// pretend sessions and a pretend clock. The real ones are in scripts/lane.mjs.
+import { describe, expect, it } from "vitest";
+import { ASK_LABEL, askBody, laneStatuses, type Comment } from "../scripts/lib/lane-issues.mjs";
+import { MAX_FIXES, type Ending, type LaneTask, type Reason } from "../scripts/lib/lane.mjs";
+import { makeLane, newState, type Held, type Io, type State } from "../scripts/lib/lane-runner.mjs";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const OWNER = "jtillmanio";
+const REPO = `${OWNER}/ledger`;
+const LANES = 1;
+const START = Date.parse("2026-12-28T15:00:00Z");
+
+type Issue = { number: number; title: string; body: string; state: string; user: { type: string }; labels: string[]; comments: Comment[]; pull_request?: { merged_at: string } };
+type Pr = { number: number; state: string; merged: boolean; head: { sha: string; ref: string; repo: { full_name: string } }; task: string; labels: string[] };
+type Run = { id: string; prompt: string; model: string; resume: boolean; session: string };
+type Say = Ending | ((run: Run, held: Held) => Ending);
+
+const task = (n: number, over: Partial<LaneTask> = {}): LaneTask => ({ id: `TASK-${n}`, title: `6.${n} Work`, status: "Ready", lane: "music", merge: "2", model: "opus", planStatus: "none", dependsOn: [], branch: `task/6.${n}-work`, ...over });
+const wait = (code: string, text = code): Reason => ({ kind: "wait", code, text });
+const ownerOnly: Reason = { kind: "owner", code: "owner", text: "package.json: dependencies" };
+const said = (outcome: string, pr: number | null = null, question: string | null = null): Ending => ({ kind: "done", outcome: { outcome, pr, summary: `${outcome} summary`, question } });
+
+/** Everything outside the lane. `sessions` are what each started session comes to, in order. */
+function world(tasks: LaneTask[], sessions: Say[]) {
+  let clock = START;
+  let ids = 100;
+  const later: { at: number; do: () => void }[] = [];
+  const w = {
+    tasks,
+    issues: [{ number: LANES, title: "Lanes", body: "", state: "open", user: { type: "Bot" }, labels: ["lanes"], comments: [] }] as Issue[],
+    prs: new Map<number, Pr>(),
+    runs: [] as Run[],
+    entered: [] as string[],
+    /** The branch the pretend worktree is on. */
+    on: null as string | null,
+    left: [] as string[],
+    said: [] as string[],
+    kept: [] as string[],
+    mode: "on",
+    main: "success",
+    unreviewed: 0,
+    level4: false,
+    canRebase: true,
+    rebased: 0,
+    down: 0,
+    /** The gate's answer for a PR: its reasons, one list per look; the last one stays. */
+    gate: new Map<number, Reason[][]>(),
+    onAsk: (() => {}) as (issue: Issue) => void,
+    now: () => clock,
+    in: (ms: number, fn: () => void) => void later.push({ at: clock + ms, do: fn }),
+    pr(number: number, held: { id: string; branch: string }, ref = held.branch) {
+      w.prs.set(number, { number, state: "open", merged: false, head: { sha: `sha-${number}-1`, ref, repo: { full_name: REPO } }, task: held.id, labels: [] });
+    },
+    merge(number: number, over: Partial<LaneTask> = { status: "Done" }) {
+      const pr = w.prs.get(number)!;
+      Object.assign(pr, { merged: true, state: "closed" });
+      w.tasks = w.tasks.map((t) => (t.id === pr.task ? { ...t, ...over } : t));
+    },
+    comment: (issue: Issue, body: string, login = OWNER) => void issue.comments.push({ id: ids++, body, created_at: new Date(clock).toISOString(), user: { login, type: "User" } }),
+    asks: () => w.issues.filter((i) => i.labels.includes(ASK_LABEL)),
+    status: () => laneStatuses(w.issues[0]!.comments, OWNER)[0],
+    note: () => w.issues[0]!.comments[0]?.body ?? "",
+  };
+  const issue = (n: string) => w.issues.find((i) => i.number === Number(n))!;
+
+  const api = (path: string, { method = "GET", body }: { method?: string; body?: unknown } = {}): unknown => {
+    if (w.down > 0) {
+      w.down--;
+      throw new Error("HTTP 502");
+    }
+    const at = path.replace(`repos/${REPO}/`, "");
+    const sent = body as Record<string, string> & { labels: string[] };
+    let m: RegExpMatchArray | null;
+    if (at === "actions/variables/AUTO_MERGE") return { value: w.mode };
+    if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ id: 1, event: "push", head_repository: { full_name: REPO }, status: "completed", conclusion: w.main }] : [] };
+    if ((m = at.match(/^pulls\/(\d+)$/))) {
+      const pr = w.prs.get(Number(m[1]));
+      if (!pr) throw new Error("HTTP 404");
+      return structuredClone(pr);
+    }
+    if ((m = at.match(/^issues\/comments\/(\d+)$/)) && method === "PATCH") return Object.assign(w.issues.flatMap((i) => i.comments).find((c) => c.id === Number(m![1]))!, { body: sent.body });
+    if ((m = at.match(/^issues\/(\d+)\/comments$/)) && method === "POST") {
+      w.comment(issue(m[1]!), sent.body!);
+      return issue(m[1]!).comments.at(-1);
+    }
+    if ((m = at.match(/^issues\/(\d+)\/labels$/))) {
+      const pr = w.prs.get(Number(m[1]))!;
+      if (method === "POST") pr.labels.push(...sent.labels);
+      return pr.labels.map((name) => ({ name }));
+    }
+    if ((m = at.match(/^issues\/(\d+)\/labels\/review:again$/)) && method === "DELETE") {
+      const pr = w.prs.get(Number(m[1]))!;
+      return (pr.labels = pr.labels.filter((l) => l !== "review:again"));
+    }
+    if ((m = at.match(/^issues\/(\d+)$/))) return method === "PATCH" ? Object.assign(issue(m[1]!), sent) : issue(m[1]!);
+    throw new Error(`the pretend GitHub doesn't know ${method} ${at}`);
+  };
+
+  const state = newState("music");
+  Object.assign(state, { started: START, finishedBefore: 0 });
+  const saved: string[] = [];
+  const io: Io = {
+    repo: REPO,
+    api,
+    pages: (path) => {
+      const at = path.replace(`repos/${REPO}/`, "");
+      const m = at.match(/^issues\/(\d+)\/comments$/);
+      if (m) return structuredClone(issue(m[1]!).comments);
+      if (at === `issues?labels=${ASK_LABEL}&state=all`) return structuredClone(w.asks());
+      if (at === "issues?state=closed&labels=unreviewed") return Array.from({ length: w.unreviewed }, () => ({ pull_request: { merged_at: "x" } }));
+      throw new Error(`the pretend GitHub doesn't know ${at}`);
+    },
+    say: (t) => void w.said.push(t),
+    async sleep(ms) {
+      clock += ms;
+      if (clock > START + 20 * 24 * HOUR) throw new Error(`the lane never ends. It last said: ${w.said.slice(-3).join(" | ")}`);
+      for (const due of later.filter((l) => l.at <= clock)) {
+        later.splice(later.indexOf(due), 1);
+        due.do();
+      }
+    },
+    now: () => clock,
+    save: (s) => void saved.push(JSON.stringify(s)),
+    keep: (key, text) => {
+      w.kept.push(text);
+      return `${key}.md`;
+    },
+    startIssues(inputs) {
+      const { key, title, body, reply } = inputs!;
+      w.in(20_000, () => {
+        const made: Issue = { number: ids++, title: title!, body: askBody({ owner: OWNER, key: key!, text: body!, reply: reply === "true" }), state: "open", user: { type: "Bot" }, labels: [ASK_LABEL], comments: [] };
+        w.issues.push(made);
+        w.onAsk(made);
+      });
+    },
+    fetch: () => {},
+    tasksOnMain: () => structuredClone(w.tasks),
+    level4Busy: () => w.level4,
+    enter: (held) => {
+      w.on = held.on ?? held.branch;
+      w.entered.push(w.on);
+    },
+    branch: () => w.on,
+    leave: (branch, sha) => {
+      expect(sha).toBe([...w.prs.values()].find((p) => p.head.ref === branch)!.head.sha);
+      w.left.push(branch);
+    },
+    rebase(held) {
+      if (!w.canRebase) return false;
+      w.rebased++;
+      w.prs.get(held.pr!)!.head.sha += "r";
+      return true;
+    },
+    // Like the real gate: a PR it lets through is merged a little later.
+    judge(number) {
+      const looks = w.gate.get(number) ?? [[]];
+      const reasons = looks.length > 1 ? looks.shift()! : looks[0]!;
+      if (!reasons.length) w.in(5 * MIN, () => w.merge(number));
+      return { merge: !reasons.length, reasons };
+    },
+    async runOnce(held, { prompt, model, resume }) {
+      const next = sessions.shift();
+      const run = { id: held.id, prompt, model, resume, session: held.session! };
+      w.runs.push(run);
+      if (!next) throw new Error(`no session was expected for: ${prompt.slice(0, 80)}`);
+      clock += 10 * MIN;
+      return typeof next === "function" ? next(run, held) : next;
+    },
+  };
+  const lane = (s: State = state, one = false) => makeLane(s, io, { lanesIssue: LANES, one });
+  return Object.assign(w, { state, io, lane, saved, go: (one = false) => lane(state, one).go() });
+}
+type World = ReturnType<typeof world>;
+
+/** A session that opens PR `n` for its task, with the gate's answers in order. */
+const opens = (w: () => World, n: number, ...looks: Reason[][]): Say => (_, held) => {
+  w().pr(n, held);
+  if (looks.length) w().gate.set(n, looks);
+  return said("pr", n);
+};
+
+describe("a lane with nothing in its way", () => {
+  it("builds each task to a merged PR, tells how it stands, and says when it has ended", async () => {
+    const w: World = world([task(1), task(2), task(3, { lane: "books" })], [opens(() => w, 11), opens(() => w, 12)]);
+    expect(await w.go()).toBe("every task in it is done");
+    expect(w.runs.map((r) => [r.prompt, r.model, r.resume])).toEqual([["/implement-task TASK-1 --unattended", "opus", false], ["/implement-task TASK-2 --unattended", "opus", false]]);
+    expect(w.runs[0]!.session).not.toBe(w.runs[1]!.session);
+    expect(w.entered).toEqual(["task/6.1-work", "task/6.2-work"]);
+    expect(w.left).toEqual(w.entered);
+    expect(w.status()).toMatchObject({ lane: "music", state: "stopped" });
+    // One comment, edited: not one for each step.
+    expect(w.issues[0]!.comments).toHaveLength(1);
+    expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+    expect(w.asks()[0]!.body).toContain("#11, #12");
+  });
+
+  it("plans on Opus in a session of its own when another model builds", async () => {
+    const w: World = world([task(1, { model: "sonnet" })], [said("planned"), opens(() => w, 11)]);
+    await w.go();
+    expect(w.runs.map((r) => [r.model, r.resume])).toEqual([["opus", false], ["sonnet", false]]);
+    expect(w.runs[0]!.prompt).toContain("no code");
+    expect(w.runs[1]!.prompt).toBe("/implement-task TASK-1 --unattended");
+  });
+
+  it("goes on in the same session with a task that builds on the last one", async () => {
+    const chain = [1, 2, 3, 4].map((n) => task(n, n > 1 ? { dependsOn: [`TASK-${n - 1}`] } : {}));
+    const w: World = world(chain, [11, 12, 13, 14].map((n) => opens(() => w, n)));
+    await w.go();
+    expect(w.runs.map((r) => r.resume)).toEqual([false, true, true, false]);
+    expect(new Set(w.runs.slice(0, 3).map((r) => r.session)).size).toBe(1);
+  });
+
+  it("stops after one task when asked to", async () => {
+    const w: World = world([task(1), task(2)], [opens(() => w, 11)]);
+    expect(await w.go(true)).toBe("one task was asked for");
+    expect(w.asks()).toEqual([]);
+  });
+});
+
+describe("what the owner decides", () => {
+  it("a question waits for the owner's reply, and nobody else's; the lane does another task meanwhile", async () => {
+    const w: World = world([task(1), task(2)], [said("question", null, "Which one?\n\n1. A\n2. B"), opens(() => w, 12), opens(() => w, 11)]);
+    w.onAsk = (issue) => {
+      if (!issue.title.includes("question")) return;
+      w.in(HOUR, () => w.comment(issue, "do B", "stranger"));
+      w.in(3 * HOUR, () => w.comment(issue, "A, please"));
+    };
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "TASK-2", "TASK-1"]);
+    const back = w.runs[2]!;
+    expect(back.resume && back.session === w.runs[0]!.session).toBe(true);
+    expect(back.prompt).toContain("> A, please");
+    expect(back.prompt).not.toContain("do B");
+    const asked = w.asks()[0]!;
+    expect(asked.title).toBe("6.1 Work has a question");
+    expect(asked.body).toContain("Which one?");
+    expect(asked.state).toBe("closed");
+  });
+
+  it("an issue closed without a reply skips the task, and what builds on it stays", async () => {
+    const w: World = world([task(1), task(2, { dependsOn: ["TASK-1"] })], [said("blocked", null, "Needs a key.")]);
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    expect(await w.go()).toBe("nothing left can start: TASK-1 was skipped; TASK-2 waits for TASK-1");
+  });
+
+  it("a level 4 plan is a PR the owner merges; then a new session builds it", async () => {
+    const plan: Say = (_, held) => {
+      w.pr(10, held, "docs/plan-task-1");
+      w.gate.set(10, [[ownerOnly]]);
+      return said("owner-pr", 10, "It adds a table.");
+    };
+    const w: World = world([task(1, { merge: "4" })], [plan, opens(() => w, 11)]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, { planStatus: "approved" }));
+    };
+    await w.go();
+    expect(w.asks()[0]!.body).toContain("It adds a table.");
+    expect(w.asks()[0]!.state).toBe("closed");
+    expect(w.runs.map((r) => r.resume)).toEqual([false, false]);
+    expect(w.runs[0]!.prompt).toContain("plan_status: approved");
+    expect(w.runs[1]!.prompt).toBe("/implement-task TASK-1 --unattended");
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11]);
+    expect(w.left).toEqual(["docs/plan-task-1", "task/6.1-work"]);
+  });
+
+  it("a plan's PR is fixed on the plan's branch, and built on the task's own", async () => {
+    const plan: Say = (_, held) => {
+      w.on = "docs/plan-task-1";
+      w.pr(10, held, w.on);
+      w.gate.set(10, [[wait("threads", "1 review thread is open")], [ownerOnly]]);
+      return said("owner-pr", 10);
+    };
+    const w: World = world([task(1, { merge: "4" })], [plan, said("owner-pr", 10), opens(() => w, 11)]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, { planStatus: "approved" }));
+    };
+    await w.go();
+    expect(w.runs[1]!.prompt).toContain("the PR's branch, `docs/plan-task-1`");
+    expect(w.entered).toEqual(["task/6.1-work", "docs/plan-task-1", "task/6.1-work"]);
+  });
+
+  it("a lane stopped while a session worked on a branch of its own goes on there", async () => {
+    const w: World = world([task(1, { merge: "4" })], [() => { throw new Error("the PC went off"); }, said("owner-pr", 10), opens(() => w, 11)]);
+    const run = w.io.runOnce;
+    w.io.runOnce = async (held, how) => {
+      if (!w.runs.length) w.on = "docs/plan-task-1";
+      how.onTick({ limitedUntil: null } as Parameters<typeof how.onTick>[0]);
+      return run(held, how);
+    };
+    w.pr(10, { id: "TASK-1", branch: "docs/plan-task-1" });
+    w.gate.set(10, [[ownerOnly]]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, { planStatus: "approved" }));
+    };
+    await w.go();
+    expect(w.entered).toEqual(["task/6.1-work", "docs/plan-task-1", "task/6.1-work"]);
+  });
+
+  it("a drawing the owner merges goes back to the session that drew it", async () => {
+    const draws: Say = (_, held) => {
+      w.on = "design/task-1";
+      w.pr(10, held, w.on);
+      w.gate.set(10, [[ownerOnly]]);
+      return said("owner-pr", 10);
+    };
+    const w: World = world([task(1, { merge: "3" })], [draws, opens(() => w, 11)]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, {}));
+    };
+    await w.go();
+    expect(w.runs[1]!.resume).toBe(true);
+    expect(w.runs[1]!.prompt).toContain("they did, which approves what it holds");
+    // The drawing's branch went with its merge.
+    expect(w.entered).toEqual(["task/6.1-work", "task/6.1-work"]);
+  });
+
+  it("a PR only the owner can merge is asked about once, and kept mergeable while it waits", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [ownerOnly], [ownerOnly], [ownerOnly, wait("drift")], [ownerOnly])]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #11")) w.in(5 * HOUR, () => w.merge(11, { status: "Review" }));
+    };
+    await w.go();
+    expect(w.asks().map((i) => i.title)).toEqual(["6.1 Work: merge #11", "Lane music has ended"]);
+    expect(w.rebased).toBe(1);
+    expect(w.left).toEqual(["task/6.1-work"]);
+  });
+
+  it("a reply on a PR's issue sends the session back, and the changed PR is asked about anew", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [ownerOnly]), said("pr", 11)]);
+    let asked = 0;
+    w.onAsk = (issue) => {
+      if (!issue.title.includes("merge #11")) return;
+      if (asked++ === 0) w.in(MIN, () => w.comment(issue, "Use the other library"));
+      else w.in(MIN, () => w.merge(11));
+    };
+    await w.go();
+    expect(asked).toBe(2);
+    expect(w.runs).toHaveLength(2);
+    expect(w.runs[1]!.prompt).toContain("> Use the other library");
+  });
+
+  it("text that looks private stays on the PC", async () => {
+    const w: World = world([task(1)], [said("question", null, "Is postgresql://u:p@h/db right?")]);
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    await w.go();
+    expect(w.asks()[0]!.body).not.toContain("postgresql");
+    expect(w.asks()[0]!.body).toContain("a connection string");
+    expect(w.kept[0]).toContain("postgresql://u:p@h/db");
+  });
+});
+
+describe("a PR on its way to the merge", () => {
+  it("a red check goes back to the session that wrote it, after CI has finished", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("pending")], [wait("red", "failed: tests"), wait("threads", "1 review thread is open")], []), said("pr", 11)]);
+    await w.go();
+    expect(w.runs).toHaveLength(2);
+    expect(w.runs[1]).toMatchObject({ resume: true, session: w.runs[0]!.session });
+    expect(w.runs[1]!.prompt).toMatch(/failed: tests[\s\S]*1 review thread is open/);
+    expect(w.state.finished).toHaveLength(1);
+  });
+
+  it("gives up after its rounds of fixes, and asks", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("red", "failed: tests")]), ...Array.from({ length: MAX_FIXES }, () => said("pr", 11))]);
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    await w.go();
+    expect(w.runs).toHaveLength(MAX_FIXES + 1);
+    expect(w.asks()[0]!.title).toBe("6.1 Work is stuck");
+    expect(w.asks()[0]!.body).toContain("failed: tests");
+  });
+
+  it("asks for a stale review again by putting the label back on", async () => {
+    const w: World = world([task(1)], [(_, held) => {
+      w.pr(11, held);
+      w.prs.get(11)!.labels.push("review:again");
+      w.gate.set(11, [[wait("review-stale")], [wait("review-running")], []]);
+      return said("pr", 11);
+    }]);
+    await w.go();
+    expect(w.prs.get(11)!.labels).toEqual(["review:again"]);
+    expect(w.said.filter((s) => s.startsWith("Asked for Claude's review"))).toHaveLength(1);
+    expect(w.runs).toHaveLength(1);
+  });
+
+  it("rebases without a session when it is clean, and with one when it isn't", async () => {
+    const clean: World = world([task(1)], [opens(() => clean, 11, [wait("drift")], [])]);
+    await clean.go();
+    expect([clean.rebased, clean.runs.length]).toEqual([1, 1]);
+    const hard: World = world([task(1)], [opens(() => hard, 11, [wait("drift", "it needs main first: behind 6")], []), said("pr", 11)]);
+    hard.canRebase = false;
+    await hard.go();
+    expect(hard.runs[1]!.prompt).toContain("behind 6");
+  });
+
+  it("says once when a PR that may merge doesn't", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11)]);
+    w.io.judge = () => ({ merge: true, reasons: [] });
+    w.in(6 * HOUR, () => w.merge(11));
+    await w.go();
+    expect(w.asks().filter((i) => i.title.includes("hasn't merged"))).toHaveLength(1);
+  });
+
+  it.each([
+    ["nothing", () => {}],
+    ["a reply that comes too late", (w: World, issue: Issue) => w.comment(issue, "Resolved it, go on")],
+    ["the issue closed", (_: World, issue: Issue) => (issue.state = "closed")],
+  ])("a PR that merges while its question waits is finished, not skipped or worked on: %s", async (_, then) => {
+    const w: World = world([task(1), task(2, { dependsOn: ["TASK-1"] })], [opens(() => w, 11, [wait("threads", "1 review thread is open")]), said("question", null, "The review is wrong. Resolve it?"), opens(() => w, 12)]);
+    w.onAsk = (issue) => {
+      if (!issue.title.includes("question")) return;
+      w.in(HOUR, () => {
+        w.merge(11);
+        then(w, issue);
+      });
+    };
+    expect(await w.go()).toBe("every task in it is done");
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11, 12]);
+    expect(w.state.skipped).toEqual([]);
+    expect(w.left).toEqual(["task/6.1-work", "task/6.2-work"]);
+    expect(w.asks()[0]!.state).toBe("closed");
+  });
+
+  it("a PR that merged while the lane was stopped in the middle of a fix isn't worked on", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("red")]), () => { throw new Error("the PC went off"); }]);
+    const run = w.io.runOnce;
+    w.io.runOnce = async (held, how) => {
+      if (w.runs.length === 1) w.merge(11);
+      return run(held, how);
+    };
+    await w.go();
+    expect(w.runs).toHaveLength(2);
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11]);
+  });
+
+  it("asks when the PR was closed, or the session names one that isn't there", async () => {
+    const w: World = world([task(1), task(2)], [opens(() => w, 11, [wait("pending")]), said("pr", 999)]);
+    w.in(HOUR, () => (w.prs.get(11)!.state = "closed"));
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    await w.go();
+    expect(w.asks().map((i) => i.title)).toEqual(["6.1 Work lost its PR", "6.2 Work is stuck", "Lane music has ended"]);
+  });
+});
+
+describe("what stops a lane, or holds it up", () => {
+  it("the owner's stop, after the step it is in", async () => {
+    const w: World = world([task(1), task(2)], [opens(() => w, 11)]);
+    w.in(1, () => w.comment(w.issues[0]!, "stop"));
+    expect(await w.go()).toBe("the owner commented `stop`");
+    expect(w.status()!.state).toBe("stopped");
+    expect(w.asks()).toEqual([]);
+    expect(w.state.tasks["TASK-1"]).toMatchObject({ phase: "pr", pr: 11 });
+  });
+
+  it("the switch", async () => {
+    const w = world([task(1)], []);
+    w.mode = "off";
+    expect(await w.go()).toBe("AUTO_MERGE is off");
+    expect(w.runs).toEqual([]);
+  });
+
+  it("starts nothing while main is red or 8 wait for the owner's look, says so once, and goes on after", async () => {
+    for (const [set, clear, title] of [
+      [(w: World) => (w.main = "failure"), (w: World) => (w.main = "success"), "main is red"],
+      [(w: World) => (w.unreviewed = 8), (w: World) => (w.unreviewed = 7), "wait for your look"],
+    ] as const) {
+      const w: World = world([task(1)], [(run, held) => {
+        expect(w.now()).toBeGreaterThan(START + 3 * HOUR);
+        w.pr(11, held);
+        return said("pr", 11);
+      }]);
+      set(w);
+      w.in(3 * HOUR, () => void clear(w));
+      await w.go();
+      expect(w.runs).toHaveLength(1);
+      expect(w.asks().filter((i) => i.title.includes(title))).toHaveLength(1);
+    }
+  });
+
+  it("leaves a level 4 task alone while another lane has one", async () => {
+    const w = world([task(1, { merge: "4" })], []);
+    w.level4 = true;
+    expect(await w.go()).toBe("nothing left can start: TASK-1 waits for another lane's level 4 task");
+  });
+
+  it("holds one level 4 task at a time itself, too: a second waits while the first waits for the owner", async () => {
+    const level4 = { merge: "4", planStatus: "approved" };
+    const w: World = world([task(1, level4), task(2, level4), task(3)], [
+      said("question", null, "Which?"), opens(() => w, 13), opens(() => w, 11), opens(() => w, 12),
+    ]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("question")) w.in(3 * HOUR, () => w.comment(issue, "A"));
+    };
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "TASK-3", "TASK-1", "TASK-2"]);
+  });
+});
+
+describe("when something breaks", () => {
+  it("a crashed session goes on after a pause; the fourth in a row is a question", async () => {
+    const crash: Ending = { kind: "crash", why: "the session failed (exit 1)" };
+    const w: World = world([task(1), task(2)], [crash, opens(() => w, 11), crash, crash, crash, crash]);
+    w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
+    await w.go();
+    expect(w.runs[1]).toMatchObject({ resume: true, session: w.runs[0]!.session });
+    expect(w.runs[1]!.prompt).toContain("You stopped before you finished TASK-1: the session failed (exit 1)");
+    expect(w.asks()[0]!.title).toBe("6.2 Work is blocked");
+    expect(w.asks()[0]!.body).toContain("failed four times in a row");
+  });
+
+  it("only crashes in a row count", async () => {
+    const crash: Ending = { kind: "crash", why: "boom" };
+    const w: World = world([task(1)], [crash, crash, crash, opens(() => w, 11, [wait("red")], []), crash, said("pr", 11)]);
+    await w.go();
+    expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+  });
+
+  it("waits out a usage limit in the same session, and only a wait of over a day is news", async () => {
+    for (const [hours, alerts] of [[4, 0], [60, 1]] as const) {
+      const w: World = world([task(1)], [() => ({ kind: "limit", until: w.now() + hours * HOUR }), opens(() => w, 11)]);
+      let note = "";
+      w.in(2 * HOUR, () => (note = w.note()));
+      await w.go();
+      expect(note).toContain("Waiting for the usage limit to reset");
+      expect(w.runs[1]).toMatchObject({ resume: true, session: w.runs[0]!.session });
+      expect(w.now()).toBeGreaterThan(START + hours * HOUR);
+      expect(w.asks().filter((i) => i.title.includes("usage limit"))).toHaveLength(alerts);
+    }
+  });
+
+  it("keeps checking in while it waits, so that no alert goes out", async () => {
+    const w: World = world([task(1)], [() => ({ kind: "limit", until: w.now() + 10 * HOUR }), opens(() => w, 11)]);
+    const ages: number[] = [];
+    for (let h = 1; h < 10; h++) w.in(h * HOUR, () => ages.push(w.now() - Date.parse(w.status()!.at)));
+    await w.go();
+    expect(ages).toHaveLength(9);
+    expect(Math.max(...ages)).toBeLessThanOrEqual(21 * MIN);
+  });
+
+  it("a new session takes over from one that is gone, as what it was: a planner or a builder", async () => {
+    const w: World = world([task(1, { model: "sonnet" })], [{ kind: "lost" }, said("planned"), { kind: "lost" }, opens(() => w, 11)]);
+    await w.go();
+    expect(w.runs[1]!.prompt).toContain("Write the plan for TASK-1");
+    expect(w.runs[3]!.prompt).toContain("An earlier session started this task");
+    expect(w.runs.map((r) => r.resume)).toEqual([false, false, false, false]);
+    expect(new Set(w.runs.map((r) => r.session)).size).toBe(4);
+  });
+
+  it("GitHub being away is waited out, and told once when it lasts", async () => {
+    const short: World = world([task(1)], [opens(() => short, 11)]);
+    short.down = 5;
+    await short.go();
+    expect(short.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+    const long: World = world([task(1)], [opens(() => long, 11)]);
+    long.down = 40;
+    await long.go();
+    expect(long.asks().filter((i) => i.title === "Lane music keeps failing")).toHaveLength(1);
+  });
+
+  it("the script stopped at any point goes on from what it saved, and does nothing twice", async () => {
+    const scenario = () => {
+      const w: World = world([task(1, { model: "sonnet" }), task(2)], [
+        said("planned"), opens(() => w, 11, [wait("red")], []), said("question", null, "Which?"), opens(() => w, 12, [ownerOnly]), said("pr", 11),
+      ]);
+      w.onAsk = (issue) => {
+        if (issue.title.includes("question")) w.in(HOUR, () => w.comment(issue, "A"));
+        if (issue.title.includes("merge #12")) w.in(HOUR, () => w.merge(12, { status: "Review" }));
+      };
+      return w;
+    };
+    const whole = scenario();
+    await whole.go();
+    // The same, but a new script takes over from the saved file after each turn.
+    const parts = scenario();
+    let state = parts.state;
+    for (let i = 0; ; i++) {
+      expect(i).toBeLessThan(2000);
+      const result = await parts.lane(state).turn();
+      if (result === "wait") await parts.io.sleep(2 * MIN);
+      else if (result !== "again") break;
+      state = JSON.parse(parts.saved.at(-1)!) as State;
+    }
+    const story = (w: World) => ({ runs: w.runs.map((r) => [r.id, r.prompt.slice(0, 40), r.model, r.resume]), asks: w.asks().map((i) => i.title).filter((t) => !t.includes("ended")), left: w.left });
+    expect(story(parts)).toEqual(story(whole));
+    expect(whole.runs).toHaveLength(5);
+  });
+
+  it("a session is on disk before it starts, so a stop in its first minute loses nothing", async () => {
+    let onDisk: Held | undefined;
+    // The second task's: the lane's first check-in saves too, and would hide a missing save.
+    const w: World = world([task(1), task(2)], [opens(() => w, 11), (_, held) => {
+      onDisk = (JSON.parse(w.saved.at(-1)!) as State).tasks["TASK-2"];
+      w.pr(12, held);
+      return said("pr", 12);
+    }]);
+    await w.go();
+    expect(onDisk).toMatchObject({ phase: "working", session: w.runs[1]!.session, begun: true });
+  });
+
+  it("a question that was asked just before the script stopped isn't asked again", async () => {
+    const w = world([task(1)], []);
+    const text = "Which?";
+    w.issues.push({ number: 50, title: "t", body: askBody({ owner: OWNER, key: "music.TASK-1.k", text, reply: true }), state: "closed", user: { type: "Bot" }, labels: [ASK_LABEL], comments: [] });
+    Object.assign(w.state.tasks, { "TASK-1": { ...task(1), taskModel: "opus", phase: "asking", ask: { key: "music.TASK-1.k", title: "t", text, issue: null } } });
+    await w.go();
+    expect(w.asks().map((i) => i.title)).toEqual(["t", "Lane music has ended"]);
+  });
+
+  it("a session that was running when the script stopped is resumed", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11)]);
+    Object.assign(w.state.tasks, { "TASK-1": { ...task(1), taskModel: "opus", model: "opus", phase: "working", session: "old", begun: true, job: "work", doing: "Building.", fixes: 0, reviews: { count: 0, at: 0 } } });
+    await w.go();
+    expect(w.runs[0]).toMatchObject({ session: "old", resume: true });
+    expect(w.runs[0]!.prompt).toContain("the lane script was restarted");
+  });
+});

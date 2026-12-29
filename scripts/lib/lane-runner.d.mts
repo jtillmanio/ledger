@@ -1,0 +1,53 @@
+import type { Ending, LaneTask, Reason, Watch } from "./lane.mjs";
+
+export type Held = Omit<LaneTask, "model"> & {
+  taskModel: string;
+  phase: "todo" | "working" | "pr" | "asking";
+  session?: string | null;
+  begun?: boolean;
+  job?: "plan" | "work";
+  planned?: boolean;
+  model?: string;
+  on?: string | null;
+  pr?: number | null;
+  fixes?: number;
+  ask?: { key: string; title: string; text: string; issue: number | null } | null;
+};
+export type State = {
+  lane: string;
+  tasks: Record<string, Held>;
+  skipped: string[];
+  finished: { id: string; pr: number; at: string }[];
+  told: Record<string, number>;
+  last: { id: string; session: string; model: string; count: number } | null;
+  comment: number | null;
+  started?: number;
+  finishedBefore?: number;
+};
+export type Io = {
+  repo: string;
+  api(path: string, options?: { method?: string; body?: unknown }): unknown;
+  pages(path: string, key?: string): unknown[];
+  say(text: string): void;
+  sleep(ms: number): Promise<void>;
+  now(): number;
+  save(state: State): void;
+  keep(key: string, text: string): string;
+  startIssues(inputs?: Record<string, string>): void;
+  fetch(): void;
+  tasksOnMain(): LaneTask[];
+  level4Busy(): boolean;
+  enter(held: Held): void;
+  branch(): string | null;
+  rebase(held: Held): boolean;
+  leave(branch: string, sha: string): void;
+  judge(pr: number): { merge: boolean; reasons: Reason[] };
+  runOnce(held: Held, run: { prompt: string; model: string; resume: boolean; onTick(watch: Watch): void }): Promise<Ending>;
+};
+
+export function newState(lane: string): State;
+export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean }): {
+  go(): Promise<string>;
+  turn(): Promise<string>;
+  checkIn(task: string, note: string, laneState?: string): void;
+};
