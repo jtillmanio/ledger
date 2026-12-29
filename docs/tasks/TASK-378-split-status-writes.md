@@ -31,6 +31,12 @@ Following a series, changing a book's status and closing a quarter each have a m
 - Three modules, about 1,550 lines, in three commits: follows, then status, then quarter.
 - `saveBookStatus` takes the most locks of any write and calls reads, plan, listen and follows. It moves whole.
 - `isDecked` and its types go with the follows. TASK-377's `import type` lines from `writes.ts` now point at the real modules.
+- *From TASK-377 (6.79, PR #698):*
+  - PR #698's body holds the move script as it is now, and a second one that compares every line, so a lost heading shows; PR #661's compares the declarations. Give the move script each module's header (`HEAD`) and headings (`FREE`).
+  - The one line to re-point is in `book-read-writes.ts`: `AutoKind` comes from `follow-writes.ts`; `ReadDates`, `BookRedate` and `BookRedateInput` from `book-status-writes.ts`. The type-check won't ask for it, since `writes.ts` still re-exports all four.
+  - Three headings set apart by a blank line go with `plan-quarter-writes.ts`, each above its own functions: *rebalance and the stretch year*, *the quarter recipe* and *closing a quarter*. The script puts one heading at the top of a module, so the other two need a rule.
+  - `test/module-boundaries.test.ts` has no medium for `follow-writes.ts` yet. `plan-…` counts as books'.
+  - The map finds imports by name, so it can list a value that is only a field or a local. The script drops those and prints "pruned".
 
 ## Acceptance criteria
 

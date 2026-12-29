@@ -100,7 +100,7 @@ today: they become exports of their module, and **don't** go on the re-export li
 - **Exported today:** `ClosedQuarter`, `placeInPlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`, `moveToSomeday`, `PlanEnd`, `PlanPrior`, `PlanMove`, `planMove`, `undoPlanMove`, `undoPlanMoves`, `Place`, `PlacedMany`, `PlacedSince`, `placeMany`, `undoPlaceMany`, `PlanBudget`, `PreviewAsk`, `previewPlanMove`, `Acceptance`, `parsePlanMove`, `Destination`, `SOMEDAY`, `Unparked`
 - **Shared with a sibling module only:** `inPlan`, `planRow`, `PRIOR_FIELDS`, `assertOpen`, `closeGap`, `movePlan`, `takeFromPlan`, `isQuarter`, `restoreToPlan`, `toRead`, `promote`
 - **Private:** `asPrior`, `nextOrdinal`, `insertPlan`, `isRanked`, `movePlanEnd`, `undoMoveIn`, `MAX_PRIOR`
-- **Imports values from:** `book-read-writes.ts`, `listen-writes.ts`, `write-base.ts`; types only from `book-copy-writes.ts`, `book-release-writes.ts`
+- **Imports values from:** `listen-writes.ts`, `write-base.ts`; types only from `book-copy-writes.ts`, `book-release-writes.ts`
 
 ### `follow-writes.ts` · PR 5
 
