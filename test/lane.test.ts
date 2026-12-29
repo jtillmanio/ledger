@@ -135,6 +135,14 @@ describe("a session's events", () => {
     expect(overdue(after(result, { type: "assistant" }), T + LINGER + 1)).toBeNull();
   });
 
+  it("gives one that waits for its own check until it would hang, and tells it which specs to leave to CI", () => {
+    const waits = done({ outcome: "waiting", summary: "s" });
+    expect(overdue(after(waits), T + HANG)).toBeNull();
+    expect(overdue(after(waits), T + HANG + 1)).toBe("hangs");
+    expect(overdue(after(waits, { type: "assistant" }, done({ outcome: "pr", pr: 12, summary: "s" })), T + LINGER + 1)).toBe("lingers");
+    expect(laneRules("music")).toContain("Run only the browser specs the branch added or changed");
+  });
+
   it("tries again after 1, 5 and 15 minutes, then asks", () => {
     expect([1, 2, 3, 4].map(backoff)).toEqual([MIN, 5 * MIN, 15 * MIN, null]);
   });
