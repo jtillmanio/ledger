@@ -64,11 +64,12 @@ export const sharesSession = (task, last) => Boolean(last && task.dependsOn.incl
 
 // ---- What a session is told -------------------------------------------------
 
-export const OUTCOMES = ["planned", "pr", "owner-pr", "question", "blocked"];
+/** `waiting` isn't an end. A session has to give an outcome each time it pauses, also while its own check runs. */
+export const OUTCOMES = ["planned", "pr", "owner-pr", "question", "blocked", "waiting"];
 export const OUTCOME_SCHEMA = {
   type: "object",
   properties: {
-    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on." },
+    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on. waiting: a command or subagent you started still runs, and you go on when it reports." },
     pr: { type: ["integer", "null"], description: "The PR's number, for pr and owner-pr" },
     summary: { type: "string", description: "One sentence for the owner's phone: what was done or what is needed" },
     question: { type: ["string", "null"], description: "For question, blocked and owner-pr, in Markdown: what is blocked and what it holds up, one question, numbered options, your recommendation, links. It is public: no secret, no personal detail" },
@@ -85,7 +86,8 @@ export function laneRules(lane) {
 - Don't wait for CI, the preview, Claude's PR review or the merge, and don't poll them. Once your last push is done, end. The lane script watches them and wakes you with what to fix.
 - Nobody can approve a command: one that would ask is refused. Don't get it done another way. Do the rest, and if the task needs it, end with the outcome "blocked" and say what was refused.
 - Change files with Edit and Write, never with an inline python, node or shell script: the guard can't tell the text you write from code that runs, and refuses it.
-- Before you end: every subagent has reported, every process you started in the background (a dev server too) is stopped, and everything is committed, so that \`git status --porcelain\` is empty.
+- When nothing is left to do until a command or subagent you started reports (the full local checks take about 10 minutes), give the outcome "waiting". It asks nobody anything and doesn't end the task: you are woken when it reports, and go on from there. Never give "blocked" or "question" for that.
+- Before you end with any other outcome: every subagent has reported, every process you started in the background (a dev server too) is stopped, and everything is committed, so that \`git status --porcelain\` is empty.
 - Never comment on, open, close or edit a GitHub issue, never change a repo variable, and never take off the labels \`hold\` or \`unreviewed\`. \`gh\` is the owner's account, so what you write reads as the owner's word.
 - A PR's description has a **Judgment calls** part: what you decided that the owner might have decided otherwise, or "None".
 - End with the structured output. Its text goes to a public GitHub issue.`;
@@ -146,7 +148,8 @@ export function overdue(watch, now) {
 export function ending(watch, code, stderr, now) {
   const r = watch.result;
   const out = r?.structured_output;
-  if (r && !r.is_error && out && OUTCOMES.includes(out.outcome)) {
+  const waiting = out?.outcome === "waiting";
+  if (r && !r.is_error && out && !waiting && OUTCOMES.includes(out.outcome)) {
     if (["pr", "owner-pr"].includes(out.outcome) && !Number.isInteger(out.pr)) return { kind: "crash", why: `the session said "${out.outcome}" and named no PR` };
     return { kind: "done", outcome: { pr: null, question: null, ...out } };
   }
@@ -154,6 +157,7 @@ export function ending(watch, code, stderr, now) {
   const said = `${stderr}\n${r?.result ?? ""}\n${(r?.errors ?? []).join("\n")}`;
   if (/No conversation found/i.test(said)) return { kind: "lost" };
   if (/\b(usage|session|weekly|5-hour) limit\b/i.test(said)) return { kind: "limit", until: now + 30 * MINUTE };
+  if (waiting) return { kind: "crash", why: "the session ended while something it started still ran" };
   if (r && !r.is_error) return { kind: "crash", why: "the session ended without saying how the task stands" };
   return { kind: "crash", why: `the session failed (exit ${code})` };
 }

@@ -102,6 +102,14 @@ describe("a session's events", () => {
     expect(ending(after(done({ outcome: "planned", summary: "s" }, { is_error: true })), 1, "", T).kind).toBe("crash");
   });
 
+  it("waiting for its own check is no outcome: what it says after counts, and one that ends there goes on", () => {
+    const waits = done({ outcome: "waiting", summary: "s" });
+    expect(ending(after(waits, { type: "assistant" }, done({ outcome: "pr", pr: 12, summary: "s" })), 0, "", T)).toMatchObject({ kind: "done", outcome: { pr: 12 } });
+    expect(ending(after(waits), 0, "", T)).toEqual({ kind: "crash", why: "the session ended while something it started still ran" });
+    expect(ending(after(waits, limited), 1, "", T).kind).toBe("limit");
+    expect(laneRules("music")).toContain('give the outcome "waiting"');
+  });
+
   it("a limit gives the time it resets, from either event, until the session works again", () => {
     const retry = { type: "system", subtype: "api_retry", usage_limit: { resets_at: T / 1000 + 7200, rate_limit_type: "seven_day" } };
     expect(ending(after(limited), 1, "", T)).toEqual({ kind: "limit", until: T + 60 * MIN + MIN });
