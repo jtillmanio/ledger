@@ -71,6 +71,33 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["lockName", "nameTaken", "authorHad", "authorNamed", "nameOf"],
     },
+    "src/db/book-read-writes.ts": {
+      exported: [
+        "StartAfterFinish", "FinishFollow", "redateBookRead", "redateReadIn", "undoBookRedate", "ReadCopyChange", "setReadCopy",
+        "undoReadCopy", "NotRead", "PastReadInput", "PastRead", "logPastRead", "logPastReadIn", "makeListenIn", "undoPastRead", "RankRow",
+        "RankChange", "RankTarget", "RankExit", "rankingLock", "rankRead", "isRankExit", "undoRank",
+      ],
+      shared: [
+        "checkListenCopy", "latestRead", "NO_START", "asStart", "newestRead", "readSortsAfter", "readBefore", "keepFinishInStep",
+        "readDates", "inTx", "setRanks", "rankedRead", "leaveYear", "asLeft", "rankedAcross",
+      ],
+      own: [
+        "ownsAudiobook", "asFinish", "readOf", "sameDates", "redateFinished", "bookLogState", "inRanking", "yearRanking", "rerank",
+        "MAX_RANK_ROWS", "isRankRows",
+      ],
+    },
+    "src/db/plan-writes.ts": {
+      exported: [
+        "ClosedQuarter", "placeInPlan", "takeOutOfPlan", "reorderQuarter", "moveInQuarter", "moveToSomeday", "PlanEnd", "PlanPrior",
+        "PlanMove", "planMove", "undoPlanMove", "undoPlanMoves", "Place", "PlacedMany", "PlacedSince", "placeMany", "undoPlaceMany",
+        "PlanBudget", "PreviewAsk", "previewPlanMove", "Acceptance", "parsePlanMove", "Destination", "SOMEDAY", "Unparked",
+      ],
+      shared: [
+        "inPlan", "planRow", "PRIOR_FIELDS", "assertOpen", "closeGap", "movePlan", "takeFromPlan", "isQuarter", "restoreToPlan", "toRead",
+        "promote",
+      ],
+      own: ["asPrior", "nextOrdinal", "insertPlan", "isRanked", "movePlanEnd", "undoMoveIn", "MAX_PRIOR"],
+    },
   },
   "src/db/queries.ts": {},
 };
