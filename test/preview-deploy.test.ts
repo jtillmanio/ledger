@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isDailyLimit, plan, preview, waitsForRoom } from "../scripts/lib/preview-deploy.mjs";
+import { isDailyLimit, needsAnotherRun, plan, preview, waitsForRoom } from "../scripts/lib/preview-deploy.mjs";
 
 const [HEAD, B, A] = ["c".repeat(40), "b".repeat(40), "a".repeat(40)];
 const DOCS = ["docs/STATUS.md", "scripts/lane.mjs"];
@@ -144,6 +144,16 @@ describe("preview: a head's statuses, start to finish", () => {
   });
 });
 
+it("the schedule takes up a head that waits for room, and one whose run was cut off while it built", () => {
+  const now = Date.parse("2026-12-29T22:00:00Z");
+  const status = (state: string, url: string | null, at: string) => ({ state, url, at: `2026-12-29T${at}:00Z` });
+  expect(needsAnotherRun(status("pending", null, "21:59"), now)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:29"), now)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:31"), now)).toBe(false);
+  expect(needsAnotherRun(status("failure", "https://b", "10:00"), now)).toBe(false);
+  expect(needsAnotherRun(null, now)).toBe(false);
+});
+
 it("knows Vercel's daily limit from a fault", () => {
   expect(isDailyLimit(402, { code: "api-deployments-free-per-day", message: "Resource is limited - try again in 24 hours" })).toBe(true);
   expect(isDailyLimit(429, { code: "rate_limited" })).toBe(true);
@@ -175,6 +185,12 @@ describe("the workflow", () => {
     for (const f of ["scripts/preview-deploy.mjs", "scripts/lib/preview-deploy.mjs"]) {
       for (const [, from] of readFileSync(f, "utf8").matchAll(/^import .* from "([^"]+)"/gm)) expect(from, f).toMatch(/^\.\/|^node:/);
     }
+  });
+
+  it("ends itself before the job's limit does, or the head would stay on Building", () => {
+    const deadline = Number(/DEADLINE = Date\.now\(\) \+ (\d+) \* 60_000/.exec(readFileSync("scripts/preview-deploy.mjs", "utf8"))![1]);
+    const limit = Number(/timeout-minutes: (\d+)/.exec(job)![1]);
+    expect(limit - deadline).toBeGreaterThanOrEqual(5);
   });
 
   it("counts only a status the workflow itself posted", () => {

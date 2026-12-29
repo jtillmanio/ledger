@@ -3,14 +3,15 @@
 // `Preview` status (scripts/lib/preview-deploy.mjs decides; D-290).
 //
 //   PR_NUMBER set   that pull request's head. BEFORE is the head a push replaced
-//   PR_NUMBER unset every open pull request that waits for room in Vercel's daily limit
+//   PR_NUMBER unset every open pull request that waits for room in Vercel's daily limit,
+//                   or whose run was cut off
 //   --dry-run       says what it would do: posts nothing and never asks Vercel
 //                   (a local check: PR_NUMBER=<n> node scripts/preview-deploy.mjs --dry-run)
 //
 // It runs main's code with a Vercel token, so a pull request's files are only
 // compared through git and never run here.
 import { api, pages, repoName, run } from "./lib/gh.mjs";
-import { PREVIEW_CONTEXT, isDailyLimit, preview, waitsForRoom } from "./lib/preview-deploy.mjs";
+import { PREVIEW_CONTEXT, isDailyLimit, needsAnotherRun, preview } from "./lib/preview-deploy.mjs";
 
 const env = process.env;
 const dry = process.argv.includes("--dry-run");
@@ -19,7 +20,8 @@ const [org, name] = repo.split("/");
 const PROJECT = "ledger";
 const BOT = "github-actions[bot]";
 const POLL = 10_000;
-const PATIENCE = 20 * 60_000;
+/** For the whole run, however many builds it waits for: the job's own limit (25 minutes) would leave the status on "Building". */
+const DEADLINE = Date.now() + 20 * 60_000;
 
 /** Vercel's REST API. The CLI can't use a token scoped to a team (scripts/release.mjs, promote). */
 async function vercel(path, init = {}) {
@@ -37,7 +39,7 @@ const refused = (what, { status, body }) => new Error(`Vercel, ${what}: ${status
 /** The newest `Preview` status this workflow posted. Anyone with a login can post one, so its author counts. */
 function statusOf(sha) {
   const found = pages(`repos/${repo}/commits/${sha}/statuses`).find((s) => s.context === PREVIEW_CONTEXT && s.creator?.login === BOT);
-  return found ? { state: found.state, url: found.target_url || null } : null;
+  return found ? { state: found.state, url: found.target_url || null, at: found.created_at } : null;
 }
 
 /** Paths, without renames: a file moved from src/ to docs/ is listed at both. */
@@ -86,7 +88,7 @@ function ioFor(pull) {
     async finish(url) {
       if (dry) return "READY";
       const host = new URL(url).hostname;
-      for (const until = Date.now() + PATIENCE; Date.now() < until; await new Promise((r) => setTimeout(r, POLL))) {
+      for (; Date.now() < DEADLINE; await new Promise((r) => setTimeout(r, POLL))) {
         const answer = await vercel(`v13/deployments/${host}`);
         if (!answer.ok && answer.status < 500 && answer.status !== 429) throw refused("reading a deployment", answer);
         if (["READY", "ERROR", "CANCELED"].includes(answer.body.readyState)) return answer.body.readyState;
@@ -99,7 +101,7 @@ function ioFor(pull) {
 const ours = (pull) => pull.state === "open" && pull.head.repo?.full_name === repo;
 const pulls = env.PR_NUMBER
   ? [api(`repos/${repo}/pulls/${Number(env.PR_NUMBER)}`)].filter(ours)
-  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && waitsForRoom(statusOf(p.head.sha)));
+  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && needsAnotherRun(statusOf(p.head.sha), Date.now()));
 if (!pulls.length) console.log(env.PR_NUMBER ? "Not an open pull request from this repository." : "No open pull request waits for Vercel.");
 
 await Promise.all(pulls.map(async (pull) => {

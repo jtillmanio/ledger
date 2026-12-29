@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit"
+        description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit, or whose run was cut off"
         required: false
         type: string
   # A pull request that changes this tries its own version: it says what it

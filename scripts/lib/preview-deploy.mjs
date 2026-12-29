@@ -12,6 +12,11 @@ const short = (sha) => sha.slice(0, 7);
 /** Vercel had no room for this head: the next scheduled run asks again. A status that waits for a build has a link. */
 export const waitsForRoom = (status) => status?.state === "pending" && !status.url;
 
+/** A run that was killed left its head on "Building": the workflow stops itself well inside this. */
+const ABANDONED = 30 * 60_000;
+/** Whether the scheduled run takes a head up again. `at` is when its status was posted. */
+export const needsAnotherRun = (status, now) => waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
+
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {
   return httpStatus === 429 || /^api-deployments-/.test(error?.code ?? "")
@@ -100,6 +105,6 @@ async function look(io) {
 
 function ending(end, url) {
   if (end === "READY") return { state: "success", url, description: "The preview is up" };
-  const why = { ERROR: "The build failed on Vercel", CANCELED: "The build was canceled on Vercel", SLOW: "Vercel hasn't finished after 20 minutes" }[end];
+  const why = { ERROR: "The build failed on Vercel", CANCELED: "The build was canceled on Vercel", SLOW: "Vercel didn't finish within 20 minutes" }[end];
   return { state: end === "SLOW" ? "error" : "failure", url, description: `${why}. Re-run the Preview workflow to ask again` };
 }
