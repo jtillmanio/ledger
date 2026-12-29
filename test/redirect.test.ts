@@ -4,6 +4,7 @@
 // redirect before a page exists to read either.
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { listPages, pagePattern } from "../scripts/perf/lib/perf.mjs";
 import { GET } from "../src/app/route";
 import {
   MEDIA, MEDIUM_COOKIE, START_COOKIE, mediumOf, pickMedium, startMedium, writeStartCookie,
@@ -124,7 +125,43 @@ describe("startMedium and the Start on writer (task 6.25, TASK-147)", () => {
   });
 });
 
+/** Each detail page's address ("/book/[id]") and the medium of a visit there. A slot's pages (`@modal`) are the same addresses again. */
+const detailMedia = (pages: string[]) => Object.fromEntries(
+  pages.map(pagePattern).filter((p) => p.includes("[") && !p.startsWith("/@"))
+    .map((p) => [p, mediumOf(p.replace(/\[[^\]]+\]/g, "x"))]));
+
 describe("the medium helpers", () => {
+  it("a book's own page is Books' (6.44, AC-1)", () => {
+    expect(mediumOf("/book/x")).toBe("books");
+  });
+
+  it("every detail page in src/app answers its own medium (6.44, AC-1, AC-4)", () => {
+    const found = detailMedia(listPages("src/app"));
+    // The walk reaches nested pages, not only the first level.
+    expect(Object.keys(found)).toEqual(expect.arrayContaining([
+      "/comics/[runId]/issue/[issueId]", "/watch/title/[id]/season/[n]", "/book/[id]",
+    ]));
+    const outside: Record<string, unknown> = {};
+    for (const [page, medium] of Object.entries(found)) {
+      const first = page.split("/")[1];
+      if ((MEDIA as readonly string[]).includes(first)) expect(medium, page).toBe(first);
+      else outside[page] = medium;
+    }
+    // A detail page outside every medium's path is named in mediumOf.
+    expect(outside).toEqual({ "/book/[id]": "books" });
+  });
+
+  it("a detail page outside every medium's path shows up with none (6.44, AC-4)", () => {
+    expect(detailMedia(["books/page.tsx", "film/[id]/page.tsx", "@modal/(.)film/[id]/page.tsx"]))
+      .toEqual({ "/film/[id]": null });
+  });
+
+  it("a page that spans media, or only starts like one, has none (6.44, AC-2)", () => {
+    for (const path of ["/inbox", "/parked", "/progress", "/settings", "/settings/calibre", "/bookish/x", "/"]) {
+      expect(mediumOf(path), path).toBeNull();
+    }
+  });
+
   it("know comics, books, watch and music, in the navigation's order (music: task 9.2, TASK-231)", () => {
     expect([...MEDIA]).toEqual(["comics", "books", "watch", "music"]);
   });
@@ -181,6 +218,11 @@ describe("proxy() writes the cookie (AC-3)", () => {
     expect(proxy(request("/music/add", session)).cookies.get(MEDIUM_COOKIE)?.value).toBe("music");
     expect(where(GET(request("/", { ledger_medium: "music" })))).toBe("/music");
     expect(where(GET(request("/", { ledger_start: "music", ledger_medium: "books" })))).toBe("/music");
+  });
+
+  it("sets books for a book's own page, over comics (6.44, AC-3)", () => {
+    const res = proxy(request("/book/some-book", { ...session, ledger_medium: "comics" }));
+    expect(res.cookies.get(MEDIUM_COOKIE)?.value).toBe("books");
   });
 
   it("leaves the cookie alone on a request elsewhere", () => {

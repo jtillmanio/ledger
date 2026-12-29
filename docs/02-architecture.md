@@ -87,7 +87,7 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 
 | Route | What it is |
 |---|---|
-| `/` | Redirect to whichever medium you last touched: the `ledger_medium` cookie, which `src/proxy.ts` writes on a signed-in request under `/comics` or `/books`, never on a `<Link>` prefetch (R1-13, task 1.8c). Comics for a first visit |
+| `/` | Redirect to whichever medium you last touched: the `ledger_medium` cookie, which `src/proxy.ts` writes on a signed-in request under a medium's path, or for a book's page (`mediumOf`; 6.44), never on a `<Link>` prefetch (R1-13, task 1.8c). Comics for a first visit |
 | `/comics` | Comics dashboard — the Now hero, the Up next shelf, the telescope, ready runs, the year so far (D-40). Today (task 1.8c): the mid-run and *Start next* lists, with a link to *All runs* |
 | `/comics/runs` | The run list, grouped track → block |
 | `/comics/tracks` | The tracks index: every track with completion counted in distinct issues, and a *never opened* group; each row links to the run list filtered by track |

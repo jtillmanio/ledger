@@ -901,4 +901,17 @@ describe("the frame", () => {
     expect(html).toContain('class="side"');
     expect(html).toContain('<div class="content"><main>page</main></div>');
   });
+
+  it("a book's own page draws Books in all three bars, from the first paint (6.44)", () => {
+    nav.pathname = "/book/x";
+    const html = renderToString(<ShellFrame inbox={null}><main>page</main></ShellFrame>);
+    expect(html).toMatch(/<div class="app"[^>]*data-medium="books"/);
+    expect(mediumButton(html)).toContain(">Books<");
+    const well = between(html, /<div role="group" aria-label="Medium" class="rail-well">/, "</div>");
+    const current = [...well.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)].map((m) => m[0]);
+    expect(current).toHaveLength(1);
+    expect(current[0]).toContain('href="/books"');
+    expect(html).toMatch(/<button [^>]*class="mrow"[^>]*aria-expanded="true"[^>]*>(?:(?!<\/button>).)*>Books</);
+    expect(html).not.toContain('href="/comics/runs"');
+  });
 });

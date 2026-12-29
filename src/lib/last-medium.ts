@@ -10,9 +10,14 @@ export type Medium = (typeof MEDIA)[number];
 
 export const isMedium = (v: string | undefined): v is Medium => MEDIA.some((m) => m === v);
 
-/** The medium a path is under (`/comics`, `/books/list`), or null for any other. */
+/**
+ * The medium a path is under (`/comics`, `/books/list`), or null for any other. A book's own page is `/book/{id}`,
+ * singular, so it is named here (task 6.44). A new detail page outside every medium's path is named here too:
+ * test/redirect.test.ts walks src/app and fails until it is.
+ */
 export function mediumOf(pathname: string): Medium | null {
   const first = pathname.split("/")[1];
+  if (first === "book") return "books";
   return isMedium(first) ? first : null;
 }
 
