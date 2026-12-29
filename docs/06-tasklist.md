@@ -369,7 +369,8 @@ with the task that first reads it.
 | ✅ | 0.19 → TASK-257 | The browser suite is back under its ceiling | M | _From 8.7 (TASK-196, PR #457); Phase 0's, listed here beside 0.18; not a cutover gate; Check proposed_ | 0.17b |
 | ✅ | 0.20 → TASK-327 | A test's reset leaves no files behind | M | _Owner, 2026-12-23; Phase 0's, listed here beside 0.19; not a cutover gate; Check proposed_ | — |
 | ✅ | 0.20b → TASK-328 | Test files that need no database run in parallel | S | _From 0.20 (owner, 2026-12-23); Phase 0's, listed here beside 0.20; not a cutover gate; Check proposed_ | 0.20 |
-|  | 0.21 → TASK-428 | Two worktrees set up at once never share a test database | S | _From 6.79 (TASK-374, PR #657); Phase 0's, listed here beside 0.20b; not a cutover gate; Check proposed_ | — |
+| ✅ | 0.21 → TASK-428 | Two worktrees set up at once never share a test database | S | _From 6.79 (TASK-374, PR #657); Phase 0's, listed here beside 0.20b; not a cutover gate; Check proposed_ | — |
+|  | 0.22 | A filter-count test fits its time limit on a busy PC | S | _From 0.21 (TASK-428, PR #690); Phase 0's, listed here beside 0.21; not a cutover gate; Check proposed_ | — |
 | ✅ | 1.31 → TASK-115 | Settle the Owner checklist before the books cutover | S | _Owner, 2026-11-14 (from TASK-084, PR #255); Check proposed_ | — |
 | ✅ | 1.26 → TASK-061 | Cut the books over from the Sheets | M | _The books cutover since 2026-11-08 (D-128)_ | 1.25, 1.14c, 1.17b, 1.29, 1.31, and every open entry 1.25 names for `Books.xlsx`, with 4.4 and 5.17 (D-132, D-133) and what D-139 and D-172 pulled ahead |
 |  | 1.26b | After the books cutover: the owner items that waited | S | _Owner, 2026-11-30, at 1.31's walk (from TASK-115); after the switch; Check proposed_ | 1.26 |

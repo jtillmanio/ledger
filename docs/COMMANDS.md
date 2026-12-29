@@ -48,7 +48,10 @@ npm run prune:merged        # list the local branches whose PR merged (its head 
                             # a locked one and a branch with no merged PR stay; remote branches and test databases too
 npm run test:db:reset       # rebuild the TEST database: drizzle-kit migrate, then etl/views.sql
 node scripts/worktree-slot.mjs  # worktree setup runs it: this worktree's own test database and e2e port
-                            # in .env.worktree (ledger_test_2 / 3200, ...), loaded before .env; no-op in the main checkout
+                            # in .env.worktree (ledger_test_2 / 3200, ...), loaded before .env; no-op in the main checkout.
+                            # Two at once take turns: it waits up to 30 s for another's claim, then exits 1 having claimed
+                            # nothing (0.21). `--wait-ms <n>` changes the limit; `--databases <a,b>` replaces the server's
+                            # list of databases, for the tests
 npm run lint                # eslint, zero warnings
 gh variable set LIGHTHOUSE_MODE --body on   # Lighthouse measures every preview on its own; `off` (or unset) stops it (D-158).
                             # Each measured deploy spends ~22 s of the Vercel account's 4 h/month Active CPU

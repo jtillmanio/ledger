@@ -1,7 +1,7 @@
 ---
 id: TASK-428
 title: 0.21 Two worktrees set up at once never share a test database
-status: Ready
+status: Review
 depends_on: []
 size: S
 model: opus
@@ -29,15 +29,15 @@ Two sessions can set up a worktree at the same moment and neither one's tests ev
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 a test starts the claim for two worktrees at the same moment, ten
 times, and they get different databases and ports each time; a claim whose
 worktree is gone doesn't block the next. *(Check proposed by Claude, 2026-12-27;
 the owner agrees it by merging or edits it first.)*
-- [ ] AC-2: Given a slot already claimed by a worktree that `git worktree list` still names, a new claim takes the next database that exists, as today; run again in the same worktree, the script keeps its claim and writes nothing.
-- [ ] AC-3: Given a script stopped while it holds the lock, the next one gets the lock without anyone clearing it.
-- [ ] AC-4: Given another script holding the lock for longer than a set limit, the script exits 1 and says what it waited for; it never claims without the lock.
-- [ ] AC-5: Given no free database, the message still names the `createdb` command, and the lock is let go.
+- [x] AC-2: Given a slot already claimed by a worktree that `git worktree list` still names, a new claim takes the next database that exists, as today; run again in the same worktree, the script keeps its claim and writes nothing.
+- [x] AC-3: Given a script stopped while it holds the lock, the next one gets the lock without anyone clearing it.
+- [x] AC-4: Given another script holding the lock for longer than a set limit, the script exits 1 and says what it waited for; it never claims without the lock.
+- [x] AC-5: Given no free database, the message still names the `createdb` command, and the lock is let go.
 
 ## Out of scope
 
@@ -61,6 +61,8 @@ the owner agrees it by merging or edits it first.)*
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - (approved at plan) The script reads the worktree list by hand beside `parseWorktrees` → not tracked: already in `docs/review/tech-debt.md` § TD-62
+- A git or file error while the lock is held also prints after "could not reach the test server:" → not tracked: the real error follows on the same line, the script exits 1, and nothing is claimed
+- `test/plan-filters.test.ts` "each choice's count is the books it leaves" takes 3.3 s of its 5 s limit alone, and timed out once in a full local run → docs/05-roadmap.md § 0.22 (new)
 
 ## Plan
 
@@ -147,7 +149,13 @@ Each run passes `--databases`. The AC-3 child is `node --input-type=module -e`, 
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS | CI R1 PASS (every browser area) | Spec R1 APPROVE | Audit R1 PASS (two optional gaps, both closed: the wait limit's value, and the claim written before the lock is let go; each break now fails its test) | Claude's PR review: no issues | Close-out check APPROVE | Verify R2 FAIL (`test/plan-filters.test.ts:174`, over its 5 s limit; passed 3 of 3 alone at 3.3 s; not this branch's code, now 0.22) | Verify R3 PASS | Close-out check R2 CHANGES (0.22 had no task list row) → added, the 11 test files that read those docs PASS | Drift R1 merge as-is
+
+- Plan freshness: `docs/COMMANDS.md` had changed since `planned_at_commit`, by a note on the browser suite that was on `main` before the owner merged the plan (PR #686). Taken as fresh.
+- Beyond the plan's list, in the same test file: an unknown option, the server's own list of databases, the server being down, and the claim written by the time the next in line gets the lock.
+- The auditor corrected the plan: the script from before this task ignores `--databases` rather than refusing it.
+- schema-reviewer not run: no schema, view, query on the app's tables, or ETL changed.
+- The manual check wasn't run. It needs two more worktrees of this repository, and a lane session may not make any. The ten rounds run the real script in two worktrees of a throwaway repository. The owner's step is in the PR.
 
 ## Blocked
 
@@ -155,7 +163,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec), 1 (audit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
