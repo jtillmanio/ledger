@@ -16,7 +16,7 @@ import TopError from "../../src/app/books/top/error";
 import TopLoading from "../../src/app/books/top/loading";
 import TopEmpty from "../../src/components/TopEmpty";
 import { testSql, type TestSql } from "../db";
-import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
+import { FLOOR, atRest, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
 // Writes or sets its own viewport: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -592,8 +592,7 @@ test("the title links meet the UX floor at 360 and 1280: a --brand focus ring, 2
     await hydrated(link);
     await link.click();
     await expect(dialogs(page)).toHaveCount(1);
-    await expect.poll(() => dialogs(page).evaluate((el) =>
-      el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+    await atRest(dialogs(page));
     await screenshot(page, info, `top-books-sheet-${width}`);
     await page.goBack();
     await expect(dialogs(page)).toHaveCount(0);

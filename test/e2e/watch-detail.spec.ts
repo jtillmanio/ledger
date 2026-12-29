@@ -25,7 +25,7 @@ import SeasonPageLoading from "../../src/app/watch/title/[id]/season/[n]/loading
 import SeasonSheetLoading from "../../src/app/@modal/(.)watch/title/[id]/season/[n]/loading";
 import { testSql, type TestSql } from "../db";
 import {
-  contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot,
+  atRest, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot,
 } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
@@ -117,8 +117,7 @@ async function openFrom(page: Page, name: string) {
   await hydrated(link);
   await link.click();
   await expect(sheet(page).getByRole("heading", { level: 2, name })).toBeVisible();
-  await expect.poll(() => sheet(page).evaluate((el) =>
-    el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+  await atRest(sheet(page));
 }
 
 /** From a show's open sheet, open one of its seasons in place: the link in its Seasons list. */
@@ -421,7 +420,8 @@ test("marking the season watched appends one watch_events row and the show's she
   await openSeason(page, 2);
   const again = dialog.getByRole("button", { name: "Mark season 2 watched again", exact: true });
   await hydrated(again);
-  await again.click();
+  // By keyboard: at 1280px the first mark's toast lies over the button, and a click waits out its 8 seconds.
+  await again.press("Enter");
   await expect(toast(page)).toContainText(`${SHOW.name} S2: watched again`);
   const rows = await seasonWatches(`${SHOW.id}-s2`);
   expect(rows).toHaveLength(2);

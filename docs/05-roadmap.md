@@ -8535,12 +8535,18 @@ it is converted.
   the tap on *I own the audiobook* and *I don't own it on paper*, and each
   waits about 8 s for the toast to expire. D-144 says an open sheet makes
   room for the toast below 1024px. `library-owned.spec.ts`'s once-only toggle
-  test pays the 16 s.
+  test paid the 16 s until issue #667's trim, which presses those two items
+  by keyboard; this fix makes them clicks again.
   *From 5.53 (TASK-280, PR #513):* the same menu opens downward whatever room
   is under it: at 390×844, on the Library's first row, its last item
   (*Audiobook copies (2)…* or the audiobook's toggle) starts at y 842, below
   the fold, until the page is scrolled. Its items are 36px tall, under the
   phone's 44px.
+  *From issue #667's trim:* the desktop has it too. At 1280px, marking a season
+  watched from its sheet and opening that sheet again puts the first mark's
+  toast over *Mark season 2 watched again* until it expires.
+  `watch-detail.spec.ts` presses that button by keyboard; it can be a click
+  again once the toast is out of the way.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     in the browser (0.11) at 390px, with touch: with an owned toggle's toast
     up, the row's `⋯` menu opens and each of its items takes a tap at once

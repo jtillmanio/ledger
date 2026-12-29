@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { E2E_RUN_ID, FLOOR, colouredWith, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, screenshot } from "./helpers";
+import { E2E_RUN_ID, FLOOR, atRest, colouredWith, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, screenshot } from "./helpers";
 
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", name), "utf8");
 
@@ -34,6 +34,62 @@ test("axe checks in the page itself: no blank page opens for a run, in either th
   await expect(expectNoAxeViolations(page, ["button-name"])).rejects.toThrow(/button-name/);
   await expectNoAxeViolations(page, ["color-contrast"]);
   expect(opened, "pages opened by axe").toBe(0);
+});
+
+test("axe goes into a document once, however many runs it gets, and into the next document again (#667)", FLOOR, async ({ page }) => {
+  // The library puts its 600 KB into the page twice a run, four times for a contrast check. Its source sets
+  // window.axe, so each time it goes in shows here.
+  await page.setContent(fixture("unnamed-button.html"));
+  await page.evaluate(() => {
+    const w = window as unknown as { loads: number };
+    let axe: unknown;
+    w.loads = 0;
+    Object.defineProperty(window, "axe", { configurable: true, get: () => axe, set: (v) => { axe = v; w.loads += 1; } });
+  });
+  const loads = () => page.evaluate(() => (window as unknown as { loads: number }).loads);
+  await expect(expectNoAxeViolations(page, ["button-name"])).rejects.toThrow(/button-name/);
+  const first = await loads();
+  expect(first).toBeGreaterThan(0);
+  await expect(expectNoAxeViolations(page, ["button-name", "color-contrast"])).rejects.toThrow(/button-name/);
+  expect(await loads(), "axe loaded again into a document that holds it").toBe(first);
+
+  // A new document has none: it is loaded there, and still finds what is wrong.
+  await page.goto("about:blank");
+  await page.setContent(fixture("unnamed-button.html"));
+  expect(await page.evaluate(() => "axe" in window)).toBe(false);
+  await expect(expectNoAxeViolations(page, ["button-name"])).rejects.toThrow(/button-name/);
+});
+
+test("axe reads a fading element once it has faded in, and still fails what is faint at rest (#667)", FLOOR, async ({ page }) => {
+  await page.setContent(fixture("unnamed-button.html"));
+  await expectNoAxeViolations(page, ["color-contrast"]); // axe is in the page, so the next run starts at once
+  const fade = (to: number) => page.evaluate((end) => {
+    const p = document.createElement("p");
+    p.textContent = "Marked read";
+    p.style.cssText = "color:#111111;background:#ffffff";
+    document.body.append(p);
+    p.animate([{ opacity: 0.1 }, { opacity: 0.1, offset: 0.9 }, { opacity: end }], { duration: 600, fill: "forwards" });
+  }, to);
+  await fade(1);
+  await expectNoAxeViolations(page, ["color-contrast"]);
+  await fade(0.3);
+  await expect(expectNoAxeViolations(page, ["color-contrast"])).rejects.toThrow(/color-contrast/);
+});
+
+test("at rest means its animation has ended, seen at the end and not at the next poll (#667)", FLOOR, async ({ page }) => {
+  await page.setContent('<div class="sheet">Sheet</div>');
+  const box = page.locator(".sheet");
+  await box.evaluate((el) => {
+    const own = el.getAnimations.bind(el);
+    const w = window as unknown as { looks: number };
+    w.looks = 0;
+    el.getAnimations = (options) => { w.looks += 1; return own(options); };
+    el.animate([{ transform: "translateY(40px)" }, { transform: "none" }], { duration: 600 });
+  });
+  await atRest(box);
+  expect(await page.evaluate(() => document.getAnimations().length), "still moving").toBe(0);
+  // One look to find what to wait for and one to check it is over; a poll alone looks again and again.
+  expect(await page.evaluate(() => (window as unknown as { looks: number }).looks)).toBe(2);
 });
 
 // The fixture is built to overflow at 360px.

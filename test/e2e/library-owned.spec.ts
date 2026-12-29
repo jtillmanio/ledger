@@ -167,11 +167,13 @@ test("the audiobook toggle, both at once, and one taken off alone each write the
   await expect.poll(() => ownedRows(TOGGLE.id)).toEqual([]);
 
   // Both at once name both, and *I don't own it on paper* removes the paper row alone; its Undo puts it back.
+  // The items are pressed by keyboard while a toast is up: on the phone it lies over the menu (roadmap 6.41), and a
+  // click waits out its 8 seconds.
   await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own it on paper", exact: true }).click();
   await expect(sub).toHaveText("Physical");
-  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own the audiobook", exact: true }).click();
+  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I own the audiobook", exact: true }).press("Enter");
   await expect(sub).toHaveText("Physical · Audiobook");
-  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I don't own it on paper", exact: true }).click();
+  await (await menu(page, TOGGLE.title)).getByRole("menuitem", { name: "I don't own it on paper", exact: true }).press("Enter");
   await expect(sub).toHaveText("Audiobook");
   await expect(toast(page).locator(".toast-label")).toHaveText("You don't own it on paper");
   expect(await ownedRows(TOGGLE.id)).toEqual(["audio"]);

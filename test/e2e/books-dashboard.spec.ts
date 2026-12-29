@@ -17,7 +17,7 @@ import { today } from "../../src/lib/finish-date";
 import { kWords } from "../../src/lib/plan-rail";
 import { testSql, type TestSql } from "../db";
 import {
-  FEEL, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
+  FEEL, atRest, computedStyle, contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, routeCovers, screenshot,
   tokenColour,
 } from "./helpers";
 
@@ -1803,8 +1803,7 @@ test.describe("the book rows open the sheet (3.5b)", () => {
       await hydrated(card);
       await card.click();
       await expect(dialogs(page)).toHaveCount(1);
-      await expect.poll(() => dialogs(page).evaluate((el) =>
-        el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+      await atRest(dialogs(page));
       await expectNoHorizontalScroll(page);
       await screenshot(page, info, `books-sheet-from-up-next-${width}`);
       await page.goBack();

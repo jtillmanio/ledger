@@ -18,7 +18,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
-import { contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
+import { atRest, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
 
 const ONCE = { tag: "@at-w390-light" };
 
@@ -114,8 +114,7 @@ async function openFrom(page: Page, label: string) {
   await link.click();
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page).locator(".detail:not([aria-busy])").getByRole("heading", { level: 2, name: label })).toBeVisible();
-  await expect.poll(() => sheet(page).evaluate((el) =>
-    el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
+  await atRest(sheet(page));
 }
 
 test("from the spine past its 40th row the sheet opens over it; Back returns to the spine where it was, focus on the row (AC-5)", async ({ page }) => {

@@ -4,11 +4,10 @@
 // telescope with a three-column ladder, and the side rail stacked below as two
 // columns. The mockup is a design file, not the app, so it is loaded with
 // setContent and measured where it draws, in one project only.
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { SCREENS_DIR } from "./helpers";
+import { SCREENS_DIR, axeBuilder } from "./helpers";
 
 const MOCKUP = readFileSync("design/mockups.html", "utf8");
 const INDEX = readFileSync("design/mockups-index.md", "utf8");
@@ -23,10 +22,24 @@ type Screen = (typeof SCREENS)[number];
 // The mockup is checked once.
 const ONCE = { tag: "@at-w1280-light" };
 
+/**
+ * The mockup with one screen in it: its styles, its frame around the stage and that screen's section. The file draws
+ * one screen at a time and hides the other 72 (`.screen{display:none}`), so what is drawn is the same; the whole 3 MB
+ * took seconds to load, walk and check with axe for each frame (issue #667). A check over every screen loads MOCKUP.
+ */
+function onlyScreen(id: Screen): string {
+  const starts = [...MOCKUP.matchAll(/<section class="screen[^"]*" data-id="([^"]+)">/g)];
+  const i = starts.findIndex((m) => m[1] === id);
+  expect(i, `${id} is a screen`).toBeGreaterThan(-1);
+  const end = MOCKUP.lastIndexOf("</section>") + "</section>".length;
+  return MOCKUP.slice(0, starts[0].index) + MOCKUP.slice(starts[i].index, starts[i + 1]?.index ?? end) + MOCKUP.slice(end);
+}
+
 async function openTab(page: Page, id: Screen, theme: "light" | "dark" = "light") {
   await page.setViewportSize({ width: 1400, height: 1100 });
-  if (!page.url().startsWith("about:") || !(await page.locator("section.screen").count())) {
-    await page.setContent(MOCKUP, { waitUntil: "load" });
+  if (!(await page.locator(`section.screen[data-id="${id}"]`).count())) {
+    await page.goto("about:blank"); // a new document: the mockup's script declares its names once
+    await page.setContent(onlyScreen(id), { waitUntil: "load" });
   }
   await page.evaluate(
     ([screen, t]) => {
@@ -279,7 +292,7 @@ test.describe("AC-5 · the UX floor in the ten frames", ONCE, () => {
         expect.soft(report.counts, `${id}: counts not in Plex Mono`).toEqual([]);
         if (id === "home" || id === "bdash") expect(report.nCounts, `${id} marks its counts`).toBeGreaterThan(5);
 
-        const axe = await new AxeBuilder({ page })
+        const axe = await (await axeBuilder(page))
           .include(`section.screen[data-id="${id}"] .frame[data-w="tab"] .tabmain`)
           .include(`section.screen[data-id="${id}"] .frame[data-w="tab"] .dsheet`)
           .withRules(["button-name", "link-name", "color-contrast", "aria-required-children", "aria-required-parent", "aria-allowed-attr"])
@@ -385,7 +398,7 @@ test.describe("AC-1 · settings' steppers, typed and held (E11, MR-D18)", ONCE, 
       for (const tag of html.match(/<span class="stepper"[^>]*>/g) ?? []) expect(tag, `${w}: ${tag}`).not.toMatch(/background/);
     }
     await page.setViewportSize({ width: 1400, height: 1100 });
-    await page.setContent(MOCKUP, { waitUntil: "load" });
+    await page.setContent(onlyScreen("settings"), { waitUntil: "load" });
     await page.evaluate(() => {
       document.body.dataset.vp = "phone";
       document.querySelectorAll("section.screen").forEach((s) => s.classList.toggle("on", (s as HTMLElement).dataset.id === "settings"));

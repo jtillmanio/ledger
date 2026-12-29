@@ -15,6 +15,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 
 // Where each test runs (scripts/lib/e2e.mjs, D-161). Untagged: what a screen
@@ -125,6 +126,32 @@ export const E2E_RELEASE_OUT_TITLE = "E2E Book 1";
 export const E2E_RELEASE_MONTH_ID = "e2e-book-2";
 export const E2E_RELEASE_MONTH_TITLE = "E2E Book 2";
 
+// The axe-core that @axe-core/playwright itself runs, so the two are always one version.
+const { source: AXE_SOURCE } = createRequire(require.resolve("@axe-core/playwright"))("axe-core") as { source: string };
+
+/**
+ * An axe run over the page, which holds axe once per document (issue #667).
+ *
+ * Each run is in legacy mode, `axe.run()` in the page itself (0.19, TASK-257).
+ * The default finishes every run in a new blank page, injected with axe and
+ * closed again: about 310 ms before a rule runs, paid twice by a contrast check,
+ * and the largest single cost in the browser suite. That page exists for
+ * `axe.runPartial` across cross-origin frames, which the app has none of; a
+ * spec that loads one would need the default back for that check.
+ *
+ * Even so the library puts its 600 KB of source into the page twice a run, four
+ * times for a contrast check: 6 minutes of the suite, more than the rules took.
+ * So it goes in here, once, and the library is given nothing to add. A document
+ * loaded since has no `window.axe` and gets it again; a page with a frame keeps
+ * the library's own injection, which reaches every frame.
+ */
+export async function axeBuilder(page: Page): Promise<AxeBuilder> {
+  if (page.frames().length > 1) return new AxeBuilder({ page }).setLegacyMode();
+  const loaded = await page.evaluate(() => typeof (window as { axe?: { run?: unknown } }).axe?.run === "function");
+  if (!loaded) await page.evaluate(AXE_SOURCE);
+  return new AxeBuilder({ page, axeSource: "void 0;" }).setLegacyMode();
+}
+
 /**
  * Fails when axe finds a violation of any rule in `rules`, naming each rule and
  * the elements it hit. An empty list fails (axe would run every rule, or none),
@@ -134,22 +161,20 @@ export const E2E_RELEASE_MONTH_TITLE = "E2E Book 2";
  * When `rules` holds `color-contrast`, that rule runs in the other theme too
  * (`inOtherTheme`); no other rule depends on the theme.
  *
- * Each run is in legacy mode, `axe.run()` in the page itself (0.19, TASK-257).
- * The default finishes every run in a new blank page, injected with axe and
- * closed again: about 310 ms before a rule runs, paid twice by a contrast check,
- * and the largest single cost in the browser suite. That page exists for
- * `axe.runPartial` across cross-origin frames, which the app has none of; a
- * spec that loads one would need the default back for that check.
+ * It measures what the page settles on (`settled`), as `contrastFailures` does:
+ * a toast or a sheet read while it fades in is neither colour. Loading axe twice
+ * a run used to take longer than any fade, which hid that (issue #667).
  */
 export async function expectNoAxeViolations(page: Page, rules: string[], include?: string) {
   if (rules.length === 0) throw new Error("expectNoAxeViolations needs the rules the check names.");
   const run = async (ids: string[], theme: string) => {
-    const builder = new AxeBuilder({ page }).withRules(ids).setLegacyMode();
+    const builder = (await axeBuilder(page)).withRules(ids);
     const results = await (include ? builder.include(include) : builder).analyze();
     return results.violations.map(
       (v) => `${theme}${v.id} (${v.impact ?? "n/a"}): ${v.help}\n` + v.nodes.map((n) => `    ${n.target.join(" ")}`).join("\n"),
     );
   };
+  await settled(page);
   const lines = await run(rules, "");
   if (rules.includes("color-contrast")) lines.push(...((await inOtherTheme(page, (s) => run(["color-contrast"], `${s}: `))) ?? []));
   if (lines.length === 0) return;
@@ -217,6 +242,18 @@ export async function routeCovers(page: Page, answer: (route: Route, cover: { ur
 export async function hydrated(locator: Locator) {
   await locator.waitFor();
   await expect.poll(() => locator.evaluate((el) => Object.keys(el).some((k) => k.startsWith("__reactProps")))).toBe(true);
+}
+
+/**
+ * Waits until nothing on `locator` itself is moving: a sheet that has risen, so it is measured where it stays.
+ * It waits for the animations that end, then checks none runs; a poll alone looked at 0, 100 and 350 ms, so a
+ * 200 ms rise cost 350.
+ */
+export async function atRest(locator: Locator) {
+  await locator.evaluate((el) => Promise.all(el.getAnimations()
+    .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => undefined))));
+  await expect.poll(() => locator.evaluate((el) =>
+    el.getAnimations().filter((a) => a.playState === "running").length)).toBe(0);
 }
 
 /** What a token resolves to as a colour, in the page's own theme: custom properties compare as strings, so draw one. */
