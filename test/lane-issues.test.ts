@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  askBody, digest, digestDue, digests, laneStatuses, leaks, localTime, marker, markerOf, quiet, section, staleAsk, staleLanes, statusBody,
+  askBody, digest, digestDue, digests, laneStatuses, leaks, localTime, marker, markerOf, quiet, section, staleAsk, staleLanes, startDigest, statusBody,
   type Comment,
 } from "../scripts/lib/lane-issues.mjs";
 
@@ -134,6 +134,27 @@ describe("the daily digest", () => {
 
   it("an afternoon merge waits for the next morning", () => {
     expect(digestDue(at("2026-12-28T20:00:00Z"), [])).toBe(false);
+  });
+
+  it("a running lane starts the digest's run itself, once each morning, and tries again when that fails", () => {
+    // On 2026-12-29 GitHub's half-hourly timer ran twice all day, at 4:44 and 12:35, so no digest came.
+    const state: { digest?: string } = {};
+    let runs = 0;
+    const morning = (iso: string, start = () => void runs++) => startDigest(state, at(iso), start);
+    morning("2026-12-29T12:59:00Z");
+    expect(runs).toBe(0);
+    morning("2026-12-29T13:00:00Z", () => { throw new Error("no network"); });
+    morning("2026-12-29T13:01:00Z");
+    morning("2026-12-29T13:02:00Z");
+    expect(runs).toBe(1);
+    morning("2026-12-30T17:00:00Z");
+    expect(runs).toBe(1);
+    morning("2026-12-31T13:00:00Z");
+    expect(runs).toBe(2);
+  });
+
+  it("the lane script asks for it on its every-minute check-in, which goes on while a session works", () => {
+    expect(readFileSync("scripts/lane.mjs", "utf8")).toMatch(/setInterval\(\(\) => \{\s*startDigest\(state, Date\.now\(\), startIssues\);\s*save\(state\);\s*\}, MINUTE\)/);
   });
 
   it("counts only the App's own digests as sent", () => {

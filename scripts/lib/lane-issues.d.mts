@@ -22,6 +22,7 @@ export function staleAsk(status: { lane: string; at: string }): Ask;
 export function localTime(now: number): { date: string; hour: number };
 export function digests(comments: Comment[]): { date: string; at: string }[];
 export function digestDue(now: number, sent: { date: string; at: string }[]): boolean;
+export function startDigest(state: { digest?: string }, now: number, start: () => void): void;
 export function section(body: string | null, name: string): string;
 export function digest(input: {
   owner: string;

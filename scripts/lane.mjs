@@ -19,7 +19,7 @@ import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
-import { LANES_LABEL } from "./lib/lane-issues.mjs";
+import { LANES_LABEL, startDigest } from "./lib/lane-issues.mjs";
 import { OUTCOME_SCHEMA, accountDir, ending, laneList, laneRules, newWatch, observe, overdue, ownerApprovesPlan, parseArgs, pickTask, readLaneTasks, sessionEnv, sessionSettings } from "./lib/lane.mjs";
 import { makeLane, newState } from "./lib/lane-runner.mjs";
 import { git, laneWorktree } from "./lib/lane-worktree.mjs";
@@ -199,9 +199,11 @@ async function start({ lane, account: accountName, one }) {
   // A skipped task gets another chance when the lane is started again.
   Object.assign(state, { account: account.name, pid: process.pid, started: Date.now(), finishedBefore: state.finished.length, skipped: [] });
   save(state);
-  const beat = setInterval(() => save(state), MINUTE);
-
   const startIssues = (inputs) => api(`repos/${repo}/actions/workflows/lane-issues.yml/dispatches`, { method: "POST", body: { ref: "main", ...(inputs ? { inputs } : {}) } });
+  const beat = setInterval(() => {
+    startDigest(state, Date.now(), startIssues);
+    save(state);
+  }, MINUTE);
   const findLanes = () => pages(`repos/${repo}/issues?labels=${LANES_LABEL}&state=open&sort=created&direction=asc`).find((i) => !i.pull_request)?.number;
   let lanesIssue = findLanes();
   if (!lanesIssue) startIssues();

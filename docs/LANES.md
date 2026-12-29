@@ -31,8 +31,9 @@ time. Leave the window open and the PC on, plugged in and online.
 - **The window** prints a line for each step.
 - **The Lanes issue** on GitHub shows the same: the task in hand, its status, the
   latest steps and what comes next.
-- **A digest** arrives there after 8:00 each morning if anything merged itself,
-  with the choices the sessions made that you might have made differently.
+- **A digest** arrives there soon after 8:00 each morning if anything merged
+  itself, with the choices the sessions made that you might have made differently.
+  It needs a lane running at that time; otherwise it may come a day later.
 
 ## What you do, from your phone or PC
 
@@ -63,7 +64,8 @@ Stopping loses no work. The same command carries on from there.
 ## When something looks wrong
 
 - **The PC restarted or was off.** Nothing starts again by itself. Run the lane's
-  command again. After 2 hours without a sign of life you also get an issue.
+  command again. After 2 hours without a sign of life you also get an issue, but
+  GitHub can be hours late with it.
 - **It says it waits for the usage limit.** Leave it. It carries on when the limit
   resets.
 - **It says it waits for `main` to be green.** CI failed on `main`. No lane starts a

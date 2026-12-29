@@ -157,6 +157,22 @@ export function digestDue(now, sent) {
   return hour >= DIGEST_HOUR && hour < DIGEST_UNTIL && !sent.some((d) => d.date === date);
 }
 
+/**
+ * A running lane starts the digest's run itself, once each morning: GitHub's
+ * timer can be hours late or skip most of a day. `state.digest` is the day it
+ * last did. A start that fails is tried again on the next check-in.
+ */
+export function startDigest(state, now, start) {
+  const { date } = localTime(now);
+  if (!digestDue(now, [{ date: state.digest }])) return;
+  try {
+    start();
+    state.digest = date;
+  } catch {
+    // The lane goes on: a digest isn't worth stopping for.
+  }
+}
+
 /** A named part of a PR's description: under a `## Name` heading or a `**Name**` line, up to the next one. */
 export function section(body, name) {
   const lines = (body ?? "").replaceAll("\r\n", "\n").split("\n");
