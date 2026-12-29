@@ -30,6 +30,7 @@ The list of series and books you mean to read someday is drawn before it is buil
 - **Also drawn:** adding a series by name and author, starting one, and the review that offers the old list's lines to accept or skip (TASK-312). TASK-218's review on `/books/started` is the nearest pattern (`design/mockups.html` § `started`).
 - `design/mockups.html` is large: print one screen with `scripts/screen.ps1 <data-id>`. The figures in it are sample data (D-7).
 - Decisions: D-210 (4), D-37, D-108, D-7. Rules: `.claude/rules/ui.md`. Hard rule 6: tokens only, nothing red.
+- *From TASK-329 (6.40, PR #685):* the introduction of `design/mockups-index.md`, which this task edits anyway, is out of date: it says ~540KB for 40 screens (3 MB and 73 on 2026-12-29), and that the scripts look for `data-id="<id>"`. They print from the screen's own `<section class="screen…">` tag, which has to start its line.
 
 ## Acceptance criteria
 

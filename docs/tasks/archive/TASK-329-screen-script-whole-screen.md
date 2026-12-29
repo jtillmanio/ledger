@@ -1,7 +1,7 @@
 ---
 id: TASK-329
 title: 6.40 The screen script prints the whole screen it is asked for
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -31,14 +31,14 @@ Asking for any mockup screen by its id prints that screen, all of it and nothing
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: for every screen id in `design/mockups.html`, both scripts'
 output starts at that screen's `<section class="screen" data-id="<id>">`
 and ends at that section's own closing tag; an unknown id exits 1.
-- [ ] AC-2: Given `status`, `follow`, `finishoffer` or `thisorthat`, the first line printed is that screen's `<section …>` line, and no line of the stylesheet is printed.
-- [ ] AC-3: Given an id that only the stylesheet names (a fixture, or an id with no section), both scripts exit 1 with the message that names `design/mockups-index.md`, and print nothing to stdout.
-- [ ] AC-4: The ids the test checks are read from `design/mockups.html`, so a screen added later is covered with no edit to the test.
+- [x] AC-2: Given `status`, `follow`, `finishoffer` or `thisorthat`, the first line printed is that screen's `<section …>` line, and no line of the stylesheet is printed.
+- [x] AC-3: Given an id that only the stylesheet names (a fixture, or an id with no section), both scripts exit 1 with the message that names `design/mockups-index.md`, and print nothing to stdout.
+- [x] AC-4: The ids the test checks are read from `design/mockups.html`, so a screen added later is covered with no edit to the test.
 
 ## Out of scope
 
@@ -59,7 +59,7 @@ and ends at that section's own closing tag; an unknown id exits 1.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- `design/mockups-index.md`'s introduction is out of date: it says ~540KB for 40 screens (now 3 MB and 73), and that the scripts look for `data-id="<id>"` (they match the screen's own opening tag after this task). Left out because that file is level 3 and this task merges at 2 → docs/tasks/TASK-309-to-read-someday-mockup-frames.md § Context (planned: written at close-out)
+- `design/mockups-index.md`'s introduction is out of date: it says ~540KB for 40 screens (now 3 MB and 73), and that the scripts look for `data-id="<id>"` (they match the screen's own opening tag after this task). Left out because that file is level 3 and this task merges at 2 → docs/tasks/TASK-309-to-read-someday-mockup-frames.md § Context
 
 ## Plan
 
@@ -165,13 +165,15 @@ None: `docs/review/test-audit.md` lists nothing on either script.
 
 _Filled by /implement-task. One line per round._
 
+Verify R1 PASS | Drift R1 update first (behind 4; `src/app/globals.css`, `test/e2e/helpers.ts`) → rebased, no conflict | Short check PASS | PR #685 | Spec R1 APPROVE | Audit R1 PASS (`screen.sh`'s tests are skipped on Windows: checked by hand, old and new) → one assertion added to the AC-4 test (an indented screen tag) | Verify R2 PASS
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
