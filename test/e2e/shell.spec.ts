@@ -5,7 +5,7 @@
 // (the w390-light project); the screenshots and the sideways-scroll check run
 // at every width, light and dark, and under reduced motion.
 import { resolve } from "node:path";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { NAV_ITEMS } from "../../src/components/nav/items";
 import { MEDIUM_COOKIE } from "../../src/lib/last-medium";
 import { testSql } from "../db";
@@ -940,6 +940,11 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     const nameOf = (item: Locator) => item.evaluate((el) =>
       el.getAttribute("aria-label") ?? el.getAttribute("data-tip") ?? el.textContent!.trim());
 
+    /** The window alone. `screenshot()` takes the whole page, which makes the window as tall as the page: no longer short. */
+    const shootWindow = (page: Page, testInfo: TestInfo, name: string) => page.screenshot({
+      path: resolve(SCREENS_DIR, testInfo.project.name, `${name}.png`), style: "nextjs-portal { display: none !important; }",
+    });
+
     /** How far `item`, with `ring` px round it, is out of what can be seen of it: below is positive, 0 is wholly in view.
         What can be seen is the window and, for an item in the scroll box, that box less the fade at a cut edge. */
     const off = (item: Locator, ring = 0) => item.evaluate((el, pad) => {
@@ -1100,10 +1105,7 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     });
 
     test("at 1024 × 560 a fade marks the edge with more items, the current item is in view on arrival, a hover tooltip waits and a focused one doesn't; axe (AC-1, AC-2, AC-5)", THEMES, async ({ page }, testInfo) => {
-      // Not `screenshot()`: a full-page capture makes the window as tall as the page, and the rail is no longer short.
-      const shoot = (name: string) => page.screenshot({
-        path: resolve(SCREENS_DIR, testInfo.project.name, `${name}.png`), style: "nextjs-portal { display: none !important; }",
-      });
+      const shoot = (name: string) => shootWindow(page, testInfo, name);
       const settings = page.locator('.side a[href="/settings"]');
       const box = railBox(page);
       await size(page, 1024, 560);
@@ -1176,7 +1178,7 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
         await page.goto("/books");
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectNoHorizontalScroll(page);
-        await screenshot(page, testInfo, `short-rail-books-${width}`);
+        await shootWindow(page, testInfo, `short-rail-books-${width}`);
       }
       // 1024 × 768 holds all ten Books items, so nothing fades there.
       await size(page, 1024, 768);
