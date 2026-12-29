@@ -49,6 +49,7 @@
     "verify:docs": "node scripts/verify-docs.mjs",
     "drift": "node scripts/branch-drift.mjs",
     "lane": "node scripts/lane.mjs",
+    "upkeep": "node scripts/upkeep.mjs",
     "mockups:index": "node scripts/mockups-index.mjs",
     "prune:merged": "node scripts/prune-merged.mjs",
     "perf:server": "node scripts/perf/server-timing.mjs",
@@ -71,6 +72,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.7",
     "happy-dom": "^21.0.4",
+    "knip": "6.59.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }

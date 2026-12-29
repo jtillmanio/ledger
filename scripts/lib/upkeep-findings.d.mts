@@ -1,0 +1,22 @@
+export type Finding = { kind: string; name: string; where: string[]; note: string };
+export type Known = Finding & { by: string };
+export type KnipReport = { issues: ({ file: string } & { [type: string]: unknown })[] };
+export type Baseline = ({ why: string } & { [kind: string]: string | string[] })[];
+export type Step = { name: string; started_at: string | null; completed_at: string | null };
+export type Job = { name: string; conclusion: string | null; started_at: string; completed_at: string; steps: Step[] };
+export type RunTimes = { tests?: number; steps?: Record<string, number>; setup?: number };
+
+export const WEEKS: number;
+export const RUNS_A_WEEK: number;
+export function keyOf(finding: { kind: string; name: string }): string;
+export function knipFindings(all: KnipReport, production: KnipReport, files?: Record<string, string>): Finding[];
+export function routeFindings(files: Record<string, string>): Finding[];
+export function scriptFindings(files: Record<string, string>): Finding[];
+export function templateNames(text: string): string[];
+export function documentedNames(services: string): string[];
+export function envFindings(input: { services: string; template: string; files: Record<string, string> }): Finding[];
+export function sortFindings(findings: Finding[], known: { baseline: Baseline; docs: Record<string, string> }): { fresh: Finding[]; known: Known[]; gone: string[] };
+export function median(values: number[]): number;
+export function spread<T>(list: T[], n: number): T[];
+export function runTimes(jobs: Job[]): RunTimes;
+export function slowdowns(weeks: RunTimes[][]): Finding[];

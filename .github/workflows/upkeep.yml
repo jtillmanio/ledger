@@ -1,0 +1,68 @@
+name: Upkeep
+
+# Every Monday: code, routes, scripts, packages and environment variables that
+# nothing uses, and a clear slowdown of CI (D-291; docs/UPKEEP.md; the code:
+# scripts/upkeep.mjs). It keeps one "Upkeep" issue up to date and says nothing
+# when nothing is new. It only reports: it can't change a file or open a pull
+# request. The repo variable UPKEEP is the switch: anything but `on` is off.
+#
+# It writes with the default token, which is not the owner's account, so GitHub
+# notifies the owner. It needs none of the repo's secrets.
+on:
+  schedule:
+    - cron: "17 11 * * 1"
+  workflow_dispatch:
+  # A pull request that changes this tries its own version, and posts nothing.
+  pull_request:
+    paths:
+      - .github/workflows/upkeep.yml
+      - knip.jsonc
+      - scripts/upkeep.mjs
+      - scripts/upkeep-baseline.json
+      - scripts/lib/upkeep-findings.mjs
+      - scripts/lib/upkeep-issue.mjs
+
+# One at a time: two at once could both open the issue.
+concurrency:
+  group: upkeep-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+
+permissions: {}
+
+jobs:
+  report:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.UPKEEP == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Look, and keep the Upkeep issue up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upkeep.mjs --post
+
+  try:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Look, posting nothing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upkeep.mjs

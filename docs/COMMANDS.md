@@ -41,6 +41,8 @@ node scripts/claude-review.mjs prompt <PR number> --report
                             # the prompt that has Claude review a merged PR against today's code and post nothing
                             # (D-278); without --report it is the one claude-pr-review.yml sends. `check` is the
                             # job's last step: it reads the run's log and fails when no real review ran
+npm run upkeep              # what the weekly check would say (docs/UPKEEP.md): unused code, routes, scripts, packages and
+                            # environment names, and a clear slowdown of CI. Posts nothing
 npm run mockups:index       # after an edit to design/mockups.html, or a rebase that touched it: design/mockups-index.md's
                             # line ranges, recomputed. It changes only the numbers, and names a row whose screen is gone
 npm run prune:merged        # list the local branches whose PR merged (its head holds the branch's tip) and their

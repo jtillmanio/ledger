@@ -73,7 +73,8 @@ to be changed in both.
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude's PR review and `@claude` workflows | — | — | Secret | — | `/install-github-app` in Claude Code, or `claude setup-token` |
 | `MERGE_APP_ID`, `MERGE_APP_KEY` | The GitHub App the merge gate merges with and `lane-issues.yml` opens issues with (D-287): its Client ID (not secret) and its private key | — | — | Variable; Secret | — | GitHub → Settings → Developer settings → GitHub Apps |
 | `AUTO_MERGE` | The merge gate's switch: `off`, `report` or `on` (not secret). Only you change it | — | — | Variable | — | You set it ([AUTO-MERGE.md](AUTO-MERGE.md)) |
-| `UPKEEP` | Upkeep's own switch: `on` lets Dependabot's small updates merge themselves, while `AUTO_MERGE` is `on` too (not secret). Only you change it | — | — | Variable | — | You set it ([UPKEEP.md](UPKEEP.md)) |
+| `UPKEEP` | Upkeep's own switch: `on` runs the weekly check (`upkeep.yml`), and lets Dependabot's small updates merge themselves while `AUTO_MERGE` is `on` too (not secret). Only you change it | — | — | Variable | — | You set it ([UPKEEP.md](UPKEEP.md)) |
+| `LIGHTHOUSE_MODE`, `LIGHTHOUSE_MONTHLY_CAP` | Whether Lighthouse runs by itself (`on`; unset is off), and how many automatic runs a month measure (100 when unset; D-158; not secret) | — | — | Variables, both may be unset | — | You set them ([GIT-PR.md](GIT-PR.md)) |
 | `METRON_USERNAME`, `METRON_PASSWORD` (or `METRON_API_TOKEN`) | Metron backfill; *Add issues* search | ✓ | — | — | Production (and Preview, to search on a preview) | Your metron.cloud login |
 | `HARDCOVER_API_TOKEN` | Hardcover lookups (1.14b: `enrich:books`, `calibre`'s series check); *Add books* search (1.4f); the in-app backfill (4.2) | ✓ | — | — | Production (and Preview, to search on a preview) | hardcover.app → your account → the API page |
 | `CALIBRE_LIBRARY` | The Calibre library folder (not secret) | ✓ | — | — | — | The folder holding `metadata.db` |
@@ -93,7 +94,7 @@ to be changed in both.
   `ci.yml` (no secrets), `lighthouse.yml`, `release.yml`, `backup.yml`,
   `neon-preview-cleanup.yml`, `preview.yml`,
   `claude.yml`, `claude-pr-review.yml`, `merge-gate.yml`,
-  `lane-issues.yml`.
+  `lane-issues.yml`, `upkeep.yml` (no secrets).
 - **The merge app:** a GitHub App on your account, installed on this repo only,
   that merges the PRs the gate lets through and opens the lanes' issues, so
   that GitHub notifies you. To stop it, set `AUTO_MERGE` to `off`; to cut it
