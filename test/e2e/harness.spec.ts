@@ -60,6 +60,22 @@ test("axe goes into a document once, however many runs it gets, and into the nex
   await expect(expectNoAxeViolations(page, ["button-name"])).rejects.toThrow(/button-name/);
 });
 
+test("axe reads a fading element once it has faded in, and still fails what is faint at rest (#667)", FLOOR, async ({ page }) => {
+  await page.setContent(fixture("unnamed-button.html"));
+  await expectNoAxeViolations(page, ["color-contrast"]); // axe is in the page, so the next run starts at once
+  const fade = (to: number) => page.evaluate((end) => {
+    const p = document.createElement("p");
+    p.textContent = "Marked read";
+    p.style.cssText = "color:#111111;background:#ffffff";
+    document.body.append(p);
+    p.animate([{ opacity: 0.1 }, { opacity: 0.1, offset: 0.9 }, { opacity: end }], { duration: 600, fill: "forwards" });
+  }, to);
+  await fade(1);
+  await expectNoAxeViolations(page, ["color-contrast"]);
+  await fade(0.3);
+  await expect(expectNoAxeViolations(page, ["color-contrast"])).rejects.toThrow(/color-contrast/);
+});
+
 test("at rest means its animation has ended, seen at the end and not at the next poll (#667)", FLOOR, async ({ page }) => {
   await page.setContent('<div class="sheet">Sheet</div>');
   const box = page.locator(".sheet");

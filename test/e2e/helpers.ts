@@ -160,6 +160,10 @@ export async function axeBuilder(page: Page): Promise<AxeBuilder> {
  * sits behind it, which target-size counts against those links, not the toast.
  * When `rules` holds `color-contrast`, that rule runs in the other theme too
  * (`inOtherTheme`); no other rule depends on the theme.
+ *
+ * It measures what the page settles on (`settled`), as `contrastFailures` does:
+ * a toast or a sheet read while it fades in is neither colour. Loading axe twice
+ * a run used to take longer than any fade, which hid that (issue #667).
  */
 export async function expectNoAxeViolations(page: Page, rules: string[], include?: string) {
   if (rules.length === 0) throw new Error("expectNoAxeViolations needs the rules the check names.");
@@ -170,6 +174,7 @@ export async function expectNoAxeViolations(page: Page, rules: string[], include
       (v) => `${theme}${v.id} (${v.impact ?? "n/a"}): ${v.help}\n` + v.nodes.map((n) => `    ${n.target.join(" ")}`).join("\n"),
     );
   };
+  await settled(page);
   const lines = await run(rules, "");
   if (rules.includes("color-contrast")) lines.push(...((await inOtherTheme(page, (s) => run(["color-contrast"], `${s}: `))) ?? []));
   if (lines.length === 0) return;
