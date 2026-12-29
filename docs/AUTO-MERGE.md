@@ -2,7 +2,8 @@
 
 How a lane of tasks runs without the owner watching, and which PRs merge
 themselves (D-287). This file is the one home of these rules. `CLAUDE.md`,
-`.claude/rules/git.md` and `.claude/project/` point here.
+`.claude/rules/git.md` and `.claude/project/` point here. The owner's short guide
+to running a lane is [LANES.md](LANES.md).
 
 **None of this applies unless both are true:**
 
