@@ -237,7 +237,9 @@ npm run lane -- music --dry-run    # what it would start
   from where it was. A skipped task is tried again then.
 - **Waiting costs no tokens.** A session ends once its PR is open. The script
   asks GitHub every two minutes, and starts the session again only with
-  something to do: a failed check, an open thread, an answer.
+  something to do: a failed check, an open thread, an answer. While its own
+  local checks run, a session says `waiting`, which asks nobody anything, and
+  goes on when they finish.
 - **It does by itself** what needs no judgment: a clean rebase, and
   `review:again` when the review is stale or failed (each hour, six times).
   After such a rebase nothing runs on the PC: CI runs every suite on the
