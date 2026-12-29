@@ -34,7 +34,7 @@ node scripts/merge-gate.mjs # what the merge gate says of every open PR (docs/AU
                             # add a number for one PR
 npm run lane                # every lane, its tasks and what each waits for. `-- <lane>` runs one until it is done
                             # (only while AUTO_MERGE is `on`; `--account 2`, `--one`, `--dry-run`): docs/AUTO-MERGE.md
-                            # § The lane script
+                            # § The lane script. The owner's guide: docs/LANES.md
 node scripts/lane-issues.mjs watch
                             # which lanes have gone quiet, and what the next digest would say, posting nothing
 node scripts/claude-review.mjs prompt <PR number> --report

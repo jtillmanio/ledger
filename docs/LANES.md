@@ -1,0 +1,79 @@
+# Running lanes: the owner's guide
+
+How to start, follow and stop a lane, and what it needs from you. The rules
+behind it are in [AUTO-MERGE.md](AUTO-MERGE.md), which wins if the two disagree.
+
+**A lane** is a list of related tasks that a script works through by itself. For
+each task it starts a Claude session, waits for CI and the review, and moves on
+once the PR has merged. Most PRs merge themselves. The rest wait for you.
+
+## Commands
+
+Run these in a terminal, in the main project folder with `main` checked out. You
+don't need a Claude chat.
+
+| To | Run |
+|---|---|
+| See every lane and its tasks | `npm run lane` |
+| See what a lane would do next | `npm run lane -- split --dry-run` |
+| Get the newest version of the script first | `git pull --ff-only` |
+| Start a lane, or carry on with one that stopped | `npm run lane -- split` |
+| The same, on your second subscription | `npm run lane -- split --account 2` |
+| Do one task and stop | `npm run lane -- split --one` |
+| See which merged branches and worktrees can go | `npm run prune:merged` |
+| Delete them | `npm run prune:merged -- --apply` |
+
+Each lane needs its own terminal window, and each subscription runs one lane at a
+time. Leave the window open and the PC on, plugged in and online.
+
+## Following along
+
+- **The window** prints a line for each step.
+- **The Lanes issue** on GitHub shows the same: the task in hand, its status, the
+  latest steps and what comes next.
+- **A digest** arrives there after 8:00 each morning if anything merged itself,
+  with the choices the sessions made that you might have made differently.
+
+## What you do, from your phone or PC
+
+| When | Do this |
+|---|---|
+| An issue asks a question | Reply in that issue. The number of an option is enough |
+| An issue asks you to merge a PR | Look at the PR and merge it. No reply needed |
+| That PR holds a plan | Merging it approves the plan, and the lane starts building |
+| You want something changed first | Reply in the issue, not on the PR: the lane reads only the issue |
+| You don't want the task done now | Close the issue without a reply. The task is skipped until the lane is next started |
+| A PR merged itself | Look when it suits you, then remove its `unreviewed` label. At 8 of them, no new task starts |
+| Something merged that is wrong | Ask for a fix in a Claude chat |
+
+Look at the merged PRs before you run **Release**. Nothing is live until you do.
+
+## Stopping
+
+| To | Do this |
+|---|---|
+| Stop one lane from your phone | Comment `stop split` on the Lanes issue. It stops after the session in hand |
+| Stop every lane | Comment `stop` there |
+| Stop at once | Press Ctrl+C in its window |
+| Keep one PR from merging itself | Add the label `hold` to it |
+| Turn off all self-merging | On GitHub: Settings → Secrets and variables → Actions → Variables, set `AUTO_MERGE` to `off`. Lanes stop too |
+
+Stopping loses no work. The same command carries on from there.
+
+## When something looks wrong
+
+- **The PC restarted or was off.** Nothing starts again by itself. Run the lane's
+  command again. After 2 hours without a sign of life you also get an issue.
+- **It says it waits for the usage limit.** Leave it. It carries on when the limit
+  resets.
+- **It says it waits for `main` to be green.** CI failed on `main`. No lane starts a
+  task until that is fixed: ask in a Claude chat.
+- **You merged a change to the lane script.** A running lane keeps the old version.
+  Stop it, pull `main` and start it again, best while it waits for CI or for you.
+
+## What still needs a Claude chat
+
+- Turning roadmap entries into tasks (`/new-task`), and giving them a lane. You
+  approve lanes and merge levels by merging that PR.
+- Choosing between designs, and planning what comes next.
+- Fixing something that merged, or the workflow itself.
