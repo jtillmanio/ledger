@@ -71,7 +71,7 @@ to be changed in both.
 | `R2_BACKUPS_ACCESS_KEY_ID`, `R2_BACKUPS_SECRET_ACCESS_KEY` | Write the backup bucket, and only it | — | — | Secrets | — | Cloudflare → R2 → Manage API tokens (Object Read & Write, `ledger-backups` only) |
 | `R2_ACCOUNT_ID`, `R2_BUCKET` | Which Cloudflare account and bucket (not secret) | — | — | Variables | — | Cloudflare → R2 overview |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude's PR review and `@claude` workflows | — | — | Secret | — | `/install-github-app` in Claude Code, or `claude setup-token` |
-| `MERGE_APP_ID`, `MERGE_APP_KEY` | The GitHub App the merge gate merges with (D-287): its Client ID (not secret) and its private key | — | — | Variable; Secret | — | GitHub → Settings → Developer settings → GitHub Apps |
+| `MERGE_APP_ID`, `MERGE_APP_KEY` | The GitHub App the merge gate merges with and `lane-issues.yml` opens issues with (D-287): its Client ID (not secret) and its private key | — | — | Variable; Secret | — | GitHub → Settings → Developer settings → GitHub Apps |
 | `AUTO_MERGE` | The merge gate's switch: `off`, `report` or `on` (not secret). Only you change it | — | — | Variable | — | You set it ([AUTO-MERGE.md](AUTO-MERGE.md)) |
 | `METRON_USERNAME`, `METRON_PASSWORD` (or `METRON_API_TOKEN`) | Metron backfill; *Add issues* search | ✓ | — | — | Production (and Preview, to search on a preview) | Your metron.cloud login |
 | `HARDCOVER_API_TOKEN` | Hardcover lookups (1.14b: `enrich:books`, `calibre`'s series check); *Add books* search (1.4f); the in-app backfill (4.2) | ✓ | — | — | Production (and Preview, to search on a preview) | hardcover.app → your account → the API page |
@@ -91,10 +91,12 @@ to be changed in both.
 - **In Actions:** the secrets and variables in the token table. Workflows:
   `ci.yml` (no secrets), `lighthouse.yml`, `release.yml`, `backup.yml`,
   `neon-preview-cleanup.yml`, `preview-link.yml` (no secrets),
-  `claude.yml`, `claude-pr-review.yml`, `merge-gate.yml`.
+  `claude.yml`, `claude-pr-review.yml`, `merge-gate.yml`,
+  `lane-issues.yml`.
 - **The merge app:** a GitHub App on your account, installed on this repo only,
-  that merges the PRs the gate lets through. To stop it, set `AUTO_MERGE` to
-  `off`; to cut it off, uninstall the App.
+  that merges the PRs the gate lets through and opens the lanes' issues, so
+  that GitHub notifies you. To stop it, set `AUTO_MERGE` to `off`; to cut it
+  off, uninstall the App.
 - **Dependabot** opens dependency PRs. It runs without the repo's secrets; its
   previews' Neon branches are swept daily like any other PR's.
 - **If it lapses:** a `gh` login expires rarely; `gh auth login` again.

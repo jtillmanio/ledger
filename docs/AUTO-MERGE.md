@@ -169,10 +169,28 @@ account does, and Claude's `gh` is the owner's account.
 - An issue says what is blocked and what that holds up, asks one question with
   numbered options and a recommendation, and links the PR, preview or mockup.
 - **The repo is public, so the issue is too.** No keys, no connection strings,
-  no personal details, nothing from `.env`.
-- Only a reply from the owner's account counts. Anyone can comment on a public
-  issue, so any other comment is ignored, whatever it says.
+  no personal details, nothing from `.env`. A text that looks like it holds one
+  is refused (`leaks` in `scripts/lib/lane-issues.mjs`).
+- Only a reply from the owner's account counts, whatever any other comment
+  says. The issue is locked, so only people with write access can comment.
+- **A session never comments on an issue or closes one.** Its `gh` is the
+  owner's account, so its comment would read as the owner's answer.
+- Closing an issue without a reply skips the task.
 - While one task waits, the lane takes another that doesn't depend on it.
+
+`.github/workflows/lane-issues.yml` opens the issues, so the App's key stays on
+GitHub: the lane script starts it with the text. Every half hour it also looks at
+the **Lanes** issue (label `lanes`):
+
+- Each lane keeps one comment there saying what it is doing. A lane that says
+  `running` and hasn't checked in for **2 hours** gets a `needs-you` issue: the
+  PC is off or offline, or the script died.
+- The digest is a comment there, on the first run after **8:00** New York time.
+  It holds what merged itself since the last one, with the **Judgment calls** and
+  **Follow-ups** parts of each PR's description, so a lane's PR has a **Judgment
+  calls** part: what the session decided that the owner might have decided
+  otherwise, or "None". No news, no digest.
+- The owner stops the lanes by commenting `stop` there, or `stop music` for one.
 
 ## When something merged that shouldn't have
 
