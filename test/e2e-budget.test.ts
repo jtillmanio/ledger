@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  GROWTH_LABEL, GROWTH_LIMIT_MS, SHARD_CEILING_MS, TREND_RUNS, budgetProblems, ceilingWarnings, compareAreas, compareTimes, greenRuns,
-  renderSummary, renderTrendIssue, shardTimes, suiteTrend, timesFromReport, trendIssues,
+  GROWTH_LABEL, GROWTH_LIMIT_MS, SHARD_CEILING_MS, TREND_ISSUE_TITLE, TREND_RUNS, budgetProblems, ceilingWarnings, compareAreas, compareTimes,
+  greenRuns, renderSummary, renderTrendIssue, shardTimes, suiteTrend, timesFromReport, trendIssues,
 } from "../scripts/lib/e2e-budget.mjs";
 import type { Comparison, Times } from "../scripts/lib/e2e-budget.mjs";
 import { ci, ciJob } from "./ci-yml";
@@ -331,9 +331,19 @@ describe("the nightly watch on main's suite (D-277)", () => {
 
   it("opens no second issue, and after one is closed counts only later runs", () => {
     expect(trendIssues([])).toEqual({ open: false, since: null });
-    const closed = [{ state: "CLOSED", closedAt: "2027-01-02T00:00:00Z" }, { state: "CLOSED", closedAt: "2026-12-30T00:00:00Z" }];
+    const title = TREND_ISSUE_TITLE;
+    const closed = [{ title, state: "closed", closed_at: "2027-01-02T00:00:00Z" }, { title, state: "closed", closed_at: "2026-12-30T00:00:00Z" }];
     expect(trendIssues(closed)).toEqual({ open: false, since: "2027-01-02T00:00:00Z" });
-    expect(trendIssues([{ state: "OPEN", closedAt: null }, ...closed]).open).toBe(true);
+    expect(trendIssues([{ title, state: "open", closed_at: null }, ...closed]).open).toBe(true);
+    // The workflows' other issues and PRs say nothing about it.
+    const others = [{ title: "Backup failed", state: "open", closed_at: null }, { title, state: "open", closed_at: null, pull_request: {} }, { title: "Backup failed", state: "closed", closed_at: "2027-01-03T00:00:00Z" }];
+    expect(trendIssues([...others, ...closed])).toEqual({ open: false, since: "2027-01-02T00:00:00Z" });
+  });
+
+  it("lists the workflow's issues, and doesn't search for them: the search by app finds none (#562 to #667)", () => {
+    const script = readFileSync("scripts/e2e-budget.mjs", "utf8");
+    expect(script).toContain("issues?state=all&creator=github-actions%5Bbot%5D");
+    expect(script).not.toMatch(/"issue", "list"/);
   });
 
   it("reads main's green runs newest first, whichever listing is out of date, and never a fork's PR", () => {
