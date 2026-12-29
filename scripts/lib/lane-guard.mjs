@@ -220,19 +220,20 @@ function prComment(args) {
   return flags.map(([, v]) => text(v)).find(Boolean) ?? null;
 }
 
-const RERUN = /^\.github\/workflows\/(ci|lighthouse|claude-pr-review|preview-link)\.yml(@|$)/;
+/** A PR's own checks. The others release, back up production, delete a preview's database or act as the App, from any branch. */
+const CHECKS = /^(\.github\/workflows\/)?(ci|lighthouse|claude-pr-review|preview-link)\.yml(@|$)/;
 
 /** A run that is run again does what it did the first time: a Release run releases. */
 function runRerun(args, workflowOf) {
   const { flags, rest } = options(args, ["--job", "-j", ...REPO]);
   if (rest.length !== 1 || !/^\d+$/.test(rest[0]) || flags.some(([n]) => !["--failed", "--debug", "-d", ...REPO].includes(n))) return "name the run by its number, as in `gh run rerun 123 --failed`";
-  return RERUN.test(workflowOf(rest[0]) ?? "") ? null : "a lane runs only a PR's own checks again (CI, Lighthouse, the review), and this isn't known to be one";
+  return CHECKS.test(workflowOf(rest[0]) ?? "") ? null : "a lane runs only a PR's own checks again (CI, Lighthouse, the review), and this isn't known to be one";
 }
 
 function workflowRun(args) {
   const { rest } = options(args, ["--ref", "-r", "--field", "-F", "--raw-field", "-f", "--repo", "-R"]);
   if (!/^[\w.-]+\.ya?ml$/.test(rest[0] ?? "")) return "name the workflow by its file, as in `gh workflow run ci.yml --ref <branch>`";
-  return /^(release|lane-issues|merge-gate)\.ya?ml$/.test(rest[0]) ? NOT_YOURS : null;
+  return CHECKS.test(rest[0]) ? null : "a lane starts only a PR's own checks. If the task changed this workflow, say in the PR that the owner runs it on the branch before merging";
 }
 
 /** Why a GraphQL call is refused, or null. */

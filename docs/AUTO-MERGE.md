@@ -225,15 +225,17 @@ npm run lane -- music --dry-run    # what it would start
   minutes.
 - Sessions run in auto mode with the account's and the project's permissions,
   and are also refused what would speak or decide for the owner: issues, repo
-  variables, merging, starting Release. A hook reads each shell command first
-  and lets only the `gh` calls a task needs through (`scripts/lib/lane-guard.mjs`),
-  however the command is written. A command that names `gh` without being a
-  plain call of it is refused too (`xargs gh`, a git alias), unless it only
-  handles text. A run is started again only when it is one of
-  a PR's own checks, and no comment may name `@claude`, which would start a
-  session on GitHub. The hook can't see a call in a script file, or one that spells `gh` in pieces:
-  against that stand the session's rules and auto mode's own check.
-  The account's own hooks and claude.ai connectors are off.
+  variables, merging, starting Release. The account's own hooks and claude.ai
+  connectors are off.
+- **A hook reads each shell command first** (`scripts/lib/lane-guard.mjs`) and
+  lets only the `gh` calls a task needs through. A command that names `gh`
+  without being a plain call of it is refused too (`xargs gh`, a git alias),
+  unless it only handles text. No comment may name `@claude`, which would start
+  a session on GitHub. It can't see a call in a script file, or one that spells
+  `gh` in pieces: against that stand the session's rules and auto mode's check.
+- **A lane starts only a PR's own checks** (CI, Lighthouse, Claude's review, the
+  preview link), and only those again. When a task changed another workflow, its
+  PR says that the owner runs it on the branch before merging.
 - **No command waits for approval.** One that would ask, from the guard hook or
   an `ask` rule, is refused, and the session goes on without it. If the task
   can't do without it, the lane asks in an issue.
