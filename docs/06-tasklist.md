@@ -707,7 +707,7 @@ with the task that first reads it.
 |  | 6.41 | The undo toast leaves the row menu's items tappable on the phone | S | _From TASK-181 (0.17b, PR #409); Check proposed_ | — |
 | ✅ | 6.42 → TASK-256 | A lifted row travels with the pointer | S | _Owner intake, 2026-12-10 (D-224), widened 2026-12-12 to scroll the page (D-227); Check proposed_ | 1.10 |
 |  | 6.43 → TASK-434 | The tab row holds still while the Inbox count arrives | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
-|  | 6.44 → TASK-435 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
+| ✅ | 6.44 → TASK-435 | A detail page loaded directly shows its own medium | S | _From TASK-280 (5.53, PR #513); Check proposed_ | — |
 |  | 6.45 → TASK-436 | A sheet ends inside the window on a laptop | S | _From TASK-287 (5.55, PR #528); Check proposed_ | — |
 |  | 6.46 → TASK-437 | Signing in takes you where the link went, and nowhere else | S | _From TASK-308 (5.19, PR #547); Check proposed_ | — |
 |  | 6.47 → TASK-438 | The Books rail keeps every item on a short window | S | _From the code audit (SHR-3); layout asked at plan time; Check proposed_ | — |

@@ -32,6 +32,8 @@ On a small laptop window, every item in the narrow sidebar can be seen and press
   `scrollIntoView` now stops short of the bars (`paste-books.spec.ts` `floor()` centres in the window instead), and a
   `locator.click` on a header control of a scrolled page can move the page first. A new spec needs its time in
   `test/e2e/shard-times.json`, or the shard balance test can fail. `focus-bars.spec.ts` walks the rails with Tab.
+- *From TASK-435 (6.44, PR #688):* a book's page (`/book/{id}`) now draws Books' ten items in the icon rail too, so it has the short-window fault as `/books` does.
+- *From TASK-435 (6.44, PR #688), open question for the plan:* the 224px sidebar has a short-window fault of its own, though Context above says it scrolls. At 1280 × 800 with Books open, *Search · Ctrl K* is 20px tall and *Settings* 21px, under the 24px floor (seen on `/book/{id}`, `/books` and `/books/list`). Nothing else tracks it. Out of scope names that sidebar, so the owner decides: take it here, or as a new roadmap item.
 
 ## Acceptance criteria
 

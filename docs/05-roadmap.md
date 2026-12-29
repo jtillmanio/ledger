@@ -8597,7 +8597,7 @@ it is converted.
     count still reads in the tab's name; `book-detail.spec.ts`'s *opens with
     no layout shift* passes under `next dev`.
 
-- ☐ 6.44 **A detail page loaded directly shows its own medium** · S. Found at
+- ☑ 6.44 **A detail page loaded directly shows its own medium** · S. Found at
   5.53 (TASK-280, PR #513). `mediumOf` (`src/lib/last-medium.ts`) reads a
   path's first segment, so `/book/{id}` has no medium: a fresh load of a
   book's page draws the medium used last, or Comics with none, in the phone

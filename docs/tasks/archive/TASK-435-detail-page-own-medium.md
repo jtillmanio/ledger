@@ -1,7 +1,7 @@
 ---
 id: TASK-435
 title: 6.44 A detail page loaded directly shows its own medium
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -30,16 +30,16 @@ Opening a link to a book shows the books navigation, whatever you looked at last
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: `mediumOf("/book/x")` is `books`, and each detail route
 outside `/comics`, `/books` and `/watch` answers its own medium; in the
 browser (0.11) at 390 and 1280px, `/book/{id}` loaded with no
 `ledger_medium` cookie shows *Books* in the bar and the sidebar.
-- [ ] AC-2: `mediumOf` answers null for `/inbox`, `/parked`, `/progress`, `/settings`, `/settings/calibre`, `/bookish/x` and `/`.
-- [ ] AC-3: Given `ledger_medium=comics`, a visit to `/book/{id}` answers with the cookie set to `books`; a request with a prefetch header sets nothing.
-- [ ] AC-4: A test walks `src/app` and fails when a detail route outside every medium's path has no medium.
-- [ ] AC-5: The bar, the rail and the sidebar on `/book/{id}` meet the UX floor (`docs/04-design.md` § 10): the current item is marked and named; screenshots at each `ui.viewports` width.
+- [x] AC-2: `mediumOf` answers null for `/inbox`, `/parked`, `/progress`, `/settings`, `/settings/calibre`, `/bookish/x` and `/`.
+- [x] AC-3: Given `ledger_medium=comics`, a visit to `/book/{id}` answers with the cookie set to `books`; a request with a prefetch header sets nothing.
+- [x] AC-4: A test walks `src/app` and fails when a detail route outside every medium's path has no medium.
+- [x] AC-5: The bar, the rail and the sidebar on `/book/{id}` meet the UX floor (`docs/04-design.md` § 10): the current item is marked and named; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -59,6 +59,10 @@ browser (0.11) at 390 and 1280px, `/book/{id}` loaded with no
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `mediumOf` now answers for a book's page: TASK-396's AC-3 and part of its AC-1 need only a check, and `/` then opening Books is still its own → docs/tasks/TASK-396-books-controls-that-mislead.md § Context
+- A book's page now draws Books' ten items in the icon rail, so it has the short-window fault `/books` has → docs/tasks/TASK-438-short-window-icon-rail.md § Context
+- At 1280 × 800 the 224px sidebar draws *Search · Ctrl K* 20px and *Settings* 21px tall on every Books screen, under the 24px floor; found by ui-verifier, there before this task → docs/tasks/TASK-438-short-window-icon-rail.md § Context
 
 ## Plan
 
@@ -226,6 +230,7 @@ _Filled by /implement-task. One line per round._
 
 - Tests before the change: 4 vitest and 2 browser tests failed as the plan says. Guards proved by a temporary break, then restored: step 5's (rail and sidebar given the cookie) failed at its new line; AC-2's (`startsWith("book")`) failed on `/bookish/x`.
 - Verify R1 PASS (`verify.full`; the four touched test files, specs in `w390-light` and `w360-light`)
+- Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (phone-390 and desktop-1280; the other four widths seen in the browser test's local screenshots, light). ui-verifier noted the short sidebar rows under *Follow-ups*
 
 ## Blocked
 
@@ -233,7 +238,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
