@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ You can always see which screen you are on and that the rail holds more, and a s
 - `/` and each dashboard's path begin every other path of their medium, so *under it* applies to the foot's items alone.
 - TASK-373 also changes `FinishSeries.tsx`; this task needs no edit there.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `calibre` (marks *Settings*); D-33, D-120.
+- *Settled in the lanes PR, so don't ask again:* a short fade at the cut edge, not a scrollbar.
 
 ## Acceptance criteria
 

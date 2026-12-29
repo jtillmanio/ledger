@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -30,6 +32,7 @@ Saying the words on a button presses it, and a screen reader landing on a settin
 - Specs that find a button by its old name change with it: `test/e2e/issue-detail.spec.ts`, `test/e2e/settings.spec.ts`, `test/e2e/queue.spec.ts` among them.
 - TASK-371 (Ready) changes how these files send a write; TASK-391 changes the *In Up next* line in `QueueButton.tsx`. Whichever is built later rebases.
 - Rules: `.claude/rules/ui.md`; UX floor `docs/04-design.md` § 10 (an accessible name on every control).
+- *Settled in the lanes PR, so don't ask again:* the read button's name starts with what it shows, and `aria-pressed` goes.
 
 ## Acceptance criteria
 

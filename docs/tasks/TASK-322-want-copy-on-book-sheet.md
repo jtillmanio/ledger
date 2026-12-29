@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: books
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -27,6 +29,7 @@ A book's sheet shows the copies you want beside the ones you own, and lets you w
 - **The server's rule:** no unnamed wanted copy beside an owned one of its format (`wantCopy` refuses). So *I want it* on a format you own needs a name, and the form says that under the field before sending.
 - *Got it* on a wanted copy lives on the Collection page (`gotCopy`). **Ask at plan time** whether the sheet's wanted row offers it too (proposed yes: it is one existing write).
 - Decisions: D-249, D-258, D-132. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`. Design: `design/mockups.html` § `bookdetail`.
+- *Settled in the lanes PR, so don't ask again:* yes, the sheet's wanted row offers *Got it*.
 
 ## Acceptance criteria
 

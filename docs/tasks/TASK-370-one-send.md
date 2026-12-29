@@ -7,6 +7,8 @@ size: M
 model: opus
 autonomy: attended
 ui: false
+lane: send
+merge: 3
 plan_status: none
 planned_at_commit:
 ---

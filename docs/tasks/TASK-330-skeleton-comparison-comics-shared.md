@@ -2,11 +2,13 @@
 id: TASK-330
 title: 6.39 Every loading skeleton draws what its screen draws (1 of 3) — the comparison, comics and the shared screens
 status: Ready
-depends_on: []
+depends_on: [TASK-423]
 size: M
 model: opus
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -34,6 +36,7 @@ Opening a comics screen, the Inbox, Parked, Progress or Settings shows grey bloc
 - **Browser time:** a PR fails for adding more than 1 minute (D-277). About a dozen specs already compare one screen's row height with its skeleton's (`progress`, `parked-review`, `settings`, `calibre-page` among this part's): move those into the comparison rather than running both. Colours don't move boxes, so check dark in place (D-161) instead of loading each route twice.
 - **CI areas (D-173):** a spec that imports every `loading.tsx` makes any change to one run that spec's area too (`scripts/lib/ci-scope.mjs`). The plan says whether the comparison is one shared spec or one per area.
 - Decisions: D-161, D-173, D-277. Rules: `.claude/rules/ui.md`. Design: `design/STYLE_GUIDE.md` § 9 (*Skeletons*), `docs/04-design.md` § 14 (*Everywhere*); screens `home`, `runs`, `spine`, `status` in `design/mockups.html`. Hard rule 6.
+- *Settled in the lanes PR, so don't ask again:* a run's skeleton is compared with a fixture run whose header is the typical one it draws. TASK-423 moves the `loading.tsx` files first, so this task depends on it.
 
 ## Acceptance criteria
 

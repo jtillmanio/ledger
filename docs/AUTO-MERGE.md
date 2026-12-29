@@ -109,6 +109,28 @@ minutes, and writes its verdict to the PR's `merge-gate` check. To see the
 verdicts without changing anything: `node scripts/merge-gate.mjs`, or with a PR
 number.
 
+## The lanes
+
+Which tasks a lane holds is in their front matter. Start `pilot` first, alone.
+After it, two lanes run side by side, one per subscription, each column from
+the top:
+
+| One subscription | The other |
+|---|---|
+| `split`: `writes.ts` and `queries.ts` taken apart | `shell`: the navigation, shared screens and loading skeletons |
+| `send`: how the browser sends a write, and what a button does after it | `music` |
+| `books` | `music`, to its end |
+| `calibre`, `comics`, `watch` | |
+
+- `split` comes before every lane that changes `src/db/`: it moves nearly every
+  function there. `shell` has two such tasks (TASK-414 and TASK-425); they
+  rebase on whatever part of `split` has merged.
+- `send` comes before `books`, `comics` and `watch`: it changes the same
+  buttons.
+- `pilot` holds TASK-428, which stops two worktrees set up at once from sharing
+  a test database. It merges before a second lane starts.
+- A new task gets its lane from the files it changes, in the next lanes PR.
+
 ## How a lane runs
 
 1. Take the lane's next task that is `Ready`, with every dependency `Done` on

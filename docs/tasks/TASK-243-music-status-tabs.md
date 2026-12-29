@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: music
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ Music has the same status screen as every other medium: what you're in the middl
 - New browser specs carry the `music` area.
 - Decisions: D-109, D-177 (MR-D12, MR-D15, MR-Q10). Design: C6–C8; mockup `status`.
 - *From TASK-227 (9.0, PR #499):* C6–C8 (music status) are not in the mockup; redraw them from the boards.
+- *Settled in the lanes PR, so don't ask again:* C6 to C8: the boards are the approved drawing. Copy these frames into the mockup in this PR; there is no drawing to wait for.
 
 ## Acceptance criteria
 

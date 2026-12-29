@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: false
+lane: split
+merge: owner
 plan_status: none
 planned_at_commit:
 ---

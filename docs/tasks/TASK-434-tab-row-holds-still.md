@@ -7,6 +7,8 @@ size: S
 model: sonnet
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -24,6 +26,7 @@ Nothing in the phone's tab row moves after the page appears.
 - The fix is room kept from the first paint, wide enough for two digits. **For the plan gate:** what 100 or more does. Proposed: it may take more room, since it can't be known before.
 - A failed or signed-out read draws nothing (`InboxCount.tsx`): the kept room stays empty, and nothing announces it.
 - TASK-414 changes what the number counts, and TASK-400 the bars around it. Design: `design/mockups.html`, any phone frame's tab row; `design/MR-A-Navigation-1.dc.html` A7. Rules: `.claude/rules/ui.md`.
+- *Settled in the lanes PR, so don't ask again:* 100 or more may take more room.
 
 ## Acceptance criteria
 

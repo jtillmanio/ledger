@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: watch
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ Titles on Watch's rows read whole on a phone, and a film's or show's record says
 - The status must still reach a screen reader once: the pressed button carries `aria-pressed`.
 - SA-22 (TASK-398) is the same repeat on a book's record: use the same shape if that task is Done.
 - Goes well with TASK-401 (6.91). TASK-355 mentions `TitleStatus.tsx`; TASK-332 compares Watch's skeletons.
+- *Settled in the lanes PR, so don't ask again:* SA-86: below 768px the button goes under the title; the kicker keeps its column.
 
 ## Acceptance criteria
 

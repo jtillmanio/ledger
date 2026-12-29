@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: books
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -29,6 +31,7 @@ On books' Status you can read every title in full, and a planned book looks the 
 - The skeletons draw these rows: `src/app/books/status/loading.tsx` changes with them (TASK-331 compares each to its page).
 - Goes well just before or after TASK-401 (6.91), which gives titles the same room on other lists.
 - Rules: `.claude/rules/ui.md` (counts stay mono); design `design/mockups.html` § `status`, `queue`; redraw the changed rows there.
+- *Settled in the lanes PR, so don't ask again:* *On deck*'s look wins.
 
 ## Acceptance criteria
 

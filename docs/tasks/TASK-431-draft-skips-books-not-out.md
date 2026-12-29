@@ -7,6 +7,8 @@ size: S
 model: sonnet
 autonomy: attended
 ui: false
+lane: books
+merge: 2
 plan_status: none
 planned_at_commit:
 ---
@@ -24,6 +26,7 @@ planned_at_commit:
 - `books_not_out(user, day)` in `etl/views.sql` is the rule for *not out*, with a year alone and an undated release settled (D-280). Asked with the quarter's last day, it is this rule: proposed, so nothing is written twice.
 - By that rule a book Hardcover dates only *2027* is left out of all four quarters of 2027. **Say so at the plan gate.**
 - The sheet's lists and its search come from `plan_sheet` and don't change; neither does placing by hand.
+- *Settled in the lanes PR, so don't ask again:* yes, a book dated only *2027* is left out of all four quarters of 2027.
 
 ## Acceptance criteria
 

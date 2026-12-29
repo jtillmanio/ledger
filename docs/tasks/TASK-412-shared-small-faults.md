@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -29,6 +31,7 @@ Settings, the Inbox and the lists' menus behave: focus stays, buttons stay reach
   - SA-99: `Capture.tsx` clears `error` when the text changes, and not `failed`.
 - TASK-371 lists `Capture.tsx`; TASK-263 adds an Inbox row, which the SA-57 rule must also catch.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `settings`, `capture`.
+- *Settled in the lanes PR, so don't ask again:* SA-98: the row scrolls clear of the notice.
 
 ## Acceptance criteria
 

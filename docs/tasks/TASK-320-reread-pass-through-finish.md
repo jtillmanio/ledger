@@ -7,6 +7,8 @@ size: M
 model: opus
 autonomy: attended
 ui: true
+lane: books
+merge: owner
 plan_status: none
 planned_at_commit:
 ---
