@@ -156,8 +156,8 @@ const KNOWN = new Set(["gh", "git", "npm", "cmd", ...SHELLS, ...POWERSHELLS, ...
 
 /** What a lane may ask of `gh`, by command. `true`: whatever its options. */
 const GH = {
-  pr: { view: true, list: true, diff: true, checks: true, status: true, create: true, ready: true, comment: true, edit: prEdit },
-  run: { view: true, list: true, watch: true, download: true, rerun: true },
+  pr: { view: true, list: true, diff: true, checks: true, status: true, create: true, ready: true, comment: prComment, edit: prEdit },
+  run: { view: true, list: true, watch: true, download: true, rerun: runRerun },
   workflow: { view: true, list: true, run: workflowRun },
   issue: { view: true, list: true },
   variable: { get: true, list: true },
@@ -191,6 +191,27 @@ function prEdit(args) {
   return other.length ? `a lane takes no label off a PR but \`review:again\`: ${NOT_YOURS}` : null;
 }
 
+/** Why a comment's text is refused, or null: `@claude` in one starts Claude on GitHub (claude.yml), where no guard runs. */
+function text(body) {
+  if (body.includes(UNKNOWN) || body.startsWith("@") || body === "-") return "write a comment's text in the command itself, without variables or backticks in double quotes, so that it can be read";
+  return /@claude/i.test(body) ? "a comment that names `@claude` starts another session on GitHub" : null;
+}
+
+function prComment(args) {
+  const { flags } = options(args, ["--body", "-b"]);
+  if (!flags.length || flags.some(([n]) => n !== "--body" && n !== "-b")) return "give a comment's text with `--body`, and nothing else";
+  return flags.map(([, v]) => text(v)).find(Boolean) ?? null;
+}
+
+const RERUN = /^\.github\/workflows\/(ci|lighthouse|claude-pr-review|preview-link)\.yml(@|$)/;
+
+/** A run that is run again does what it did the first time: a Release run releases. */
+function runRerun(args, workflowOf) {
+  const { flags, rest } = options(args, ["--job", "-j"]);
+  if (rest.length !== 1 || !/^\d+$/.test(rest[0]) || flags.some(([n]) => !["--failed", "--debug", "-d"].includes(n))) return "name the run by its number, as in `gh run rerun 123 --failed`";
+  return RERUN.test(workflowOf(rest[0]) ?? "") ? null : "a lane runs only a PR's own checks again (CI, Lighthouse, the review), and this isn't known to be one";
+}
+
 function workflowRun(args) {
   const { rest } = options(args, ["--ref", "-r", "--field", "-F", "--raw-field", "-f", "--repo", "-R"]);
   if (!/^[\w.-]+\.ya?ml$/.test(rest[0] ?? "")) return "name the workflow by its file, as in `gh workflow run ci.yml --ref <branch>`";
@@ -212,10 +233,10 @@ function graphql(fields, input) {
   if (query.includes(UNKNOWN) && (changes || !/^\s*(query\b|\{)/.test(query) || fields.some((f) => f.startsWith("operationName")))) return "in a GraphQL query, a shell variable goes inside a string, or in a `-f` of its own";
   if (!changes) return null;
   const does = [...query.matchAll(/(\w+)\s*\(\s*input\s*:/g)].map((m) => m[1]);
-  return does.length && does.every((d) => THREADS.has(d)) ? null : "a lane changes nothing through GraphQL but review threads";
+  return does.length && does.every((d) => THREADS.has(d)) ? null : "a lane changes nothing through GraphQL but whether a review thread is resolved. A reply goes to `pulls/<n>/comments/<id>/replies`";
 }
 
-const THREADS = new Set(["resolveReviewThread", "unresolveReviewThread", "addPullRequestReviewThreadReply"]);
+const THREADS = new Set(["resolveReviewThread", "unresolveReviewThread"]);
 
 function ghApi(args) {
   const valued = ["--method", "-X", "--raw-field", "-f", "--field", "-F", "--input", "--header", "-H", "--jq", "-q", "--template", "-t", "--preview", "-p", "--hostname", "--cache"];
@@ -231,12 +252,12 @@ function ghApi(args) {
   if (rest.length !== 1 || path.startsWith(UNKNOWN) || fields.some((f) => f.split("=")[0].includes(UNKNOWN))) return "write the path, the options and the fields' names of `gh api` in the command itself, so that they can be read";
   if (/^graphql\/?(\?|$)/i.test(path)) return graphql(fields, input);
   if (method === "GET" || method === "HEAD") return null;
-  if (method === "POST" && /^repos\/[^/]+\/[^/]+\/pulls\/[^/?]+\/comments\/[^/?]+\/replies$/.test(path)) return null;
+  if (method === "POST" && !input && /^repos\/[^/]+\/[^/]+\/pulls\/[^/?]+\/comments\/[^/?]+\/replies$/.test(path) && fields.length && fields.every((f) => f.startsWith("body="))) return fields.map((f) => text(f.slice(5))).find(Boolean) ?? null;
   if (method === "PATCH" && !input && /^repos\/[^/]+\/[^/]+\/pulls\/[^/?]+$/.test(path) && fields.length && fields.every((f) => /^(title|body)=/.test(f))) return null;
   return "through `gh api` a lane reads, answers and resolves review threads, and edits a PR's title or description. For a label, use `gh pr edit`";
 }
 
-function gh(args) {
+function gh(args, workflowOf) {
   // It has no `-R`, and one there would be another option's value.
   if (args[0] === "api") return ghApi(args.slice(1));
   // `-R owner/repo` may stand anywhere, before the command too.
@@ -248,11 +269,11 @@ function gh(args) {
   if (!words.length || words[0] === "--version") return null;
   const rule = Object.hasOwn(GH, words[0]) && Object.hasOwn(GH[words[0]], words[1] ?? "") ? GH[words[0]][words[1]] : null;
   if (rule === true) return null;
-  return rule ? rule(words.slice(2)) : NOT_YOURS;
+  return rule ? rule(words.slice(2), workflowOf) : NOT_YOURS;
 }
 
 /** Why one simple command is refused, or null. */
-function judge(words) {
+function judge(words, workflowOf) {
   let w = [...words];
   // `x = gh …` in PowerShell, `X=1 gh …` in bash, and words such as `then`.
   if (w[1] === "=" || w[1] === "+=") w = w.slice(2);
@@ -265,14 +286,14 @@ function judge(words) {
   const name = program(w[0]);
   const args = w.slice(1);
   if (name === "gh" || (w[0].includes(UNKNOWN) && GH_WORDS.has(args[0]))) {
-    const why = gh(args);
+    const why = gh(args, workflowOf);
     return why && `\`gh ${args.slice(0, 2).join(" ").replaceAll(UNKNOWN, "$")}\` is refused here: ${why}`;
   }
-  if (EVALS.has(name)) return refused(args.join(" "), name !== "eval");
+  if (EVALS.has(name)) return refused(args.join(" "), name !== "eval", workflowOf);
   if (SHELLS.has(name) || POWERSHELLS.has(name) || name === "cmd") {
     const at = args.findIndex((a) => (name === "cmd" ? /^\/{1,2}[ck]$/i : SHELLS.has(name) ? /^-[a-z]*c$/ : /^-c(ommand)?$/i).test(a));
     if (POWERSHELLS.has(name) && args.some((a) => /^-e(c|nc|ncodedcommand)?$/i.test(a))) return "an encoded command can't be read, so it is refused";
-    return at < 0 ? null : refused(args.slice(at + 1).join(" "), POWERSHELLS.has(name));
+    return at < 0 ? null : refused(args.slice(at + 1).join(" "), POWERSHELLS.has(name), workflowOf);
   }
   if (name === "git") return args.includes("credential") ? "git's stored sign-in is the owner's" : null;
   if (FETCHERS.has(name)) return args.some((a) => /\bapi\.github\.com/i.test(a)) ? "call GitHub with `gh`, so that what it does can be checked" : null;
@@ -285,10 +306,13 @@ function judge(words) {
   return null;
 }
 
-/** Why a shell command is refused, or null when it may run. */
-export function refused(command, powershell = false) {
+/**
+ * Why a shell command is refused, or null when it may run. `workflowOf` gives
+ * the workflow file of a run by its number, or null when that isn't known.
+ */
+export function refused(command, powershell = false, workflowOf = () => null) {
   for (const words of commandsIn(command, powershell)) {
-    const why = judge(words);
+    const why = judge(words, workflowOf);
     if (why) return why;
   }
   return null;

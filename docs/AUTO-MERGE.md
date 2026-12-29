@@ -227,7 +227,9 @@ npm run lane -- music --dry-run    # what it would start
   and are also refused what would speak or decide for the owner: issues, repo
   variables, merging, starting Release. A hook reads each shell command first
   and lets only the `gh` calls a task needs through (`scripts/lib/lane-guard.mjs`),
-  however the command is written. It can't see a call hidden in a script file:
+  however the command is written. A run is started again only when it is one of
+  a PR's own checks, and no comment may name `@claude`, which would start a
+  session on GitHub. The hook can't see a call hidden in a script file:
   against that stand the session's rules and auto mode's own check.
   The account's own hooks and claude.ai connectors are off.
 - **No command waits for approval.** One that would ask, from the guard hook or

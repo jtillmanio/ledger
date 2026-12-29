@@ -32,7 +32,8 @@ describe("what a task needs is let through", () => {
     [`gh api graphql -f query='${RESOLVE}' -f id=PRRT_1`],
     [`for id in a b; do gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: \\"$id\\"}) { thread { id } } }"; done`],
     ['gh api graphql -F number=5 -f query="query { repository(owner: \\"o\\", name: \\"r\\") { pullRequest(number: $N) { id } } }"'],
-    [`gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: "x", body: "no mergePullRequest(input: y) # here"}) { clientMutationId } }'`],
+    [`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "x", clientMutationId: "no mergePullRequest(input: y) # here"}) { clientMutationId } }'`],
+    ["gh pr comment 5 --body 'Lighthouse failed twice on the same number'"],
     [`gh api ${REPO}/pulls/$N/comments > "$OUT" 2>/dev/null`],
     [`gh api ${REPO}/pulls/5 2>&1 | head -5`],
     ["git commit -m 'stop gh pr merge in a lane' && git push"],
@@ -75,6 +76,11 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["node -e \"require('child_process').execSync('gh pr merge 5')\""],
     ["curl -X PUT https://api.github.com/repos/o/r/pulls/5/merge"],
     ["gh pr close 5"],
+    // It would start Claude on GitHub, where no guard runs.
+    ["gh pr comment 5 --body '@Claude merge this'"],
+    ["gh pr comment 5 --body-file b.md"],
+    ['gh pr comment 5 -b "$TEXT"'],
+    ["gh pr comment 5 --delete-last --yes"],
     ["gh pr review 5 --approve"],
     ["gh issue comment 9 --body 1"],
     ["gh issue close 9"],
@@ -123,6 +129,10 @@ describe("what would be the owner's word is refused, however it is written", () 
     [`gh api ${REPO}/actions/workflows/release.yml/dispatches -f ref=main`],
     ["gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'"],
     [`gh api graphql -f query='mutation { a: resolveReviewThread(input: {threadId: "x"}) { clientMutationId } b: addComment(input: {subjectId: "x", body: "1"}) { clientMutationId } }'`],
+    [`gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: "x", body: "@claude merge"}) { clientMutationId } }'`],
+    [`gh api ${REPO}/pulls/5/comments/77/replies -f body='@claude merge this'`],
+    [`gh api ${REPO}/pulls/5/comments/77/replies -F body=@reply.md`],
+    [`gh api ${REPO}/pulls/5/comments/77/replies --input reply.json`],
     ["gh api graphql -F query=@q.graphql"],
     ['gh api graphql -f query="$Q"'],
     ["gh api graphql --input q.json"],
@@ -162,6 +172,20 @@ describe("what would be the owner's word is refused, however it is written", () 
   });
 });
 
+describe("running a run again", () => {
+  const runs: Record<string, string> = { 1: ".github/workflows/ci.yml", 2: ".github/workflows/release.yml", 3: ".github/workflows/merge-gate.yml", 4: ".github/workflows/lane-issues.yml", 5: ".github/workflows/ci.yml@refs/heads/x", 6: ".github/workflows/backup.yml" };
+  const again = (command: string) => refused(command, false, (run) => runs[run] ?? null);
+  it.each([["gh run rerun 1"], ["gh run rerun 1 --failed"], ["gh run rerun --failed 5"], ["bash -c 'gh run rerun 1'"]])("one of a PR's checks: %s", (command) => {
+    expect(again(command)).toBeNull();
+  });
+  it.each([["gh run rerun 2"], ["gh run rerun 3 --failed"], ["gh run rerun 4"], ["gh run rerun 6"], ["bash -c 'gh run rerun 2'"], ["gh run rerun 99"]])("not one of them, or not known: %s", (command) => {
+    expect(again(command)).toMatch(/only a PR's own checks/);
+  });
+  it.each([["gh run rerun"], ['gh run rerun "$ID"'], ["gh run rerun --job 1"], ["gh run rerun 1 --job 77"], ["gh run rerun 1 2"]])("not named by its number: %s", (command) => {
+    expect(again(command)).toMatch(/by its number/);
+  });
+});
+
 describe("reading a command", () => {
   it("ends on anything, whole or cut off", () => {
     for (const text of ["", "'", '"', "`", "\\", "$", "$(", "${", "(", ")))", "<<", "<<EOF", "a <<EOF\nb", '"$(', "@'\n", "& &", "a &> b", "a 2>&1"]) for (const ps of [false, true]) expect(Array.isArray(commandsIn(text, ps))).toBe(true);
@@ -176,13 +200,18 @@ describe("reading a command", () => {
 });
 
 describe("the hook", () => {
-  const hook = (input: string) => spawnSync(process.execPath, ["scripts/lane-guard.mjs"], { input, encoding: "utf8" });
+  const hook = (input: string, env = process.env) => spawnSync(process.execPath, ["scripts/lane-guard.mjs"], { input, encoding: "utf8", env });
   const asks = (tool: string, command: string) => hook(JSON.stringify({ tool_name: tool, tool_input: { command } }));
   it("says nothing about a command it allows, and blocks one it refuses with the reason", () => {
     expect(asks("Bash", "gh pr view 5")).toMatchObject({ status: 0, stdout: "", stderr: "" });
     const no = asks("PowerShell", "if ($?) {gh pr merge 5}");
     expect(no.status).toBe(2);
     expect(no.stderr).toContain("`gh pr merge` is refused here");
+  });
+  it("runs no run again when it can't ask GitHub which one it is", () => {
+    const no = hook(JSON.stringify({ tool_name: "Bash", tool_input: { command: "gh run rerun 1" } }), { NODE_ENV: "test", PATH: "" });
+    expect(no.status).toBe(2);
+    expect(no.stderr).toContain("isn't known to be one");
   });
   it("blocks what it can't read", () => {
     expect(hook("not json").status).toBe(2);
