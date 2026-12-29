@@ -426,18 +426,56 @@ a{color:inherit;text-decoration:none}
 .side .si[aria-current]{background:var(--raise);color:var(--ink);font-weight:600}
 .side .si[aria-current]::before{left:-10px;top:6px;height:28px}
 .side .sync{justify-content:center;width:44px;height:40px;padding:0;box-shadow:none}
+/* A short window scrolls the sidebar or closes up the rail (below); it never squashes a row under its size. */
+.side .si,.side .brand,.side .sync{flex:none}
+/* What is between the switch and Settings (`SideMid`): no box of its own but in the short icon rail (below). */
+.side-mid{display:contents}
 /* Tooltips (--overlay, --sh-2, a --rule-2 ring, 12px to the right): hover after --dur-4, focus at once.
-   The empty alt keeps the tip out of the accessible name, which the hidden label already is (1.19). */
-.side [data-tip]::after{content:attr(data-tip) / "";position:absolute;left:calc(100% + 12px);top:50%;
+   The empty alt keeps the tip out of the accessible name, which the hidden label already is (1.19).
+   `.side-tip` is the same tooltip drawn outside the short rail's scrolling box, which would clip it. */
+.side [data-tip]::after,.side-tip{position:absolute;
   transform:translateY(-50%);z-index:5;padding:6px 10px;border-radius:var(--r-sm);background:var(--overlay);
   box-shadow:inset 0 0 0 1px var(--rule-2),var(--sh-2);color:var(--ink);font-size:13px;font-weight:500;
-  line-height:16px;white-space:nowrap;opacity:0;pointer-events:none}
+  line-height:16px;white-space:nowrap;pointer-events:none}
+.side [data-tip]::after{content:attr(data-tip) / "";left:calc(100% + 12px);top:50%;opacity:0}
+.side-tip{display:none}
 .side [data-tip]:focus-visible::after{opacity:1}
 @media (hover:hover) and (pointer:fine){
   .side [data-tip]:hover::after{opacity:1;transition:opacity var(--dur-2) var(--ease-out) var(--dur-4)}
 }
 /* The switch's tip never sits over its own open menu. */
 .side .medswitch[aria-expanded="true"][data-tip]::after{opacity:0}
+/* The icon rail in a short window (6.47). As drawn, Books' ten items need 807px. Under 808px every medium's rail
+   closes up: 44px targets, no gaps. The logo, Search and the switch stay at the top (so the menu is never clipped)
+   and Settings and the sync dot at the foot; what is between them scrolls when it doesn't fit (Books, under 765px).
+   No scrollbar, as the tablet's rail; a 20px fade marks an edge with more items beyond it. */
+@media (min-width:1024px) and (max-width:1279.98px) and (max-height:807.98px){
+  .side{gap:0;padding:8px 0 4px}
+  .side .brand{height:44px;margin-bottom:0}
+  .medmenu-wrap{margin-bottom:0}
+  .side .medmenu .opt{min-height:44px}
+  .side .si{height:44px}
+  .side .si[aria-current]::before{top:8px}
+  .side-items,.side-across{gap:0}
+  .side-rule{flex:none}
+  /* As wide as the rail, so the current item's bar, 10px left of it, isn't clipped; 4px at each end for the focus
+     ring. The scroll padding is the fade and the ring. */
+  .side-mid{display:flex;flex-direction:column;align-items:center;flex:0 1 auto;min-height:0;width:100%;padding:4px 0;
+    overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding:24px 0}
+  .side-media,.side-across{flex:none}
+  .side-mid[data-more]{mask-image:linear-gradient(to bottom,transparent,black var(--fade-up,0px),black calc(100% - var(--fade-down,0px)),transparent)}
+  .side-mid[data-more~="up"]{--fade-up:20px}
+  .side-mid[data-more~="down"]{--fade-down:20px}
+  /* With no gap, the next item would cover the edge of a focus ring. */
+  .side :is(a,button):focus-visible{z-index:1}
+  .side-mid [data-tip]::after{display:none}
+  .side-tip{left:calc(var(--rail-w) + 2px)}              /* 12px right of a 44px item */
+  .side-tip[data-by="focus"]{display:block}
+}
+@media (min-width:1024px) and (max-width:1279.98px) and (max-height:807.98px) and (hover:hover) and (pointer:fine){
+  .side-tip[data-by="hover"]{display:block;animation:side-tip-in var(--dur-2) var(--ease-out) var(--dur-4) backwards}
+}
+@keyframes side-tip-in{from{opacity:0}}
 
 @media (min-width:768px){
   .bar,.sync-strip{display:none}
