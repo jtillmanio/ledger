@@ -1,18 +1,34 @@
 # Weekly dependency PRs. Every PR gets a Vercel preview and so a Neon branch
 # (START-HERE 10f), and Neon Free allows 10: main, test, two Release snapshots
-# and one per open PR. So minor and patch updates arrive as one grouped PR,
-# and at most three version-update PRs are open at once. Security updates are
-# not counted by these limits; the repo's Grouped security updates setting
-# keeps them to one PR. A major update comes on its own. One that has to wait
-# goes under `ignore` below, with why, rather than in a PR comment.
+# and one per open PR. So minor and patch updates arrive as two grouped PRs,
+# and at most three version-update PRs for the app are open at once: with two,
+# a PR that waits for the owner and one major would keep the small updates out.
+# Security updates are not counted by these limits; the repo's Grouped security
+# updates setting keeps them to one PR. A major update comes on its own. One
+# that has to wait goes under `ignore` below, with why, rather than in a PR
+# comment.
 # Merging a bump is not deploying it: Release puts it live (Step 13).
+#
+# The merge gate merges the `minor-and-patch` PR by itself while UPKEEP is on
+# (D-289; the rules: docs/AUTO-MERGE.md § Dependency updates). `owner-merges`
+# holds what the app runs on, apart, so that it doesn't hold up the rest: a
+# dependency goes to the first group it matches. The gate keeps the same list
+# (OWNER_PACKAGES in scripts/lib/dependency-gate.mjs), and a test compares them.
+#
+# `cooldown`: no release younger than 7 days, since a bad one is usually found
+# and pulled by then. GitHub applies it to version updates only. A security
+# update comes at once, and the gate leaves a young one to the owner until then.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: monday }
-    open-pull-requests-limit: 2
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 3
     groups:
+      owner-merges:
+        patterns: [next, "@next/*", eslint-config-next, react, react-dom, drizzle-orm, drizzle-kit, postgres]
+        update-types: [minor, patch]
       minor-and-patch:
         update-types: [minor, patch]
     ignore:
@@ -40,6 +56,7 @@ updates:
   - package-ecosystem: npm
     directory: /scripts/perf
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 1
     groups:
       perf:
@@ -49,6 +66,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
     open-pull-requests-limit: 1
     groups:
       actions:

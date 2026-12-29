@@ -140,9 +140,10 @@ attribution line the session gives you.
 ## Merging
 
 The owner merges, with **Squash and merge**. Don't merge your own PR unless
-the owner says to for that PR. The one exception is a lane task's PR, which
-GitHub merges when the merge gate allows it (`docs/AUTO-MERGE.md`, D-287); the
-session itself still never merges, and never edits `AUTO_MERGE`, or a task's
+the owner says to for that PR. The two exceptions are a lane task's PR and
+Dependabot's small updates, which GitHub merges when the merge gate allows it
+(`docs/AUTO-MERGE.md`, D-287, D-289); the session itself still never merges, and
+never edits `AUTO_MERGE` or `UPKEEP`, or a task's
 `lane` or `merge` outside a lanes PR the owner merges. After a merge, `git switch main`,
 `git pull --ff-only`, and delete the local branch.
 

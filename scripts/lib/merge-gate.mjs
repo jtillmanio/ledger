@@ -4,6 +4,7 @@
 //
 // Everything fails toward the owner: a path no rule names, a file that can't be
 // read and a check that can't be found all mean "not by itself".
+import { dependencyChange, notDependabots, releaseProblems } from "./dependency-gate.mjs";
 
 /** How many self-merged pull requests may wait for the owner's look. */
 export const UNREVIEWED_LIMIT = 8;
@@ -262,8 +263,13 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  *   drift       { update, reasons } from branch-drift.mjs, or null if unknown
  *   mainCi      the conclusion of main's newest finished CI run
  *   unreviewed  self-merged pull requests waiting for the owner's look
+ *   dependabot  null, or for a pull request Dependabot opened (D-289):
+ *               { on, commits, manifest, lock, published, now }. `on` is
+ *               whether UPKEEP is on; the rest is dependency-gate.mjs's. It
+ *               finishes no task and Claude can't review it (GitHub gives its
+ *               runs no secret), so its own rules stand in for both.
  */
-export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed }) {
+export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed, dependabot = null }) {
   const reasons = [];
   // `code` is for the lane script, which acts on it (scripts/lib/lane.mjs prStep).
   const owner = (text) => reasons.push({ kind: "owner", code: "owner", text });
@@ -274,7 +280,7 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
   if (pr.labels.includes(LABELS.hold)) owner("it has the label hold");
   if (files.length === 0) owner("it changes no file the gate can see");
 
-  const { level, owner: ownerPaths } = filesLevel(files);
+  const { level, owner: ownerPaths } = dependabot ? { level: 0, owner: [] } : filesLevel(files);
   for (const { path, why } of ownerPaths) owner(`\`${path}\` is ${why}`);
   for (const m of migrations) {
     if (m.status !== "A") owner(`\`${m.path}\` is a migration main already has`);
@@ -285,7 +291,16 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
 
   const { finishes, owner: taskChanges } = readTasks(tasks);
   taskChanges.forEach((t) => owner(`it ${t}`));
-  if (finishes.length !== 1) {
+  if (dependabot) {
+    if (!dependabot.on) owner("the repo variable UPKEEP isn't `on`");
+    notDependabots(dependabot.commits).forEach(owner);
+    const { problems, releases } = dependencyChange({ files, manifest: dependabot.manifest, lock: dependabot.lock });
+    problems.forEach(owner);
+    const said = releaseProblems(releases, dependabot.published, dependabot.now);
+    said.owner.forEach(owner);
+    // The registry is only asked about a pull request that has passed the rest.
+    if (reasons.length === 0) said.wait.forEach((text) => wait("release-age", text));
+  } else if (finishes.length !== 1) {
     owner(finishes.length === 0 ? "it finishes no task, so no merge level was approved for it" : `it finishes ${finishes.length} tasks; a lane does one at a time`);
   } else {
     const [task] = finishes;
@@ -305,7 +320,7 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
   const red = byName.filter((c) => c.state !== "pending" && !GREEN.has(c.state)).map((c) => c.name);
   if (pending.length) wait("pending", `still running: ${[...new Set(pending)].join(", ")}`);
   if (red.length) wait("red", `failed: ${[...new Set(red)].join(", ")}`);
-  if (review.state !== "covers") {
+  if (!dependabot && review.state !== "covers") {
     wait(
       `review-${["running", "failed", "stale"].includes(review.state) ? review.state : "none"}`,
       {
@@ -321,20 +336,21 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
   if (mainCi !== "success") wait("main", `main's newest finished CI run is ${mainCi ?? "unknown"}`);
   if (unreviewed >= UNREVIEWED_LIMIT) wait("unreviewed", `${unreviewed} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`);
 
-  return { merge: reasons.length === 0, level, reasons };
+  return { merge: reasons.length === 0, level, reasons, ...(dependabot && { dependencies: true }) };
 }
 
 /** The verdict in words: a check run's title and summary. */
-export function describe({ merge, level, reasons }, mode) {
+export function describe({ merge, level, reasons, dependencies = false }, mode) {
+  const what = dependencies ? "small dependency updates" : `level ${level}`;
   const owner = reasons.filter((r) => r.kind === "owner");
   const wait = reasons.filter((r) => r.kind === "wait");
   let title;
-  if (merge) title = `${mode === "on" ? "Merging" : "Would merge"} (level ${level})`;
+  if (merge) title = `${mode === "on" ? "Merging" : "Would merge"} (${what})`;
   else if (owner.length) title = "You merge this one";
-  else title = `Waiting (level ${level}): ${wait[0].text}`;
+  else title = `Waiting (${what}): ${wait[0].text}`;
   const list = (rs) => rs.map((r) => `- ${r.text}`);
   const summary = [
-    `Level by its paths: ${level || "none"}.`,
+    dependencies ? "Judged as a dependency update by Dependabot." : `Level by its paths: ${level || "none"}.`,
     ...(owner.length ? ["", "**Why it doesn't merge itself:**", ...list(owner)] : []),
     ...(wait.length ? ["", "**Not passed yet:**", ...list(wait)] : []),
     "",

@@ -179,8 +179,8 @@ full browser suite and Claude's PR review at once; a `[BLOCKED]` PR opens as a
 draft. The review covers the PR as it was then: after a later push that changes
 code, add the label `review:again` to have it reviewed again (D-278). Ready for
 review is not ready to merge: the owner merges once the gates in *Test on the
-branch* are green. A lane task's PR can merge itself:
-[AUTO-MERGE.md](AUTO-MERGE.md) says when.
+branch* are green. A lane task's PR can merge itself, and so can Dependabot's
+small updates: [AUTO-MERGE.md](AUTO-MERGE.md) says when.
 
 The PR body has these sections:
 
@@ -215,4 +215,6 @@ sides changed, a migration on each side, or a dependency bump or shared code on
 rebases when it says so (owner, 2026-11-20; the ready gate "Up to date enough
 with main", `.claude/project/implement-task.md` § *Check drift at close-out*).
 The owner's drift check before merging stays: `main` can move after close-out.
-A merged Dependabot bump is not live until Release runs.
+A merged Dependabot bump is not live until Release runs. To bring a Dependabot
+PR up to date, comment `@dependabot rebase` on it: after a rebase by hand it no
+longer merges itself.
