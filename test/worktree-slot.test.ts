@@ -200,6 +200,27 @@ describe("the script: one claim at a time", { timeout: 60_000 }, () => {
     }
   });
 
+  it("the claim is written by the time the next in line gets the lock", async () => {
+    const next = testSql();
+    try {
+      for (let round = 1; round <= 5; round++) {
+        rmSync(claimFile(a), { force: true });
+        await lock();
+        const pending = claim(a, databases(3));
+        await waiting(1);
+        // Postgres hands the lock over in the order it was asked for.
+        const written = next`SELECT pg_advisory_lock(hashtext(${LOCK}))`.then(() => existsSync(claimFile(a)));
+        await waiting(2);
+        await unlock();
+        expect(await written, `round ${round}`).toBe(true);
+        await next`SELECT pg_advisory_unlock_all()`;
+        expect(await pending).toMatchObject({ status: 0 });
+      }
+    } finally {
+      await next.end();
+    }
+  });
+
   it("takes the next database, and keeps its claim when run again", async () => {
     holds(b, 2);
     expect(await claim(a, databases(3))).toMatchObject({ status: 0 });
@@ -241,8 +262,11 @@ describe("the script: one claim at a time", { timeout: 60_000 }, () => {
 
   it("gives up after the limit, says what it waited for, and claims nothing", async () => {
     await lock();
+    const from = Date.now();
     const r = await claim(a, databases(3), "--wait-ms=300");
     expect(r).toMatchObject({ status: 1, stdout: "" });
+    // Its own limit, not the default 30 s.
+    expect(Date.now() - from).toBeLessThan(15_000);
     expect(r.stderr).toMatch(/^worktree-slot: waited 0\.3 s for another worktree's claim to finish/);
     expect(r.stderr).toContain(`'${LOCK}' in ${base} on ${new URL(testUrl).hostname}:`);
     expect(r.stderr).not.toContain("://");
