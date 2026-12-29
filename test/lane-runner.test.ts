@@ -13,7 +13,7 @@ const LANES = 1;
 const START = Date.parse("2026-12-28T15:00:00Z");
 
 type Issue = { number: number; title: string; body: string; state: string; user: { type: string }; labels: string[]; comments: Comment[]; pull_request?: { merged_at: string } };
-type Pr = { number: number; state: string; merged: boolean; head: { sha: string; ref: string; repo: { full_name: string } }; task: string; labels: string[] };
+type Pr = { number: number; state: string; merged: boolean; head: { sha: string; ref: string; repo: { full_name: string } }; task: string; labels: string[]; body?: string | null };
 /** `tick` lets the clock run while the session does, and tells the lane what is known of it then. */
 type Run = { id: string; prompt: string; model: string; resume: boolean; session: string; tick(watch: Partial<Watch>, ms?: number): void };
 type Say = Ending | ((run: Run, held: Held) => Ending);
@@ -451,6 +451,45 @@ describe("what the owner decides", () => {
     expect(w.asks().map((i) => i.title)).toEqual(["6.1 Work: merge #11", "Lane music has ended"]);
     expect(w.rebased).toBe(1);
     expect(w.left).toEqual(["task/6.1-work"]);
+  });
+
+  describe("what the issue for such a PR says", () => {
+    const BODY = "## What\n\nA thing.\n\n### Manual verification (owner)\n\n<!-- Steps from the task -->\nYours, since a lane can't.\n\n1. Run it in two terminals → two databases\n\n## Judgment calls\n\n- Kept the old name.";
+    const asked = async (body: string | null, ...reasons: Reason[]) => {
+      const w: World = world([task(1)], [(run, held) => {
+        const ending = (opens(() => w, 11, reasons) as Exclude<Say, Ending>)(run, held);
+        w.prs.get(11)!.body = body;
+        return ending;
+      }]);
+      w.onAsk = (issue) => {
+        if (issue.title.includes("merge #11")) w.in(HOUR, () => w.merge(11));
+      };
+      await w.go();
+      return w.asks()[0]!.body;
+    };
+
+    it("merging it accepts the task, so what is left to check by hand comes first", async () => {
+      const text = await asked(BODY, ownerOnly);
+      expect(text).toContain("**Check by hand before you merge:**\n\nYours, since a lane can't.\n\n1. Run it in two terminals → two databases\n\n");
+      expect(text).toContain("1. Merge #11. That also accepts the task, so it is Done, and the lane goes on\n");
+      expect(text).not.toContain("Steps from the task");
+      expect(text).not.toContain("Kept the old name");
+    });
+
+    it("nothing to check by hand is not mentioned", async () => {
+      for (const body of [null, "## What\n\nA thing.", BODY.replace(/Yours[\s\S]*databases/, "None."), BODY.replace(/Yours[\s\S]*databases/, "1.")]) {
+        const text = await asked(body, ownerOnly);
+        expect(text).not.toContain("by hand");
+        expect(text).toContain("That also accepts the task");
+      }
+    });
+
+    it("a plan's or a drawing's PR finishes no task, so merging it accepts none", async () => {
+      const text = await asked(BODY, { kind: "owner", code: "no-task", text: "it finishes no task" });
+      expect(text).toContain("1. Merge #11, and the lane goes on\n");
+      expect(text).not.toContain("accepts");
+      expect(text).not.toContain("by hand");
+    });
   });
 
   it("a reply on a PR's issue sends the session back, and the changed PR is asked about anew", async () => {

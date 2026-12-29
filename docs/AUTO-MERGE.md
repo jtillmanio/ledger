@@ -202,9 +202,12 @@ the top:
   file and sets `plan_status: approved`. The merge gate leaves that PR to the
   owner, so merging it is the approval. A drawing is approved the same way.
 
-**Done.** A lane task within its level is set to `Done` in its close-out commit,
-so it is `Done` on `main` exactly when it has merged, and the next task can
-start. One the owner has to merge is set to `Review`, as usual.
+**Done.** Every lane task is set to `Done` in its close-out commit, so it is
+`Done` on `main` exactly when it has merged, and the next task can start. That
+goes for one the owner has to merge too: their merge accepts it, and no
+"accepted" is awaited. What is left for them to check by hand is in the PR's
+*Manual verification (owner)* part, and the issue that asks for the merge shows
+it. Something found wrong later becomes a new task.
 
 **The owner's look comes later.** `unreviewed` stays on the merged PR until the
 owner removes it. Claude never removes it. The owner looks before running
