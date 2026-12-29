@@ -1,7 +1,7 @@
 ---
 id: TASK-377
 title: 6.79 `writes.ts` is split by subject (4 of 7) — the read log with its rankings, and the plan
-status: Ready
+status: In progress
 depends_on: [TASK-376]
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: false
 lane: split
 merge: 2
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: a08c89cb
 ---
 
 # TASK-377 — 6.79 `writes.ts` is split by subject (4 of 7) — the read log with its rankings, and the plan
@@ -67,7 +67,38 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_A lane plan (`docs/AUTO-MERGE.md`): checked by an agent that didn't write it. Level 2, within `merge: 2`._
+
+The map matches `writes.ts` at `a08c89cb`: no declaration is missing from it, none it lists for these two modules is gone, and `export` is where it says.
+
+**Steps**
+
+1. `test/db-split.test.ts`: the two modules and their names, from `db-split-map.md`. Six new tests, which fail while the modules don't exist.
+2. `book-read-writes.ts`: 49 statements, moved by PR #664's script (it cuts by syntax tree, each declaration with its own comment). `writes.ts` imports what it still uses and re-exports, by name, what it exported before. The 15 names shared with siblings are exported and on no list. `AutoKind`, `ReadDates`, `BookRedate` and `BookRedateInput` come by `import type` from `writes.ts` until TASK-378. One commit, which type-checks alone.
+3. `plan-writes.ts`: 43 statements, the same way. It takes nothing from the reads: `readBefore` in it is a field and a local of its own, which the map matched by name. One commit. With it, `test/module-boundaries.test.ts` places `plan-…` modules with books: only books are planned.
+4. Headings: *the plan* moves to the top of `plan-writes.ts`. *rebalance and the stretch year* stays in `writes.ts`, though the `Acceptance` type under it moves; the script has a rule for it. A second script checks that every line of the old file is in one of the three, imports and lists aside. Extra blank lines the cuts leave in `writes.ts` go.
+5. PR #661's script compares every declaration in `src/db` with the base commit's.
+
+**Files**
+
+- `src/db/book-read-writes.ts`, `src/db/plan-writes.ts` (new), `src/db/writes.ts`
+- `test/db-split.test.ts`, `test/module-boundaries.test.ts`
+- `docs/tasks/TASK-378-split-status-writes.md`: a *From PR* note in Context, at close-out
+- `docs/review/db-split-map.md`: `plan-writes.ts` takes no value from `book-read-writes.ts` (the map says to correct it)
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script; `npm run test:no-e2e` is green with no expected value changed, and 6.73's test (`test/module-boundaries.test.ts` "hold: …circles in src/db…") finds no circular import.
+- AC-2: the comparison script's output, in the PR. `test/db-split.test.ts` "is re-exported by the old file for the names it exported before, and no others" keeps it true.
+- AC-3: `test/db-split.test.ts`, "exists, declares each name once, and exports all but its own" and "left none of them declared in the old file", for each of the two modules; all fail before the move.
+
+**Test-audit findings:** none taken. P23-redate-undo-start and U8-rank-deleted are open on code that moves, but no function changes. E2-planned-no-figures, U3-rest-order-move, U3-carry-order, U3-deck-sub-order, U3-deck-deleted and P9-pos-undo-status are on code that stays for later parts.
+
+**Risks:** the text matches but a name is taken from the wrong module: the type-check, `write-rules` and schema-reviewer cover it. Locks are taken inside functions that move whole, so their order can't change. A circle between the two old halves: types only, erased at build.
+
+**Owner merges list:** nothing on it. No schema, date or ranking rule changes: the ranking code moves with its text as it is.
+
+**Follow-ups:** a note for TASK-378 (the script, the `import type` line it re-points, the heading that stayed). Documents that name `writes.ts` are TASK-380's already.
 
 ## Review log
 
