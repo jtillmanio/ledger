@@ -122,11 +122,18 @@ export function localTime(now) {
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
-/** The App's digests among the Lanes issue's comments, newest first. An outsider's comment is not one. */
+/**
+ * The App's digests among the Lanes issue's comments, newest first. An
+ * outsider's comment is not one. `at` is when its list was read, not when it was
+ * posted: what merges between the two belongs to the next digest.
+ */
 export function digests(comments) {
   return comments
     .filter((c) => c.user?.type === "Bot" && markerOf(c.body, "digest"))
-    .map((c) => ({ date: markerOf(c.body, "digest"), at: c.created_at }))
+    .map((c) => {
+      const [date, at] = markerOf(c.body, "digest").split(" ");
+      return { date, at };
+    })
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
@@ -155,7 +162,7 @@ const short = (text) => (text.length > LONGEST ? `${text.slice(0, LONGEST).trimE
  * The daily comment, or null when there is nothing to say: nothing merged since
  * the last one, no question is open and the lanes aren't stopped at the limit.
  */
-export function digest({ owner, date, merged, unreviewed, limit, asks }) {
+export function digest({ owner, date, at, merged, unreviewed, limit, asks }) {
   if (merged.length === 0 && asks.length === 0 && unreviewed < limit) return null;
   const out = [`@${owner}`, `## ${date}`];
   if (asks.length) out.push(`**Waiting for you**\n${asks.map((a) => `- #${a.number} ${quiet(a.title)}`).join("\n")}`);
@@ -170,6 +177,6 @@ export function digest({ owner, date, merged, unreviewed, limit, asks }) {
   }
   const look = `${unreviewed} merged PR${unreviewed === 1 ? "" : "s"} still ${unreviewed === 1 ? "has" : "have"} the label \`unreviewed\``;
   out.push(unreviewed >= limit ? `**The lanes have stopped: ${look}**, and ${limit} is the most. Remove the label from the ones you've looked at.` : `${look}. The lanes stop at ${limit}.`);
-  out.push(marker("digest", date));
+  out.push(marker("digest", `${date} ${at}`));
   return out.join("\n\n");
 }

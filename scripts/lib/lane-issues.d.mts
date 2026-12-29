@@ -20,12 +20,14 @@ export function laneStatuses(comments: Comment[], owner: string): LaneStatus[];
 export function staleLanes(statuses: LaneStatus[], now: number): LaneStatus[];
 export function staleAsk(status: { lane: string; at: string }): Ask;
 export function localTime(now: number): { date: string; hour: number };
-export function digests(comments: Comment[]): { date: string | null; at: string }[];
-export function digestDue(now: number, sent: { date: string | null; at: string }[]): boolean;
+export function digests(comments: Comment[]): { date: string; at: string }[];
+export function digestDue(now: number, sent: { date: string; at: string }[]): boolean;
 export function section(body: string | null, name: string): string;
 export function digest(input: {
   owner: string;
   date: string;
+  /** When `merged` was read. */
+  at: string;
   merged: Merged[];
   unreviewed: number;
   limit: number;

@@ -119,12 +119,12 @@ describe("the daily digest", () => {
   });
 
   it("counts only the App's own digests as sent", () => {
-    const body = marker("digest", "2026-12-28");
+    const body = marker("digest", "2026-12-28 2026-12-28T13:23:00.000Z");
     expect(digests([comment(body, { login: "stranger" })])).toEqual([]);
     expect(digests([comment(body, { login: "app[bot]", type: "Bot" })])).toHaveLength(1);
   });
 
-  const base = { owner: OWNER, date: "2026-12-28", merged: [], unreviewed: 0, limit: 8, asks: [] };
+  const base = { owner: OWNER, date: "2026-12-28", at: "2026-12-28T13:23:00.000Z", merged: [], unreviewed: 0, limit: 8, asks: [] };
 
   it("says nothing when there is nothing to say", () => {
     expect(digest(base)).toBeNull();
@@ -141,7 +141,12 @@ describe("the daily digest", () => {
     expect(text).not.toContain("A thing.\n");
     expect(text).not.toContain("Generated");
     expect(text).toContain("2 merged PRs still have");
-    expect(markerOf(text, "digest")).toBe("2026-12-28");
+  });
+
+  it("the next one starts from when this one read its list, so a merge just before it was posted isn't lost", () => {
+    const body = digest({ ...base, unreviewed: 8 });
+    const posted = comment(body!, { login: "app[bot]", type: "Bot", created_at: "2026-12-28T13:23:40Z" });
+    expect(digests([posted])).toEqual([{ date: "2026-12-28", at: "2026-12-28T13:23:00.000Z" }]);
   });
 
   it("says so when the lanes have stopped at the limit", () => {

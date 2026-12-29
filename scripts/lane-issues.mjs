@@ -80,6 +80,7 @@ function watch() {
   const text = digest({
     owner,
     date: localTime(now).date,
+    at: new Date(now).toISOString(),
     merged: selfMerged.filter((i) => Date.parse(i.pull_request.merged_at) > since).sort((a, b) => a.number - b.number),
     unreviewed: selfMerged.length,
     limit: UNREVIEWED_LIMIT,
