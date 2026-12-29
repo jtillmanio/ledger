@@ -1001,9 +1001,14 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
         // No tooltip delay to wait out here: the test of the fade holds it.
         await page.emulateMedia({ reducedMotion: "reduce" });
         await open(page, width, path);
+        // Every item the tall rail has, in its order: a short window hides none.
+        const names = async () => Promise.all((await railItems(page).all()).map(nameOf));
+        const short = await names();
+        expect([short[0], short.at(-1)]).toEqual(["Ledger", "Settings"]);
+        await size(page, width, 900);
+        expect(short).toEqual(await names());
+        await size(page, width, 560);
         const items = await railItems(page).all();
-        expect(await nameOf(items[0])).toBe("Ledger");
-        expect(await nameOf(items.at(-1)!)).toBe("Settings");
         for (const item of items) {
           const name = await nameOf(item);
           await page.mouse.move(32, 300);
