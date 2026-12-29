@@ -2,11 +2,14 @@
 // script). Its `gh` is signed in as the owner, so a merge, a comment on an
 // issue or a changed variable would count as the owner's. This reads each shell
 // command before it runs and lets only the calls a task needs through: a list
-// of what is forbidden always misses a way to write it.
+// of what is forbidden always misses a way to write it. For the same reason a
+// command that names `gh` and isn't a plain call of it is refused, whatever it
+// is, unless it only handles text (grep, a commit message).
 //
-// It stops a session that takes the obvious next way after a refusal. It can't
-// stop one that hides a call in a script file: the rules in lane.mjs and Claude
-// Code's own auto mode are there for that. scripts/lane-guard.mjs runs it.
+// It stops a session that takes the next way after a refusal. It can't stop
+// one that hides a call in a script file or spells `gh` in pieces: the rules in
+// lane.mjs and Claude Code's own auto mode are there for that.
+// scripts/lane-guard.mjs runs it.
 
 /** Stands in a word for a value only the shell knows: a variable, or another command's output. */
 const UNKNOWN = "\0";
@@ -67,7 +70,7 @@ export function commandsIn(text, powershell = false) {
 
     while (i < text.length) {
       const c = text[i];
-      const here = powershell && word === null && /^@(['"])\r?\n/.exec(text.slice(i, i + 4));
+      const here = powershell && (word === null || word.endsWith("=")) && /^@(['"])\r?\n/.exec(text.slice(i, i + 4));
       if (here) {
         const end = text.indexOf(`\n${here[1]}@`, i);
         const stop = end < 0 ? text.length : end;
@@ -112,7 +115,7 @@ export function commandsIn(text, powershell = false) {
         if (/^(\d+|&|\*)$/.test(word ?? "")) word = null;
         endWord();
         target = true;
-        i++;
+        i += text.startsWith("<<<", i) ? 3 : 1;
         if (text[i] === "&") i++;
       } else if (SEPARATORS.has(c) || (c === "&" && text[i + 1] !== ">")) {
         endCommand();
@@ -123,6 +126,7 @@ export function commandsIn(text, powershell = false) {
             const end = new RegExp(`^\\t*${tag.replace(/[.-]/g, "\\$&")}\\r?$`, "m").exec(text.slice(i));
             const body = text.slice(i, end ? i + end.index : text.length);
             if (reader.some((w) => SHELLS.has(program(w)))) found.push(...commandsIn(body));
+            else if (reader.some((w) => RUNTIMES.has(program(w)))) found.push(["node", "-e", body]);
             i += body.length + (end ? end[0].length : 0);
           }
         }
@@ -146,13 +150,20 @@ const program = (word) => word.toLowerCase().split(/[\\/]/).pop().replace(/\.(ex
 const SHELLS = new Set(["bash", "sh", "zsh", "dash"]);
 const POWERSHELLS = new Set(["powershell", "pwsh"]);
 const EVALS = new Set(["eval", "iex", "invoke-expression"]);
-const FETCHERS = new Set(["curl", "wget", "irm", "iwr", "invoke-restmethod", "invoke-webrequest"]);
 const RUNTIMES = new Set(["node", "python", "python3", "py", "deno", "bun", "tsx", "perl", "ruby"]);
 /** Words that may stand before the command itself. */
-const BEFORE = new Set(["if", "then", "elif", "else", "while", "until", "do", "time", "!", "return", "exec", "command", "builtin", "nohup", "rtk", "proxy", "."]);
+const BEFORE = new Set(["if", "then", "elif", "else", "while", "until", "do", "time", "!", "return", "exec", "command", "builtin", "nohup", "rtk", "proxy", ".", "source"]);
+/** Commands that only print or search the text they are given. */
+const TEXT = new Set(["echo", "printf", "write-output", "write-host", "grep", "egrep", "fgrep", "rg", "findstr", "select-string", "sls"]);
+const GIT_TEXT = new Set(["commit", "log", "grep", "show", "diff"]);
+/** A text that names `gh` as a command, or GitHub's API. */
+const NAMES_GH = /(^|[^\w.\0-])gh(\.exe)?(?=$|["'`\s,;)\]])|\bapi\.github\.com/i;
+const PLAIN = "run `gh` as a plain command of its own, with its arguments written out, so that what it does can be checked";
+/** Those that take the arguments from what they read or find. */
+const FEEDERS = new Set(["xargs", "find"]);
 /** Commands that run another one, after options of their own. */
 const RUNNERS = new Set(["env", "xargs", "timeout", "sudo", "winpty", "start", "start-process", "saps", "npx", "find", "nice"]);
-const KNOWN = new Set(["gh", "git", "npm", "cmd", ...SHELLS, ...POWERSHELLS, ...EVALS, ...FETCHERS, ...RUNTIMES]);
+const KNOWN = new Set(["gh", "git", "npm", "cmd", ...SHELLS, ...POWERSHELLS, ...EVALS, ...RUNTIMES]);
 
 /** What a lane may ask of `gh`, by command. `true`: whatever its options. */
 const GH = {
@@ -161,11 +172,12 @@ const GH = {
   workflow: { view: true, list: true, run: workflowRun },
   issue: { view: true, list: true },
   variable: { get: true, list: true },
+  label: { list: true },
   release: { view: true, list: true },
   repo: { view: true },
   auth: { status: (args) => (args.some((a) => /^(-[a-z]*t|--show-token)/.test(a)) ? "it would print the token" : null) },
 };
-const GH_WORDS = new Set([...Object.keys(GH), "api", "label", "secret"]);
+const GH_WORDS = new Set([...Object.keys(GH), "api", "secret"]);
 const NOT_YOURS = "only the owner, or the lane script, does that";
 
 /** Reads options: `{ flags: [[name, value]], rest }`. `valued`: the options that take a value, as `-X` or `--method`. */
@@ -186,6 +198,9 @@ function options(args, valued) {
 }
 
 function prEdit(args) {
+  const valued = ["--repo", "-R", "--title", "-t", "--body", "-b", "--body-file", "-F", "--base", "-B", "--milestone", "-m", ...["label", "assignee", "reviewer", "project"].flatMap((x) => [`--add-${x}`, `--remove-${x}`])];
+  // A second one could be a variable that holds options.
+  if (options(args, valued).rest.length > 1) return "edit one PR at a time, with its options written out";
   const taken = args.flatMap((a, i) => (a === "--remove-label" ? [args[i + 1] ?? ""] : a.startsWith("--remove-label=") ? [a.slice(15)] : []));
   const other = taken.flatMap((l) => l.split(",")).filter((l) => l.trim() !== "review:again");
   return other.length ? `a lane takes no label off a PR but \`review:again\`: ${NOT_YOURS}` : null;
@@ -197,8 +212,10 @@ function text(body) {
   return /@claude/i.test(body) ? "a comment that names `@claude` starts another session on GitHub" : null;
 }
 
+const REPO = ["--repo", "-R"];
+
 function prComment(args) {
-  const { flags } = options(args, ["--body", "-b"]);
+  const flags = options(args, ["--body", "-b", ...REPO]).flags.filter(([n]) => !REPO.includes(n));
   if (!flags.length || flags.some(([n]) => n !== "--body" && n !== "-b")) return "give a comment's text with `--body`, and nothing else";
   return flags.map(([, v]) => text(v)).find(Boolean) ?? null;
 }
@@ -207,8 +224,8 @@ const RERUN = /^\.github\/workflows\/(ci|lighthouse|claude-pr-review|preview-lin
 
 /** A run that is run again does what it did the first time: a Release run releases. */
 function runRerun(args, workflowOf) {
-  const { flags, rest } = options(args, ["--job", "-j"]);
-  if (rest.length !== 1 || !/^\d+$/.test(rest[0]) || flags.some(([n]) => !["--failed", "--debug", "-d"].includes(n))) return "name the run by its number, as in `gh run rerun 123 --failed`";
+  const { flags, rest } = options(args, ["--job", "-j", ...REPO]);
+  if (rest.length !== 1 || !/^\d+$/.test(rest[0]) || flags.some(([n]) => !["--failed", "--debug", "-d", ...REPO].includes(n))) return "name the run by its number, as in `gh run rerun 123 --failed`";
   return RERUN.test(workflowOf(rest[0]) ?? "") ? null : "a lane runs only a PR's own checks again (CI, Lighthouse, the review), and this isn't known to be one";
 }
 
@@ -260,16 +277,34 @@ function ghApi(args) {
 function gh(args, workflowOf) {
   // It has no `-R`, and one there would be another option's value.
   if (args[0] === "api") return ghApi(args.slice(1));
-  // `-R owner/repo` may stand anywhere, before the command too.
+  // `-R owner/repo` may stand before the command and in it.
   const words = [];
-  for (let i = 0; i < args.length; i++) {
+  let i = 0;
+  for (; i < args.length && words.length < 2; i++) {
     if (args[i] === "-R" || args[i] === "--repo") i++;
     else if (!/^(--repo=|-R.)/.test(args[i])) words.push(args[i]);
   }
-  if (!words.length || words[0] === "--version") return null;
-  const rule = Object.hasOwn(GH, words[0]) && Object.hasOwn(GH[words[0]], words[1] ?? "") ? GH[words[0]][words[1]] : null;
+  if (words[0] === "--version") return null;
+  const rule = Object.hasOwn(GH, words[0] ?? "") && Object.hasOwn(GH[words[0]], words[1] ?? "") ? GH[words[0]][words[1]] : null;
   if (rule === true) return null;
-  return rule ? rule(words.slice(2), workflowOf) : NOT_YOURS;
+  return rule ? rule(args.slice(i), workflowOf) : NOT_YOURS;
+}
+
+/** Why a `git` command is refused, or null. Its settings can hold commands: an alias, a pager, an editor. */
+function git(args) {
+  let i = 0;
+  for (; i < args.length && args[i].startsWith("-"); i++) {
+    if (/^(-c|--config-env|--exec-path)/.test(args[i])) return "a lane doesn't change git's settings";
+    if (["-C", "--git-dir", "--work-tree", "--namespace"].includes(args[i])) i++;
+  }
+  const rest = args.slice(i + 1);
+  if (args[i] === "credential") return "git's stored sign-in is the owner's";
+  if (args[i] === "config") {
+    const names = rest.filter((a) => !a.startsWith("-"));
+    const reads = rest.some((a) => /^(--get(-all|-regexp)?|--list|-l)$/.test(a)) || ["get", "list"].includes(names[0]) || names.length === 1;
+    return reads && !rest.some((a) => /^(-e|--edit|--unset|--unset-all|--remove-section)$/.test(a)) && names[0] !== "edit" ? null : "a lane doesn't change git's settings";
+  }
+  return !GIT_TEXT.has(args[i]) && NAMES_GH.test(args.join(" ")) ? PLAIN : null;
 }
 
 /** Why one simple command is refused, or null. */
@@ -277,34 +312,39 @@ function judge(words, workflowOf) {
   let w = [...words];
   // `x = gh …` in PowerShell, `X=1 gh …` in bash, and words such as `then`.
   if (w[1] === "=" || w[1] === "+=") w = w.slice(2);
-  while (w.length && (BEFORE.has(w[0].toLowerCase()) || /^\w+=/.test(w[0]))) w.shift();
-  if (w.length && RUNNERS.has(program(w[0]))) {
-    const at = w.findIndex((x, i) => i > 0 && KNOWN.has(program(x)));
-    if (at > 0) w = w.slice(at);
+  while (w.length && (BEFORE.has(w[0].toLowerCase()) || /^\w+=/.test(w[0]))) {
+    const word = w.shift();
+    if (NAMES_GH.test(word)) return PLAIN;
+    if (!w.length && /^(\.|source)$/.test(word)) return PIPED;
   }
   if (!w.length) return null;
+  if (RUNNERS.has(program(w[0]))) {
+    let at = w.findIndex((x, i) => i > 0 && KNOWN.has(program(x)));
+    if (at < 0 && program(w[0]) !== "find") at = w.findIndex((x, i) => i > 0 && TEXT.has(program(x)));
+    const fed = w.slice(0, Math.max(at, 1)).some((x) => FEEDERS.has(program(x)));
+    if (fed && (at < 0 ? w.slice(1).some((x) => RUNNERS.has(program(x))) : program(w[at]) === "gh")) return PLAIN;
+    if (at > 0) w = w.slice(at);
+  }
   const name = program(w[0]);
   const args = w.slice(1);
   if (name === "gh" || (w[0].includes(UNKNOWN) && GH_WORDS.has(args[0]))) {
     const why = gh(args, workflowOf);
     return why && `\`gh ${args.slice(0, 2).join(" ").replaceAll(UNKNOWN, "$")}\` is refused here: ${why}`;
   }
-  if (EVALS.has(name)) return refused(args.join(" "), name !== "eval", workflowOf);
+  if (TEXT.has(name)) return null;
+  if (name === "git") return git(args);
+  if (EVALS.has(name)) return args.length ? refused(args.join(" "), name !== "eval", workflowOf) : PIPED;
   if (SHELLS.has(name) || POWERSHELLS.has(name) || name === "cmd") {
     const at = args.findIndex((a) => (name === "cmd" ? /^\/{1,2}[ck]$/i : SHELLS.has(name) ? /^-[a-z]*c$/ : /^-c(ommand)?$/i).test(a));
     if (POWERSHELLS.has(name) && args.some((a) => /^-e(c|nc|ncodedcommand)?$/i.test(a))) return "an encoded command can't be read, so it is refused";
-    return at < 0 ? null : refused(args.slice(at + 1).join(" "), POWERSHELLS.has(name), workflowOf);
+    if (at >= 0 && args[at + 1] !== undefined && args[at + 1] !== "-") return refused(args.slice(at + 1).join(" "), POWERSHELLS.has(name), workflowOf);
+    if (!args.some((a) => /^--(version|help)$/.test(a)) && (at >= 0 || args.every((a) => a.startsWith("-")) || (SHELLS.has(name) && args.some((a) => /^-[a-z]*s$/.test(a))))) return PIPED;
   }
-  if (name === "git") return args.includes("credential") ? "git's stored sign-in is the owner's" : null;
-  if (FETCHERS.has(name)) return args.some((a) => /\bapi\.github\.com/i.test(a)) ? "call GitHub with `gh`, so that what it does can be checked" : null;
-  if (name === "npm") return args.some((a) => /^(run|run-script)$/.test(a)) && args.includes("lane") ? "a lane session doesn't start lanes" : null;
-  if (RUNTIMES.has(name)) {
-    if (args.some((a) => /(^|[\\/])lane\.mjs$/i.test(a))) return "a lane session doesn't start lanes";
-    const code = args.some((a) => /^(-e|-c|-p|--eval|--print|-pe)$/.test(a)) ? args.join(" ") : "";
-    return /(^|['"`\s])gh(\.exe)?['"`\s]|api\.github\.com/.test(code) ? "run `gh` as its own command, so that what it does can be checked" : null;
-  }
-  return null;
+  if (name === "npm" && args.some((a) => /^(run|run-script)$/.test(a)) && args.includes("lane")) return "a lane session doesn't start lanes";
+  if (RUNTIMES.has(name) && args.some((a) => /(^|[\\/])lane\.mjs$/i.test(a))) return "a lane session doesn't start lanes";
+  return NAMES_GH.test(w.join(" ")) ? PLAIN : null;
 }
+const PIPED = "a shell that reads its commands from a pipe or a file can't be checked: write them out";
 
 /**
  * Why a shell command is refused, or null when it may run. `workflowOf` gives

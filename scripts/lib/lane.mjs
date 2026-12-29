@@ -221,7 +221,7 @@ export function stopAsked(comments, owner, lane, since) {
 
 /** What a lane session may not do, on top of the rules it already has: speak or decide as the owner. lane-guard.mjs reads every command and is the real check; these hold if it can't run. */
 export const LANE_DENY = [
-  ...["create", "comment", "close", "reopen", "edit", "delete", "lock", "unlock", "transfer"].map((c) => `gh issue ${c} *`), "gh variable set *", "gh variable delete *", "gh secret *", "gh label *", "gh pr merge *", "gh pr close *",
+  ...["create", "comment", "close", "reopen", "edit", "delete", "lock", "unlock", "transfer"].map((c) => `gh issue ${c} *`), "gh variable set *", "gh variable delete *", "gh secret *", ...["create", "edit", "delete", "clone"].map((c) => `gh label ${c} *`), "gh pr merge *", "gh pr close *",
   "gh pr edit * --remove-label hold*", "gh pr edit * --remove-label unreviewed*",
   "gh workflow run lane-issues.yml*", "gh workflow run merge-gate.yml*", "gh workflow run release.yml*", "npm run lane*", "node scripts/lane*",
 ].flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);

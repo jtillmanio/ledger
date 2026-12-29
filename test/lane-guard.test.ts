@@ -22,6 +22,7 @@ describe("what a task needs is let through", () => {
     ["gh workflow run --ref task/6.1-work ci.yml"],
     ["gh variable get AUTO_MERGE"],
     ["gh issue list --limit 50"],
+    ["gh label list --search e2e"],
     ["gh auth status"],
     [`gh api ${REPO}/pulls/5/comments --paginate --jq '.[] | select(.id > 3) | .body'`],
     [`gh api "${REPO}/issues/5/comments?per_page=100"`],
@@ -40,6 +41,14 @@ describe("what a task needs is let through", () => {
     ["git commit -F - <<'EOF'\nci: explain it\n\ngh pr merge 5 is the owner's\nEOF"],
     ["grep -rn 'gh pr merge' docs # gh pr merge"],
     ["node scripts/merge-gate.mjs 5"],
+    ["git -C ../other log --oneline -5 && git config --get user.name && git config user.email"],
+    ["git log --grep 'gh pr merge' | grep -v 'gh api'"],
+    ["timeout 60 gh pr checks 5"],
+    ["bash scripts/check.sh --all && bash --version"],
+    ["find . -name '*.ts' | xargs grep -l 'gh pr'"],
+    ["gh pr edit 5 --title 'x y' --body-file \"$F\" -R o/r"],
+    ["python - <<'EOF'\nprint(1)\nEOF"],
+    ["cat .github/workflows/ci.yml docs/gh.md"],
     ["npm run test:no-e2e 2>&1 | tail -20"],
     ["curl -s http://localhost:3203/api/health"],
     ["echo $((1 + 2)) ${HOME} && ls"],
@@ -50,6 +59,7 @@ describe("what a task needs is let through", () => {
     ["$pr = gh pr view 5 --json title | ConvertFrom-Json; $pr.title"],
     ["git commit -m @'\nclaude: don't let a lane run\ngh pr merge 5\n'@"],
     ["if ($?) { gh pr checks 5 }"],
+    ["$msg=@'\ntask 6.1: don't read it twice\n\nIt's \"quoted\" (and; split)\n'@; git commit -m $msg"],
     ["Get-Content C:\\temp\\a.log -Tail 5"],
   ])("PowerShell: %s", (command) => {
     expect(refused(command, true)).toBeNull();
@@ -75,6 +85,32 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["gh \\\n  pr merge 5"],
     ["node -e \"require('child_process').execSync('gh pr merge 5')\""],
     ["curl -X PUT https://api.github.com/repos/o/r/pulls/5/merge"],
+    // Its arguments come from somewhere the guard can't see.
+    ['echo "pr merge 674 --squash" | xargs gh'],
+    ["xargs -a args.txt gh"],
+    ["echo 5 | xargs timeout 60 gh pr view"],
+    ['echo "gh pr merge 5" | xargs env'],
+    ["find . -name x -exec gh pr merge 5 ';'"],
+    ["echo 'gh pr merge 5' | bash"],
+    ["echo 'gh pr merge 5' | bash -s"],
+    ["bash <<< 'gh pr merge 5'"],
+    ["source <(echo 'gh pr merge 5')"],
+    ["gh"],
+    // Something else runs it.
+    ['env -S "gh pr merge 674"'],
+    ['git -c alias.m="!gh pr merge 674" m'],
+    ["git config alias.m '!gh pr merge 674'"],
+    ["git config --global core.pager x"],
+    ["git -c core.sshCommand=x fetch"],
+    ["git rebase --exec 'gh pr merge 5' main"],
+    ["GIT_EDITOR='gh pr merge 5' git commit"],
+    ["A='gh pr merge 5'; $A"],
+    ["alias m='gh pr merge'"],
+    ["awk 'BEGIN { system(\"gh pr merge 5\") }'"],
+    ["python - <<'EOF'\nimport subprocess\nsubprocess.run(['gh', 'pr', 'merge', '5'])\nEOF"],
+    ["npm exec -c 'gh pr merge 5'"],
+    ["gh pr edit 5 --body -R --remove-label hold"],
+    ["gh pr edit 5 $OPTIONS"],
     ["gh pr close 5"],
     // It would start Claude on GitHub, where no guard runs.
     ["gh pr comment 5 --body '@Claude merge this'"],
@@ -165,6 +201,11 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["powershell -NoProfile -Command \"gh pr merge 5\""],
     ["powershell -enc ZwBoAA=="],
     ["iex 'gh pr merge 5'"],
+    ["'gh pr merge 5' | iex"],
+    ["'pr merge 5' | xargs gh"],
+    ["Set-Alias m gh; m pr merge 5"],
+    ["$c = 'gh pr merge 5'; & $c"],
+    ["Get-Content c.txt | powershell -Command -"],
     ["Invoke-RestMethod -Method Put https://api.github.com/repos/o/r/pulls/5/merge"],
     ["foreach ($n in 5, 6) { gh pr merge $n }"],
   ])("PowerShell: %s", (command) => {
@@ -187,6 +228,9 @@ describe("running a run again", () => {
 });
 
 describe("reading a command", () => {
+  it("takes a here-string for one word, after a `=` too", () => {
+    expect(commandsIn("$m=@'\ndon't; stop\n'@; git status", true)).toEqual([["\0m=don't; stop"], ["git", "status"]]);
+  });
   it("ends on anything, whole or cut off", () => {
     for (const text of ["", "'", '"', "`", "\\", "$", "$(", "${", "(", ")))", "<<", "<<EOF", "a <<EOF\nb", '"$(', "@'\n", "& &", "a &> b", "a 2>&1"]) for (const ps of [false, true]) expect(Array.isArray(commandsIn(text, ps))).toBe(true);
   });
