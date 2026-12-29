@@ -26,6 +26,10 @@ On a laptop, a long sheet's last buttons are always whole.
 - The route sheet (`.rsheet`) has its own start (4rem) and its own cap. It must win over the shared rule still, whatever the order in the file.
 - Below 1024px nothing changes: the undo toast's room there is D-144's.
 - Rules: `.claude/rules/ui.md`; `design/STYLE_GUIDE.md` § 7.
+- *From TASK-408 (6.96, PR #681), open question for the plan:* a detail sheet hides focus inside itself too: at 390px,
+  Shift+Tab up a 14-season show's sheet puts its status buttons and rating under the sheet's sticky top
+  (`.rsheet-top`), by up to 44px. The page's cure is at the thumb bar in `globals.css`: a `scroll-padding` on the box
+  that scrolls, dropped with `:focus-within` while focus is in the sticky part. Does this task take it, or another?
 
 ## Acceptance criteria
 

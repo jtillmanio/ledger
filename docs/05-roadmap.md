@@ -9243,7 +9243,7 @@ it is converted.
     page shows no colour code; a failed save reads the same from the season sheet
     and from Status, with one full stop after a name that ends in one; axe passes.
 
-- ☐ 6.96 **Keyboard focus is never behind a bar** · S. From the screen audit (batch
+- ☑ 6.96 **Keyboard focus is never behind a bar** · S. From the screen audit (batch
   N: SA-40, SA-55, `docs/review/screen-audit.md`). Tabbing down a long page puts
   the focused button behind the bottom bar, and Shift+Tab up it puts one behind
   the phone's header. The page keeps clear of both when it scrolls to a focused

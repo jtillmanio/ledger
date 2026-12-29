@@ -1,7 +1,7 @@
 ---
 id: TASK-408
 title: 6.96 Keyboard focus is never behind a bar
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -32,16 +32,16 @@ Moving through any screen with the keyboard, you can always see the control you 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11) at 390, 768 and 1280px, on `/watch`, `/watch/list`,
 `/progress`, `/settings` and a run's page: tabbing from the first control to
 the last and back with Shift+Tab, no focused control is covered, wholly or in
 part, by the header, the rail or the bottom bar.
-- [ ] AC-2: The test tabs through each page named in the Check in both directions and compares each focused control's box with the bars'; it fails on `main`.
-- [ ] AC-3: Opening a page at a `#` address still puts its target in view below the header.
-- [ ] AC-4: Tapping or clicking a control that is in view scrolls nothing.
-- [ ] AC-5: At 360px with the bar shown, the UX floor's focus rule (`docs/04-design.md` § 10) holds: the whole focus ring shows.
+- [x] AC-2: The test tabs through each page named in the Check in both directions and compares each focused control's box with the bars'; it fails on `main`.
+- [x] AC-3: Opening a page at a `#` address still puts its target in view below the header.
+- [x] AC-4: Tapping or clicking a control that is in view scrolls nothing.
+- [x] AC-5: At 360px with the bar shown, the UX floor's focus rule (`docs/04-design.md` § 10) holds: the whole focus ring shows.
 
 ## Out of scope
 
@@ -62,7 +62,11 @@ part, by the header, the rail or the bottom bar.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- A detail sheet has the same fault inside itself: at 390px, Shift+Tab up a 14-season show's sheet puts its status buttons and rating under the sheet's own sticky top (`.rsheet-top`), by up to 44px. The cure is this task's: padding on the sheet, dropped while focus is in the sticky part. To be written there at close-out, as a question for its plan → docs/tasks/TASK-436-sheet-inside-laptop-window.md § Context
+- A detail sheet has the same fault inside itself: at 390px, Shift+Tab up a 14-season show's sheet puts its status buttons and rating under the sheet's own sticky top (`.rsheet-top`), by up to 44px. The cure is this task's: padding on the sheet, dropped while focus is in the sticky part. Written there as a question for its plan → docs/tasks/TASK-436-sheet-inside-laptop-window.md § Context
+- Traps for the next screen task: the root's padding covers only the page's own scroll; `scrollIntoView` now stops short of the bars; a new spec with no recorded time can unbalance the shard plan → docs/tasks/TASK-438-short-window-icon-rail.md § Context
+- At 390px the UI walk found part of a *Created by* link on `/watch/list` under the line below it → not tracked: seen once and unconfirmed, and nothing here moves a row at rest
+- `book-detail.spec.ts:279` fails on this PC with a 0.0001 layout shift → not tracked: the same with the old CSS, and CI passes it
+- No test reads the `.names-head` margin → not tracked: one value, the same change as `.iss`, which is tested
 
 ## Plan
 
@@ -223,6 +227,13 @@ _Filled by /implement-task. One line per round._
 - Trimmed for CI's 60 s growth limit, as the plan allows: 12 films, 12 runs of 24 issues, the offline walk Shift+Tab
   only. Local `next dev` times vary (68–76 s for the file) and stay over the plan's 45 s; CI's `e2e-budget` judges.
 - `open()` in the spec waits for a `:visible` control: the first `main` control can be a hidden one, which timed out.
+- Verify R1 FAIL (`e2e-shards.test.ts`: the new spec, unrecorded, unbalanced the plan) → 50 s entry in
+  `shard-times.json` (plan revision) → R2 PASS (`plan-filters.test.ts` once over 5 s under load, passed alone).
+  Touched specs pass; `book-detail.spec.ts:279` fails on this PC with the old CSS too.
+- Spec R1 APPROVE | Audit R1 PASS (season-foot's `:focus-within` rule then got its own assertion, and one assertion a
+  2px tolerance after a one-pixel flake) | UI R1 PASS (390, 768, 1280px; nothing written)
+- CI R1 FAIL (`paste-books.spec.ts:172`, `:223`, w1024-light): `scrollIntoView({block:"center"})` now centres above the
+  bar, which left the last row half under it; the test's helper centres in the window (plan revision) → Verify R3 PASS
 
 ## Blocked
 
@@ -230,7 +241,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 3 (`shard-times.json`, the `paste-books` helper, the season-foot assertion)
