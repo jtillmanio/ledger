@@ -31,6 +31,12 @@ Every way a book is added, and the undo, have a module of their own, and the old
 - Two modules, about 1,230 lines, in two commits: the adds, then the undo, which uses them.
 - After this `writes.ts` is only a list of named re-exports.
 - The add's lock comes first in the order; nothing moves within a function.
+- *From TASK-378 (6.79, PR #702):*
+  - PR #702's body holds the move script and the line script as they are now; PR #661's compares the declarations. For this part, change the move script's module headers (`HEAD`), headings (`FREE`) and the count of headings it expects, and the files the line script reads at the base commit and now.
+  - No heading set apart by a blank line is left in `writes.ts`.
+  - The second move leaves no declaration in `writes.ts`. The script has never been run to that end, so read what it leaves of the imports and the header comment.
+  - `writes.ts` ends with one blank line too many; it goes with this part.
+  - `test/module-boundaries.test.ts` already places `book-…` modules with books.
 
 ## Acceptance criteria
 

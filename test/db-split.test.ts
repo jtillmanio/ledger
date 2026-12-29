@@ -98,6 +98,35 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["asPrior", "nextOrdinal", "insertPlan", "isRanked", "movePlanEnd", "undoMoveIn", "MAX_PRIOR"],
     },
+    "src/db/follow-writes.ts": {
+      exported: [
+        "DeckedPrior", "Decked", "OnDeck", "isDecked", "FOLLOW_KINDS", "FollowKind", "AUTO_KINDS", "AutoKind", "isAutoKind",
+        "FOLLOW_STATES", "FollowState", "FollowValue", "FollowPass", "FollowPrior", "setFollowPass", "takeBackDecked", "undoTakeBack",
+        "STARTED_DECISIONS", "StartedDecision", "StartedReview", "isStartedReview", "deckStartedSeries", "skipStartedSeries",
+        "undoStartedSeries",
+      ],
+      shared: ["followRow", "followFinish", "deckNext", "stillDecked", "undeck"],
+      own: [
+        "FollowRow", "followSet", "LEVEL", "leftAt", "FINISH_LEVELS", "DECK_LEVELS", "placeable", "placeDecked", "StaleReview",
+        "stillStarted", "markReviewed", "review",
+      ],
+    },
+    "src/db/book-status-writes.ts": {
+      exported: [
+        "BookStatusInput", "BookStatusChange", "saveBookStatus", "SavedStatus", "saveBookStatusIn", "undoBookStatus", "ReadDates",
+        "BookRedate", "BookRedateInput", "NoteChange", "saveBookNote", "undoBookNote", "PositionChange", "setBookPosition",
+        "undoBookPosition",
+      ],
+    },
+    "src/db/plan-quarter-writes.ts": {
+      exported: [
+        "acceptStretch", "undoAcceptance", "keepQuarter", "undoKeepQuarter", "markQuarterPlanned", "undoQuarterPlanned", "UnknownGenre",
+        "RecipeChanged", "saveRecipe", "QuarterCarry", "undoClose", "carryEndedQuarter", "CLOSE_DECISIONS", "CloseDecision", "Decided",
+        "decideLeftover", "nextQuarter", "moveQuarterOverage", "OverageTo", "moveOverage", "QuarterLayout", "inTwoQuarters",
+        "evenOutQuarters", "undoEvenOut",
+      ],
+      own: ["countCarried", "inHandIn", "quarterRows", "layOut"],
+    },
   },
   "src/db/queries.ts": {},
 };
