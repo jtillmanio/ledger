@@ -506,6 +506,9 @@ test("the choice bar and an opened series meet the UX floor: axe, contrast, noth
     await physical(page);
     await check(page, "E2E Lantern One").check();
     await expect(bar(page)).toBeVisible();
+    // The bar says how tall it is where the page scrolls, for the toast and the scroll padding (6.96).
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--actionbar-h").trim()))
+      .toBe(`${await bar(page).evaluate((el) => (el as HTMLElement).offsetHeight)}px`);
     const view = page.viewportSize()!;
     const phone = view.width < 768;
     const size = phone ? 44 : 32;

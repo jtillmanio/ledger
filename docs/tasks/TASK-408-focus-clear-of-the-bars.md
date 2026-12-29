@@ -1,7 +1,7 @@
 ---
 id: TASK-408
 title: 6.96 Keyboard focus is never behind a bar
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
@@ -216,6 +216,13 @@ Never drop a page, width or direction that AC-1 names.
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Build: `focus-bars.spec.ts` against the unchanged CSS: the five page walks, 360px, offline, season and AC-3 fail
+  (controls behind `.bar` and `.actionbar`, the season's status buttons behind `.season-foot`); the two AC-4 tests and
+  By hand's pass, as planned. With the CSS and `ChoiceBar.tsx`: 13 of 13 pass.
+- Trimmed for CI's 60 s growth limit, as the plan allows: 12 films, 12 runs of 24 issues, the offline walk Shift+Tab
+  only. Local `next dev` times vary (68–76 s for the file) and stay over the plan's 45 s; CI's `e2e-budget` judges.
+- `open()` in the spec waits for a `:visible` control: the first `main` control can be a hidden one, which timed out.
 
 ## Blocked
 

@@ -261,7 +261,9 @@ a{color:inherit;text-decoration:none}
    Anything else that sticks sits at top:var(--bar-h) or below, and the rail and
    sidebar are position:fixed, so they never join it. From 1024px .bar is gone
    and the dashboard's page header (.pagehead, task 1.8b) is the band at top:0,
-   --bar-h tall; whatever sticks under it sits at --bar-h. */
+   --bar-h tall; whatever sticks under it sits at --bar-h. Whatever is added at
+   the top or foot of the page joins --topbar-h or --actionbar-h, and its
+   :focus-within rule (6.96, at the thumb bar below). */
 :root{--bar-h:108px;--nav-tab-w:72px}                 /* the phone header: the 64px line plus the 44px tab row (2.2i, D-120) */
 @media (min-width:768px){ :root{--bar-h:64px} }        /* the rail replaces the bar; 64px is the old phone line, kept for what reads it */
 @media (min-width:1024px){ :root{--bar-h:80px} }       /* the desktop page header band (1.8b fills it) */
@@ -554,7 +556,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
    is .actionbar.thumb: fixed to the viewport, glass, inset from whichever nav
    the width draws (task 1.8b, D-25, D-33). Its padding-bottom is at least 12px
    and the safe area when that is more, so an Android gesture bar never covers
-   the verb (F2). --actionbar-h is what the bar occupies, for the toast to clear. */
+   the verb (F2). --actionbar-h is what the bar occupies, for the toast to clear
+   and the page's scroll-padding; it is on :root because the page scrolls there. */
 .actionbar{position:sticky;bottom:0;display:flex;gap:.5rem;
   padding:.75rem .875rem calc(.75rem + env(safe-area-inset-bottom,0px));
   background:var(--surface);border-top:1px solid var(--rule);
@@ -571,24 +574,42 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 .actionbar.thumb .btn.sec{flex:0 0 auto;border-color:var(--rule-2)}
 .actionbar.thumb .iconbtn{border-radius:var(--r-lg);border-color:var(--rule-2)}
 :root{--actionbar-h:0px}
-body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
+:root:has(.actionbar){--actionbar-h:68px}              /* 12 + 44 + 12 */
 /* The nav sits beside the bar from the tablet up. */
 @media (min-width:768px){
   .actionbar.thumb{--nav-now:var(--nav-tab-w);padding-left:2rem;padding-right:2rem}
   /* The tablet is held in two hands: 48px targets (STYLE_GUIDE §14.5). */
   .actionbar.thumb .btn,.actionbar.thumb .iconbtn{min-height:48px}
   .actionbar.thumb .iconbtn{width:48px;height:48px}
-  body:has(.actionbar.thumb){--actionbar-h:72px}        /* 12 + 48 + 12 */
+  :root:has(.actionbar.thumb){--actionbar-h:72px}       /* 12 + 48 + 12 */
 }
 @media (min-width:1024px){
   .actionbar.thumb{--nav-now:var(--rail-w)}
   /* The dashboards move their verbs into the page header; the bar is not rendered (D-25, D-77). */
   .actionbar.thumb.dash{display:none}
-  body:has(.actionbar.thumb.dash){--actionbar-h:0px}
+  :root:has(.actionbar.thumb.dash){--actionbar-h:0px}
   /* The run detail keeps the bar: glass across the content area, its buttons held to the 720px column. */
   .actionbar.thumb.run{padding-inline:max(2rem,calc((100% - var(--nav-now) - 720px)/2))}
 }
 @media (min-width:1280px){ .actionbar.thumb{--nav-now:var(--side-w)} }
+/* Keyboard focus is never behind a bar (6.96): a scroll to a control or a # address stops short of what covers the
+   page's top (--topbar-h: not --bar-h, which from 768px nothing covers unless a .pagehead sticks) and its foot, by 6px
+   more for the focus ring. A sticky bar's own controls sit inside that padding and would pull the page to get out of
+   it, so it is dropped while focus is in the bar. */
+:root{--topbar-h:0px;scroll-padding-top:calc(var(--topbar-h) + 6px);
+  scroll-padding-bottom:calc(var(--actionbar-h) + 6px + env(safe-area-inset-bottom,0px))}
+@media (max-width:767.98px){
+  :root{--topbar-h:var(--bar-h)}
+  :root:has(.sync-strip:not(:empty)){--topbar-h:calc(var(--bar-h) + 28px)}
+}
+@media (min-width:1024px){
+  :root:has(.pagehead){--topbar-h:var(--bar-h)}
+  :root:has(.pagehead:focus-within){scroll-padding-top:0}
+}
+:root:has(.bar:focus-within){scroll-padding-top:0}
+:root:has(.actionbar:focus-within){scroll-padding-bottom:0}
+:root:has(.title-page .season-foot){scroll-padding-bottom:calc(68px + 6px + env(safe-area-inset-bottom,0px))}
+:root:has(.title-page .season-foot:focus-within){scroll-padding-bottom:0}
 /* A label that doesn't fit ends in an ellipsis; the button keeps the whole of it as its name. */
 .verb-text,.mark-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -717,7 +738,7 @@ body:has(.actionbar){--actionbar-h:68px}               /* 12 + 44 + 12 */
 .runhero-done{margin:0}
 /* The run's span (task 1.17): *Started Mar 2026*, *Mar–Sep 2026*. Grey text, no state colour. */
 .runhero-span{margin:.375rem 0 0;font-size:.8125rem;color:var(--muted)}
-.iss{scroll-margin-top:calc(var(--bar-h) + 1rem)}   /* under the phone bar, which is 108px tall (2.2i) */
+.iss{scroll-margin-top:1rem}   /* the root's scroll-padding clears the phone bar (6.96) */
 @media (min-width:768px){ .iss{scroll-margin-top:5rem} }
 @media (hover:hover) and (pointer:fine){
   .rowmenu-btn{opacity:0}
@@ -2195,7 +2216,9 @@ input.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 /* A missing title is a validation failure, so it may be red (UX floor). */
 .field-err{margin:.375rem 0 0;font-size:.8125rem;color:var(--danger)}
 .field-err span{font-weight:700}
-.byhand .field-err{scroll-margin-bottom:calc(68px + 1rem + env(safe-area-inset-bottom,0px))}   /* clear of the 68px bar that sticks below it; not --actionbar-h, which is 0 on a desktop dashboard (5.19) */
+/* In a sheet the sheet scrolls, so the reason keeps itself clear of the 68px bar stuck below it (5.19). On the page
+   the root's scroll-padding does that, and a margin here would add to it (6.96). */
+.sheet .byhand .field-err{scroll-margin-bottom:calc(68px + 1rem + env(safe-area-inset-bottom,0px))}
 input.txt[aria-invalid="true"]{border-color:var(--danger)}
 /* Coming out's date (task 5.7): the field, then No date yet beside it, a real checkbox with a 24px target. */
 .reldate{margin:.25rem 0 0}
@@ -2381,7 +2404,7 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .cbody .cnone{padding:.25rem 0}
 .cnone.names-none{padding:.75rem .875rem}
 .names-why{margin:0 0 .5rem}
-.names-head{scroll-margin-top:calc(var(--bar-h) + 1rem)}
+.names-head{scroll-margin-top:1rem}
 .names li{padding:.625rem .875rem}
 .cempty,.cerror{background:var(--raise);border:1px solid var(--rule);border-radius:var(--r-lg);padding:1.25rem .875rem;color:var(--muted);font-size:.8125rem}
 .cempty b{display:block;color:var(--ink);font-weight:600;font-size:.875rem;margin-bottom:.25rem}
