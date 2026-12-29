@@ -1,7 +1,7 @@
 ---
 id: TASK-378
 title: 6.79 `writes.ts` is split by subject (5 of 7) — follows, book status, and closing a quarter
-status: Ready
+status: In progress
 depends_on: [TASK-377]
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: false
 lane: split
 merge: 2
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: 61ef719f
 ---
 
 # TASK-378 — 6.79 `writes.ts` is split by subject (5 of 7) — follows, book status, and closing a quarter
@@ -70,7 +70,38 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_A lane plan (`docs/AUTO-MERGE.md`): checked by an agent that didn't write it. Level 2, within `merge: 2`._
+
+The map matches `writes.ts` at `61ef719f`: no declaration is missing from it, and none it lists for these three modules is gone.
+
+**Steps**
+
+1. `test/db-split.test.ts`: the three modules and their names, from `db-split-map.md`. Nine new tests, which fail while the modules don't exist.
+2. `follow-writes.ts`: 41 statements, moved by PR #698's script (it cuts by syntax tree, each declaration with its own comment). `writes.ts` imports what it still uses and re-exports, by name, what it exported before; the five names shared with siblings are on no list. `book-read-writes.ts` takes the `AutoKind` type from it. `test/module-boundaries.test.ts` places `follow-…` modules with books: every follow is of books.
+3. `book-status-writes.ts`: 15 statements, the same way. `book-read-writes.ts` takes `ReadDates`, `BookRedate` and `BookRedateInput` from it, so none of the split's modules imports from `writes.ts` any more. The other files in `src/db` that do are TASK-380's.
+4. `plan-quarter-writes.ts`: 28 statements, the same way, with its three headings (*rebalance and the stretch year*, *the quarter recipe*, *closing a quarter*), each above the declaration it is above now. The script's rule for headings changes for that.
+5. One commit a module, each type-checking alone. Extra blank lines the cuts leave in `writes.ts` go.
+6. PR #661's script compares every declaration in `src/db` with the base commit's, and PR #698's compares every line.
+
+**Files**
+
+- `src/db/follow-writes.ts`, `src/db/book-status-writes.ts`, `src/db/plan-quarter-writes.ts` (new), `src/db/writes.ts`, `src/db/book-read-writes.ts` (its type import)
+- `test/db-split.test.ts`, `test/module-boundaries.test.ts`
+- `docs/tasks/TASK-379-*.md`: a note in Context, at close-out
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script; `npm run test:no-e2e` is green with no expected value changed, and `test/module-boundaries.test.ts` "hold: …circles in src/db…" finds no circular import.
+- AC-2: the comparison script's output, in the PR. `test/db-split.test.ts` "is re-exported by the old file for the names it exported before, and no others" keeps it true.
+- AC-3: `test/db-split.test.ts`, "exists, declares each name once, and exports all but its own" and "left none of them declared in the old file", for each of the three modules; all fail before the move.
+
+**Test-audit findings:** none taken. U3-carry-order, U3-rest-order-move, E2-planned-no-figures, U3-deck-sub-order, U3-deck-deleted and P9-pos-undo-status are open on code that moves, but no function changes.
+
+**Risks:** the text matches but a name is taken from the wrong module: the type-check, `write-rules` and schema-reviewer cover it. `saveBookStatusIn` takes the most locks of any write; it moves whole, so their order can't change. The type import in `book-read-writes.ts` runs against the value imports of `book-status-writes.ts`: types only, erased at build, so no circle.
+
+**Owner merges list:** nothing on it. No schema, date, read or ranking rule changes: the code moves with its text as it is.
+
+**Follow-ups:** a note for TASK-379 (the script, what it finds left). Documents that name `writes.ts` are TASK-380's already.
 
 ## Review log
 
