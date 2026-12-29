@@ -1,7 +1,7 @@
 ---
 id: TASK-379
 title: 6.79 `writes.ts` is split by subject (6 of 7) — adding a book, and its undo
-status: Ready
+status: In progress
 depends_on: [TASK-378]
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: false
 lane: split
 merge: 2
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: d80473d7
 ---
 
 # TASK-379 — 6.79 `writes.ts` is split by subject (6 of 7) — adding a book, and its undo
@@ -71,7 +71,39 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_A lane plan (`docs/AUTO-MERGE.md`): checked by an agent that didn't write it. Level 2, within `merge: 2`._
+
+The map matches `writes.ts` at `d80473d7`: every declaration left in it is listed for one of these two modules, and none listed is gone.
+
+**Steps**
+
+1. `test/db-split.test.ts`: the two modules and their names, from `db-split-map.md` (six new tests), and one test that `writes.ts` holds only named re-exports (AC-4). All seven fail on today's code.
+2. `book-add-writes.ts`: 38 statements, moved by PR #702's script (it cuts by syntax tree, each declaration with its own comment). `writes.ts` imports what the undo still uses and re-exports, by name, the 20 names it exported before. `plannedIn` and `byDay`, shared with the undo, are on no list.
+3. `book-add-undo.ts`: 4 statements, the same way. It takes `plannedIn`, `byDay` and the type `AddedEntry` from `book-add-writes.ts`, which takes nothing from it, so there is no circle.
+4. `writes.ts` is then its comment and its lists: the script's leftovers (imports, blank lines at the start and the end) go.
+5. One commit a module, each type-checking alone.
+6. PR #661's script compares every declaration in `src/db` with the base commit's, and PR #702's compares every line.
+
+**Files**
+
+- `src/db/book-add-writes.ts`, `src/db/book-add-undo.ts` (new), `src/db/writes.ts`
+- `test/db-split.test.ts`. `test/module-boundaries.test.ts` needs no change: its `book-.+` already places both modules with books.
+- `docs/tasks/TASK-380-*.md`: a note in Context, at close-out
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script; `npm run test:no-e2e` is green with no expected value changed, and `test/module-boundaries.test.ts` "hold: …circles in src/db…" finds no circular import.
+- AC-2: the comparison script's output, in the PR. `test/db-split.test.ts` "is re-exported by the old file for the names it exported before, and no others" keeps it true.
+- AC-3: `test/db-split.test.ts`, "exists, declares each name once, and exports all but its own" and "left none of them declared in the old file", for each of the two modules; all fail before the move.
+- AC-4: `test/db-split.test.ts`, "src/db/writes.ts holds only named re-exports": every statement is an `export { … } from "./…"`, so an import, a declaration, an `export *` or an empty file fails it.
+
+**Test-audit findings:** none open on the adds or their undo: the three N1-add-undo findings have a `Fixed:` line.
+
+**Risks:** the text matches but a name is taken from the wrong module: the type-check, `write-rules` and schema-reviewer cover it. The add's lock is taken inside functions that move whole, so the order can't change. The script has never emptied a file: its result is read by eye, and AC-4's test checks it.
+
+**Owner merges list:** nothing on it. No schema, date, read or ranking rule changes: the code moves with its text as it is.
+
+**Follow-ups:** a note for TASK-380 (what `writes.ts` is now, and AC-4's test, which goes with it). Documents that name `writes.ts` are TASK-380's already.
 
 ## Review log
 
