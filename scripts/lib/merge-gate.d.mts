@@ -4,7 +4,7 @@ export const GATE_CHECK: string;
 
 export type Level = number | "owner";
 export type TaskChange = { name: string; before: string | null; after: string | null; main: string | null };
-export type Reason = { kind: "owner" | "wait"; text: string };
+export type Reason = { kind: "owner" | "wait"; code: string; text: string };
 export type Verdict = { merge: boolean; level: number; reasons: Reason[] };
 export type GateInput = {
   pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[] };

@@ -8,14 +8,24 @@
 - **A lane session follows `docs/AUTO-MERGE.md`; read it first.** You are in
   one only when the lane script's prompt says so and `gh variable get
   AUTO_MERGE` prints `on`. Then, and only then:
+  - *Setup:* the worktree and the branch are ready. Make neither.
   - *Plan gate:* the owner's approval of the lane stands for the approval of a
     level 1 to 3 plan. An agent that didn't write the plan checks it, and it is
-    saved as `plan_status: checked`. Level 4 still needs the owner.
+    saved as `plan_status: checked`, which `--unattended` accepts here as it
+    does `approved`. With no plan yet, write it and have it checked, then
+    build. Level 4 and `merge: owner` still need `approved`.
   - *Close-out:* a task within its `merge` level is set to `Done`, not
     `Review`, before `archive-done.ps1` runs. No "accepted" is awaited.
+  - *After the last push:* end the session. The lane script watches CI, the
+    review and the merge, and starts you again with what to fix. That replaces
+    every "watch CI" and Phase 7 wait below; the reviewers and the test audit
+    still run before the close-out.
   - *Review:* after a push that changes code, add `review:again`. Resolve a
     thread only after fixing it.
-  - *Questions:* open a `needs-you` issue instead of waiting in the session.
+  - *The PR's body* also has **Judgment calls**: what you decided that the owner
+    might have decided otherwise, or "None".
+  - *Questions, and Blocked:* end with the outcome `question` or `blocked`. The
+    lane script asks the owner. Never write on an issue yourself.
   - Never merge, never turn on auto-merge, never remove `hold` or
     `unreviewed`.
 - **Read `.claude/kit.json` once, by key.** The Read tool refuses it whole; its

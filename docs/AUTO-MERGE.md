@@ -16,8 +16,8 @@ themselves (D-287). This file is the one home of these rules. `CLAUDE.md`,
 Only the owner changes `AUTO_MERGE`. The merge gate is
 `.github/workflows/merge-gate.yml` and `scripts/merge-gate.mjs`; its rules are
 code in `scripts/lib/merge-gate.mjs`, and a change here changes that file and
-its test in the same PR. The lane script isn't built yet; until it is, this file
-describes what it must do.
+its test in the same PR. The lane script is `scripts/lane.mjs`
+(§ The lane script).
 
 ## Words
 
@@ -114,9 +114,11 @@ number.
 1. Take the lane's next task that is `Ready`, with every dependency `Done` on
    `origin/main`. Only one lane at a time may hold a level 4 task: two
    migrations made side by side clash.
-2. Run it in its own worktree through `/implement-task`, to a merged PR.
-3. Chained tasks on the same model may share a session, three at most. After
-   that, start a new one.
+2. Run it through `/implement-task`, to a merged PR, in the lane's own worktree
+   (`.claude/worktrees/lane-<lane>`). A lane keeps one worktree for all its
+   tasks, with one test database.
+3. A task that builds on the one before it, on the same model, may share its
+   session, three at most. After that, start a new one.
 4. Finish each task by writing what the next one needs (files, patterns,
    traps) in that task's Context, headed `*From PR #<n>*`.
 
@@ -131,7 +133,12 @@ number.
   that.
 - It stops and asks when the plan needs a file well outside the task, a higher
   level, a schema change, or a choice the task leaves open.
-- A level 4 task keeps the usual gate: the owner approves its plan first.
+- A task on another model than Opus is planned on Opus in a session of its own,
+  and built by a new session on its own model from the plan alone.
+- A level 4 task, and one with `merge: owner`, keeps the usual gate: the owner
+  approves its plan first. The session opens a PR that changes only the task
+  file and sets `plan_status: approved`. The merge gate leaves that PR to the
+  owner, so merging it is the approval. A drawing is approved the same way.
 
 **Done.** A lane task within its level is set to `Done` in its close-out commit,
 so it is `Done` on `main` exactly when it has merged, and the next task can
@@ -140,7 +147,8 @@ start. One the owner has to merge is set to `Review`, as usual.
 **The owner's look comes later.** `unreviewed` stays on the merged PR until the
 owner removes it. Claude never removes it. The owner looks before running
 Release, at the screens above all: this replaces the preview walk for level 3.
-A correction becomes a task at the front of its lane.
+A correction becomes a task at the front of its lane: the lane's next task gets
+it in `depends_on`.
 
 **A lane stops when:**
 
@@ -191,6 +199,38 @@ the **Lanes** issue (label `lanes`):
   calls** part: what the session decided that the owner might have decided
   otherwise, or "None". No news, no digest.
 - The owner stops the lanes by commenting `stop` there, or `stop music` for one.
+
+## The lane script
+
+```powershell
+npm run lane                       # every lane, its tasks and what each waits for
+npm run lane -- music              # runs the lane until it is done or stopped
+npm run lane -- music --account 2  # on the second subscription
+npm run lane -- music --one        # stops after one task
+npm run lane -- music --dry-run    # what it would start
+```
+
+- **One lane per account, one terminal per lane.** The PC has to stay on and
+  online. Stop it any time with Ctrl+C or a restart: the same command goes on
+  from where it was. A skipped task is tried again then.
+- **Waiting costs no tokens.** A session ends once its PR is open. The script
+  asks GitHub every two minutes, and starts the session again only with
+  something to do: a failed check, an open thread, an answer.
+- **It does by itself** what needs no judgment: a clean rebase, and
+  `review:again` when the review is stale or failed (each hour, six times).
+  After such a rebase nothing runs on the PC: CI runs every suite on the
+  result, and the merge gate waits for it.
+- **It asks the owner** when a PR isn't through after 6 rounds of fixes, a
+  session failed four times in a row, or a PR that may merge hasn't for 45
+  minutes.
+- Sessions run in auto mode with the account's and the project's permissions,
+  and are also refused what would speak or decide for the owner: issues, repo
+  variables, merging, starting Release (`LANE_DENY` in `scripts/lib/lane.mjs`).
+  The account's own hooks and claude.ai connectors are off.
+- **No command waits for approval.** One that would ask, from the guard hook or
+  an `ask` rule, is refused, and the session goes on without it. If the task
+  can't do without it, the lane asks in an issue.
+- Its notes and each session's log are in `.claude/state/lanes/`, on the PC only.
 
 ## When something merged that shouldn't have
 

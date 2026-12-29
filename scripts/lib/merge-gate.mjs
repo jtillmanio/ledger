@@ -265,8 +265,9 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  */
 export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed }) {
   const reasons = [];
-  const owner = (text) => reasons.push({ kind: "owner", text });
-  const wait = (text) => reasons.push({ kind: "wait", text });
+  // `code` is for the lane script, which acts on it (scripts/lib/lane.mjs prStep).
+  const owner = (text) => reasons.push({ kind: "owner", code: "owner", text });
+  const wait = (code, text) => reasons.push({ kind: "wait", code, text });
 
   if (!pr.sameRepo) owner("it comes from a fork");
   if (pr.base !== "main") owner(`it merges into ${pr.base}, not main`);
@@ -297,15 +298,16 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
     if (level === 4 && task.planStatus !== "approved") owner(`it is level 4, and you haven't approved ${task.id}'s plan on main`);
   }
 
-  if (pr.draft) wait("it is a draft");
+  if (pr.draft) wait("draft", "it is a draft");
   const byName = ran.filter((c) => c.name !== GATE_CHECK);
-  for (const name of REQUIRED) if (!byName.some((c) => c.name === name && c.state !== "skipped")) wait(`\`${name}\` hasn't reported`);
+  for (const name of REQUIRED) if (!byName.some((c) => c.name === name && c.state !== "skipped")) wait("missing", `\`${name}\` hasn't reported`);
   const pending = byName.filter((c) => c.state === "pending").map((c) => c.name);
   const red = byName.filter((c) => c.state !== "pending" && !GREEN.has(c.state)).map((c) => c.name);
-  if (pending.length) wait(`still running: ${[...new Set(pending)].join(", ")}`);
-  if (red.length) wait(`failed: ${[...new Set(red)].join(", ")}`);
+  if (pending.length) wait("pending", `still running: ${[...new Set(pending)].join(", ")}`);
+  if (red.length) wait("red", `failed: ${[...new Set(red)].join(", ")}`);
   if (review.state !== "covers") {
     wait(
+      `review-${["running", "failed", "stale"].includes(review.state) ? review.state : "none"}`,
       {
         running: "Claude's review is still running",
         failed: "Claude's review failed; run the job again",
@@ -313,11 +315,11 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
       }[review.state] ?? "Claude's review hasn't run",
     );
   }
-  if (openThreads > 0) wait(`${openThreads} review thread${openThreads === 1 ? " is" : "s are"} open`);
-  if (!drift) wait("the gate couldn't compare it with main");
-  else if (drift.update) wait(`it needs main first: ${drift.reasons.join("; ")}`);
-  if (mainCi !== "success") wait(`main's newest finished CI run is ${mainCi ?? "unknown"}`);
-  if (unreviewed >= UNREVIEWED_LIMIT) wait(`${unreviewed} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`);
+  if (openThreads > 0) wait("threads", `${openThreads} review thread${openThreads === 1 ? " is" : "s are"} open`);
+  if (!drift) wait("no-drift", "the gate couldn't compare it with main");
+  else if (drift.update) wait("drift", `it needs main first: ${drift.reasons.join("; ")}`);
+  if (mainCi !== "success") wait("main", `main's newest finished CI run is ${mainCi ?? "unknown"}`);
+  if (unreviewed >= UNREVIEWED_LIMIT) wait("unreviewed", `${unreviewed} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`);
 
   return { merge: reasons.length === 0, level, reasons };
 }
