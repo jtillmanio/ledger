@@ -55,6 +55,8 @@ describe("leaks: what may not go on a public page", () => {
     ["APP_PASSCODE=hunter22", "a secret's value"],
     ["METRON_PASSWORD = 'abcdef'", "a secret's value"],
     ["someone@example.com", "an email address"],
+    ["some.one+x@mail.example.co.uk", "an email address"],
+    ["someone@163.com", "an email address"],
     ["C:\\Users\\Someone\\file.txt", "a path in a user's folder"],
   ])("%s", (text, kind) => {
     expect(leaks(`before ${text} after`)).toContain(kind);
@@ -63,6 +65,7 @@ describe("leaks: what may not go on a public page", () => {
   it("lets ordinary task talk through", () => {
     expect(leaks("Set `TEST_DATABASE_URL` in src/lib/plan.ts:42 (TASK-431), see @types/node and https://github.com/x/y/pull/1")).toEqual([]);
     expect(leaks("CI reads secrets.MERGE_APP_KEY; NEON_API_KEY=<yours>")).toEqual([]);
+    expect(leaks("bump react@19.2.0 to next@16.1.1-canary.beta, or actions/checkout@v6.1")).toEqual([]);
   });
 
   it("names the kind, never the value", () => {

@@ -76,11 +76,12 @@ function watch() {
   const sent = digests(comments);
   if (post && !digestDue(now, sent)) return console.log("No digest is due.");
   const since = sent[0] ? Date.parse(sent[0].at) : 0;
+  const readAt = new Date().toISOString();
   const selfMerged = pages(`repos/${repo}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at);
   const text = digest({
     owner,
     date: localTime(now).date,
-    at: new Date(now).toISOString(),
+    at: readAt,
     merged: selfMerged.filter((i) => Date.parse(i.pull_request.merged_at) > since).sort((a, b) => a.number - b.number),
     unreviewed: selfMerged.length,
     limit: UNREVIEWED_LIMIT,

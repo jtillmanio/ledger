@@ -42,7 +42,8 @@ const LEAKS = [
   ["an access key", /\bAKIA[A-Z0-9]{16}\b/],
   ["a signed token", /\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+/],
   ["a secret's value", /\b[A-Z][A-Z0-9_]*(?:PASSWORD|PASSCODE|SECRET|TOKEN|KEY|DATABASE_URL)\s*=\s*["']?[^\s"'`<$]{4,}/],
-  ["an email address", /\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b/],
+  // Not a package's version: react@19.2.0.
+  ["an email address", /\b[\w.+-]+@(?!\d+\.\d)[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/],
   ["a path in a user's folder", /\b[A-Z]:[\\/]+Users[\\/]+\w/i],
 ];
 /** What a text holds that must not go on a public page, by kind: never the value itself. */
