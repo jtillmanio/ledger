@@ -7,8 +7,9 @@ name: Lane issues
 #
 #   ask     started by the lane script (`gh workflow run`), so the app's key
 #           never leaves GitHub: opens one `needs-you` issue
-#   watch   every half hour: an issue for a lane that stopped checking in, and
-#           the daily digest, on the first run after 8:00 New York time
+#   watch   an issue for a lane that stopped checking in, and the daily digest,
+#           on the first run after 8:00 New York time. A running lane starts
+#           that run each morning; the timer can be hours late
 #
 # A step's environment is printed in the log, and the log is public, as the
 # issue is. The lane script checks the text for secrets before it starts this.

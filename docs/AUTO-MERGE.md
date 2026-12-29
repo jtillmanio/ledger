@@ -249,8 +249,9 @@ account does, and Claude's `gh` is the owner's account.
 - While one task waits, the lane takes another that doesn't depend on it.
 
 `.github/workflows/lane-issues.yml` opens the issues, so the App's key stays on
-GitHub: the lane script starts it with the text. Every half hour it also looks at
-the **Lanes** issue (label `lanes`):
+GitHub: the lane script starts it with the text. It also looks at the **Lanes**
+issue (label `lanes`) on a timer. The timer is set to every half hour, but GitHub
+can start it hours late (on 2026-12-29 it ran twice all day):
 
 - Each lane keeps one comment there: the task in hand, its status (planning,
   building, running its checks, waiting for CI and review, fixing CI, waiting
@@ -259,9 +260,11 @@ the **Lanes** issue (label `lanes`):
   it notifies nobody. A sentence that looks like it holds something private is
   left out.
 - A lane that says `running` and hasn't checked in for **2 hours** gets a
-  `needs-you` issue: the PC is off or offline, or the script died.
-- The digest is a comment there, on the first run after **8:00** New York time.
-  It holds what merged itself since the last one, with the **Judgment calls** and
+  `needs-you` issue on the timer's next run: the PC is off or offline, or the
+  script died.
+- The digest is a comment there, soon after **8:00** New York time: a running
+  lane starts it. With no lane running it waits for the timer, and a run after
+  11:00 leaves it to the next morning. It holds what merged itself since the last one, with the **Judgment calls** and
   **Follow-ups** parts of each PR's description, so a lane's PR has a **Judgment
   calls** part: what the session decided that the owner might have decided
   otherwise, or "None". No news, no digest.
