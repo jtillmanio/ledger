@@ -8647,7 +8647,7 @@ it is converted.
     passcode then answers a 303 to that same URL; `next` as `//example.org/x`,
     `/\example.org` and `https://example.org` each answer a 303 to `/`.
 
-- ☐ 6.47 **The Books rail keeps every item on a short window** · S. From the
+- ☑ 6.47 **The Books rail keeps every item on a short window** · S. From the
   code audit (SHR-3, `docs/review/code-audit.md`). From 1024 to 1279px wide the
   rail doesn't scroll, so its last items are cut: Settings is gone in a window
   under about 673px tall, Progress under 617 and Inbox under 575. **Stop and

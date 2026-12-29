@@ -858,6 +858,25 @@ and notes where it went.
       surface opens on a segmented control*): both name Watch as the only add flow with search alone and *Save to
       inbox*. Music is one too, until 9.9 adds *From Spotify* and *By hand* (from TASK-231, 9.2, PR #663)
       *after the switch:* these are rules for whoever builds the next screen; nothing in the final load depends on them
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n, adding to D-33 and D-178; the owner chose it in
+      issue #689) (from TASK-438, 6.47, PR #693): in a window under 808px tall, the 64px icon rail (1024 to 1279px wide)
+      closes up to 44px items with no gaps. The logo, Search and the medium switch stay at the top and *Settings* at the
+      foot; the items between them scroll, with a short grey fade at an edge that has more, and their tooltips are drawn
+      outside that box. From 808px tall it is as it was. Rejected: closer spacing alone (Books' ten items need 753px even
+      then)
+      *after the switch:* the rule is built and written in the plan of TASK-438; only recording it waits, and
+      nothing in the final load depends on it
+- [ ] Add `.css` to `testAudit.implementationExtensions` in `.claude/kit.json` (from TASK-438, 6.47, PR #693). The test
+      audit runs new tests against the old code, and that list says which files count as code. A task that is mostly
+      `globals.css` leaves the auditor to work it out by hand.
+      *after the switch:* it changes only how tests are checked; nothing in the final load depends on it
+- [ ] Add a roadmap item (next free 0.n): the merge gate never takes a cancelled CI run for the newest one (from TASK-438,
+      6.47, PR #693). A push and the label `review:again` a moment apart start two CI runs in the same second. GitHub
+      cancelled the one with the higher number and let the other go on. `currentChecks` in `scripts/lib/merge-gate.mjs`
+      goes by the number, so it counted the cancelled run's red marks and left out the live run. The PR then stays blocked
+      until something starts CI again. Proposed: a cancelled run replaces nothing while another run of the same workflow
+      and event on that commit isn't cancelled, with a test
+      *after the switch:* it changes only how a PR merges itself; nothing in the final load depends on it
 
 ---
 

@@ -9,6 +9,7 @@ import { currentItem, inGroup, itemPath, mediumFor, mediumItems, NAV_ITEMS, type
 import MediumMenu from "./MediumMenu";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
+import SideMid from "./SideMid";
 import SyncPill from "./SyncPill";
 
 /**
@@ -22,7 +23,8 @@ import SyncPill from "./SyncPill";
  * - From 1024px, the 64px icon rail: the *L*, Search as an icon, the medium switch (`MediumMenu`),
  *   the medium's items as icons, a rule, Inbox (its count a badge) and Progress. The labels are
  *   visually hidden (they stay the accessible names) and a tooltip shows on hover after --dur-4
- *   and at once on :focus-visible.
+ *   and at once on :focus-visible. Under 808px tall it closes up to 44px items with no gaps, and what is
+ *   between the switch and Settings scrolls when it doesn't fit (6.47, `SideMid`).
  *
  * Items are neutral: hue identifies data, never navigation, apart from the current item's `--m-*` bar.
  * On a screen under no medium (/settings, /progress, /inbox) the open medium is `lastMedium` (the
@@ -62,33 +64,35 @@ export default function Sidebar({ items = NAV_ITEMS, inbox, lastMedium = null }:
         <span className="nl">Search</span>{" "}<span className="kbd">Ctrl K</span>
       </SearchButton>
       <MediumMenu items={items} medium={shown} pathname={pathname} />
-      <span className="side-head" id={ids.media}>Media</span>
-      <ul className="side-media" aria-labelledby={ids.media}>
-        {inGroup(items, "media").map((m) => m.medium === shown ? (
-          <li key={m.id} className="side-open" data-open={open}>
-            <button type="button" className="mrow" aria-expanded={open} aria-controls={ids.nest}
-              onClick={() => setClosed(open ? shown : null)}>
-              <Icon name={m.icon} />
-              <span className="nl">{m.label}</span>
-              <Icon name="chevron-down" />
-            </button>
-            <div id={ids.nest} className="side-items">{set.map((i) => item(i, i === now))}</div>
-          </li>
-        ) : (
-          <li key={m.id}>
-            <NavLink item={m} current={false} className="mrow">
-              <Icon name={m.icon} />
-              <span className="nl">{m.label}</span>
-              <Icon name="chevron-right" />
-            </NavLink>
-          </li>
-        ))}
-      </ul>
-      <div role="group" aria-labelledby={ids.across} className="side-across">
-        <span className="side-head" id={ids.across}>Across media</span>
-        <div className="side-rule" aria-hidden="true" />
-        {inGroup(items, "global").map((i) => item(i, pathname === itemPath(i)))}
-      </div>
+      <SideMid pathname={pathname}>
+        <span className="side-head" id={ids.media}>Media</span>
+        <ul className="side-media" aria-labelledby={ids.media}>
+          {inGroup(items, "media").map((m) => m.medium === shown ? (
+            <li key={m.id} className="side-open" data-open={open}>
+              <button type="button" className="mrow" aria-expanded={open} aria-controls={ids.nest}
+                onClick={() => setClosed(open ? shown : null)}>
+                <Icon name={m.icon} />
+                <span className="nl">{m.label}</span>
+                <Icon name="chevron-down" />
+              </button>
+              <div id={ids.nest} className="side-items">{set.map((i) => item(i, i === now))}</div>
+            </li>
+          ) : (
+            <li key={m.id}>
+              <NavLink item={m} current={false} className="mrow">
+                <Icon name={m.icon} />
+                <span className="nl">{m.label}</span>
+                <Icon name="chevron-right" />
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+        <div role="group" aria-labelledby={ids.across} className="side-across">
+          <span className="side-head" id={ids.across}>Across media</span>
+          <div className="side-rule" aria-hidden="true" />
+          {inGroup(items, "global").map((i) => item(i, pathname === itemPath(i)))}
+        </div>
+      </SideMid>
       <span className="grow" />
       {/* Search is the button under the wordmark, built or not: the item never draws a second one. */}
       {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, pathname === itemPath(i)))}

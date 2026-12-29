@@ -4,12 +4,13 @@
 // that need no layout of the project's own set their viewport and run once
 // (the w390-light project); the screenshots and the sideways-scroll check run
 // at every width, light and dark, and under reduced motion.
-import { expect, test, type Page } from "@playwright/test";
+import { resolve } from "node:path";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { NAV_ITEMS } from "../../src/components/nav/items";
 import { MEDIUM_COOKIE } from "../../src/lib/last-medium";
 import { testSql } from "../db";
 import {
-  E2E_INBOX_COUNT, E2E_LONG_RUN_ID, E2E_RUN_ID, E2E_UNLISTED_ID, E2E_UNLISTED_TITLE, FLOOR, expectNoAxeViolations,
+  E2E_INBOX_COUNT, E2E_LONG_RUN_ID, E2E_RUN_ID, E2E_UNLISTED_ID, E2E_UNLISTED_TITLE, FLOOR, SCREENS_DIR, expectNoAxeViolations,
   expectNoHorizontalScroll, hydrated, screenshot,
 } from "./helpers";
 
@@ -928,6 +929,267 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await expect(page.locator(".bar .medbtn")).toHaveAttribute("data-medium", "books");
     await check("Comics");
     await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+  });
+
+  // 6.47 (TASK-438): from 1024 to 1279px wide and under 808px tall the icon rail closes up, and what sits between
+  // the medium switch and Settings scrolls when it doesn't fit.
+  test.describe("the icon rail in a short window (6.47)", () => {
+    const WINDOWS = [[1024, "/books"], [1279, "/books"], [1024, "/comics"], [1024, "/watch"], [1024, "/music"]] as const;
+    const railItems = (page: Page) => page.locator("nav.side").locator("a, button").locator("visible=true");
+    const railBox = (page: Page) => page.locator("nav.side .side-mid");
+    const nameOf = (item: Locator) => item.evaluate((el) =>
+      el.getAttribute("aria-label") ?? el.getAttribute("data-tip") ?? el.textContent!.trim());
+
+    /** The window alone. `screenshot()` takes the whole page, which makes the window as tall as the page: no longer short. */
+    const shootWindow = (page: Page, testInfo: TestInfo, name: string) => page.screenshot({
+      path: resolve(SCREENS_DIR, testInfo.project.name, `${name}.png`), style: "nextjs-portal { display: none !important; }",
+    });
+
+    /** How far `item`, with `ring` px round it, is out of what can be seen of it: below is positive, 0 is wholly in view.
+        What can be seen is the window and, for an item in the scroll box, that box less the fade at a cut edge. */
+    const off = (item: Locator, ring = 0) => item.evaluate((el, pad) => {
+      const r = el.getBoundingClientRect();
+      const box = el.closest<HTMLElement>(".side-mid");
+      const b = box && box.getClientRects().length > 0 ? box.getBoundingClientRect() : null;
+      const more = box?.dataset.more ?? "";
+      const top = Math.max(0, b ? b.top + (more.includes("up") ? 20 : 0) : 0);
+      const bottom = Math.min(innerHeight, b ? b.bottom - (more.includes("down") ? 20 : 0) : innerHeight);
+      if (r.top - pad < top - 0.5) return Math.floor(r.top - pad - top);
+      return r.bottom + pad > bottom + 0.5 ? Math.ceil(r.bottom + pad - bottom) : 0;
+    }, ring);
+
+    /** `item`'s tooltip, whichever way it is drawn: seen, level with it, and whole. Both ends are hit-tested
+        (`open` lets a tooltip take the pointer), so one that a box clips is not whole. */
+    const tip = (item: Locator) => item.evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect();
+      const y = (r.top + r.bottom) / 2;
+      const cs = getComputedStyle(el, "::after");
+      const own = cs.display !== "none" && cs.content !== "none";
+      const drawn = own ? el : [...document.querySelectorAll<HTMLElement>(".side-tip")].find((t) => t.textContent === el.dataset.tip);
+      if (!drawn) return "none";
+      const b = drawn.getBoundingClientRect();
+      const wide = parseFloat(cs.width) + (cs.boxSizing === "border-box" ? 0 : parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
+      const [left, right] = own ? [r.right + 12, r.right + 12 + wide] : [b.left, b.right];
+      if (!own && Math.abs((b.top + b.bottom) / 2 - y) > 1) return "not level";
+      if (Math.abs(left - (r.right + 12)) > 1) return "not 12px to the right";
+      if (right > innerWidth || [left + 3, right - 3].some((x) => document.elementFromPoint(x, y) !== drawn)) return "clipped";
+      return (own ? cs : getComputedStyle(drawn)).opacity === "1" ? "whole" : "not seen";
+    });
+
+    /** Opens `path` with every press recorded and cancelled, so each item can be pressed without leaving the page. */
+    async function open(page: Page, width: number, path: string) {
+      await size(page, width, 560);
+      await page.goto(path);
+      await hydrated(page.locator('.side a[href="/settings"]'));
+      await page.addStyleTag({ content: ".side [data-tip]::after,.side-tip{pointer-events:auto!important}" });
+      await page.evaluate(() => window.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        (window as unknown as { pressed: Element | null }).pressed = (e.target as Element).closest("a, button");
+      }, true));
+    }
+    /** Whether the last press reached `item`; forgets it. */
+    const pressed = (item: Locator) => item.evaluate((el) => {
+      const w = window as unknown as { pressed: Element | null };
+      const hit = w.pressed === el;
+      w.pressed = null;
+      return hit;
+    });
+
+    for (const [width, path] of WINDOWS) {
+      test(`at ${width} × 560 on ${path} every item can be wheeled into view and pressed, 44px, its tooltip whole (AC-1, AC-2)`, ONCE, async ({ page }) => {
+        // No tooltip delay to wait out here: the test of the fade holds it.
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await open(page, width, path);
+        // Every item the tall rail has, in its order: a short window hides none.
+        const names = async () => Promise.all((await railItems(page).all()).map(nameOf));
+        const short = await names();
+        expect([short[0], short.at(-1)]).toEqual(["Ledger", "Settings"]);
+        await size(page, width, 900);
+        expect(short).toEqual(await names());
+        await size(page, width, 560);
+        const items = await railItems(page).all();
+        for (const item of items) {
+          const name = await nameOf(item);
+          await page.mouse.move(32, 300);
+          await expect.poll(async () => {
+            const by = await off(item);
+            if (by !== 0) await page.mouse.wheel(0, by);
+            return by;
+          }, { message: `${name} is wheeled into view` }).toBe(0);
+          const b = (await item.boundingBox())!;
+          expect(Math.min(b.width, b.height), `${name} is ${b.width} × ${b.height}`).toBeGreaterThanOrEqual(44);
+          await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+          if (name !== "Ledger") await expect.poll(() => tip(item), { message: `${name}'s tooltip` }).toBe("whole");
+          await page.mouse.down();
+          await page.mouse.up();
+          expect(await pressed(item), `${name} takes the press`).toBe(true);
+        }
+      });
+
+      test(`at ${width} × 560 on ${path} Tab goes from the logo to Settings and back, each item in view with its ring and tooltip (AC-1, AC-2, AC-4)`, ONCE, async ({ page }) => {
+        await open(page, width, path);
+        if (path === "/books") {
+          expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), "the page behind can scroll").toBe(true);
+        }
+        const items = await railItems(page).all();
+        await items[0].focus();
+        const walk = [...items.map((item, i) => [item, i === 0 ? null : "Tab"] as const),
+          ...items.slice(0, -1).reverse().map((item) => [item, "Shift+Tab"] as const)];
+        for (const [item, key] of walk) {
+          const name = `${key ?? "focus"} to ${await nameOf(item)}`;
+          if (key) await page.keyboard.press(key);
+          await expect(item, name).toBeFocused();
+          await expect.poll(() => off(item, 4), { message: `${name}: in view with its ring` }).toBe(0);
+          if (item !== items[0]) await expect.poll(() => tip(item), { message: `${name}: its tooltip` }).toBe("whole");
+          await page.keyboard.press("Enter");
+          expect(await pressed(item), `${name}: Enter presses it`).toBe(true);
+          expect(await page.evaluate(() => scrollY), `${name}: the page stays`).toBe(0);
+        }
+      });
+    }
+
+    test("at 1024 × 560 a click on Settings opens it, and so does Enter (AC-1)", ONCE, async ({ page }) => {
+      await size(page, 1024, 560);
+      const settings = page.locator('.side a[href="/settings"]');
+      for (const press of [() => settings.click(), () => settings.press("Enter")]) {
+        await page.goto("/books");
+        await hydrated(settings);
+        await press();
+        await page.waitForURL("**/settings");
+      }
+    });
+
+    test("from 808px tall the rail is as it was: every item where it was drawn, with nothing that scrolls (AC-1)", ONCE, async ({ page }) => {
+      const boxes = () => railItems(page).evaluateAll((all) => all.map((el) => {
+        const r = el.getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height];
+      }));
+      // Measured on main before 6.47: the logo, Search, the switch, Books' ten, Inbox, Progress, Settings.
+      const drawn = (height: number) => [
+        [10, 16, 44, 36], [10, 68, 44, 40], [8, 116, 48, 44],
+        ...Array.from({ length: 10 }, (_, i) => [10, 176 + 42 * i, 44, 40]),
+        [10, 605, 44, 40], [10, 647, 44, 40], [10, height - 104, 44, 40],
+      ];
+      for (const height of [900, 808]) {
+        await size(page, 1024, height);
+        await page.goto("/books");
+        await hydrated(page.locator('.side a[href="/settings"]'));
+        expect(await boxes(), `1024 × ${height}`).toEqual(drawn(height));
+        await page.locator('.side a[data-tip="Plan"]').focus();
+        await expect(page.locator(".side-tip:visible")).toHaveCount(0);
+        await expect(page.locator(".side-mid[data-more]")).toHaveCount(0);
+      }
+      // A pixel shorter it closes up, so the numbers above can fail.
+      await size(page, 1024, 807);
+      expect(await boxes()).not.toEqual(drawn(807));
+    });
+
+    test("at 1024 × 560 the medium menu is wholly inside the window over a scrolled rail, and each medium can be pressed at 44px (AC-3)", ONCE, async ({ page }) => {
+      await size(page, 1024, 560);
+      await page.goto("/books");
+      await hydrated(switchButton(page));
+      await page.locator('.side a[data-tip="Progress"]').focus(); // the rail at its end
+      await switchButton(page).click();
+      await expect(menu(page)).toBeVisible();
+      await expect(menu(page).getByRole("menuitem")).toHaveText(MEDIA.map((m) => m.label));
+      await menu(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+      const at = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        const hit = [[r.left + 4, r.top + 4], [r.right - 4, r.bottom - 4]].every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+        return { inside: r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth, hit };
+      };
+      expect(await menu(page).evaluate(at)).toEqual({ inside: true, hit: true });
+      for (const item of await menu(page).getByRole("menuitem").all()) {
+        expect(await item.evaluate(at)).toEqual({ inside: true, hit: true });
+        expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      }
+      await menu(page).getByRole("menuitem", { name: "Watch" }).click();
+      await page.waitForURL("**/watch");
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("at 1024 × 560 a fade marks the edge with more items, the current item is in view on arrival, a hover tooltip waits and a focused one doesn't; axe (AC-1, AC-2, AC-5)", THEMES, async ({ page }, testInfo) => {
+      const shoot = (name: string) => shootWindow(page, testInfo, name);
+      const settings = page.locator('.side a[href="/settings"]');
+      const box = railBox(page);
+      await size(page, 1024, 560);
+      await page.goto("/books");
+      await hydrated(settings);
+      await expect(box).toHaveAttribute("data-more", "down");
+      expect(await box.evaluate((el) => getComputedStyle(el).maskImage)).toContain("gradient");
+      // The current item's bar is 10px left of it: inside the box, or the box would clip it.
+      const bar = await box.locator('[aria-current="page"]').evaluate((el) => [
+        el.getBoundingClientRect().left + parseFloat(getComputedStyle(el, "::before").left), el.closest(".side-mid")!.getBoundingClientRect().left]);
+      expect(bar[0]).toBeGreaterThanOrEqual(bar[1]);
+      await shoot("icon-rail-short-top");
+
+      // Hover waits --dur-4, focus doesn't.
+      const times = (by: string) => page.locator(`.side-tip[data-by="${by}"]`).evaluate((el) =>
+        el.getAnimations().map((a) => a.effect!.getTiming()).map((t) => [t.delay, t.duration]));
+      await page.locator('.side a[data-tip="Status"]').hover();
+      expect(await times("hover")).toEqual([[300, 150]]);
+      await page.mouse.move(600, 300);
+      await expect(page.locator(".side-tip")).toHaveCount(0);
+      await page.locator('.side a[data-tip="Status"]').focus();
+      expect(await times("focus")).toEqual([]);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.locator('.side a[data-tip="Library"]').hover();
+      expect((await times("hover")).flat().filter((t) => t !== 0), "nothing moves under reduced motion").toEqual([]);
+      await page.mouse.move(600, 300);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+
+      await box.evaluate((el) => { el.scrollTop = 40; });
+      await expect(box).toHaveAttribute("data-more", "up down");
+      await box.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(box).toHaveAttribute("data-more", "up");
+      await page.locator('.side a[data-tip="Progress"]').focus();
+      await shoot("icon-rail-short-end");
+
+      for (const [width, path] of WINDOWS) {
+        await size(page, width, 560);
+        await page.goto(path);
+        await hydrated(settings);
+        if (path === "/comics" || path === "/music") await expect(box, `${path} fits`).not.toHaveAttribute("data-more");
+        await expectNoAxeViolations(page, RULES, "nav.side");
+        await expectNoHorizontalScroll(page);
+        if (path !== "/books") await shoot(`icon-rail-short${path.replace("/", "-")}`);
+      }
+
+      await size(page, 1024, 560);
+      await page.goto("/books/add");
+      const add = box.locator('[aria-current="page"]');
+      await expect(add).toHaveAttribute("data-tip", "Add");
+      await expect.poll(() => off(add)).toBe(0);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("at 1280 × 800 no row of the wide sidebar is squashed, and Settings can be reached and pressed", ONCE, async ({ page }) => {
+      await size(page, 1280, 800);
+      await page.goto("/books");
+      const settings = page.locator('.side a[href="/settings"]');
+      await hydrated(settings);
+      const height = (sel: string) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().height);
+      expect(await Promise.all([".side .side-search", '.side a[href="/settings"]', ".side .sync"].map(height))).toEqual([36, 36, 28]);
+      await settings.click();
+      await page.waitForURL("**/settings");
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("/books at every ui.viewports size: screenshots (AC-5)", THEMES, async ({ page }, testInfo) => {
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+        await size(page, width, height);
+        await page.goto("/books");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expectNoHorizontalScroll(page);
+        await shootWindow(page, testInfo, `short-rail-books-${width}`);
+      }
+      // 1024 × 768 holds all ten Books items, so nothing fades there.
+      await size(page, 1024, 768);
+      await expect(railBox(page)).not.toHaveAttribute("data-more");
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
   });
 });
 
