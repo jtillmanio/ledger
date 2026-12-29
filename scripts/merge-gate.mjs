@@ -13,6 +13,7 @@
 // exact commit it judged, so a push that lands in between makes the merge fail.
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
+import { dependencyChange, isDependabot, notDependabots } from "./lib/dependency-gate.mjs";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, taskFile, verdict } from "./lib/merge-gate.mjs";
 
@@ -106,7 +107,51 @@ function driftOf(point, head) {
   });
 }
 
-function judge(repo, pr, shared) {
+/** Whether the owner's switch for upkeep is on: Actions passes it, and on the PC `gh` reads it. */
+function upkeepOn(repo) {
+  if (process.env.UPKEEP !== undefined) return process.env.UPKEEP === "on";
+  try {
+    return api(`repos/${repo}/actions/variables/UPKEEP`).value === "on";
+  } catch {
+    return false;
+  }
+}
+
+/** When npm's registry says each release came out, and the file it has for it. Null for one it can't say. */
+async function publishedReleases(releases) {
+  const published = new Map();
+  const names = [...new Set(releases.map((r) => r.name))];
+  const ask = async (name) => {
+    let about = null;
+    try {
+      const answer = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2F")}`, { signal: AbortSignal.timeout(30_000) });
+      if (answer.ok) about = await answer.json();
+    } catch {
+      // Unread is unknown, and the verdict waits.
+    }
+    for (const r of releases.filter((x) => x.name === name)) {
+      const time = about?.time?.[r.version];
+      const integrity = about?.versions?.[r.version]?.dist?.integrity;
+      published.set(r.id, time && integrity ? { time, integrity } : null);
+    }
+  };
+  // Eight at a time: a package's page can be 20 MB.
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    while (names.length) await ask(names.pop());
+  }));
+  return published;
+}
+
+/** What verdict() needs to know about a pull request Dependabot opened. */
+async function dependabotInput(repo, pr, files, point, head) {
+  const both = (path) => ({ before: show(point, path) ?? "", after: show(head, path) ?? "" });
+  const input = { commits: pages(`repos/${repo}/pulls/${pr.number}/commits`), manifest: both("package.json"), lock: both("package-lock.json") };
+  const { problems, releases } = dependencyChange({ files, ...input });
+  const owners = problems.length > 0 || notDependabots(input.commits).length > 0;
+  return { ...input, on: upkeepOn(repo), published: owners ? new Map() : await publishedReleases(releases), now: Date.now() };
+}
+
+async function judge(repo, pr, shared) {
   const head = pr.head.sha;
   git(["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main", head]);
   const point = mergeBase("origin/main", head);
@@ -136,6 +181,7 @@ function judge(repo, pr, shared) {
     review: reviewState(repo, pr.head.ref, head),
     openThreads: openThreads(repo, pr.number),
     drift: driftOf(point, head),
+    dependabot: isDependabot(pr.user) ? await dependabotInput(repo, pr, files, point, head) : null,
     ...shared,
   });
   return { result, own };
@@ -164,7 +210,7 @@ function merge(repo, pr) {
   }
 }
 
-function main() {
+async function main() {
   const repo = repoName();
   const prs = only ? [api(`repos/${repo}/pulls/${only}`)] : pages(`repos/${repo}/pulls?state=open&base=main&sort=created&direction=asc`);
   const mainRuns = (event) => api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
@@ -177,7 +223,7 @@ function main() {
   for (const pr of prs) {
     let line;
     try {
-      const { result, own } = judge(repo, pr, { mainCi, unreviewed });
+      const { result, own } = await judge(repo, pr, { mainCi, unreviewed });
       verdicts.push({ number: pr.number, head: pr.head.sha, ...result });
       const words = describe(result, mode);
       line = `### #${pr.number} ${pr.title}\n\n**${words.title}**\n\n${words.summary}\n`;
@@ -207,7 +253,7 @@ function main() {
 }
 
 try {
-  process.exitCode = main();
+  process.exitCode = await main();
 } catch (e) {
   console.error(`merge-gate: ${e.message}`);
   process.exitCode = 2;

@@ -196,6 +196,8 @@ checklist a reviewer enforces.
   lane script started, and only while the repo variable `AUTO_MERGE` is `on`,
   follows that file's plan, `Done` and merge rules instead of the ones here.
   Everything else here still binds it.
+- **Upkeep** (`docs/UPKEEP.md`, D-289): the plan for the scheduled jobs that
+  keep code, CI and docs healthy, and which of its PRs are built.
 - One task per session. Attended: `/clear`, then `/implement-task TASK-###`
   or `/next-task`. Unattended: `.claude/scripts/dispatch-approved.ps1`.
 - No code before the plan is approved (`plan_status: approved`; the plan lives

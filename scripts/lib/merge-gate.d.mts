@@ -1,3 +1,5 @@
+import type { Commit, Published } from "./dependency-gate.mjs";
+
 export const UNREVIEWED_LIMIT: number;
 export const LABELS: { hold: string; unreviewed: string };
 export const GATE_CHECK: string;
@@ -5,7 +7,15 @@ export const GATE_CHECK: string;
 export type Level = number | "owner";
 export type TaskChange = { name: string; before: string | null; after: string | null; main: string | null };
 export type Reason = { kind: "owner" | "wait"; code: string; text: string };
-export type Verdict = { merge: boolean; level: number; reasons: Reason[] };
+export type Verdict = { merge: boolean; level: number; reasons: Reason[]; dependencies?: boolean };
+export type DependabotInput = {
+  on: boolean;
+  commits: Commit[];
+  manifest: { before: string; after: string };
+  lock: { before: string; after: string };
+  published: Published;
+  now: number;
+};
 export type GateInput = {
   pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[] };
   files: string[];
@@ -19,6 +29,7 @@ export type GateInput = {
   drift: { update: boolean; reasons: string[] } | null;
   mainCi: string | null;
   unreviewed: number;
+  dependabot?: DependabotInput | null;
 };
 
 export function pathLevel(path: string): { level: Level; why: string | null };

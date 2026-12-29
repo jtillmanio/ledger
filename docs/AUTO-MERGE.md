@@ -5,7 +5,11 @@ themselves (D-287). This file is the one home of these rules. `CLAUDE.md`,
 `.claude/rules/git.md` and `.claude/project/` point here. The owner's short guide
 to running a lane is [LANES.md](LANES.md).
 
-**None of this applies unless both are true:**
+Two kinds of PR can merge themselves: a lane's task, which is most of this
+file, and a small dependency update ([Dependency updates](#dependency-updates),
+D-289).
+
+**None of the lane rules apply unless both are true:**
 
 - the repo variable `AUTO_MERGE` is `on` (`gh variable get AUTO_MERGE`). Unset
   or `off`: the owner merges everything. `report`: the merge gate says what it
@@ -16,8 +20,8 @@ to running a lane is [LANES.md](LANES.md).
 
 Only the owner changes `AUTO_MERGE`. The merge gate is
 `.github/workflows/merge-gate.yml` and `scripts/merge-gate.mjs`; its rules are
-code in `scripts/lib/merge-gate.mjs`, and a change here changes that file and
-its test in the same PR. The lane script is `scripts/lane.mjs`
+code in `scripts/lib/merge-gate.mjs` and `scripts/lib/dependency-gate.mjs`,
+and a change here changes that file and its test in the same PR. The lane script is `scripts/lane.mjs`
 (§ The lane script).
 
 ## Words
@@ -61,13 +65,15 @@ names is *Owner merges*.
 - Sign-in: `src/proxy.ts`, `src/lib/auth.ts`, `src/app/login/**`,
   `src/app/api/login/**`.
 - Dependencies and config: `package.json`, the lockfile, every config file in
-  the root.
+  the root. The one exception is a small update from Dependabot
+  ([Dependency updates](#dependency-updates)).
 - `.github/**`, and every script level 2 doesn't name.
 - The rules: `CLAUDE.md`, `.claude/**`, this file, `docs/GIT-PR.md`,
   `docs/review/decisions.md`, any **Check:**, any task's acceptance criteria,
   `lane` or `merge`, an approved plan, and the status of any task but the PR's
   own.
-- A PR that doesn't finish exactly one task, named in its title.
+- A PR that doesn't finish exactly one task, named in its title (a small
+  update from Dependabot finishes none).
 - A new outside service or key. The owner sets the key up first; after that the
   task's usual level applies.
 - Any PR with the label `hold`.
@@ -109,6 +115,39 @@ It looks at every open PR when CI or Claude's review finishes, and every 15
 minutes, and writes its verdict to the PR's `merge-gate` check. To see the
 verdicts without changing anything: `node scripts/merge-gate.mjs`, or with a PR
 number.
+
+## Dependency updates
+
+Dependabot's weekly PR of small updates merges itself while `AUTO_MERGE` and
+`UPKEEP` are both `on` (D-289). Only the owner changes `UPKEEP`; unset is off.
+No task or lane is involved. The gate reads what the lockfile says changed, not
+what Dependabot says it did, and all of this has to hold:
+
+- **Dependabot wrote every commit**, and GitHub signed it as Dependabot's. The
+  author's name isn't enough: a rebase by hand keeps it.
+- **Only versions in `package.json` and `package-lock.json` change**, the ones
+  in the root. Nothing is added to `package.json` or taken out.
+- **Every step is a minor or a patch**, for indirect packages too. For a package
+  `package.json` names, a minor below 1.0 counts as a major. No pre-releases.
+- **Nothing new runs a script when it is installed.**
+- **Every new version comes from npm's registry, is the file npm has for it, and
+  is at least 7 days old.** A younger one waits, and merges once it is old
+  enough. Dependabot's own `cooldown` isn't enough: it skips security updates.
+- Points 2, 3, 5, 6 and 7 above, as for any PR. It gets the `unreviewed` label
+  too, so it is in the digest and counts toward the 8.
+
+**Claude doesn't review it.** GitHub gives a run that Dependabot starts none of
+the repo's secrets, so the review job is green with nothing reviewed. The rules
+above stand in for it.
+
+**Always the owner's:** a major version; Next.js (with `eslint-config-next`),
+React, Drizzle and the database driver; GitHub Actions; `scripts/perf`, since a
+new Lighthouse moves its numbers. `.github/dependabot.yml` puts what the app
+runs on in a PR of its own, so that it doesn't hold up the rest.
+
+**When it says "it needs main first":** Dependabot rebases by itself only on a
+conflict. Comment `@dependabot rebase` on the PR. Don't rebase it by hand: then
+the commits are no longer Dependabot's, and the owner merges it.
 
 ## The lanes
 
@@ -277,4 +316,5 @@ npm run lane -- music --dry-run    # what it would start
 ## When something merged that shouldn't have
 
 Revert it with a PR, the newest first when later tasks built on it. Nothing is
-live until Release runs. To stop everything, set `AUTO_MERGE` to `off`.
+live until Release runs. To stop everything, set `AUTO_MERGE` to `off`. To stop
+only the dependency updates, set `UPKEEP` to `off`.

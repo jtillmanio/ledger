@@ -607,6 +607,12 @@ tick them.
       PC and phone, not the app. Update Claude Code to 2.1.348 or later, which
       can report when a usage limit resets. Install the GitHub mobile app and
       turn on its push notifications.
+- [ ] **Turn on upkeep** (D-289, [UPKEEP.md](UPKEEP.md)). *after the switch:* it
+      only affects how PRs merge, not the app. Add the repo variable `UPKEEP`
+      with the value `on`: Dependabot's small updates then merge themselves.
+      Then GitHub → Insights → Dependency graph → Dependabot → *Check for
+      updates* on the root `package.json`: it has to read the new
+      `dependabot.yml` without an error.
 
 ## Approvals from follow-ups
 
