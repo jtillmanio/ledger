@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: music
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -29,6 +31,7 @@ You can settle the Spotify follows the sync couldn't match, by choosing the righ
 - Decisions: D-28, D-103, D-177. Design: C7, C20; `design/STYLE_GUIDE.md` § 17.4 Music.
 - *From TASK-227 (9.0, PR #499):* C20 (the Spotify review) is not in the mockup; redraw it from the boards.
 - *From TASK-231 (9.2, PR #663):* the first run (`src/app/music/page.tsx`) shows neither the *Connect Spotify* well nor the credit's Spotify sentence that `musicempty` draws, since nothing connects yet. *Open question for the plan:* add both here, or in TASK-245 with the connection itself.
+- *Settled in the lanes PR, so don't ask again:* C20: the boards are the approved drawing. Copy these frames into the mockup in this PR; there is no drawing to wait for. The *Connect Spotify* well and the credit's Spotify sentence are added here, not in TASK-245, which has no screen.
 
 ## Acceptance criteria
 

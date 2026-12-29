@@ -2,11 +2,13 @@
 id: TASK-396
 title: 6.87 Books controls say what is so
 status: Ready
-depends_on: []
+depends_on: [TASK-435]
 size: S
 model: sonnet
 autonomy: attended
 ui: true
+lane: books
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ Plan offers *Move* only where a book can move and room only where there is time 
 - TASK-231 (Ready, PR #663) adds music to `MEDIA`; its pages are all under `/music`.
 - `test/redirect.test.ts` covers the proxy's cookie.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `plan`, `design/Plan Rail Spec.dc.html`; `docs/04-design.md` § 6 and § 10. Decisions: D-203 (the current year counts the time left), D-210.
+- *Settled in the lanes PR, so don't ask again:* *Move* isn't drawn for a book in hand. TASK-435 makes SA-14's change to `mediumOf` first, so this task depends on it: check that it holds, and leave `last-medium.ts` alone.
 
 ## Acceptance criteria
 

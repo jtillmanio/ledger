@@ -7,6 +7,8 @@ size: M
 model: opus
 autonomy: attended
 ui: true
+lane: calibre
+merge: owner
 plan_status: none
 planned_at_commit:
 ---

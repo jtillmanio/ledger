@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: comics
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ You can stop a run you've given up on, say why if you like, find it again under 
 - **The run that waits:** the run page already lists what to read first (`src/app/comics/[runId]/page.tsx`); a stopped one says *Stopped* there, in grey. `⊘ 1 run first` stays amber and unchanged.
 - TASK-392 changes the same hero's *Resume*; TASK-330 may change `globals.css`.
 - Rules: `.claude/rules/ui.md` (stopped is grey; nothing red), `docs/04-design.md` § 10. Decisions: D-105, D-286.
+- *Settled in the lanes PR, so don't ask again:* the menu item, the card and the run page's line are drawn in this PR, from the parts books already use; there is no drawing to wait for.
 
 ## Acceptance criteria
 

@@ -7,6 +7,8 @@ size: M
 model: opus
 autonomy: attended
 ui: true
+lane: books
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ A reread you planned and never started is part of the quarter's review, so it is
 - Size M, not the roadmap's S: the read, the write and the rows.
 - *From TASK-314 (5.32, PR #548):* a reread left in a quarter that ended is on Status' *Up next* now (`booksUpNext`, `STILL_TO_READ` in `src/db/queries.ts`), under that quarter, until it is decided here. *Someday* should take it off that list too.
 - Decisions: D-210 (3), D-206, D-218 (4), D-256. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`. Design: `design/mockups.html` § `plan`.
+- *Settled in the lanes PR, so don't ask again:* build what the Check says, *Next quarter* and *Someday*. *On deck* isn't offered.
 
 ## Acceptance criteria
 

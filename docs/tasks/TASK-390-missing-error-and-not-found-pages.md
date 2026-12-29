@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: shell
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -30,6 +32,7 @@ A dashboard that can't read its data, or an address that doesn't exist, keeps th
 - The browser tests of an error page so far draw it by hand into a loaded page. AC-1 needs a read that fails: one that takes a table away from the shared test database would break specs running beside it. Settle how at the plan gate.
 - **Browser time:** a PR fails for adding more than 1 minute (D-277).
 - Rules: `.claude/rules/ui.md`; Hard rule 6 (nothing red).
+- *Settled in the lanes PR, so don't ask again:* an `error.tsx` each in `comics/`, `books/`, `inbox/` and `settings/`, none at the root. Neither page needs a drawing: they follow § 10 and the components named above. How the test makes a read fail is the plan's to choose, never by changing a table other specs read.
 
 ## Acceptance criteria
 

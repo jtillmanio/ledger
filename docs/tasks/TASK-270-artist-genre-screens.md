@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: music
+merge: 3
 plan_status: none
 planned_at_commit:
 ---

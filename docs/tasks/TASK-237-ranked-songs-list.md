@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: music
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -27,6 +29,7 @@ You can see your ranked songs, for one artist or one year, and put any song wher
 - New browser specs carry the `music` area.
 - Decisions: D-101, D-122, D-177 (MR-Q12). Design: C15, C16; mockup `top`; `design/STYLE_GUIDE.md` § 17.4 Music.
 - *From TASK-227 (9.0, PR #499):* C15 and C16 (the song list) are not in the mockup; redraw them from the boards. The ranker is drawn (`musicrank`), and its frames put *Songs* in music's navigation.
+- *Settled in the lanes PR, so don't ask again:* C15 and C16: the boards are the approved drawing. Copy these frames into the mockup in this PR; there is no drawing to wait for.
 
 ## Acceptance criteria
 

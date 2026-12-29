@@ -7,6 +7,8 @@ size: M
 model: opus
 autonomy: attended
 ui: false
+lane: calibre
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -25,6 +27,7 @@ A book you removed from *Coming out* is never doubled by a near spelling in Cali
 - **The undo:** `undoRelease` (`src/db/writes.ts`; roadmap 6.79 may have moved it) refuses when a book it counts as created has a Calibre id or a shelf place. A restored book can have had both before *Remove*.
 - Only what the book had **before** the add may be let past. A shelf place or a Calibre id gained since still refuses, so the add's answer (`restored`) has to say what was there. The client sends that answer back: check it as the other fields are checked.
 - TASK-264 and TASK-265 change the same sync. Rules: `.claude/rules/schema.md`.
+- *Settled in the lanes PR, so don't ask again:* *Merge* brings the removed book back at the next sync, and *Keep separate* creates the second book.
 
 ## Acceptance criteria
 

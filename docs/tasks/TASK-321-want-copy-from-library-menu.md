@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: books
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -28,6 +30,7 @@ From any book's `⋯` in the Library you can say you want it on paper or as an a
 - **The menu grows by two items**, and 6.22 is still open: near the bottom of a 360px screen its last items already open past the edge. Check that the new ones can be reached; if they can't, say so at the plan and build 6.22 first.
 - **The Want tab's empty state** is `EMPTY.want` in `src/components/Collection.tsx`; its comment names 5.54b.
 - Decisions: D-249, D-132, D-152. Rules: `.claude/rules/schema.md` (*What you own is a fact about your copy*), `.claude/rules/ui.md`. Design: `design/mockups.html` § `blist`, § `collection`.
+- *Settled in the lanes PR, so don't ask again:* with several wanted copies of a format, the item opens the book's sheet at its copies.
 
 ## Acceptance criteria
 

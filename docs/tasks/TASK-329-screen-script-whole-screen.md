@@ -7,6 +7,8 @@ size: S
 model: sonnet
 autonomy: unattended
 ui: false
+lane: pilot
+merge: 2
 plan_status: none
 planned_at_commit:
 ---

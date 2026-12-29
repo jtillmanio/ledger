@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: watch
+merge: 3
 plan_status: none
 planned_at_commit:
 ---
@@ -26,6 +28,7 @@ Before you add a list to a shelf, you can see how much of it is there already an
 - **For the plan gate:** the frame doesn't draw a shelf that holds them all. Proposed: the button reads *All 5 are already on it* and can't be pressed.
 - **A third place shares the picker:** *Add to shelf…* on a title's sheet, for one title. *1 of these already on it* reads badly there: proposed, *Already on it*.
 - A new shelf counts every title. The count can be out of date by the time you press; the toast still says what happened. `design/mockups.html` § `watchshelves` draws the picker: redraw it in this PR if it differs, then recompute the index's line ranges. Rules: `.claude/rules/ui.md`.
+- *Settled in the lanes PR, so don't ask again:* the button reads *All 5 are already on it* (with the real number) and can't be pressed.
 
 ## Acceptance criteria
 

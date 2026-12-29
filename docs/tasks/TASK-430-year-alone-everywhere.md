@@ -7,6 +7,8 @@ size: M
 model: sonnet
 autonomy: attended
 ui: true
+lane: books
+merge: 4
 plan_status: none
 planned_at_commit:
 ---
@@ -25,6 +27,7 @@ A book Hardcover knows only the year of reads as that year on every screen, and 
 - The Collection's row needs the date's source as well as the date, or it can't tell Hardcover's 1 January from yours.
 - **For the plan gate:** does a year-alone book leave the *Coming out* and *Catch up* reasons altogether, or show there with the year (*Out 2027*)? The Check asks only that no reason calls it out or says *1 Jan*. Proposed: it leaves both, since it has no day to plan by.
 - The function changes with `CREATE OR REPLACE`, no column. Roadmap 6.80 may have moved the queries. Design: `design/mockups.html` § `releases` for how a year alone reads. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`.
+- *Settled in the lanes PR, so don't ask again:* a year-alone book leaves both reasons, *Coming out* and *Catch up*.
 
 ## Acceptance criteria
 
