@@ -1,7 +1,7 @@
 ---
 id: TASK-428
 title: 0.21 Two worktrees set up at once never share a test database
-status: Review
+status: Done
 depends_on: []
 size: S
 model: opus
@@ -156,6 +156,7 @@ Verify R1 PASS | CI R1 PASS (every browser area) | Spec R1 APPROVE | Audit R1 PA
 - The auditor corrected the plan: the script from before this task ignores `--databases` rather than refusing it.
 - schema-reviewer not run: no schema, view, query on the app's tables, or ETL changed.
 - The manual check wasn't run. It needs two more worktrees of this repository, and a lane session may not make any. The ten rounds run the real script in two worktrees of a throwaway repository. The owner's step is in the PR.
+- Accepted by the owner on 2026-12-29, after hearing that the manual check hadn't been run and what the ten rounds cover.
 
 ## Blocked
 
