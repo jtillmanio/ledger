@@ -307,8 +307,10 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
     said.owner.forEach(owner);
     // The registry is only asked about a pull request that has passed the rest.
     if (reasons.length === 0) said.wait.forEach((text) => wait("release-age", text));
-  } else if (finishes.length !== 1) {
-    owner(finishes.length === 0 ? "it finishes no task, so no merge level was approved for it" : `it finishes ${finishes.length} tasks; a lane does one at a time`);
+  } else if (finishes.length === 0) {
+    reasons.push({ kind: "owner", code: "no-task", text: "it finishes no task, so no merge level was approved for it" });
+  } else if (finishes.length > 1) {
+    owner(`it finishes ${finishes.length} tasks; a lane does one at a time`);
   } else {
     const [task] = finishes;
     if (!["Ready", "In progress"].includes(task.status)) owner(`${task.id} is ${task.status || "without a status"} on main, not Ready`);

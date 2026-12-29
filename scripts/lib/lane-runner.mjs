@@ -13,7 +13,7 @@
 // `on` is the branch its session works on: the task's own, or the one the
 // session made for a plan's or a drawing's PR.
 import { randomUUID } from "node:crypto";
-import { ASK_LABEL, leaks, markerOf, statusBody, ZONE } from "./lane-issues.mjs";
+import { ASK_LABEL, leaks, markerOf, section, statusBody, ZONE } from "./lane-issues.mjs";
 import { MAX_FIXES, answerPrompt, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
 import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
 
@@ -34,6 +34,24 @@ const working = (held) => (held.job === "plan" ? "Planning" : "Building");
 /** What a round of fixes is about: a failed check first. */
 const fixing = (reasons) => (reasons.some((r) => r.code === "red") ? "Fixing CI" : reasons.some((r) => r.code === "threads") ? "Fixing the review's findings" : "Bringing the PR up to date");
 const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
+
+/**
+ * What the issue for a PR only the owner can merge says. Merging one that
+ * finishes its task accepts the task too, so the checks left to the owner come
+ * first. A plan's or a drawing's PR finishes none.
+ */
+function mergeText(held, pr, reasons) {
+  const accepts = !reasons.some((r) => r.code === "no-task");
+  const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*(?:\d+\.|-)\s*$/gm, "");
+  const byHand = accepts && (section(body, "Manual verification (owner)") || section(body, "Manual verification"));
+  return [
+    held.why || held.summary,
+    `**#${held.pr} is ready, and only you can merge it:**`,
+    bullets(reasons),
+    ...(byHand ? ["**Check by hand before you merge:**", byHand] : []),
+    `1. Merge #${held.pr}${accepts ? ". That also accepts the task, so it is Done, and the lane goes on" : ", and the lane goes on"}\n2. Reply with what to change`,
+  ].join("\n\n");
+}
 
 /** How a new session takes over a task that another one began. */
 const startOver = (held) => (held.job === "plan" ? planPrompt(held) : takeoverPrompt(held));
@@ -384,7 +402,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         held.ask ??= {
           key: `${state.lane}.${held.id}.pr${held.pr}.${stamp()}`,
           title: `${held.title}: merge #${held.pr}`,
-          text: `${held.why || held.summary}\n\n**#${held.pr} is ready, and only you can merge it:**\n\n${bullets(next.reasons)}\n\n1. Merge #${held.pr}, and the lane goes on\n2. Reply with what to change`,
+          text: mergeText(held, pr, next.reasons),
           issue: null,
         };
         save();

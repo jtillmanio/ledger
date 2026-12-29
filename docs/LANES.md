@@ -40,7 +40,7 @@ time. Leave the window open and the PC on, plugged in and online.
 | When | Do this |
 |---|---|
 | An issue asks a question | Reply in that issue. The number of an option is enough |
-| An issue asks you to merge a PR | Look at the PR and merge it. No reply needed |
+| An issue asks you to merge a PR | Do the checks it lists, look at the PR and merge it. That accepts the task too. No reply needed |
 | That PR holds a plan | Merging it approves the plan, and the lane starts building |
 | You want something changed first | Reply in the issue, not on the PR: the lane reads only the issue |
 | You don't want the task done now | Close the issue without a reply. The task is skipped until the lane is next started |

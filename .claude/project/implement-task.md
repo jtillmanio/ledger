@@ -14,8 +14,11 @@
     saved as `plan_status: checked`, which `--unattended` accepts here as it
     does `approved`. With no plan yet, write it and have it checked, then
     build. Level 4 and `merge: owner` still need `approved`.
-  - *Close-out:* a task within its `merge` level is set to `Done`, not
-    `Review`, before `archive-done.ps1` runs. No "accepted" is awaited.
+  - *Close-out:* the task is set to `Done`, not `Review`, before
+    `archive-done.ps1` runs, also when only the owner can merge it: their merge
+    accepts it. Every check left to them goes in the PR body under *Manual
+    verification (owner)*, with its expected result, or "None": the issue that
+    asks for the merge shows that part.
   - *After the last push:* end the session. The lane script watches CI, the
     review and the merge, and starts you again with what to fix. That replaces
     every "watch CI" and Phase 7 wait below; the reviewers and the test audit

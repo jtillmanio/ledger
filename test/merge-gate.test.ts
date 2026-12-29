@@ -278,6 +278,10 @@ describe("the verdict", () => {
 
   it("needs exactly one finished task, and a title that names it", () => {
     expect(text({ tasks: [] })).toContain("it finishes no task");
+    // The lane script tells by the code whether merging it accepts a task.
+    const codes = (tasks: TaskChange[]) => verdict(good({ tasks })).reasons.map((r) => r.code);
+    expect(codes([])).toEqual(["no-task"]);
+    expect(codes([finished({ merge: "owner" })])).toEqual(["owner"]);
     expect(text({ tasks: [finished(), { ...finished(), name: "TASK-901-b.md" }] })).toContain("it finishes 2 tasks");
     expect(text({ pr: { ...good().pr, title: "task 6.98: something else" } })).toContain("doesn't name TASK-900's roadmap entry");
     // A title in quotes still has its ID, and a task without one matches no pull request.
