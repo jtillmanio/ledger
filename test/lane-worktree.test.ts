@@ -85,6 +85,35 @@ describe("a lane's worktree", { timeout: SLOW }, () => {
     expect(() => tree.enter({ branch: "task/1.2-b" })).toThrow(/uncommitted changes on task\/1\.1-a/);
   });
 
+  it("goes back to the branch its session made, from GitHub if it must, else to the task's own", () => {
+    const { tree, main, at, said } = repo();
+    const on = "docs/plan-task-1";
+    tree.enter(task);
+    expect(tree.branch()).toBe(task.branch);
+    // Made and still empty: it stays the session's branch.
+    git(tree.wt, "switch", "--quiet", "-c", on);
+    tree.enter({ branch: "task/1.2-b" });
+    main({ "c.txt": "c\n" });
+    tree.enter({ ...task, on });
+    expect(tree.branch()).toBe(on);
+    const work = commit(tree.wt, { "b.txt": "b\n" }, "the plan");
+    git(tree.wt, "push", "--quiet", "origin", on);
+
+    tree.enter(task);
+    git(tree.wt, "branch", "--quiet", "-D", on);
+    tree.enter({ ...task, on });
+    expect([tree.branch(), at("HEAD")]).toEqual([on, work]);
+
+    tree.enter(task);
+    git(tree.wt, "branch", "--quiet", "-D", on);
+    git(tree.wt, "push", "--quiet", "origin", "--delete", on);
+    tree.enter({ ...task, on });
+    expect(tree.branch()).toBe(task.branch);
+    expect(said.at(-1)).toContain("is gone");
+    git(tree.wt, "switch", "--quiet", "--detach");
+    expect(tree.branch()).toBeNull();
+  });
+
   it("rebases a pushed branch on main when that is clean, and pushes it", () => {
     const { tree, main, at } = repo();
     tree.enter(task);

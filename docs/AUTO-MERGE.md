@@ -225,7 +225,10 @@ npm run lane -- music --dry-run    # what it would start
   minutes.
 - Sessions run in auto mode with the account's and the project's permissions,
   and are also refused what would speak or decide for the owner: issues, repo
-  variables, merging, starting Release (`LANE_DENY` in `scripts/lib/lane.mjs`).
+  variables, merging, starting Release. A hook reads each shell command first
+  and lets only the `gh` calls a task needs through (`scripts/lib/lane-guard.mjs`),
+  however the command is written. It can't see a call hidden in a script file:
+  against that stand the session's rules and auto mode's own check.
   The account's own hooks and claude.ai connectors are off.
 - **No command waits for approval.** One that would ask, from the guard hook or
   an `ask` rule, is refused, and the session goes on without it. If the task

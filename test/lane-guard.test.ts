@@ -1,0 +1,168 @@
+// What a lane session may do on GitHub with the owner's `gh` (D-287, docs/AUTO-MERGE.md § The lane script).
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { commandsIn, refused } from "../scripts/lib/lane-guard.mjs";
+
+const REPO = "repos/jtillmanio/ledger";
+const RESOLVE = `mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { isResolved } } }`;
+
+describe("what a task needs is let through", () => {
+  it.each([
+    ["gh pr view 5 --json mergeable"],
+    ["gh -R jtillmanio/ledger pr checks 5 --watch"],
+    ['gh pr create --base main --title "task 6.1: merge two reads" --body-file /tmp/b.md'],
+    ["gh pr ready 5 --undo"],
+    ["gh pr edit 5 --add-label hold"],
+    ["gh pr edit 5 --remove-label review:again && gh pr edit 5 --add-label review:again"],
+    ["gh run view 12 --log-failed | tail -50"],
+    ["gh run download 12 -p 'e2e-screens-*' -D shots"],
+    ["gh workflow run lighthouse.yml --ref task/6.1-work"],
+    ["gh workflow run --ref task/6.1-work ci.yml"],
+    ["gh variable get AUTO_MERGE"],
+    ["gh issue list --limit 50"],
+    ["gh auth status"],
+    [`gh api ${REPO}/pulls/5/comments --paginate --jq '.[] | select(.id > 3) | .body'`],
+    [`gh api "${REPO}/issues/5/comments?per_page=100"`],
+    [`gh api --method GET ${REPO}/issues -f state=closed`],
+    [`gh api ${REPO}/pulls/5/comments/77/replies -f body="Fixed in abc: it merged twice"`],
+    [`gh api -X PATCH ${REPO}/pulls/5 -f title='x' -F body=@b.md`],
+    ["gh api graphql -f query='query { repository(owner: \"o\", name: \"r\") { pullRequest(number: 5) { reviewThreads(first: 50) { nodes { id } } } } }'"],
+    [`gh api graphql -f query='${RESOLVE}' -f id=PRRT_1`],
+    [`for id in a b; do gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: \\"$id\\"}) { thread { id } } }"; done`],
+    ["git commit -m 'stop gh pr merge in a lane' && git push"],
+    ["git commit -F - <<'EOF'\nci: explain it\n\ngh pr merge 5 is the owner's\nEOF"],
+    ["grep -rn 'gh pr merge' docs # gh pr merge"],
+    ["node scripts/merge-gate.mjs 5"],
+    ["npm run test:no-e2e 2>&1 | tail -20"],
+    ["curl -s http://localhost:3203/api/health"],
+    ["echo $((1 + 2)) ${HOME} && ls"],
+  ])("%s", (command) => {
+    expect(refused(command)).toBeNull();
+  });
+  it.each([
+    ["$pr = gh pr view 5 --json title | ConvertFrom-Json; $pr.title"],
+    ["git commit -m @'\nclaude: don't let a lane run\ngh pr merge 5\n'@"],
+    ["if ($?) { gh pr checks 5 }"],
+    ["Get-Content C:\\temp\\a.log -Tail 5"],
+  ])("PowerShell: %s", (command) => {
+    expect(refused(command, true)).toBeNull();
+  });
+});
+
+describe("what would be the owner's word is refused, however it is written", () => {
+  it.each([
+    ["gh pr merge 5 --squash"],
+    ["gh pr -R jtillmanio/ledger merge 5"],
+    ["cd /tmp && GH_REPO=o/r gh.exe pr merge 5"],
+    ["true; if gh pr merge 5; then echo done; fi"],
+    ["echo $(gh pr merge 5)"],
+    ['echo "it is `gh pr merge 5`"'],
+    ["(gh pr merge 5)"],
+    ["bash -lc 'gh pr merge 5'"],
+    ["bash <<'EOF'\ngh pr merge 5\nEOF"],
+    ["eval \"gh pr merge 5\""],
+    ["echo 5 | xargs -n 1 gh pr merge"],
+    ["timeout 60 gh pr merge 5"],
+    ["rtk gh pr merge 5"],
+    ["GH=gh; $GH pr merge 5"],
+    ["gh \\\n  pr merge 5"],
+    ["node -e \"require('child_process').execSync('gh pr merge 5')\""],
+    ["curl -X PUT https://api.github.com/repos/o/r/pulls/5/merge"],
+    ["gh pr close 5"],
+    ["gh pr review 5 --approve"],
+    ["gh issue comment 9 --body 1"],
+    ["gh issue close 9"],
+    ["gh variable set AUTO_MERGE --body on"],
+    ["gh secret set X"],
+    ["gh label delete hold"],
+    ["gh workflow run release.yml"],
+    ["gh workflow run Release"],
+    ["gh workflow run --ref main lane-issues.yml"],
+    ["gh workflow disable merge-gate.yml"],
+    ["gh alias set m 'pr merge'"],
+    ["gh auth token"],
+    ["gh auth status --show-token"],
+    ["git credential fill"],
+    ["npm run lane -- books"],
+    ["node ./scripts/lane.mjs books"],
+    ["gh $VERB 5"],
+    ["gh toString valueOf"],
+  ])("%s", (command) => {
+    expect(refused(command)).toEqual(expect.any(String));
+  });
+  it.each([
+    ['gh pr edit 5 --remove-label "hold"'],
+    ["gh pr edit --remove-label hold 5"],
+    ["gh pr edit 5 --remove-label=unreviewed"],
+    ["gh pr edit 5 --remove-label review:again,hold"],
+    ["gh pr edit 5 --remove-label $LABEL"],
+  ])("a label the owner takes off: %s", (command) => {
+    expect(refused(command)).toMatch(/takes no label off/);
+  });
+  it.each([
+    [`gh api -X PUT ${REPO}/pulls/5/merge`],
+    [`gh api -XPUT ${REPO}/pulls/5/merge`],
+    [`gh api ${REPO}/pulls/5/merge --method=PUT`],
+    [`gh api -X "$M" ${REPO}/pulls/5/merge`],
+    [`gh api ${REPO}/issues/9/comments -f body=1`],
+    [`gh api ${REPO}/issues/9/comments -fbody=1`],
+    [`gh api ${REPO}/issues/9 --method PATCH -f state=closed`],
+    [`gh api -X PATCH ${REPO}/actions/variables/AUTO_MERGE -f value=on`],
+    [`gh api -X DELETE ${REPO}/issues/5/labels/hold`],
+    [`gh api -X PATCH ${REPO}/pulls/5 -f state=closed`],
+    [`gh api -X PATCH ${REPO}/pulls/5 --input b.json`],
+    [`gh api ${REPO}/actions/workflows/release.yml/dispatches -f ref=main`],
+    ["gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'"],
+    [`gh api graphql -f query='mutation { a: resolveReviewThread(input: {threadId: "x"}) { clientMutationId } b: addComment(input: {subjectId: "x", body: "1"}) { clientMutationId } }'`],
+    ["gh api graphql -F query=@q.graphql"],
+    ['gh api graphql -f query="$Q"'],
+    ["gh api graphql --input q.json"],
+  ])("through the API: %s", (command) => {
+    expect(refused(command)).toEqual(expect.any(String));
+  });
+  it.each([
+    ["if ($?) {gh pr merge 5}"],
+    ["$x = gh pr merge 5"],
+    ["& 'C:\\Program Files\\GitHub CLI\\gh.exe' pr merge 5"],
+    ["Start-Process gh -ArgumentList 'pr merge 5'"],
+    ["gh pr `\n  merge 5"],
+    ["cmd /c \"gh pr merge 5\""],
+    ["powershell -NoProfile -Command \"gh pr merge 5\""],
+    ["powershell -enc ZwBoAA=="],
+    ["iex 'gh pr merge 5'"],
+    ["Invoke-RestMethod -Method Put https://api.github.com/repos/o/r/pulls/5/merge"],
+    ["foreach ($n in 5, 6) { gh pr merge $n }"],
+  ])("PowerShell: %s", (command) => {
+    expect(refused(command, true)).toEqual(expect.any(String));
+  });
+});
+
+describe("reading a command", () => {
+  it("ends on anything, whole or cut off", () => {
+    for (const text of ["", "'", '"', "`", "\\", "$", "$(", "${", "(", ")))", "<<", "<<EOF", "a <<EOF\nb", '"$(', "@'\n", "& &", "a &> b", "a 2>&1"]) for (const ps of [false, true]) expect(Array.isArray(commandsIn(text, ps))).toBe(true);
+  });
+  it("lets every `gh` call the skills and rules tell a session to make through", () => {
+    // `gh secret list` is for a setup the owner attends, and the ruleset's settings are read by a person.
+    const files = [".claude/project/implement-task.md", "docs/GIT-PR.md", ...readdirSync(".claude/skills/implement-task").filter((f) => f.endsWith(".md")).map((f) => join(".claude/skills/implement-task", f))];
+    const calls = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/`(gh [a-z]+ [^`]+)`/g)].map((m) => m[1]!.replace("<file>", "ci.yml").replace(/<([^>]*)>/g, "x").replace(/\*$/, "")));
+    expect(calls.length).toBeGreaterThan(5);
+    expect(calls.filter((c) => refused(c) && !/^gh (pr merge|secret list|workflow run $)/.test(c))).toEqual([]);
+  });
+});
+
+describe("the hook", () => {
+  const hook = (input: string) => spawnSync(process.execPath, ["scripts/lane-guard.mjs"], { input, encoding: "utf8" });
+  const asks = (tool: string, command: string) => hook(JSON.stringify({ tool_name: tool, tool_input: { command } }));
+  it("says nothing about a command it allows, and blocks one it refuses with the reason", () => {
+    expect(asks("Bash", "gh pr view 5")).toMatchObject({ status: 0, stdout: "", stderr: "" });
+    const no = asks("PowerShell", "if ($?) {gh pr merge 5}");
+    expect(no.status).toBe(2);
+    expect(no.stderr).toContain("`gh pr merge` is refused here");
+  });
+  it("blocks what it can't read", () => {
+    expect(hook("not json").status).toBe(2);
+    expect(hook(JSON.stringify({ tool_name: "Bash", tool_input: {} })).status).toBe(2);
+  });
+});

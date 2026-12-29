@@ -4,7 +4,8 @@ export function laneWorktree(
   options: { root: string; say(text: string): void; save(): void; copy?: string[]; commands?: string[] },
 ): {
   wt: string;
-  enter(task: { branch: string }): void;
+  enter(task: { branch: string; on?: string | null }): void;
+  branch(): string | null;
   rebase(task: { branch: string }): boolean;
   leave(branch: string, sha: string): void;
 };

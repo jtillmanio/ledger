@@ -80,7 +80,7 @@ export const OUTCOME_SCHEMA = {
 export function laneRules(lane) {
   return `You were started by the lane script (scripts/lane.mjs) for the lane "${lane}", and nobody is at the keyboard. AUTO_MERGE is on. docs/AUTO-MERGE.md applies: read it before anything else. It wins over the skills and rules it names.
 
-- The worktree is set up (npm ci, its own test database, copied files) and you are on the task's branch. Don't make another worktree, and don't rename the branch.
+- The worktree is set up (npm ci, its own test database, copied files) and you are on the task's branch, or on the branch of the PR you are asked to fix. Don't make another worktree, and don't rename a branch.
 - Never wait for the owner in the session. When a decision is theirs, commit what you have and end with the outcome "question".
 - Don't wait for CI, the preview, Claude's PR review or the merge, and don't poll them. Once your last push is done, end. The lane script watches them and wakes you with what to fix.
 - Nobody can approve a command: one that would ask is refused. Don't get it done another way. Do the rest, and if the task needs it, end with the outcome "blocked" and say what was refused.
@@ -108,8 +108,8 @@ export const takeoverPrompt = (task) => `${workPrompt(task)}\n\nAn earlier sessi
 
 export const answerPrompt = (task, issue, text) => `The owner answered about ${task.id}, in issue #${issue}:\n\n${text.replace(/^/gm, "> ")}\n\nGo on with it. If the answer changes the plan, change the plan first.`;
 
-export function fixPrompt(task, pr, reasons) {
-  return `PR #${pr} for ${task.id} can't merge yet:\n\n${reasons.map((r) => `- ${r.text}`).join("\n")}\n\nFix each one on the branch, as .claude/project/implement-task.md and docs/AUTO-MERGE.md say: read a failed run with \`gh run view <id> --log-failed\`; answer and resolve a review thread only after fixing it, and end with "question" if you disagree with one; for "needs main first", rebase. Run the local checks the fix needs, push, add \`review:again\` if code changed, and end with the outcome "pr".`;
+export function fixPrompt(task, pr, reasons, branch) {
+  return `PR #${pr} for ${task.id} can't merge yet:\n\n${reasons.map((r) => `- ${r.text}`).join("\n")}\n\nFix each one on the PR's branch, \`${branch}\`, as .claude/project/implement-task.md and docs/AUTO-MERGE.md say: read a failed run with \`gh run view <id> --log-failed\`; answer and resolve a review thread only after fixing it, and end with "question" if you disagree with one; for "needs main first", rebase. Run the local checks the fix needs, push, add \`review:again\` if code changed, and end with the outcome "pr".`;
 }
 
 // ---- A session's events and result ------------------------------------------
@@ -219,9 +219,9 @@ export function stopAsked(comments, owner, lane, since) {
 
 // ---- How a session is started ------------------------------------------------
 
-/** What a lane session may not do, on top of the rules it already has: speak or decide as the owner. */
+/** What a lane session may not do, on top of the rules it already has: speak or decide as the owner. lane-guard.mjs reads every command and is the real check; these hold if it can't run. */
 export const LANE_DENY = [
-  "gh issue *", "gh variable set *", "gh variable delete *", "gh secret *", "gh label *", "gh pr merge *", "gh pr close *",
+  ...["create", "comment", "close", "reopen", "edit", "delete", "lock", "unlock", "transfer"].map((c) => `gh issue ${c} *`), "gh variable set *", "gh variable delete *", "gh secret *", "gh label *", "gh pr merge *", "gh pr close *",
   "gh pr edit * --remove-label hold*", "gh pr edit * --remove-label unreviewed*",
   "gh workflow run lane-issues.yml*", "gh workflow run merge-gate.yml*", "gh workflow run release.yml*", "npm run lane*", "node scripts/lane*",
 ].flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
@@ -229,12 +229,14 @@ export const LANE_DENY = [
 /**
  * The settings a lane session runs with: the account's own, without its hooks,
  * model and looks. A user hook that rewrites a command makes auto mode refuse
- * it. The project's hooks come from the project and stay.
+ * it. The project's hooks come from the project and stay. `guard`: the path of
+ * scripts/lane-guard.mjs, which checks each shell command first.
  */
-export function sessionSettings(user) {
+export function sessionSettings(user, guard) {
   const kept = {};
   for (const key of ["permissions", "autoMode", "effortLevel", "modelSettings"]) if (user[key] !== undefined) kept[key] = user[key];
-  return { ...kept, permissions: { ...kept.permissions, deny: [...new Set([...(kept.permissions?.deny ?? []), ...LANE_DENY])] } };
+  const hook = { type: "command", command: process.execPath, args: [guard], timeout: 30, onFailure: "block" };
+  return { ...kept, hooks: { PreToolUse: [{ matcher: "Bash|PowerShell|Monitor", hooks: [hook] }] }, permissions: { ...kept.permissions, deny: [...new Set([...(kept.permissions?.deny ?? []), ...LANE_DENY])] } };
 }
 
 /** The environment a lane session gets: its account, no API key (it would be billed), and no trace of a session around this script. */

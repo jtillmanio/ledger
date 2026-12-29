@@ -77,7 +77,7 @@ describe("what a session is told", () => {
   it("builds through /implement-task, and hears each reason a PR can't merge", () => {
     expect(workPrompt(task)).toBe("/implement-task TASK-5 --unattended");
     const reasons: Reason[] = [{ kind: "wait", code: "red", text: "failed: tests" }, { kind: "wait", code: "threads", text: "2 review threads are open" }];
-    expect(fixPrompt(task, 700, reasons)).toMatch(/#700[\s\S]*- failed: tests\n- 2 review threads are open/);
+    expect(fixPrompt(task, 700, reasons, "docs/plan-task-5")).toMatch(/#700[\s\S]*- failed: tests\n- 2 review threads are open[\s\S]*`docs\/plan-task-5`/);
   });
   it("its rules name the lane, and forbid speaking as the owner", () => {
     expect(laneRules("music")).toContain('the lane "music"');
@@ -200,15 +200,16 @@ describe("the owner's words", () => {
 
 describe("how a session is started", () => {
   it("keeps the account's permissions and adds the lane's, without its hooks", () => {
-    const s = sessionSettings({ permissions: { allow: ["Bash(ls)"], deny: ["Bash(x)"] }, effortLevel: "high", hooks: { PreToolUse: [] }, model: "opus" });
+    const s = sessionSettings({ permissions: { allow: ["Bash(ls)"], deny: ["Bash(x)"] }, effortLevel: "high", hooks: { Stop: [] }, model: "opus" }, "guard.mjs");
     expect(s.permissions).toEqual({ allow: ["Bash(ls)"], deny: ["Bash(x)", ...LANE_DENY] });
     expect(s.effortLevel).toBe("high");
-    expect(s).not.toHaveProperty("hooks");
+    // Its own check of every shell command is the one hook, and a command it can't check doesn't run.
+    expect(s.hooks).toEqual({ PreToolUse: [{ matcher: "Bash|PowerShell|Monitor", hooks: [expect.objectContaining({ command: process.execPath, args: ["guard.mjs"], onFailure: "block" })] }] });
     expect(s).not.toHaveProperty("model");
-    expect(sessionSettings({}).permissions.deny).toEqual(LANE_DENY);
+    expect(sessionSettings({}, "guard.mjs").permissions.deny).toEqual(LANE_DENY);
   });
   it("can't merge, answer an issue, change a switch, start Release or start a lane, from either shell", () => {
-    for (const c of ["gh pr merge *", "gh issue *", "gh variable set *", "gh workflow run release.yml*", "npm run lane*"]) expect(LANE_DENY).toEqual(expect.arrayContaining([`Bash(${c})`, `PowerShell(${c})`]));
+    for (const c of ["gh pr merge *", "gh issue comment *", "gh issue close *", "gh variable set *", "gh workflow run release.yml*", "npm run lane*"]) expect(LANE_DENY).toEqual(expect.arrayContaining([`Bash(${c})`, `PowerShell(${c})`]));
   });
   it("runs on the subscription, never on an API key, and knows nothing of a session around it", () => {
     const env = sessionEnv({ PATH: "p", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", CLAUDECODE: "1", CLAUDE_CODE_SSE_PORT: "1", CLAUDE_CONFIG_DIR: "old" }, { configDir: null, bash: null });

@@ -35,23 +35,37 @@ export function laneWorktree(state, { root, say, save, copy = [], commands = [] 
     save();
   }
 
-  /** Puts the worktree on the task's branch, which starts at origin/main unless it already holds commits. */
-  function enter(task) {
-    if (!existsSync(wt)) git(root, "worktree", "add", "--quiet", "--detach", wt, "origin/main");
+  /** The branch the worktree is on, or null on none (in the middle of a rebase, say). */
+  function branch() {
     const on = git(wt, "rev-parse", "--abbrev-ref", "HEAD");
-    if (on === task.branch) {
+    return on === "HEAD" ? null : on;
+  }
+
+  /**
+   * Puts the worktree on the branch its session left (`on`), or on the task's
+   * own, which starts at origin/main unless it already holds commits.
+   */
+  function enter(task) {
+    let to = task.on ?? task.branch;
+    if (!existsSync(wt)) git(root, "worktree", "add", "--quiet", "--detach", wt, "origin/main");
+    const on = branch();
+    if (on === to) {
       if (!dirty() && onMain("HEAD")) git(wt, "merge", "--ff-only", "--quiet", "origin/main");
     } else {
-      if (dirty()) throw new Error(`the lane's worktree holds uncommitted changes on ${on}`);
-      if (exists(task.branch) && !onMain(task.branch)) git(wt, "switch", "--quiet", task.branch);
-      else git(wt, "switch", "--quiet", "--no-track", "-C", task.branch, "origin/main");
+      if (dirty()) throw new Error(`the lane's worktree holds uncommitted changes on ${on ?? "no branch"}`);
+      if (to !== task.branch && !exists(to) && !gitSays(wt, "fetch", "--quiet", "origin", `${to}:${to}`)) {
+        say(`${to} is gone, here and on GitHub, so ${task.branch} it is`);
+        to = task.branch;
+      }
+      if (exists(to) && !onMain(to)) git(wt, "switch", "--quiet", to);
+      else git(wt, "switch", "--quiet", "--no-track", "-C", to, "origin/main");
     }
     setup();
   }
 
   /** Puts main under a pushed branch when that is clean, without a session. CI then runs every suite on the result. */
   function rebase(task) {
-    enter(task);
+    enter({ branch: task.branch });
     if (dirty()) return false;
     git(wt, "fetch", "--quiet", "origin", task.branch);
     const pushed = git(wt, "rev-parse", "FETCH_HEAD");
@@ -74,5 +88,5 @@ export function laneWorktree(state, { root, say, save, copy = [], commands = [] 
     else say(`${branch} holds commits that didn't merge, so it stays`);
   }
 
-  return { wt, enter, rebase, leave };
+  return { wt, enter, branch, rebase, leave };
 }

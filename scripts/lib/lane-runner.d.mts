@@ -8,6 +8,7 @@ export type Held = Omit<LaneTask, "model"> & {
   job?: "plan" | "work";
   planned?: boolean;
   model?: string;
+  on?: string | null;
   pr?: number | null;
   fixes?: number;
   ask?: { key: string; title: string; text: string; issue: number | null } | null;
@@ -37,6 +38,7 @@ export type Io = {
   tasksOnMain(): LaneTask[];
   level4Busy(): boolean;
   enter(held: Held): void;
+  branch(): string | null;
   rebase(held: Held): boolean;
   leave(branch: string, sha: string): void;
   judge(pr: number): { merge: boolean; reasons: Reason[] };

@@ -109,7 +109,7 @@ function sessions(state, account, wt) {
   mkdirSync(logs, { recursive: true });
   const settings = join(logs, "settings.json");
   const rules = join(logs, "rules.md");
-  writeFileSync(settings, JSON.stringify(sessionSettings(account.settings)));
+  writeFileSync(settings, JSON.stringify(sessionSettings(account.settings, join(here, "lane-guard.mjs"))));
   writeFileSync(rules, laneRules(state.lane));
 
   return (held, { prompt, model, resume, onTick }) =>
@@ -221,6 +221,7 @@ async function start({ lane, account: accountName, one }) {
       now: Date.now,
       fetch: fetchMain,
       enter: tree.enter,
+      branch: tree.branch,
       rebase: tree.rebase,
       leave: tree.leave,
       runOnce: sessions(state, account, tree.wt),

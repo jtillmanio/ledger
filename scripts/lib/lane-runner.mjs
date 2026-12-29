@@ -10,6 +10,8 @@
 //   working   a session has it
 //   pr        its PR is open. With an issue in `ask`, only the owner can merge it
 //   asking    a question in `ask` waits for the owner
+// `on` is the branch its session works on: the task's own, or the one the
+// session made for a plan's or a drawing's PR.
 import { randomUUID } from "node:crypto";
 import { ASK_LABEL, leaks, markerOf, statusBody, ZONE } from "./lane-issues.mjs";
 import { MAX_FIXES, answerPrompt, backoff, fixPrompt, laneList, ownerApprovesPlan, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
@@ -120,6 +122,8 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     // Its session is gone (another account, a cleared history): a new one needs the whole story.
     if (!fresh && !held.begun) prompt = `${startOver(held)}\n\n${prompt}`;
     Object.assign(held, { doing, phase: "working", model });
+    // Noted while it runs too: the lane script may be stopped before the session ends.
+    const noteBranch = () => (held.on = io.branch() ?? held.on);
     for (;;) {
       const resume = Boolean(held.begun);
       held.begun = true;
@@ -130,10 +134,12 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         model,
         resume,
         onTick: (watch) => {
+          noteBranch();
           if (watch.limitedUntil) void toldLimit(held, watch.limitedUntil);
           checkIn(held.title, watch.limitedUntil ? limitNote(watch.limitedUntil) : doing);
         },
       });
+      noteBranch();
       if (end.kind === "done") {
         held.crashes = 0;
         return end.outcome;
@@ -204,6 +210,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
   }
 
   async function begin(held) {
+    held.on = held.branch;
     io.enter(held);
     // Planning is Opus's work. An Opus task plans and builds in one session, unless the owner approves the plan between.
     const needsPlan = held.planStatus !== "approved" && !held.planned && (ownerApprovesPlan(held) || held.taskModel !== "opus");
@@ -215,7 +222,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     settle(held, await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: "Building." }));
   }
 
-  /** Sends a task's own session back to work, on the model it runs on. */
+  /** Sends a task's own session back to work, on the model and the branch it left. */
   async function goOn(held, prompt, doing) {
     io.enter(held);
     settle(held, await session(held, { prompt, model: held.model ?? held.taskModel, fresh: false, doing }));
@@ -264,7 +271,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     const task = io.tasksOnMain().find((t) => t.id === held.id);
     say(`#${held.pr} merged; ${held.id} is ${task?.status ?? "gone"} on main`);
     if (task && !["Done", "Review"].includes(task.status)) {
-      Object.assign(held, { pr: null, planStatus: task.planStatus, merge: task.merge, fixes: 0 });
+      Object.assign(held, { pr: null, on: held.branch, planStatus: task.planStatus, merge: task.merge, fixes: 0 });
       // Its plan starts a new session, to build it; its drawing goes back to the session that drew it.
       if (held.job === "plan") held.phase = "todo";
       else Object.assign(held, { phase: "working", paused: resumePrompt(held, "you waited for the owner to merge your PR, and they did, which approves what it holds. The branch starts at main again, with what merged") });
@@ -275,10 +282,10 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     release(held, false);
   }
 
-  async function fix(held, reasons) {
+  async function fix(held, reasons, branch) {
     held.fixes = (held.fixes ?? 0) + 1;
     if (held.fixes > MAX_FIXES) return question(held, `#${held.pr} still can't merge after ${MAX_FIXES} rounds of fixes:\n\n${bullets(reasons)}\n\n1. Keep trying\n2. Say what to do instead\n3. Close this issue without a reply to skip the task`, "is stuck");
-    await goOn(held, fixPrompt(held, held.pr, reasons), `Fixing #${held.pr}.`);
+    await goOn(held, fixPrompt(held, held.pr, reasons, branch), `Fixing #${held.pr}.`);
   }
 
   async function mainRed(why) {
@@ -315,10 +322,10 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         return false;
       case "rebase":
         // Only the task's own branch. A plan's or a drawing's PR has another one, which its session made.
-        if (!(pr.head.ref === held.branch && io.rebase(held))) await fix(held, verdict.reasons.filter((r) => r.code === "drift"));
+        if (!(pr.head.ref === held.branch && io.rebase(held))) await fix(held, verdict.reasons.filter((r) => r.code === "drift"), pr.head.ref);
         return true;
       case "fix":
-        await fix(held, step.reasons);
+        await fix(held, step.reasons, pr.head.ref);
         return true;
       case "review":
         askForReview(held);

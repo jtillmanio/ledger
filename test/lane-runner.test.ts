@@ -33,6 +33,8 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     prs: new Map<number, Pr>(),
     runs: [] as Run[],
     entered: [] as string[],
+    /** The branch the pretend worktree is on. */
+    on: null as string | null,
     left: [] as string[],
     said: [] as string[],
     kept: [] as string[],
@@ -136,7 +138,11 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     fetch: () => {},
     tasksOnMain: () => structuredClone(w.tasks),
     level4Busy: () => w.level4,
-    enter: (held) => void w.entered.push(held.branch),
+    enter: (held) => {
+      w.on = held.on ?? held.branch;
+      w.entered.push(w.on);
+    },
+    branch: () => w.on,
     leave: (branch, sha) => {
       expect(sha).toBe([...w.prs.values()].find((p) => p.head.ref === branch)!.head.sha);
       w.left.push(branch);
@@ -259,9 +265,43 @@ describe("what the owner decides", () => {
     expect(w.left).toEqual(["docs/plan-task-1", "task/6.1-work"]);
   });
 
+  it("a plan's PR is fixed on the plan's branch, and built on the task's own", async () => {
+    const plan: Say = (_, held) => {
+      w.on = "docs/plan-task-1";
+      w.pr(10, held, w.on);
+      w.gate.set(10, [[wait("threads", "1 review thread is open")], [ownerOnly]]);
+      return said("owner-pr", 10);
+    };
+    const w: World = world([task(1, { merge: "4" })], [plan, said("owner-pr", 10), opens(() => w, 11)]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, { planStatus: "approved" }));
+    };
+    await w.go();
+    expect(w.runs[1]!.prompt).toContain("the PR's branch, `docs/plan-task-1`");
+    expect(w.entered).toEqual(["task/6.1-work", "docs/plan-task-1", "task/6.1-work"]);
+  });
+
+  it("a lane stopped while a session worked on a branch of its own goes on there", async () => {
+    const w: World = world([task(1, { merge: "4" })], [() => { throw new Error("the PC went off"); }, said("owner-pr", 10), opens(() => w, 11)]);
+    const run = w.io.runOnce;
+    w.io.runOnce = async (held, how) => {
+      if (!w.runs.length) w.on = "docs/plan-task-1";
+      how.onTick({ limitedUntil: null } as Parameters<typeof how.onTick>[0]);
+      return run(held, how);
+    };
+    w.pr(10, { id: "TASK-1", branch: "docs/plan-task-1" });
+    w.gate.set(10, [[ownerOnly]]);
+    w.onAsk = (issue) => {
+      if (issue.title.includes("merge #10")) w.in(HOUR, () => w.merge(10, { planStatus: "approved" }));
+    };
+    await w.go();
+    expect(w.entered).toEqual(["task/6.1-work", "docs/plan-task-1", "task/6.1-work"]);
+  });
+
   it("a drawing the owner merges goes back to the session that drew it", async () => {
     const draws: Say = (_, held) => {
-      w.pr(10, held, "design/task-1");
+      w.on = "design/task-1";
+      w.pr(10, held, w.on);
       w.gate.set(10, [[ownerOnly]]);
       return said("owner-pr", 10);
     };
@@ -272,6 +312,8 @@ describe("what the owner decides", () => {
     await w.go();
     expect(w.runs[1]!.resume).toBe(true);
     expect(w.runs[1]!.prompt).toContain("they did, which approves what it holds");
+    // The drawing's branch went with its merge.
+    expect(w.entered).toEqual(["task/6.1-work", "task/6.1-work"]);
   });
 
   it("a PR only the owner can merge is asked about once, and kept mergeable while it waits", async () => {
