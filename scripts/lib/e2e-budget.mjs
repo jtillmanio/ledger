@@ -223,13 +223,15 @@ export function greenRuns(listings, events) {
 }
 
 /**
- * Whether a night opens an issue, from the watch's earlier ones ({ state,
- * closedAt }). An open one is enough. A closed one was a trim, so only main's
- * runs since then count (`since`): the runs before it are the untrimmed suite.
+ * Whether a night opens an issue, from what the workflow has opened, as REST
+ * lists it ({ title, state, closed_at }, other issues and PRs among them). An
+ * open one is enough. A closed one was a trim, so only main's runs since then
+ * count (`since`): the runs before it are the untrimmed suite.
  */
 export function trendIssues(issues) {
-  const closed = issues.map((i) => i.closedAt).filter(Boolean).sort();
-  return { open: issues.some((i) => i.state === "OPEN"), since: closed.at(-1) ?? null };
+  const mine = issues.filter((i) => i.title === TREND_ISSUE_TITLE && !i.pull_request);
+  const closed = mine.map((i) => i.closed_at).filter(Boolean).sort();
+  return { open: mine.some((i) => i.state === "open"), since: closed.at(-1) ?? null };
 }
 
 /** The issue's body: the medians, and the tests a trim would start with. */

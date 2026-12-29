@@ -107,8 +107,9 @@ function check(currentFile, baselineFile) {
 // median is over the ceiling.
 function watch(dir) {
   const shards = shardCount();
-  const issues = JSON.parse(gh("issue", "list", "--app", "github-actions", "--state", "all", "--limit", "200", "--json", "title,state,closedAt"));
-  const { open, since } = trendIssues(issues.filter((i) => i.title === TREND_ISSUE_TITLE));
+  // Not `gh issue list --app`: that is a search, which finds none of the app's issues, and says so without an error.
+  const issues = JSON.parse(gh("api", "--paginate", "--slurp", "repos/{owner}/{repo}/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")).flat();
+  const { open, since } = trendIssues(issues);
   if (open) {
     console.log("e2e-budget: the issue is already open");
     return;
