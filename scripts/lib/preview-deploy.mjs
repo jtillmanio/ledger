@@ -75,7 +75,7 @@ export async function preview(pull, io) {
     io.say("that build was canceled, so this head needs its own");
   }
   for (let left = 2; ; left--) {
-    const made = (await io.find()) ?? (await io.create());
+    const made = (await look(io)) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
       return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
@@ -86,6 +86,14 @@ export async function preview(pull, io) {
     // Neon's integration cancels a branch's first deployment, makes its database and starts another.
     // When Vercel had no room for that one, nothing comes and this asks itself.
     io.say("canceled: looks for the one that replaces it");
+  }
+}
+
+/** The head's deployment, or null when none shows up within a minute: Vercel can be slow to make its own, and a second one would count too. */
+async function look(io) {
+  for (let left = 2; ; left--) {
+    const found = await io.find();
+    if (found || !left) return found;
     await io.pause();
   }
 }

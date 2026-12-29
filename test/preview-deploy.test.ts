@@ -88,6 +88,14 @@ describe("preview: a head's statuses, start to finish", () => {
     expect(w.asked).not.toContain("create");
   });
 
+  it("gives Vercel a minute to make its own before asking for one: two would both count", async () => {
+    const w = world();
+    let looks = 0;
+    w.io.find = async () => (++looks === 3 ? { url: "https://late" } : null);
+    expect(await run(w)).toEqual([["pending", "https://late"], ["success", "https://late"]]);
+    expect(w.asked).toEqual(["pause", "pause", "finish https://late"]);
+  });
+
   it("waits, not failed, when Vercel has no room, in a way the schedule finds again", async () => {
     const w = world({ limited: true });
     await run(w);
