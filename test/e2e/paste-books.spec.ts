@@ -85,7 +85,12 @@ test.afterAll(removeAll);
 async function floor(page: Page) {
   // The review's first line in the middle of the screen: at the top of a page made taller by Add to's second row
   // (task 5.54) its last row sits under the sticky Add bar, and target-size counts a covered target.
-  await page.getByRole("textbox", { name: /^Title, line 1$/ }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  // The window's middle, not scrollIntoView's: that one stops short of the bar by the root's scroll-padding (6.96),
+  // which lifts the last row under it.
+  await page.getByRole("textbox", { name: /^Title, line 1$/ }).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    window.scrollBy({ top: (r.top + r.bottom - innerHeight) / 2, behavior: "instant" });
+  });
   await expectNoHorizontalScroll(page);
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);

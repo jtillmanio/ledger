@@ -223,6 +223,9 @@ test("a tap on a control in view scrolls nothing (AC-4)", ONCE, async ({ page })
   }
 });
 
+/** The page is where it was, give or take the pixel a sheet's opening can round away; the fault moves it far. */
+const stays = async (page: Page, at: number, why: string) => expect(Math.abs(await scrollY(page) - at), why).toBeLessThanOrEqual(2);
+
 test("a control in a bar scrolls nothing either (AC-4)", ONCE, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 });
   await open(page, "/watch/list", ".bar .medbtn");
@@ -231,18 +234,18 @@ test("a control in a bar scrolls nothing either (AC-4)", ONCE, async ({ page }) 
   await page.mouse.click(medium.x + medium.width / 2, medium.y + medium.height / 2);
   await expect(page.getByRole("dialog")).toBeVisible();
   await settle(page);
-  expect(await scrollY(page), "the sheet opening").toBe(300);
+  await stays(page, 300, "the sheet opening");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
   await settle(page);
-  expect(await scrollY(page), "focus going back").toBe(300);
+  await stays(page, 300, "focus going back");
 
   await page.setViewportSize({ width: 1280, height: 600 });
   await open(page, "/watch/list", ".headverbs .btn");
   await scrollTo(page, 300);
   await page.locator(".headverbs .btn").first().focus();
   await settle(page);
-  expect(await scrollY(page), "a page header verb").toBe(300);
+  await stays(page, 300, "a page header verb");
 
   await page.setViewportSize({ width: 1280, height: 500 });
   await open(page, "/books/add", ".seg button");
@@ -254,7 +257,15 @@ test("a control in a bar scrolls nothing either (AC-4)", ONCE, async ({ page }) 
   const before = await scrollY(page);
   await verb.focus();
   await settle(page);
-  expect(await scrollY(page), "the bar at the form's foot").toBe(before);
+  await stays(page, before, "the bar at the form's foot");
+
+  // A season page's own button, stuck to the window's foot.
+  await page.setViewportSize({ width: 390, height: 500 });
+  await open(page, `/watch/title/${SHOW}/season/1`, ".season-foot .btn");
+  await scrollTo(page, 40);
+  await page.locator(".season-foot .btn").focus();
+  await settle(page);
+  await stays(page, 40, "the season's own button");
 });
 
 test("By hand's error clears the bar without a jump", ONCE, async ({ page }) => {
