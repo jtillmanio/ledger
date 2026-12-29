@@ -2,13 +2,30 @@
 // 2 in .claude/kit.json). The main checkout keeps .env's TEST_DATABASE_URL and
 // port 3199; each worktree claims slot n (2, 3, ...): the same server, database
 // `<main's name>_<n>`, port 3198 + n. A slot is free when its database exists
-// and no other checkout names it. Pure, so it is tested without git or a
-// database; scripts/worktree-slot.mjs does the reading and the writing.
+// and no other checkout names it. The choice is pure, so it is tested without
+// git or a database; scripts/worktree-slot.mjs does the reading and the
+// writing, inside withSlotLock so that no two claims overlap (0.21).
 import { parseEnv } from "node:util";
 import { dbIdentity } from "./testdb.mjs";
 
 export const FIRST_SLOT = 2;
 export const LAST_SLOT = 9;
+export const SLOT_LOCK = "ledger:worktree-slot";
+
+/**
+ * Runs `body(tx)` while holding the claim lock, and returns what it returns.
+ * `sql` is a postgres client on the main checkout's TEST_DATABASE_URL: advisory
+ * locks are per database, so every worktree takes this one there. The lock is
+ * the transaction's, so it also works through a pooler, and goes by itself when
+ * the script dies. Past `waitMs` Postgres raises 55P03 and `body` never runs.
+ */
+export function withSlotLock(sql, waitMs, body) {
+  return sql.begin(async (tx) => {
+    await tx`select set_config('lock_timeout', ${String(waitMs)}, true)`;
+    await tx`select pg_advisory_xact_lock(hashtext(${SLOT_LOCK}))`;
+    return body(tx);
+  });
+}
 
 /** Slot n's database URL and port, from the main checkout's TEST_DATABASE_URL. */
 export function slotFor(baseUrl, n) {
