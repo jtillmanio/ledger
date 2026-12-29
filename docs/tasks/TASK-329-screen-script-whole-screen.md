@@ -1,7 +1,7 @@
 ---
 id: TASK-329
 title: 6.40 The screen script prints the whole screen it is asked for
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
