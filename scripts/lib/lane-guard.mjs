@@ -21,14 +21,19 @@ export function commandsIn(text, powershell = false) {
   function read(inside) {
     let words = [];
     let word = null;
+    /** Whether the next word is where a redirection goes, so no word of the command. */
+    let target = false;
     const heredocs = [];
     const add = (s) => (word = (word ?? "") + s);
     const endWord = () => {
-      if (word !== null) words.push(word);
+      if (word === null) return;
+      if (!target) words.push(word);
+      target = false;
       word = null;
     };
     const endCommand = () => {
       endWord();
+      target = false;
       if (words.length) found.push(words);
       words = [];
     };
@@ -103,7 +108,10 @@ export function commandsIn(text, powershell = false) {
         if (tag) heredocs.push({ tag: tag[2], words });
         i += tag ? tag[0].length : 2;
       } else if (c === ">" || c === "<") {
+        // The `2` of `2>` is no word of the command either.
+        if (/^(\d+|&|\*)$/.test(word ?? "")) word = null;
         endWord();
+        target = true;
         i++;
         if (text[i] === "&") i++;
       } else if (SEPARATORS.has(c) || (c === "&" && text[i + 1] !== ">")) {
@@ -155,7 +163,7 @@ const GH = {
   variable: { get: true, list: true },
   release: { view: true, list: true },
   repo: { view: true },
-  auth: { status: (args) => (args.some((a) => /^(-t|--show-token)/.test(a)) ? "it would print the token" : null) },
+  auth: { status: (args) => (args.some((a) => /^(-[a-z]*t|--show-token)/.test(a)) ? "it would print the token" : null) },
 };
 const GH_WORDS = new Set([...Object.keys(GH), "api", "label", "secret"]);
 const NOT_YOURS = "only the owner, or the lane script, does that";
@@ -189,6 +197,24 @@ function workflowRun(args) {
   return /^(release|lane-issues|merge-gate)\.ya?ml$/.test(rest[0]) ? NOT_YOURS : null;
 }
 
+/** Why a GraphQL call is refused, or null. */
+function graphql(fields, input) {
+  const queries = fields.filter((f) => /^query\W/.test(f));
+  // Given twice, `gh` sends the last one.
+  if (input || queries.length !== 1 || !/^query=[^@]/.test(queries[0])) return "write the GraphQL query in the command itself, once, so that it can be read";
+  // Without its strings and comments, and with commas as the spaces they are.
+  const query = queries[0]
+    .slice(6)
+    .replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|#[^\n]*/g, (m) => (m[0] === "#" ? " " : '""'))
+    .replaceAll(",", " ");
+  const changes = /\bmutation\b/.test(query);
+  // A variable of the shell's could hold a mutation. After a query it can't: GitHub then wants an operationName.
+  if (query.includes(UNKNOWN) && (changes || !/^\s*(query\b|\{)/.test(query) || fields.some((f) => f.startsWith("operationName")))) return "in a GraphQL query, a shell variable goes inside a string, or in a `-f` of its own";
+  if (!changes) return null;
+  const does = [...query.matchAll(/(\w+)\s*\(\s*input\s*:/g)].map((m) => m[1]);
+  return does.length && does.every((d) => THREADS.has(d)) ? null : "a lane changes nothing through GraphQL but review threads";
+}
+
 const THREADS = new Set(["resolveReviewThread", "unresolveReviewThread", "addPullRequestReviewThreadReply"]);
 
 function ghApi(args) {
@@ -198,22 +224,21 @@ function ghApi(args) {
   const fields = of("--raw-field", "-f", "--field", "-F");
   const input = of("--input").length > 0;
   const method = (of("--method", "-X").pop() ?? (fields.length || input ? "POST" : "GET")).toUpperCase();
-  const path = (rest[0] ?? "").replace(/^https:\/\/api\.github\.com/i, "").replace(/^\/+/, "").replace(/\?.*$/, "");
+  const path = (rest[0] ?? "").replace(/^https:\/\/api\.github\.com/i, "").replace(/^\/+/, "");
 
-  if (/^graphql\/?$/i.test(path)) {
-    const query = fields.find((f) => f.startsWith("query="))?.slice(6);
-    if (input || !query || query.startsWith("@") || query.startsWith(UNKNOWN)) return "write the GraphQL query in the command itself, so that it can be read";
-    if (!/\bmutation\b/.test(query)) return null;
-    const does = [...query.matchAll(/(\w+)\s*\(\s*input\s*:/g)].map((m) => m[1]);
-    return does.length && does.every((d) => THREADS.has(d)) ? null : "a lane changes nothing through GraphQL but review threads";
-  }
+  // `-iX PUT` is `-i -X PUT`; and a variable could hold options.
+  if (flags.some(([n]) => /^-[^-]./.test(n))) return "give each short option of `gh api` on its own, so that it can be read";
+  if (rest.length !== 1 || path.startsWith(UNKNOWN) || fields.some((f) => f.split("=")[0].includes(UNKNOWN))) return "write the path, the options and the fields' names of `gh api` in the command itself, so that they can be read";
+  if (/^graphql\/?(\?|$)/i.test(path)) return graphql(fields, input);
   if (method === "GET" || method === "HEAD") return null;
-  if (method === "POST" && /^repos\/[^/]+\/[^/]+\/pulls\/[^/]+\/comments\/[^/]+\/replies$/.test(path)) return null;
-  if (method === "PATCH" && !input && /^repos\/[^/]+\/[^/]+\/pulls\/[^/]+$/.test(path) && fields.length && fields.every((f) => /^(title|body)=/.test(f))) return null;
+  if (method === "POST" && /^repos\/[^/]+\/[^/]+\/pulls\/[^/?]+\/comments\/[^/?]+\/replies$/.test(path)) return null;
+  if (method === "PATCH" && !input && /^repos\/[^/]+\/[^/]+\/pulls\/[^/?]+$/.test(path) && fields.length && fields.every((f) => /^(title|body)=/.test(f))) return null;
   return "through `gh api` a lane reads, answers and resolves review threads, and edits a PR's title or description. For a label, use `gh pr edit`";
 }
 
 function gh(args) {
+  // It has no `-R`, and one there would be another option's value.
+  if (args[0] === "api") return ghApi(args.slice(1));
   // `-R owner/repo` may stand anywhere, before the command too.
   const words = [];
   for (let i = 0; i < args.length; i++) {
@@ -221,7 +246,6 @@ function gh(args) {
     else if (!/^(--repo=|-R.)/.test(args[i])) words.push(args[i]);
   }
   if (!words.length || words[0] === "--version") return null;
-  if (words[0] === "api") return ghApi(words.slice(1));
   const rule = Object.hasOwn(GH, words[0]) && Object.hasOwn(GH[words[0]], words[1] ?? "") ? GH[words[0]][words[1]] : null;
   if (rule === true) return null;
   return rule ? rule(words.slice(2)) : NOT_YOURS;

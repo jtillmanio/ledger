@@ -31,6 +31,10 @@ describe("what a task needs is let through", () => {
     ["gh api graphql -f query='query { repository(owner: \"o\", name: \"r\") { pullRequest(number: 5) { reviewThreads(first: 50) { nodes { id } } } } }'"],
     [`gh api graphql -f query='${RESOLVE}' -f id=PRRT_1`],
     [`for id in a b; do gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: \\"$id\\"}) { thread { id } } }"; done`],
+    ['gh api graphql -F number=5 -f query="query { repository(owner: \\"o\\", name: \\"r\\") { pullRequest(number: $N) { id } } }"'],
+    [`gh api graphql -f query='mutation { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: "x", body: "no mergePullRequest(input: y) # here"}) { clientMutationId } }'`],
+    [`gh api ${REPO}/pulls/$N/comments > "$OUT" 2>/dev/null`],
+    [`gh api ${REPO}/pulls/5 2>&1 | head -5`],
     ["git commit -m 'stop gh pr merge in a lane' && git push"],
     ["git commit -F - <<'EOF'\nci: explain it\n\ngh pr merge 5 is the owner's\nEOF"],
     ["grep -rn 'gh pr merge' docs # gh pr merge"],
@@ -84,6 +88,9 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["gh alias set m 'pr merge'"],
     ["gh auth token"],
     ["gh auth status --show-token"],
+    ["gh auth status -at"],
+    ["> out.txt gh pr merge 5"],
+    ["echo x >&2; gh pr merge 5"],
     ["git credential fill"],
     ["npm run lane -- books"],
     ["node ./scripts/lane.mjs books"],
@@ -119,6 +126,22 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["gh api graphql -F query=@q.graphql"],
     ['gh api graphql -f query="$Q"'],
     ["gh api graphql --input q.json"],
+    // Given twice, gh sends the last one.
+    [`gh api graphql -f query='{viewer{login}}' -f query='mutation{mergePullRequest(input:{pullRequestId:"X"}){clientMutationId}}'`],
+    [`gh api graphql -f query='{viewer{login}}' -F query=@q.graphql`],
+    [`gh api graphql -f query='{viewer{login}}' -f "$FIELD"`],
+    [`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "x"}) { clientMutationId } mergePullRequest(,input: {pullRequestId: "x"}) { clientMutationId } }'`],
+    [`gh api graphql -f query='mutation { resolveReviewThread(input: {threadId: "x"}) { clientMutationId } mergePullRequest( # "
+ input: {pullRequestId: "x"}) { clientMutationId } }'`],
+    [`gh api graphql -f query="mutation { resolveReviewThread(input: {threadId: 1}) { clientMutationId } $MORE }"`],
+    [`gh api graphql -f operationName=b -f query="query a { viewer { login } } $MORE"`],
+    [`gh api graphql -f query="fragment f on User { login } $MORE"`],
+    // -iX PUT is -i -X PUT, and -R is here the value of -q.
+    [`gh api -iX PUT ${REPO}/pulls/5/merge`],
+    [`gh api ${REPO}/pulls/5/merge -q -R -X PUT`],
+    ['A="-X PUT repos/o/r/pulls/5/merge"; gh api $A'],
+    [`gh api ${REPO}/pulls/5/merge $HOW`],
+    [`gh api -X PATCH "${REPO}/pulls/5?state=closed" -f title=x`],
   ])("through the API: %s", (command) => {
     expect(refused(command)).toEqual(expect.any(String));
   });
