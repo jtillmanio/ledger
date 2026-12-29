@@ -870,6 +870,13 @@ and notes where it went.
       audit runs new tests against the old code, and that list says which files count as code. A task that is mostly
       `globals.css` leaves the auditor to work it out by hand.
       *after the switch:* it changes only how tests are checked; nothing in the final load depends on it
+- [ ] Add a roadmap item (next free 0.n): the merge gate never takes a cancelled CI run for the newest one (from TASK-438,
+      6.47, PR #693). A push and the label `review:again` a moment apart start two CI runs in the same second. GitHub
+      cancelled the one with the higher number and let the other go on. `currentChecks` in `scripts/lib/merge-gate.mjs`
+      goes by the number, so it counted the cancelled run's red marks and left out the live run. The PR then stays blocked
+      until something starts CI again. Proposed: a cancelled run replaces nothing while another run of the same workflow
+      and event on that commit isn't cancelled, with a test
+      *after the switch:* it changes only how a PR merges itself; nothing in the final load depends on it
 
 ---
 

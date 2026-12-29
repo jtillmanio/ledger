@@ -73,6 +73,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - `testAudit.implementationExtensions` has no `.css`, so the test audit doesn't count `globals.css` as code → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
 - Making an open window shorter doesn't bring the current item back into view; loading or changing page does → not tracked: accepted as is, a judgment call in the PR; the item can still be scrolled to
 - *Finished it* on `/books` has an accessible name without its visible words (seen by ui-verifier, there before) → not tracked: already in `docs/tasks/TASK-393-names-match-visible-words.md`
+- The merge gate can take a cancelled CI run for the newest one, and the PR then stays blocked → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
 
 ## Plan
 
@@ -176,6 +177,7 @@ _Filled by /implement-task. One line per round._
 - Verify R1 PASS (`verify.full`); `shell.spec.ts` in `w390-light` and `w360-light`, its new tests in `w390-dark` too. Only `shell.spec.ts` changed after it: types and the tests touched passed again
 - Spec R1 APPROVE (its note on full-page screenshots fixed) | Audit R1 PASS (13 of 16 new tests fail on the old code, 3 are guards; its first hardening note done: a short rail names every item the tall one does)
 - UI R1 PASS (390 × 844, 1024, 1100 and 1279 × 560, 1024 × 808 and 900, 1280 × 560, 800 and 1400; light and dark at 1100 × 560). The manual step passed: *Settings* reached by mouse and by Tab at 1100 × 560
+- CI on the close-out head: red without a test having failed. The push and the `review:again` label started two runs in the same second; GitHub cancelled one, and the merge gate counted that one. A docs-only push starts a single new run
 
 ## Blocked
 
