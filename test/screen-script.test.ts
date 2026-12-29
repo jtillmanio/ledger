@@ -122,6 +122,7 @@ describe("the screen scripts print a whole screen", () => {
     expect(new Set(IDS).size).toBe(IDS.length);
     expect(IDS.length).toBe(LINES.filter((l) => l.startsWith("<section")).length);
     const ranges = screenRanges(MOCKUP);
+    expect(ranges.size).toBe(IDS.length); // an indented screen would be in neither list
     expect(IDS.map((id) => `${startOf(id) + 1}–${endOf(startOf(id)) + 1}`)).toEqual(IDS.map((id) => ranges.get(id)));
   });
 
