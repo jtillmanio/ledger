@@ -682,7 +682,7 @@ times in a row, and in two worktrees at once; the PR gives its time before and
 after, the two runs back to back, with the after the shorter. *(Check proposed by Claude, 2026-12-23; the owner
 agrees it by merging or edits it first.)*
 
-### ☐ 0.21 Two worktrees set up at once never share a test database · S
+### ☑ 0.21 Two worktrees set up at once never share a test database · S
 
 From TASK-374 (6.79, PR #657). `scripts/worktree-slot.mjs` gives a worktree the
 first test database no other checkout's `.env.worktree` names. On 2026-12-27
@@ -695,6 +695,20 @@ reads the claims and writes its own.
 times, and they get different databases and ports each time; a claim whose
 worktree is gone doesn't block the next. *(Check proposed by Claude, 2026-12-27;
 the owner agrees it by merging or edits it first.)*
+
+### ☐ 0.22 A filter-count test fits its time limit on a busy PC · S
+
+From TASK-428 (0.21, PR #690). `test/plan-filters.test.ts` "each choice's count
+is the books it leaves" asks for every filter choice one after another, five
+times over, in one test. It takes 3.3 s of its 5 s limit on a quiet PC, and
+timed out once in a full local run on 2026-12-29. The limit stays: it is there
+to catch a slow query (`vitest.config.ts`).
+
+**Check:** no test in `test/plan-filters.test.ts` takes over 1.5 s when the file
+runs alone on the owner's PC, and together they still compare every choice's
+count under the same five filters, in the groups and in the rest. *(Check
+proposed by Claude, 2026-12-29; the owner agrees it by merging or edits it
+first.)*
 
 ---
 
