@@ -238,6 +238,14 @@ export function plannedUnits(projects, specFiles, times) {
 }
 
 /**
+ * How long one action (a click, a press, a fill, a wait for a response) may
+ * take on the built server before its test fails, naming what held it (D-288).
+ * With no limit a click under the undo toast waited out its 8 seconds and
+ * passed. The longest action in 2,459 tests took under 2.5 s (2026-12-29).
+ */
+export const ACTION_TIMEOUT_MS = 5_000;
+
+/**
  * `{ error }` when TEST_DATABASE_URL is unset or names the same database as
  * DATABASE_URL (testdb.mjs's own message), else the environment the dev server
  * runs in, the command that starts it and where it listens. The Playwright
@@ -262,6 +270,9 @@ export function plannedUnits(projects, specFiles, times) {
  * the `@critical` tests at the core projects (areaPlan, areaFilter). Unset,
  * every spec file runs, as before.
  *
+ * actionTimeout is ACTION_TIMEOUT_MS on `next start`, and 0 (none) on `next
+ * dev`, where an action may wait on a route's first compile.
+ *
  * clear is the folder the wrapper deletes before Playwright starts: DEV_CACHE
  * for a dev server, null for `next start`.
  */
@@ -281,6 +292,7 @@ export function planE2e(env) {
   return {
     scope,
     areas,
+    actionTimeout: mode === "start" ? ACTION_TIMEOUT_MS : 0,
     clear: mode === "dev" ? DEV_CACHE : null,
     serverCommand: `npx next ${mode} --port ${port}`,
     serverEnv: {

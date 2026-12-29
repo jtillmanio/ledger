@@ -1,6 +1,7 @@
 // The browser suite's time budget (D-161), run by CI's e2e-budget job:
 //
-//   node scripts/e2e-budget.mjs record REPORT.json OUT.json   each test's time, from the merged JSON report
+//   node scripts/e2e-budget.mjs record REPORT.json OUT.json [STEPS.json]   each test's time, from the merged JSON report, and each
+//                                                             step's (scripts/lib/e2e-steps.mjs)
 //   node scripts/e2e-budget.mjs baseline DIR                  main's latest recorded times into DIR (gh)
 //   node scripts/e2e-budget.mjs check OUT.json [BASE.json]    the summary; exit 1 when the PR adds too much
 //   node scripts/e2e-budget.mjs watch DIR                     main's last runs into DIR; one issue while they are over the
@@ -28,12 +29,13 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const SPEC_DIR = join(root, "test", "e2e");
 const TIMES_FILE = join(SPEC_DIR, "shard-times.json");
 
-const [command, a, b] = process.argv.slice(2);
+const [command, a, b, c] = process.argv.slice(2);
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-function record(reportFile, out) {
+function record(reportFile, out, stepsFile) {
   const tests = timesFromReport(readJson(reportFile));
-  writeFileSync(out, JSON.stringify({ sha: process.env.GITHUB_SHA ?? null, at: new Date().toISOString(), tests }, null, 1));
+  const steps = stepsFile ? { steps: readJson(stepsFile) } : {};
+  writeFileSync(out, JSON.stringify({ sha: process.env.GITHUB_SHA ?? null, at: new Date().toISOString(), tests, ...steps }, null, 1));
   console.log(`e2e-budget: ${Object.keys(tests).length} test runs recorded in ${out}`);
 }
 
@@ -120,7 +122,7 @@ function watch(dir) {
     if (found.length === TREND_RUNS) break;
     const to = join(dir, String(databaseId));
     mkdirSync(to, { recursive: true });
-    if (downloadTimes(databaseId, to)) found.push({ databaseId, tests: readJson(join(to, "e2e-times.json")).tests });
+    if (downloadTimes(databaseId, to)) found.push({ databaseId, ...readJson(join(to, "e2e-times.json")) });
   }
   const trend = suiteTrend(found.map((r) => r.tests), shards);
   if (!trend) {
@@ -129,14 +131,14 @@ function watch(dir) {
   }
   console.log(`e2e-budget: main's median is ${min(trend.total)}, ${min(trend.perShard)} a shard; ${trend.over ? "over" : "within"} the ceiling (runs ${found.map((r) => r.databaseId).join(", ")})`);
   if (!trend.over) return;
-  const body = renderTrendIssue(trend, found.map((r) => r.databaseId));
+  const body = renderTrendIssue(trend, found.map((r) => r.databaseId), found.find((r) => r.steps)?.steps);
   if (process.env.DRY_RUN) console.log(`${TREND_ISSUE_TITLE}\n\n${body}`);
   else console.log(gh("issue", "create", "--title", TREND_ISSUE_TITLE, "--body", body).trim());
 }
 
-const commands = { record: () => record(a, b), baseline: () => baseline(a), check: () => check(a, b), watch: () => watch(a) };
+const commands = { record: () => record(a, b, c), baseline: () => baseline(a), check: () => check(a, b), watch: () => watch(a) };
 if (!commands[command] || !a) {
-  console.error("usage: node scripts/e2e-budget.mjs <record REPORT OUT | baseline DIR | check OUT [BASE] | watch DIR>");
+  console.error("usage: node scripts/e2e-budget.mjs <record REPORT OUT [STEPS] | baseline DIR | check OUT [BASE] | watch DIR>");
   process.exit(2);
 }
 commands[command]();

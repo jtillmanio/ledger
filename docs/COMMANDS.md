@@ -200,7 +200,8 @@ npm run test:e2e            # the browser suite (task 0.11): Playwright + axe in
                             # and screenshot check the other theme in place. CI's e2e-budget job fails a PR that adds over
                             # 1 min of suite time (`e2e-growth` label accepts) and only warns past 6 min a shard (D-277); a run
                             # of some areas is judged by those areas, against main's same tests. E2E_SERVER=start
-                            # serves an existing `npm run build` with `next start` instead (CI's shards do). E2E_SHARD=n/N
+                            # serves an existing `npm run build` with `next start` instead (CI's shards do); there an action (a click,
+                            # a press) that takes over 5 s fails its test, naming what held it (D-288). E2E_SHARD=n/N
                             # runs only the spec files shard n of N holds, balanced by recorded time (CI's ten shards, D-167).
                             # Every spec's first line names its one area (0.15): `// @area: books`, comics, watch, music,
                             # games or shared (the shell, thumb bar, status control, Add books, settings, sheets); a spec

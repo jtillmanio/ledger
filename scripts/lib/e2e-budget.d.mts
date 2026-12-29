@@ -1,3 +1,4 @@
+import type { StepSite } from "./e2e-steps.mjs";
 export const GROWTH_LIMIT_MS: number;
 export const SHARD_CEILING_MS: number;
 export const GROWTH_LABEL: "e2e-growth";
@@ -53,6 +54,6 @@ export function suiteTrend(runs: Times[], shards: number): Trend | null;
 export type ListedRun = { databaseId: number; event: string; conclusion: string; createdAt: string };
 export function greenRuns(listings: ListedRun[][], events: string[]): ListedRun[];
 export function trendIssues(issues: { title: string; state: string; closed_at: string | null; pull_request?: object }[]): { open: boolean; since: string | null };
-export function renderTrendIssue(trend: Trend, runIds: number[]): string;
+export function renderTrendIssue(trend: Trend, runIds: number[], steps?: StepSite[]): string;
 export function min(ms: number): string;
 export function renderSummary(c: Comparison | AreaComparison, opts: { problems: string[]; warnings: string[]; accepted: boolean; baselineRun: string }): string;

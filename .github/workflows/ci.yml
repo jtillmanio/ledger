@@ -279,10 +279,13 @@ jobs:
           pattern: e2e-blob-*
           path: all-blob-reports
           merge-multiple: true
+      # And each step's time, for the nightly issue (e2e-watch, D-288).
       - name: Merge the shards' reports to JSON
         working-directory: ${{ runner.temp }}/pw
-        run: node node_modules/@playwright/test/cli.js merge-reports --reporter json "$GITHUB_WORKSPACE/all-blob-reports" > "$GITHUB_WORKSPACE/e2e-results.json"
-      - run: node scripts/e2e-budget.mjs record e2e-results.json e2e-times.json
+        env:
+          E2E_STEPS_OUT: ${{ github.workspace }}/e2e-steps.json
+        run: node node_modules/@playwright/test/cli.js merge-reports --reporter "json,$GITHUB_WORKSPACE/scripts/lib/e2e-steps.mjs" "$GITHUB_WORKSPACE/all-blob-reports" > "$GITHUB_WORKSPACE/e2e-results.json"
+      - run: node scripts/e2e-budget.mjs record e2e-results.json e2e-times.json e2e-steps.json
       - if: env.FULL_SCOPE == 'true'
         uses: actions/upload-artifact@v7
         with:
@@ -320,7 +323,7 @@ jobs:
 
   # Every night, whether the suite itself has outgrown its ceiling (D-277): the
   # median of main's last five recorded runs, since one run swings by minutes.
-  # It opens one issue naming the costliest tests, and never a second while that
+  # It opens one issue naming the costliest tests and steps, and never a second while that
   # one is open. Not in `check`: a slow suite holds up no PR and no release.
   e2e-watch:
     if: github.event_name == 'schedule'
