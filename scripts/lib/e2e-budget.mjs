@@ -234,8 +234,11 @@ export function trendIssues(issues) {
   return { open: mine.some((i) => i.state === "open"), since: closed.at(-1) ?? null };
 }
 
-/** The issue's body: the medians, and the tests a trim would start with. */
-export function renderTrendIssue(trend, runIds) {
+/**
+ * The issue's body: the medians, the tests a trim would start with, and where
+ * the time goes, from the newest run that recorded its steps (`steps`, e2e-steps.mjs).
+ */
+export function renderTrendIssue(trend, runIds, steps = []) {
   return [
     `The browser suite on \`main\` takes ${min(trend.total)}, ${min(trend.perShard)} a shard at ${trend.shards}, over the ${min(SHARD_CEILING_MS)} ceiling (D-161, D-277).`,
     "",
@@ -247,7 +250,15 @@ export function renderTrendIssue(trend, runIds) {
     "|---|---|---|",
     ...costRows(trend.costliest),
     "",
-    "To trim, as roadmap 0.17b and 0.19 did: split a flow out of a floor test, or run it once with `@at-w390-light`, and drop no assertion.",
+    ...(steps.length === 0 ? [] : [
+      "Where the time goes, over every test: what each line of the suite asked for. A step's time leaves out the steps inside it.",
+      "",
+      "| Step | At | Times | Longest | Time |",
+      "|---|---|---|---|---|",
+      ...steps.slice(0, 15).map((s) => `| ${s.step} | \`${s.at}\` | ${s.times} | ${sec(s.longest)} | ${sec(s.ms)} |`),
+      "",
+    ]),
+    "To trim, start with a step that waits or repeats for nothing, as issue #667 did. Then, as roadmap 0.17b and 0.19 did: split a flow out of a floor test, or run it once with `@at-w390-light`, and drop no assertion.",
     "",
     "Close this once the trim is on `main`: the nightly run then counts only later runs, and opens a new issue if the suite is still over. While this one is open it opens no other.",
   ].join("\n") + "\n";

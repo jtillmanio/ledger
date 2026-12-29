@@ -59,6 +59,13 @@ describe("planE2e: the test database, or a refusal with testdb.mjs's own message
     expect(bad.error).toMatch(/E2E_SERVER is "prod": use dev or start/);
   });
 
+  it("an action on the built server has 5 seconds, so a click held up by something over it fails; next dev's may wait on a compile (D-288)", () => {
+    const env = { TEST_DATABASE_URL: TEST, DATABASE_URL: LIVE };
+    expect(planE2e({ ...env, E2E_SERVER: "start" }).actionTimeout).toBe(5_000);
+    expect(planE2e(env).actionTimeout).toBe(0);
+    expect(readFileSync("playwright.config.ts", "utf8")).toContain("actionTimeout: plan.actionTimeout");
+  });
+
   it("clears next dev's cache before a dev run, and nothing before next start", () => {
     const env = { TEST_DATABASE_URL: TEST, DATABASE_URL: LIVE };
     expect(DEV_CACHE).toBe(".next/dev");

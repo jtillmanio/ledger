@@ -7,6 +7,7 @@ export const E2E_USER: string;
 export const E2E_HARDCOVER_TOKEN: string;
 export const E2E_MUSICBRAINZ_CONTACT: string;
 export const DEV_CACHE: string;
+export const ACTION_TIMEOUT_MS: number;
 export type E2eScope = "core" | "full";
 export type E2eProject = {
   name: string;
@@ -46,6 +47,6 @@ export type PlannedProject = E2eProject & { grep: RegExp[]; area: { files: strin
 export function plannedProjects(scope: E2eScope, areas: E2eArea[] | null, specs: SpecText[]): PlannedProject[];
 export function plannedUnits(projects: PlannedProject[], specFiles: string[], times: Record<string, number>): ShardUnit[];
 export type E2ePlan =
-  | { error: string; scope?: undefined; areas?: undefined; clear?: undefined; serverCommand?: undefined; serverEnv?: undefined; baseUrl?: undefined }
-  | { error?: undefined; scope: E2eScope; areas: E2eArea[] | null; clear: string | null; serverCommand: string; serverEnv: Record<string, string>; baseUrl: string };
+  | { error: string; scope?: undefined; areas?: undefined; actionTimeout?: undefined; clear?: undefined; serverCommand?: undefined; serverEnv?: undefined; baseUrl?: undefined }
+  | { error?: undefined; scope: E2eScope; areas: E2eArea[] | null; actionTimeout: number; clear: string | null; serverCommand: string; serverEnv: Record<string, string>; baseUrl: string };
 export function planE2e(env: Record<string, string | undefined>): E2ePlan;

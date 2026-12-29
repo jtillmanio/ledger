@@ -59,7 +59,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: [["list"], ["html", { open: "never" }]],
   globalSetup: "./test/e2e/global-setup.ts",
-  use: { baseURL: plan.baseUrl, trace: "retain-on-failure" },
+  use: { baseURL: plan.baseUrl, actionTimeout: plan.actionTimeout, trace: "retain-on-failure" },
   projects,
   webServer: {
     command: plan.serverCommand,

@@ -10,6 +10,7 @@ import {
   greenRuns, renderSummary, renderTrendIssue, shardTimes, suiteTrend, timesFromReport, trendIssues,
 } from "../scripts/lib/e2e-budget.mjs";
 import type { Comparison, Times } from "../scripts/lib/e2e-budget.mjs";
+import StepTimes, { STEPS_KEPT, siteOf } from "../scripts/lib/e2e-steps.mjs";
 import { ci, ciJob } from "./ci-yml";
 
 // TASK-136 AC-4: compareTimes and budgetProblems on these times, recorded before the budget read areas.
@@ -49,6 +50,57 @@ describe("timesFromReport", () => {
       "queue.spec.ts › the shelf › renders [w390-light]": 2000,
       "queue.spec.ts › the shelf › renders [w1280-light]": 2700,
     });
+  });
+});
+
+describe("where the time goes, step by step (D-288)", () => {
+  const helper = { file: "/home/runner/work/ledger/ledger/test/e2e/helpers.ts", line: 41 };
+  const step = (title: string, duration: number, inside: number[] = [], location = helper) =>
+    ({ title, duration, location, steps: inside.map((ms) => ({ duration: ms })) });
+
+  it("adds up each line's steps over every test, a step's time less what the steps inside it took", () => {
+    const times = new StepTimes();
+    times.onStepEnd(null, null, step("Evaluate", 300));
+    times.onStepEnd(null, null, step("Expect \"toBe\"", 1_000, [300, 200]));
+    times.onStepEnd(null, null, step("Click getByRole('button', { name: 'A' })", 40));
+    times.onStepEnd(null, null, step("Click getByRole('button', { name: 'B' })", 90));
+    // Steps that ran side by side can add up to more than the one around them.
+    times.onStepEnd(null, null, { ...step("Before Hooks", 100, [80, 80]), location: undefined });
+    expect(times.costliest()).toEqual([
+      { step: "Expect", at: "helpers.ts:41", times: 1, ms: 500, longest: 500 },
+      { step: "Evaluate", at: "helpers.ts:41", times: 1, ms: 300, longest: 300 },
+      { step: "Click getByRole", at: "helpers.ts:41", times: 2, ms: 130, longest: 90 },
+      { step: "Before Hooks", at: "Playwright itself", times: 1, ms: 0, longest: 0 },
+    ]);
+  });
+
+  it("names a line the same on Windows and on CI, and a package's by its name", () => {
+    expect(siteOf({ file: "C:\\x\\ledger\\test\\e2e\\helpers.ts", line: 41 })).toBe(siteOf(helper));
+    expect(siteOf({ file: "/x/node_modules/@axe-core/playwright/dist/index.js", line: 254 })).toBe("@axe-core/playwright/dist/index.js:254");
+  });
+
+  it("keeps the costliest lines only", () => {
+    const times = new StepTimes();
+    for (let line = 0; line < STEPS_KEPT + 5; line++) times.onStepEnd(null, null, step("Evaluate", line, [], { ...helper, line }));
+    expect(times.costliest()).toHaveLength(STEPS_KEPT);
+    expect(times.costliest()[0].ms).toBe(STEPS_KEPT + 4);
+  });
+
+  it("record keeps them beside the tests' times", () => {
+    const dir = mkdtempSync(join(tmpdir(), "e2e-budget-"));
+    try {
+      const file = (name: string) => join(dir, name);
+      const steps = [{ step: "Evaluate", at: "helpers.ts:41", times: 1, ms: 300, longest: 300 }];
+      writeFileSync(file("report.json"), JSON.stringify(report));
+      writeFileSync(file("steps.json"), JSON.stringify(steps));
+      const r = spawnSync(process.execPath, ["scripts/e2e-budget.mjs", "record", file("report.json"), file("out.json"), file("steps.json")], { encoding: "utf8" });
+      expect(r.status, r.stderr).toBe(0);
+      const out = JSON.parse(readFileSync(file("out.json"), "utf8"));
+      expect(out.steps).toEqual(steps);
+      expect(out.tests).toEqual(timesFromReport(report));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -329,6 +381,16 @@ describe("the nightly watch on main's suite (D-277)", () => {
     expect(body).not.toContain("gone");
   });
 
+  it("the issue says where the time goes when a run recorded its steps, 15 lines at most, and leaves the table out when none did (D-288)", () => {
+    const trend = suiteTrend([61, 58, 62, 63, 61].map((t) => night(t * m)), 10)!;
+    const steps = Array.from({ length: 20 }, (_, i) => ({ step: "Evaluate", at: `helpers.ts:${100 + i}`, times: 7, ms: 9_000 - i, longest: 2_500 }));
+    const body = renderTrendIssue(trend, [5, 4, 3, 2, 1], steps);
+    expect(body).toContain("| Evaluate | `helpers.ts:100` | 7 | 2.5 s | 9.0 s |");
+    expect(body).toContain("helpers.ts:114");
+    expect(body).not.toContain("helpers.ts:115");
+    expect(renderTrendIssue(trend, [5, 4, 3, 2, 1])).not.toContain("Where the time goes");
+  });
+
   it("opens no second issue, and after one is closed counts only later runs", () => {
     expect(trendIssues([])).toEqual({ open: false, since: null });
     const title = TREND_ISSUE_TITLE;
@@ -372,7 +434,9 @@ describe("ci.yml runs the budget after a green browser suite", () => {
   it("runs once e2e passed, records the times for 90 days from a full run, and compares a PR's with main's", () => {
     expect(job).toContain("needs: [scope, e2e]");
     expect(job).toContain("if: needs.e2e.result == 'success'");
-    expect(job).toContain("node scripts/e2e-budget.mjs record e2e-results.json e2e-times.json");
+    expect(job).toContain("node scripts/e2e-budget.mjs record e2e-results.json e2e-times.json e2e-steps.json");
+    expect(job).toContain("E2E_STEPS_OUT: ${{ github.workspace }}/e2e-steps.json");
+    expect(job).toContain('--reporter "json,$GITHUB_WORKSPACE/scripts/lib/e2e-steps.mjs"');
     expect(job).toMatch(/name: e2e-times\n\s+path: e2e-times\.json\n\s+retention-days: 90/);
     expect(job).toContain("node scripts/e2e-budget.mjs baseline");
     expect(job).toContain("node scripts/e2e-budget.mjs check e2e-times.json");
