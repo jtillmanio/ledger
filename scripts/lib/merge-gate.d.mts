@@ -55,7 +55,7 @@ export function currentChecks<C extends { check_suite?: { id: number } | null }>
   workflowRuns: { id: number; workflow_id: number; event: string; conclusion: string | null; check_suite_id: number; created_at: string }[],
   labels?: string[],
 ): C[];
-export function statusCheck(status: { context: string; state: string; description?: string | null }): { name: string; state: string };
+export function statusCheck(status: { context: string; state: string; target_url?: string | null }): { name: string; state: string };
 export function reviewRan(jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[]): boolean;
 type OpenPull = { state: string; title: string; draft: boolean; head: { sha: string }; base: { ref: string }; labels: { name: string }[] };
 export function changedSince(judged: OpenPull, now: OpenPull): string | null;

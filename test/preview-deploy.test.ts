@@ -88,12 +88,12 @@ describe("preview: a head's statuses, start to finish", () => {
     expect(w.asked).not.toContain("create");
   });
 
-  it("gives Vercel a minute to make its own before asking for one: two would both count", async () => {
-    const w = world();
+  it("asks at once, and gives Neon's replacement for a canceled one a minute to come: two would both count", async () => {
+    const w = world({ ends: { "https://new": "CANCELED" } });
     let looks = 0;
-    w.io.find = async () => (++looks === 3 ? { url: "https://late" } : null);
-    expect(await run(w)).toEqual([["pending", "https://late"], ["success", "https://late"]]);
-    expect(w.asked).toEqual(["pause", "pause", "finish https://late"]);
+    w.io.find = async () => (++looks === 4 ? { url: "https://late" } : null);
+    expect((await run(w)).at(-1)).toEqual(["success", "https://late"]);
+    expect(w.asked).toEqual(["create", "finish https://new", "pause", "pause", "finish https://late"]);
   });
 
   it("waits, not failed, when Vercel has no room, in a way the schedule finds again", async () => {

@@ -84,12 +84,12 @@ Before pushing, locally:
 
 After pushing, on GitHub:
 
-- CI (`gh pr checks <n> --watch`) is green, and the Vercel preview deploys.
-  When the head is a docs-only push after a build (a close-out), Vercel skips
-  it: its *Vercel* check reads *Canceled by Ignored Build Step*, and
-  **Preview** (`preview.yml`, D-290) links to the earlier build, which serves
-  the same app. That pair passes the preview gate. A yellow *Preview* that names
-  Vercel's daily limit needs nothing: the workflow asks again every half hour.
+- CI (`gh pr checks <n> --watch`) is green, and so is **Preview**
+  (`preview.yml`, D-290), which asks Vercel for a deployment only when the app
+  changed. After a docs-only push it links to the earlier build, which serves the
+  same app. A yellow one that names Vercel's daily limit needs nothing: the
+  workflow asks again every half hour. A red one is a failed build, or the
+  workflow's own fault: its log says which, and re-running it asks again.
 - **Lighthouse** (`.github/workflows/lighthouse.yml`, task 0.10) runs on that
   preview once it deploys and is green, and its PR comment shows nothing over
   budget. **Only while its switch is on** (D-158): the repo variable
@@ -131,15 +131,14 @@ After pushing, on GitHub:
 - **A docs- or tests-only PR has neither gate.** A PR that changes only
   backups, docs, design, tests (`test/`, `vitest.config.ts`,
   `playwright.config.ts`), tooling in `scripts/`, CI or Claude config (`needsBuild` in
-  `scripts/lib/release.mjs`) gets no Vercel build, from its first push (the
-  ignore step compares with `main`'s tip), and Lighthouse's `plan` measures
-  nothing on it. The same holds for a later push of only those files, such as
-  a CI fix round that touches only tests: Vercel skips it, and **Preview**
+  `scripts/lib/release.mjs`) gets no Vercel build, from its first push, and
+  Lighthouse's `plan` measures nothing on it. The same holds for a later push of
+  only those files, such as a CI fix round that touches only tests: **Preview**
   links the earlier build. Its `check` still runs: without the
   browser suite and the build when only docs changed, with them when tests did
   (`scripts/lib/ci-scope.mjs`). A PR that changes
-  `lighthouse.yml` is always measured. To build a skipped commit anyway,
-  Redeploy it with *Use project's Ignore Build Step* unticked (START-HERE 10e).
+  `lighthouse.yml` is always measured. To build one again with a changed
+  environment variable, Redeploy its preview on Vercel (START-HERE 10e).
 - UI changes: open the Vercel preview at 360–412px and walk the changed screen
   and its states against `design/mockups.html`. Say what you looked at.
 - A changed workflow runs on the branch before merge:
@@ -203,7 +202,7 @@ branch* has passed.
 `main` is protected by the repository ruleset `protect-main` (2026-11-20,
 possible since the repo went public): no deletion, no force push, linear
 history, a PR with squash as the only merge method and every review thread
-resolved, and the `check` (GitHub Actions) and `Vercel` checks green. Its
+resolved, and the `check` and `Preview` checks green, both from GitHub Actions. Its
 bypass list is empty on purpose: Claude runs `gh` as the owner, so an admin
 bypass would be Claude's too. Branches need not be up to date with `main`
 (`.claude/rules/git.md` § *Merging*). Keep the `Bash(...)` and

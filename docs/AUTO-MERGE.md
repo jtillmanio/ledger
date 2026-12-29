@@ -92,7 +92,7 @@ All of these, on the PR's head commit:
 1. The task on `main` is `Ready`, is in a lane and has a `merge` level, and the PR's level
    is not above it.
 2. No `hold` label, and the PR isn't a draft.
-3. `check` and `Vercel` are green, and so is every check that ran.
+3. `check` and `Preview` are green, and so is every check that ran.
 4. Claude's PR review ran on the code as it is now. A clean rebase or a push of
    only docs keeps it. The review doesn't rerun by itself, so after a push that
    changes code the session adds `review:again`.
@@ -225,10 +225,9 @@ it in `depends_on`.
 lane goes on after the reset, in the same session if it can be resumed, else in
 a new one that works from the task file and the commits.
 
-**So is Vercel's limit of 100 deployments a day.** Vercel then refuses a push
-with a red check, though nothing is wrong with the code. The lane starts no
-session for it. An hour after the push it pushes an empty commit, which asks
-Vercel again, and so on each hour until there is room.
+**So is Vercel's limit of 100 deployments a day.** `Preview` then stays yellow and
+says so, and its workflow asks Vercel again every half hour (D-290). The lane
+starts no session for it.
 
 ## Asking the owner
 

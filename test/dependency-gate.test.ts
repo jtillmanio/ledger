@@ -56,7 +56,7 @@ function pull(change: (t: Tree) => void = small, { over = {}, bot = {}, age = 8,
   return {
     pr: { title: "deps: Bump the minor-and-patch group", draft: false, base: "main", sameRepo: true, labels: ["dependencies"] },
     files: ["package.json", "package-lock.json"], migrations: [], views: null, roadmap: null, tasks: [],
-    checks: [{ name: "check", state: "success" }, { name: "Vercel", state: "success" }],
+    checks: [{ name: "check", state: "success" }, { name: "Preview", state: "success" }],
     // What the gate really finds: GitHub gives Dependabot's runs no secret, so Claude never reviews one.
     review: { state: "none" },
     openThreads: 0, drift: { update: false, reasons: [] }, mainCi: "success", unreviewed: 0,
@@ -169,9 +169,9 @@ describe("it waits, and then merges by itself", () => {
   });
 
   it.each<[string, Partial<GateInput>, string]>([
-    ["a red check", { checks: [{ name: "check", state: "failure" }, { name: "Vercel", state: "success" }] }, "failed: check"],
-    ["a running check", { checks: [{ name: "check", state: "pending" }, { name: "Vercel", state: "success" }] }, "still running: check"],
-    ["no preview", { checks: [{ name: "check", state: "success" }] }, "`Vercel` hasn't reported"],
+    ["a red check", { checks: [{ name: "check", state: "failure" }, { name: "Preview", state: "success" }] }, "failed: check"],
+    ["a running check", { checks: [{ name: "check", state: "pending" }, { name: "Preview", state: "success" }] }, "still running: check"],
+    ["no preview", { checks: [{ name: "check", state: "success" }] }, "`Preview` hasn't reported"],
     ["an open thread", { openThreads: 1 }, "1 review thread is open"],
     ["drift", { drift: { update: true, reasons: ["main changed shared code"] } }, "it needs main first: main changed shared code"],
     ["a red main", { mainCi: "failure" }, "main's newest finished CI run is failure"],

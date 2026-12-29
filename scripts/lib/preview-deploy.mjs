@@ -80,7 +80,8 @@ export async function preview(pull, io) {
     io.say("that build was canceled, so this head needs its own");
   }
   for (let left = 2; ; left--) {
-    const made = (await look(io)) ?? (await io.create());
+    // Nothing makes a head's first deployment but this, so there is none to wait for yet.
+    const made = (await (left === 2 ? io.find() : look(io))) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
       return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
@@ -94,7 +95,7 @@ export async function preview(pull, io) {
   }
 }
 
-/** The head's deployment, or null when none shows up within a minute: Vercel can be slow to make its own, and a second one would count too. */
+/** The head's deployment, or null when none shows up within a minute: Neon's can be slow to come, and a second one would count too. */
 async function look(io) {
   for (let left = 2; ; left--) {
     const found = await io.find();
