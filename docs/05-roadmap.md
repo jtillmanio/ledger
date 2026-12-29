@@ -8517,7 +8517,7 @@ it is converted.
     cover's size where that row draws a cover; `npm test` fails for a
     `loading.tsx` the comparison doesn't list; axe passes.
 
-- ☐ 6.40 **The screen script prints the whole screen it is asked for** · S.
+- ☑ 6.40 **The screen script prints the whole screen it is asked for** · S.
   From TASK-179 (6.37, PR #408). `scripts/screen.ps1` and `scripts/screen.sh`
   start at the first line holding `data-id="<id>"` and stop at the first
   `</section>`. `design/mockups.html`'s stylesheet names `status`, `follow`,
