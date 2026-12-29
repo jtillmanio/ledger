@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { leaks } from "./lib/lane-issues.mjs";
-import { RUNS_A_WEEK, WEEKS, envFindings, keyOf, knipFindings, median, routeFindings, runTimes, scriptFindings, slowdowns, sortFindings, spread } from "./lib/upkeep-findings.mjs";
-import { carryOut, plan, upkeepIssue } from "./lib/upkeep-issue.mjs";
+import { RUNS_A_WEEK, WEEKS, envFindings, knipFindings, median, routeFindings, runTimes, scriptFindings, slowdowns, sortFindings, spread } from "./lib/upkeep-findings.mjs";
+import { carryOut, plan, unusedLog, upkeepIssue } from "./lib/upkeep-issue.mjs";
 
 const post = process.argv.includes("--post");
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -32,7 +32,7 @@ function unused() {
   const ownTest = /^(test\/|etl\/test_)/;
   const code = texts((f) => (/^(src|scripts|etl|\.github)\/.*\.(ts|tsx|mjs|py|yml|ps1|sh)$/.test(f) || /^[^/]+\.(ts|mjs)$/.test(f)) && !f.endsWith(".d.mts") && !ownTest.test(f));
   const commands = texts((f) => f === "package.json" || f === "CLAUDE.md" || /^docs\/[^/]+\.md$/.test(f) || /^\.claude\/.*\.(json|md|ps1)$/.test(f));
-  const { fresh, known, gone } = sortFindings([
+  const sorted = sortFindings([
     ...knipFindings(knip(), knip("--production"), code),
     ...routeFindings(code),
     ...scriptFindings({ ...code, ...commands }),
@@ -41,10 +41,8 @@ function unused() {
     baseline: JSON.parse(read("scripts/upkeep-baseline.json")),
     docs: texts((f) => /^docs\/(05-roadmap\.md|review\/[^/]+\.md|tasks\/TASK-[^/]+\.md)$/.test(f)),
   });
-  console.log(`Unused things: ${fresh.length} new, ${known.length} already known.`);
-  for (const f of known) console.log(`  known: ${keyOf(f)} (${f.by})`);
-  for (const k of gone) console.log(`  no longer found, so it can leave scripts/upkeep-baseline.json: ${k}`);
-  return fresh;
+  console.log(unusedLog(sorted).join("\n"));
+  return sorted.fresh;
 }
 
 const DAY = 86_400_000;

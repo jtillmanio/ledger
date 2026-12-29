@@ -9,7 +9,7 @@ import {
   envFindings, keyOf, knipFindings, routeFindings, runTimes, scriptFindings, slowdowns, sortFindings, spread, templateNames,
   type Baseline, type Finding, type KnipReport, type RunTimes,
 } from "../scripts/lib/upkeep-findings.mjs";
-import { carryOut, issueBody, plan, upkeepIssue, type Issue } from "../scripts/lib/upkeep-issue.mjs";
+import { carryOut, issueBody, plan, unusedLog, upkeepIssue, type Issue } from "../scripts/lib/upkeep-issue.mjs";
 
 const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const finding = (kind: string, name: string, over: Partial<Finding> = {}): Finding => ({ kind, name, where: [], note: "", ...over });
@@ -329,6 +329,12 @@ describe("the one Upkeep issue", () => {
     expect(step.body.match(/(?<![\w`])@[a-z]+/g)).toEqual(["@jtillmanio"]);
     expect(step.body.length).toBeLessThan(65_536);
     expect(step.body).toContain("more, in the run's log");
+    const log = unusedLog({ fresh: many, known: [], gone: [] });
+    expect(many.filter((f) => !log.some((l) => l.startsWith(`  new: ${keyOf(f)}, in `)))).toEqual([]);
+  });
+
+  it("the log is public too: it refuses what the issue would", () => {
+    expect(() => unusedLog({ fresh: [finding("file", "postgres://u:p@host/db")], known: [], gone: [] })).toThrow(/a connection string/);
   });
 });
 

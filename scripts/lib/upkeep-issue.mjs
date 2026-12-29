@@ -25,6 +25,19 @@ const line = (f) => {
 };
 const list = (findings) => [...findings.slice(0, ROWS).map(line), ...(findings.length > ROWS ? [`- and ${findings.length - ROWS} more, in the run's log`] : [])].join("\n");
 
+/** What the run's log says of the unused things: every one, since the issue stops at ROWS a section. The log is public too. */
+export function unusedLog({ fresh, known, gone }) {
+  const lines = [
+    `Unused things: ${fresh.length} new, ${known.length} already known.`,
+    ...fresh.map((f) => `  new: ${keyOf(f)}${f.where.length ? `, in ${f.where.join(" and ")}` : ""}`),
+    ...known.map((f) => `  known: ${keyOf(f)} (${f.by})`),
+    ...gone.map((k) => `  no longer found, so it can leave scripts/upkeep-baseline.json: ${k}`),
+  ];
+  const held = leaks(lines.join("\n"));
+  if (held.length) throw new Error(`the log would hold ${held.join(" and ")}`);
+  return lines;
+}
+
 export function issueBody({ repo, findings }) {
   const file = (path) => `https://github.com/${repo}/blob/main/${path}`;
   const parts = SECTIONS.flatMap(([title, kinds]) => {
