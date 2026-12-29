@@ -87,8 +87,9 @@ After pushing, on GitHub:
 - CI (`gh pr checks <n> --watch`) is green, and the Vercel preview deploys.
   When the head is a docs-only push after a build (a close-out), Vercel skips
   it: its *Vercel* check reads *Canceled by Ignored Build Step*, and
-  **Preview (last build)** (`preview-link.yml`) links to the earlier build,
-  which serves the same app. That pair passes the preview gate.
+  **Preview** (`preview.yml`, D-290) links to the earlier build, which serves
+  the same app. That pair passes the preview gate. A yellow *Preview* that names
+  Vercel's daily limit needs nothing: the workflow asks again every half hour.
 - **Lighthouse** (`.github/workflows/lighthouse.yml`, task 0.10) runs on that
   preview once it deploys and is green, and its PR comment shows nothing over
   budget. **Only while its switch is on** (D-158): the repo variable
@@ -129,12 +130,12 @@ After pushing, on GitHub:
   feature's PR.
 - **A docs- or tests-only PR has neither gate.** A PR that changes only
   backups, docs, design, tests (`test/`, `vitest.config.ts`,
-  `playwright.config.ts`), CI or Claude config (`needsBuild` in
+  `playwright.config.ts`), tooling in `scripts/`, CI or Claude config (`needsBuild` in
   `scripts/lib/release.mjs`) gets no Vercel build, from its first push (the
   ignore step compares with `main`'s tip), and Lighthouse's `plan` measures
   nothing on it. The same holds for a later push of only those files, such as
-  a CI fix round that touches only tests: Vercel skips it, and **Preview (last
-  build)** links the earlier build. Its `check` still runs: without the
+  a CI fix round that touches only tests: Vercel skips it, and **Preview**
+  links the earlier build. Its `check` still runs: without the
   browser suite and the build when only docs changed, with them when tests did
   (`scripts/lib/ci-scope.mjs`). A PR that changes
   `lighthouse.yml` is always measured. To build a skipped commit anyway,

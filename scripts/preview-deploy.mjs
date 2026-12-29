@@ -1,0 +1,116 @@
+// The Preview workflow's one step (.github/workflows/preview.yml): asks Vercel
+// for a pull request's preview only when the app changed, and posts the
+// `Preview` status (scripts/lib/preview-deploy.mjs decides; D-290).
+//
+//   PR_NUMBER set   that pull request's head. BEFORE is the head a push replaced
+//   PR_NUMBER unset every open pull request that waits for room in Vercel's daily limit
+//   --dry-run       says what it would do: posts nothing and never asks Vercel
+//                   (a local check: PR_NUMBER=<n> node scripts/preview-deploy.mjs --dry-run)
+//
+// It runs main's code with a Vercel token, so a pull request's files are only
+// compared through git and never run here.
+import { api, pages, repoName, run } from "./lib/gh.mjs";
+import { PREVIEW_CONTEXT, isDailyLimit, preview, waitsForRoom } from "./lib/preview-deploy.mjs";
+
+const env = process.env;
+const dry = process.argv.includes("--dry-run");
+const repo = repoName();
+const [org, name] = repo.split("/");
+const PROJECT = "ledger";
+const BOT = "github-actions[bot]";
+const POLL = 10_000;
+const PATIENCE = 20 * 60_000;
+
+/** Vercel's REST API. The CLI can't use a token scoped to a team (scripts/release.mjs, promote). */
+async function vercel(path, init = {}) {
+  if (!env.VERCEL_TOKEN) throw new Error("VERCEL_TOKEN is not set");
+  const sep = path.includes("?") ? "&" : "?";
+  const res = await fetch(`https://api.vercel.com/${path}${env.VERCEL_SCOPE ? `${sep}slug=${encodeURIComponent(env.VERCEL_SCOPE)}` : ""}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${env.VERCEL_TOKEN}`, "Content-Type": "application/json" },
+  });
+  const body = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, body };
+}
+const refused = (what, { status, body }) => new Error(`Vercel, ${what}: ${status} ${body?.error?.code ?? ""} ${body?.error?.message ?? ""}`);
+
+/** The newest `Preview` status this workflow posted. Anyone with a login can post one, so its author counts. */
+function statusOf(sha) {
+  const found = pages(`repos/${repo}/commits/${sha}/statuses`).find((s) => s.context === PREVIEW_CONTEXT && s.creator?.login === BOT);
+  return found ? { state: found.state, url: found.target_url || null } : null;
+}
+
+/** Paths, without renames: a file moved from src/ to docs/ is listed at both. */
+function diff(range) {
+  const r = run("git", ["diff", "--name-only", "--no-renames", ...range]);
+  return r.status === 0 ? r.stdout.split("\n").filter(Boolean) : null;
+}
+/** A head a force-push replaced is on no branch, and GitHub still gives it by its SHA. */
+const fetched = (sha) => run("git", ["fetch", "--quiet", "--no-tags", "origin", sha]).status === 0;
+
+function ioFor(pull) {
+  const head = pull.head.sha;
+  const say = (line) => console.log(`#${pull.number} ${head.slice(0, 7)} ${line}`);
+  return {
+    say,
+    statusOf,
+    changed: (sha) => (fetched(head) && fetched(sha) ? diff([sha, head]) : null),
+    own: () => (fetched(head) ? diff([`origin/main...${head}`]) : null),
+    post({ state, url, description }) {
+      say(`${dry ? "would post" : "posts"} ${state}: ${description}${url ? ` (${url})` : ""}`);
+      if (!dry) api(`repos/${repo}/statuses/${head}`, { method: "POST", body: { state, context: PREVIEW_CONTEXT, description, ...(url && { target_url: url }) } });
+    },
+    /** One Vercel made by itself, or a run that was cut off made: asking again would count twice. */
+    async find() {
+      if (dry) return null;
+      const answer = await vercel(`v6/deployments?app=${PROJECT}&sha=${head}&limit=20`);
+      if (!answer.ok) throw refused("listing deployments", answer);
+      const live = (answer.body.deployments ?? []).find((d) =>
+        d.meta?.githubCommitSha === head && d.target !== "production" && !["ERROR", "CANCELED"].includes(d.readyState ?? d.state));
+      return live ? { url: `https://${live.url}` } : null;
+    },
+    async create() {
+      if (dry) return { url: "https://a-new-one" };
+      const answer = await vercel("v13/deployments", {
+        method: "POST",
+        body: JSON.stringify({ name: PROJECT, project: PROJECT, gitSource: { type: "github", org, repo: name, ref: pull.head.ref, sha: head } }),
+      });
+      if (answer.ok) return { url: `https://${answer.body.url}` };
+      if (isDailyLimit(answer.status, answer.body?.error)) {
+        say(`Vercel: ${answer.status} ${JSON.stringify(answer.body.error)}`);
+        return { limited: true };
+      }
+      throw refused("creating a deployment", answer);
+    },
+    async finish(url) {
+      if (dry) return "READY";
+      const host = new URL(url).hostname;
+      for (const until = Date.now() + PATIENCE; Date.now() < until; await new Promise((r) => setTimeout(r, POLL))) {
+        const answer = await vercel(`v13/deployments/${host}`);
+        if (!answer.ok && answer.status < 500 && answer.status !== 429) throw refused("reading a deployment", answer);
+        if (["READY", "ERROR", "CANCELED"].includes(answer.body.readyState)) return answer.body.readyState;
+      }
+      return "SLOW";
+    },
+  };
+}
+
+const ours = (pull) => pull.state === "open" && pull.head.repo?.full_name === repo;
+const pulls = env.PR_NUMBER
+  ? [api(`repos/${repo}/pulls/${Number(env.PR_NUMBER)}`)].filter(ours)
+  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && waitsForRoom(statusOf(p.head.sha)));
+if (!pulls.length) console.log(env.PR_NUMBER ? "Not an open pull request from this repository." : "No open pull request waits for Vercel.");
+
+await Promise.all(pulls.map(async (pull) => {
+  const io = ioFor(pull);
+  const commits = pages(`repos/${repo}/pulls/${pull.number}/commits`).map((c) => c.sha).reverse();
+  const before = /^[0-9a-f]{40}$/.test(env.BEFORE ?? "") ? [env.BEFORE] : [];
+  const earlier = [...new Set([...before, ...commits])].filter((sha) => sha !== pull.head.sha);
+  try {
+    await preview({ head: pull.head.sha, earlier }, io);
+  } catch (e) {
+    console.error(`::error::#${pull.number}: ${e.message}`);
+    process.exitCode = 1;
+    io.post({ state: "error", url: null, description: "The Preview workflow failed: its log says why" });
+  }
+}));
