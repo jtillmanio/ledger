@@ -11,7 +11,7 @@ export const CHAIN = 3;
 export const MAX_FIXES = 6;
 /** A session that says nothing for this long, and isn't waiting for a usage limit, hangs. */
 export const HANG = 90 * MINUTE;
-/** A session that gave its result and doesn't end: something it started still runs. */
+/** A session that gave its last outcome and doesn't end: something it started still runs. One that said `waiting` has until HANG. */
 export const LINGER = 30 * MINUTE;
 
 const unquote = (v) => (v ?? "").replace(/^(["'])(.*)\1$/, "$2");
@@ -86,7 +86,8 @@ export function laneRules(lane) {
 - Don't wait for CI, the preview, Claude's PR review or the merge, and don't poll them. Once your last push is done, end. The lane script watches them and wakes you with what to fix.
 - Nobody can approve a command: one that would ask is refused. Don't get it done another way. Do the rest, and if the task needs it, end with the outcome "blocked" and say what was refused.
 - Change files with Edit and Write, never with an inline python, node or shell script: the guard can't tell the text you write from code that runs, and refuses it.
-- When nothing is left to do until a command or subagent you started reports (the full local checks take about 10 minutes), give the outcome "waiting". It asks nobody anything and doesn't end the task: you are woken when it reports, and go on from there. Never give "blocked" or "question" for that.
+- When nothing is left to do until a command or subagent you started reports (the full local checks take about 10 minutes), give the outcome "waiting". It asks nobody anything and doesn't end the task: you are woken when it reports, and go on from there. Never give "blocked" or "question" for that. Waiting may take 90 minutes at most.
+- Run only the browser specs the branch added or changed, and plan no others: CI runs the rest on the PR, and the lane wakes you if one fails.
 - Before you end with any other outcome: every subagent has reported, every process you started in the background (a dev server too) is stopped, and everything is committed, so that \`git status --porcelain\` is empty.
 - Never comment on, open, close or edit a GitHub issue, never change a repo variable, and never take off the labels \`hold\` or \`unreviewed\`. \`gh\` is the owner's account, so what you write reads as the owner's word.
 - A PR's description has a **Judgment calls** part: what you decided that the owner might have decided otherwise, or "None".
@@ -140,7 +141,8 @@ export function observe(watch, event, now) {
 /** Why a running session should be ended, or null. */
 export function overdue(watch, now) {
   if (watch.limitedUntil && now < watch.limitedUntil + LINGER) return null;
-  if (watch.resultAt && now - watch.resultAt > LINGER) return "lingers";
+  const waiting = watch.result?.structured_output?.outcome === "waiting";
+  if (watch.resultAt && !waiting && now - watch.resultAt > LINGER) return "lingers";
   return now - watch.at > HANG ? "hangs" : null;
 }
 
