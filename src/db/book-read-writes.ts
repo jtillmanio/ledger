@@ -3,7 +3,7 @@ import { and, desc, eq, gt, inArray, isNotNull, isNull, ne, or, sql } from "driz
 import { db, books, bookStatus, readEvents, bookCopies } from "./index";
 import { IN_PROGRESS, RefusedStatus, type Tx, lockBook } from "./write-base";
 import type { AutoKind } from "./follow-writes";
-import type { ReadDates, BookRedateInput, BookRedate } from "./writes";
+import type { ReadDates, BookRedateInput, BookRedate } from "./book-status-writes";
 import { START_AFTER_FINISH, startAfterFinish, type Finish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
 import { isRowId } from "@/lib/row-id";
