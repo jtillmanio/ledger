@@ -28,6 +28,14 @@ Each screen and route names the module it depends on, and the old file is gone.
 - **Merge when nothing else is open:** it touches a line in many files, so any open branch will conflict.
 - **Documents that name the file as where things are** change: `.claude/kit.json` (`largeFiles`: this file goes, and any module over about 50 KB joins), `.claude/project/spec-reviewer.md`, `.claude/rules/schema.md`, `.claude/rules/ui.md`, `docs/schema-notes.md`, `docs/02-architecture.md` § 4, `docs/03-data-model.md`, `docs/HANDOFF.md`, `docs/DIAGRAMS.md`, `README.md`, open entries in `docs/05-roadmap.md` (never a **Check:** line), and open task files. Reviews, decisions, Done entries and `docs/archive/` are history and stay.
 - D-48, D-57 and D-69 already point at the new homes (D-282).
+- *From TASK-379 (6.79, PR #704):*
+  - `writes.ts` is 66 lines of named re-exports, so its lists are also the script's map from a name to its module.
+  - 70 files in `src` import it, five of them in `src/db`: `music-writes`, `queries` and `watch-writes` as `./writes`, `calibre-sync` and `carry` as `@/db/writes`. A few more name it in a comment.
+  - 42 tests load it while they run (`await import("../src/db/writes")`, often into one variable typed `typeof import(…)`), so a script that only rewrites `import … from` lines misses them. `test/collection.test.ts` takes a type from it.
+  - In `test/db-split.test.ts`, the test "src/db/writes.ts holds only named re-exports" and the re-export test for its modules go with the file.
+  - In `test/module-boundaries.test.ts`, `writes` leaves `SHARED` (a test fails while it lists a module that is gone), and the made-up `src/db/writes.ts` in its cases needs another name. `test/write-rules.test.ts` has a made-up one too.
+  - Also naming it, and not listed above: `docs/STATUS.md` and three comments in `etl/views.sql`.
+  - For `largeFiles`: `book-add-writes.ts` is the largest of the new modules, at 49.6 KB.
 
 ## Acceptance criteria
 
