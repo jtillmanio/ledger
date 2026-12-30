@@ -28,6 +28,7 @@ Whichever screen you ask, the next book of a series is the same one, and a count
 - D-228 left the dashboard's *Or keep going* as it was: leave it.
 - 6.94 (TASK-405) settles the totals of *Started* and the series page. *main books* here is a different count, said in words beside it.
 - TASK-387 and TASK-388 change Progress's pieces: build on whichever is Done.
+- *From TASK-388 (6.82, PR #735):* both are Done. `series_next` and the books totals are now in `bookProgress` (`src/db/book-progress-queries.ts`), and `progress-queries.ts` may name no table or view (`test/module-boundaries.test.ts`). `test/progress-page.test.ts` § *Books: what the recording doesn't reach (6.82)* pins what Progress does today with a passed novella, a book being listened to, one with no position, and two at one position.
 - Rules: `.claude/rules/schema.md`, hard rule 2; D-224, D-228.
 
 ## Acceptance criteria

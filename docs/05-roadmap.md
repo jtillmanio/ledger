@@ -9055,7 +9055,7 @@ it is converted.
     itself, and the issue-progress route tests pass with their expected answers
     and status codes unchanged.
 
-- ☐ 6.82 **Each medium owns its part of `/progress`** · M. From the architecture
+- ☑ 6.82 **Each medium owns its part of `/progress`** · M. From the architecture
   review (AR-6, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   `progressRows` is one statement of about 385 lines for every medium. It stays one
   statement with one order, built from a piece per medium that lives in that

@@ -1,7 +1,7 @@
 ---
 id: TASK-388
 title: 6.82 Each medium owns its part of `/progress` (2 of 2) — comics and books
-status: In progress
+status: Done
 depends_on: [TASK-387]
 size: M
 model: opus
@@ -33,12 +33,12 @@ Every medium decides its own rows on `/progress`, so adding artists or games add
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves it for comics and books):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves it for comics and books):
 `npm test`: over the test fixtures, `/progress` and the parked review give the same
 rows before and after, in every sort order and both directions; and
 `src/db`'s shared modules import nothing from watch but its pieces.
-- [ ] AC-2: `progress-queries.ts` names no medium's table: it joins the pieces and sorts.
-- [ ] AC-3: `/progress` and the parked review make the same number of queries as before.
+- [x] AC-2: `progress-queries.ts` names no medium's table: it joins the pieces and sorts.
+- [x] AC-3: `/progress` and the parked review make the same number of queries as before.
 
 ## Out of scope
 
@@ -58,6 +58,10 @@ rows before and after, in every sort order and both directions; and
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- One next book: the SQL it changes is now in `src/db/book-progress-queries.ts`, and new tests pin what it does today → `docs/tasks/TASK-424-one-next-book.md` § Context
+- A stopped run leaves *In the middle of*: that read is now in `src/db/comics-queries.ts` → `docs/tasks/TASK-394-stop-a-run-storage.md` § Context
+- Artists on `/progress`: music's piece goes after the books one → `docs/tasks/TASK-244-music-on-progress.md` § Context
 
 ## Plan
 
@@ -94,13 +98,7 @@ _Planned by the `split` lane on 2026-12-30 against `main` at `ac5b5a66`, and che
 | AC-2 | `test/module-boundaries.test.ts`: the new test, which fails on the old code |
 | AC-3 | `test/query-budget.test.ts` `/progress` (1 query, 1 wave) and `/parked` (3), unchanged; "one statement, a read, …" in `test/progress-page.test.ts` |
 
-**Test-audit findings:** none on a function this changes. U3-parked-title is `parkedBooks`' order, which this doesn't touch.
-
-### Follow-ups
-
-- TASK-424 changes the next book in `progressRows`: that SQL is now in `src/db/book-progress-queries.ts` → `docs/tasks/TASK-424-one-next-book.md` § Context
-- TASK-394 names `progress-queries.ts` for *In the middle of*: its comics SQL is now `comicsProgress` in `src/db/comics-queries.ts` → `docs/tasks/TASK-394-*.md` § Context
-- TASK-244: a piece goes after the books one, which names the columns → `docs/tasks/TASK-244-music-on-progress.md` § Context
+**Test-audit findings:** P6-unlisted-genres, on `listCounts` (in the diff since step 6): two tests catch its break already, so it is closed here. U3-parked-title is `parkedBooks`' order, which this doesn't touch.
 
 ### Risks
 
@@ -110,7 +108,7 @@ _Planned by the `split` lane on 2026-12-30 against `main` at `ac5b5a66`, and che
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Verify R1 PASS (vitest 7,310, Python 446) | Schema R1 APPROVE | Spec R1 CHANGES (P6-unlisted-genres is on `listCounts`) → both tests seen to fail on its break, closed | Audit R1 PASS (53 breaks, 27 caught; 3 of the other 26 change no row) → 18 tests added for the 23 that can | Audit R2 PASS (all 23 caught) | CI R1 PASS on the first commit; Claude's review: no issues | Spec R2 (close-out) APPROVE
 
 ## Blocked
 
@@ -118,7 +116,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`listCounts` takes the parked count's piece)
