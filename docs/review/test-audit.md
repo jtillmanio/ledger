@@ -21,6 +21,14 @@ A tick does not mean a file was proven sound:
 - All 35 P1s, and the 22 P2s that share their test files, are roadmap 6.63 to 6.68 (TASK-353 to TASK-358).
 - The other P2s are fixed by whichever change next touches their code (`CLAUDE.md` § Workflow). P3s are optional.
 - **Open** means the entry has no `- Fixed:` line. A fix adds one: `- Fixed: PR #n, <test file> "<test name>"`. The totals above count every finding, fixed or not.
+- **Task 6.79 split `src/db/writes.ts`**, so an entry that names it keeps its old path and line. The code of the open ones is now here:
+  - `src/db/plan-quarter-writes.ts`: E2-planned-no-figures, U3-carry-order, U3-rest-order-move
+  - `src/db/follow-writes.ts`: U3-deck-deleted, U3-deck-sub-order
+  - `src/db/comics-writes.ts`: U4-queue-restore-again, U4-queue-lock
+  - `src/db/book-read-writes.ts`: U8-rank-deleted, P23-redate-undo-start
+  - `src/db/book-status-writes.ts`: P9-pos-undo-status
+  - `src/db/book-name-writes.ts`: P9-name-undo-changed, P9-name-undo-taken
+  - `src/db/book-shelf-writes.ts`: P24-shelf-desc-undo
 
 ## What was checked
 

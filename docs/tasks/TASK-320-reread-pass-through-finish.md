@@ -22,7 +22,7 @@ While you reread a series, finishing a book leads to the pass's next book everyw
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 5.52 (M17; from TASK-261 and TASK-262, PR #477 and PR #478). Feature F-68. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
-- **The finish** is `followFinish` (`src/db/writes.ts`): it counts a level as having a book left only when one is neither read nor DNF. In a pass (`reread_from` set on the follow), a live book not DNF with no read finished on or after that day counts too.
+- **The finish** is `followFinish` (`src/db/follow-writes.ts`): it counts a level as having a book left only when one is neither read nor DNF. In a pass (`reread_from` set on the follow), a live book not DNF with no read finished on or after that day counts too.
 - **Stop and ask at plan time: what a finish in a pass puts On deck.** `deckNext` has its own copy of that rule. TASK-319 makes it stop where `followFinish` stops, so in a pass it would stop at the pass too. Proposed: it places nothing (a reread goes On deck only by hand), rather than the pass's next book.
 - **Now** is `booksInHand`'s `next_in` (`src/db/queries.ts`): it reads `follow_queue`, which holds a pass's books, then keeps only To read, Unlisted and no-status ones.
 - **One next:** `reread_next` (`etl/views.sql`) counts a Parked book and `follow_queue` skips it. The comments on both views say so and change too. `/progress` reads `reread_next`: the plan says what its row shows when only Parked books are left in a pass.
@@ -52,7 +52,7 @@ in the pass, `reread_next` and `follow_next` both name book 3.
 
 ## Files likely touched
 
-- `src/db/writes.ts`: `followFinish`, `deckNext`
+- `src/db/follow-writes.ts`: `followFinish`, `deckNext`
 - `src/db/queries.ts`: `booksInHand`
 - `etl/views.sql`: `reread_next`
 - `.claude/rules/schema.md`: the finish rule

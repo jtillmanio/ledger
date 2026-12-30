@@ -147,7 +147,7 @@ bring the built screens and the navigation in line with it (D-177, D-178).
   `etl/check_role_outliers.py`, `etl/rebuild.ps1`/`.sh`, `etl/load.ps1`/`.sh`,
   the comics-only `etl/load-comics.ps1`/`.sh` (1.29), and `etl/views.sql`
 - `src/db/schema.ts` (46 tables, migrations through `0036_calibre_sync_reads`),
-  `src/db/queries.ts`, `src/db/writes.ts`, `src/db/calibre-sync.ts`,
+  `src/db/queries.ts`, `src/db/*-writes.ts`, `src/db/calibre-sync.ts`,
   `src/db/backfill.ts`
 - Pages: `/comics`, `/comics/runs`, `/comics/status`, `/comics/[runId]`,
   `/comics/[runId]/add`, `/comics/[runId]/issue/[issueId]` (and the issue

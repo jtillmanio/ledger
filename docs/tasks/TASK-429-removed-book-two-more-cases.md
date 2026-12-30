@@ -24,7 +24,7 @@ A book you removed from *Coming out* is never doubled by a near spelling in Cali
 - Roadmap: `docs/05-roadmap.md` § 5.7d (M17). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **The near spelling:** `planRun` (`src/db/calibre-sync.ts`) matches a removed book through its second index, `away`, and uses the answer only when it is `matched`. A `proposed` one falls through to `create`. A live book's `proposed` match still wins.
 - **What a waiting pair can lead to.** `decideCalibrePair` (`src/db/calibre-writes.ts`) refuses a merge into a soft-deleted book, and `planRun` looks a merge up among live books only. So a pair that waits on a removed book can't be answered *Merge* unless both learn to bring it back. **For the plan gate:** proposed, *Merge* brings the book back at the next sync, as an exact match does (`restore`), and *Keep separate* creates the second book.
-- **The undo:** `undoRelease` (`src/db/writes.ts`; roadmap 6.79 may have moved it) refuses when a book it counts as created has a Calibre id or a shelf place. A restored book can have had both before *Remove*.
+- **The undo:** `undoRelease` (`src/db/book-add-undo.ts`) refuses when a book it counts as created has a Calibre id or a shelf place. A restored book can have had both before *Remove*.
 - Only what the book had **before** the add may be let past. A shelf place or a Calibre id gained since still refuses, so the add's answer (`restored`) has to say what was there. The client sends that answer back: check it as the other fields are checked.
 - TASK-264 and TASK-265 change the same sync. Rules: `.claude/rules/schema.md`.
 - *Settled in the lanes PR, so don't ask again:* *Merge* brings the removed book back at the next sync, and *Keep separate* creates the second book.
@@ -52,7 +52,7 @@ kept.
 ## Files likely touched
 
 - `src/db/calibre-sync.ts`, `src/db/calibre-writes.ts`
-- `src/db/writes.ts` (`undoRelease`, and the restore that answers `restored`)
+- `src/db/book-add-undo.ts` (`undoRelease`) and `src/db/book-add-writes.ts` (the restore that answers `restored`)
 - `src/app/settings/calibre/page.tsx`, only if a waiting pair must say its book was removed
 
 ## Verification

@@ -68,7 +68,7 @@ by the finish), each year renumbered 1…N, and a rank that finds no book,
 several books, no read or two is reported in `unresolved.csv`, never
 dropped. **A rank belongs to a read** (`read_events.year_rank`, D-101): a
 year's ranks are contiguous from 1 over its ranked reads, written only
-through the rank helpers in `src/db/writes.ts`: `rankRead`, and a re-date
+through the rank helpers in `src/db/book-read-writes.ts`: `rankRead`, and a re-date
 that moves a ranked read to another year or to no date, which takes it out
 of its old year in the re-date's transaction (`leaveYear`, task 3.4c,
 D-169). Every write that can move a rank takes the per-user ranking lock
@@ -162,7 +162,7 @@ run's notes name that book; `LedgerIndex`), so your title never makes a
 second book; the book's other data still follows Calibre. Write a name only
 through `setBookName`, `useSourceName` (*Use Hardcover's*, *Use Calibre's*:
 the source's name, its mark cleared, so later syncs update it again) and
-`undoBookName` (`src/db/writes.ts`), under the add lock and the book's; a
+`undoBookName` (`src/db/book-name-writes.ts`), under the add lock and the book's; a
 title and author another live book has is refused, naming it (D-61), and so is
 the book's own author spelled another way: an author is one slug, and a name
 write never renames one (TASK-289). Whether
@@ -287,7 +287,7 @@ them into `seed/book_series.csv`, in the table's column order for `\copy`.
 ## An add finds a series by its name, never by the slug of it
 
 **An add finds a series by its name, never by the slug of it** (task 5.19,
-D-276). `createBooks` (`seriesFor`, `src/db/writes.ts`), which every add
+D-276). `createBooks` (`seriesFor`, `src/db/book-add-writes.ts`), which every add
 goes through, compares the name cleaned as the write cleans it, case aside
 (`seriesNameKey`), so *Foo* and *Foo.* are two series though both slug to
 `foo`; a new one takes the slug, or the first `-x` id free. **Two series with
@@ -346,7 +346,7 @@ lists On deck reads `listed_level` (its rows plus that reread, flagged). The das
 `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
 deck, NULL exactly on a bare year (`reading_plan_ordinal_check`), authored and
 stored like the queue's. A book joins the end of the quarter or On deck it is placed in;
-write periods and ordinals only through the plan helpers in `src/db/writes.ts`
+write periods and ordinals only through the plan helpers in `src/db/plan-writes.ts`
 (`placeInPlan`, `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
 `moveToSomeday`, `restoreToPlan`; each serves On deck as a quarter; `movePlan` and `restoreToPlan` are
 private, and another file moves a book with `planMove`; and `placeMany`, a list of
@@ -462,7 +462,7 @@ a *named* wanted copy stays wanted. `removeCopy` and the undos act on both
 states, `renameCopy` on `own` alone. The Collection page reads both through
 `collection` (`src/db/queries.ts`), its totals the live books, never
 `total_books`.
-Written in `src/db/writes.ts` under the book's lock, so a soft-deleted book
+Written in `src/db/book-copy-writes.ts` under the book's lock, so a soft-deleted book
 takes no writes: `addCopy`, `renameCopy` and `removeCopy`, each answering a
 `change` for `undoCopyChange`, and the toggle, `setOwned`, which adds an
 unnamed copy only when the format isn't owned under any name and refuses to
@@ -527,7 +527,7 @@ done, come from `series_progress`, `author_progress`, `universe_progress`,
 `follow_state`. **A reread pass is a day on the follow** (task 5.50,
 D-227 (4)): `reread_from` on `series_follows`, `subseries_follows` and
 `universe_follows`, the Eastern day *Reread* began it (D-67), NULL with no
-pass; written only through `setFollowPass` (`src/db/writes.ts`), which
+pass; written only through `setFollowPass` (`src/db/follow-writes.ts`), which
 sets it with `reading`, keeps it through *On hold* (a paused pass) and
 clears it with `off`. The pass's count is derived, never stored: the
 three views add `reread_from`, `pass_read` (live books not DNF with a

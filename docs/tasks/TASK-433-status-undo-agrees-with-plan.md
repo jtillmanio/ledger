@@ -22,7 +22,7 @@ Undoing a status change is refused when the plan has moved on since, so the plan
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 5.67 (M17). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
-- **The function:** `undoBookStatus` (`src/db/writes.ts`; TASK-378 moves it). It looks at the plan when the book goes back to no status, Unlisted or Parked, and when it has plan rows to put back. The two cases here fall between.
+- **The function:** `undoBookStatus` (`src/db/book-status-writes.ts`). It looks at the plan when the book goes back to no status, Unlisted or Parked, and when it has plan rows to put back. The two cases here fall between.
 - **Case 1**, back to Read with a plain row planned since. When the To read called off a planned reread, the check for rows to put back looks only for the same period or another reread, so a plain row in Q2 passes. A row that was there **before** the write must not refuse it: a Read book keeps rows for reads finished where they were planned (5.26).
 - **Case 2**, back to To read or Reading while a `reread` row exists.
 - The check reads the plan under the plan lock, taken after the book's lock, as the function does now. Every refusal comes before the first write: returning false later would still commit.
@@ -50,7 +50,7 @@ work as today.
 
 ## Files likely touched
 
-- `src/db/writes.ts` (`undoBookStatus`)
+- `src/db/book-status-writes.ts` (`undoBookStatus`)
 - `test/plan-reread.test.ts`
 
 ## Verification
