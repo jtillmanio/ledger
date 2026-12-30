@@ -18,7 +18,7 @@ describe("what a task needs is let through", () => {
     ["gh pr edit 5 --remove-label review:again && gh pr edit 5 --add-label review:again"],
     ["gh run view 12 --log-failed | tail -50"],
     ["gh run download 12 -p 'e2e-screens-*' -D shots"],
-    ["gh workflow run lighthouse.yml --ref task/6.1-work"],
+    ["gh workflow run preview.yml -f pr=5"],
     ["gh workflow run --ref task/6.1-work ci.yml"],
     ["gh variable get AUTO_MERGE"],
     ["gh issue list --limit 50"],
@@ -124,6 +124,11 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["gh secret set X"],
     ["gh label delete hold"],
     ["gh workflow run release.yml"],
+    ["gh workflow run lighthouse.yml --ref task/6.1-work"],
+    ["gh workflow run lighthouse.yml -f url=https://x.vercel.app"],
+    ["gh workflow run preview.yml -f pr=5 -f build=true"],
+    ["gh workflow run preview.yml --raw-field build=true -f pr=5"],
+    ["gh workflow run preview.yml -f pr=5 --json"],
     ["gh workflow run Release"],
     ["gh workflow run --ref main lane-issues.yml"],
     ["gh workflow run merge-gate.yml --ref task/6.1-work"],
@@ -242,11 +247,12 @@ describe("reading a command", () => {
     for (const text of ["", "'", '"', "`", "\\", "$", "$(", "${", "(", ")))", "<<", "<<EOF", "a <<EOF\nb", '"$(', "@'\n", "& &", "a &> b", "a 2>&1"]) for (const ps of [false, true]) expect(Array.isArray(commandsIn(text, ps))).toBe(true);
   });
   it("lets every `gh` call the skills and rules tell a session to make through", () => {
-    // `gh secret list` is for a setup the owner attends, and the ruleset's settings are read by a person.
+    // `gh secret list` is for a setup the owner attends, the ruleset's settings are read by a person, and
+    // Lighthouse is for a session the owner asked for a run: never a lane's (D-295).
     const files = [".claude/project/implement-task.md", "docs/GIT-PR.md", ...readdirSync(".claude/skills/implement-task").filter((f) => f.endsWith(".md")).map((f) => join(".claude/skills/implement-task", f))];
     const calls = files.flatMap((f) => [...readFileSync(f, "utf8").matchAll(/`(gh [a-z]+ [^`]+)`/g)].map((m) => m[1]!.replace("<file>", "ci.yml").replace(/<([^>]*)>/g, "x").replace(/\*$/, "")));
     expect(calls.length).toBeGreaterThan(5);
-    expect(calls.filter((c) => refused(c) && !/^gh (pr merge|secret list|workflow run $)/.test(c))).toEqual([]);
+    expect(calls.filter((c) => refused(c) && !/^gh (pr merge|secret list|workflow run (?:$|lighthouse\.yml))/.test(c))).toEqual([]);
   });
 });
 

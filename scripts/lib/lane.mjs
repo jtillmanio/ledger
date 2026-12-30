@@ -250,11 +250,14 @@ export function prStep({ merge, reasons, since, reviews, now }) {
 
 const byOwner = (comments, owner) => comments.filter((c) => c.user?.login === owner);
 
-/** The owner's reply on a needs-you issue, or null. Nobody else's comment counts. */
-export function reply(comments, owner) {
-  const said = byOwner(comments, owner).map((c) => (c.body ?? "").trim()).filter(Boolean);
-  return said.length ? said.join("\n\n") : null;
-}
+/** The owner's replies on a needs-you issue. Nobody else's comment counts, and the lane's own answer, sent with the owner's `gh`, doesn't either. */
+export const replies = (comments, owner) => byOwner(comments, owner).filter((c) => !markerOf(c.body, "answer")).map((c) => (c.body ?? "").trim()).filter(Boolean);
+
+/** Whether a reply on "PR #N is ready" only picks its first choice, the merge. A reply can't merge, and no session is needed to say so. */
+export const picksMerge = (text) => /^(?:(?:option )?1|(?:please )?merge(?: it| this)?(?: #?\d+)?|merged|done|yes|ok|okay)[.!)]*$/i.test(text.trim());
+
+/** Whether a reply asks for the app speed job's page times. */
+export const asksToMeasure = (text) => /^(?:(?:option )?3|(?:please )?measure(?: it| again)?)[.!)]*$/i.test(text.trim());
 
 /** Whether the owner asked this lane to stop, on the Lanes issue, after it started. */
 export function stopAsked(comments, owner, lane, since) {
@@ -271,7 +274,7 @@ export function stopAsked(comments, owner, lane, since) {
 export const LANE_DENY = [
   ...["create", "comment", "close", "reopen", "edit", "delete", "lock", "unlock", "transfer"].map((c) => `gh issue ${c} *`), "gh variable set *", "gh variable delete *", "gh secret *", ...["create", "edit", "delete", "clone"].map((c) => `gh label ${c} *`), "gh pr merge *", "gh pr close *",
   "gh pr edit * --remove-label hold*", "gh pr edit * --remove-label unreviewed*",
-  "gh workflow run lane-issues.yml*", "gh workflow run merge-gate.yml*", "gh workflow run release.yml*", "npm run lane*", "node scripts/lane*",
+  "gh workflow run lane-issues.yml*", "gh workflow run merge-gate.yml*", "gh workflow run lighthouse.yml*", "gh workflow run release.yml*", "npm run lane*", "node scripts/lane*",
   "npm run release:dry-run*", "node scripts/release-dry-run*",
 ].flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
@@ -325,7 +328,7 @@ export function parseArgs(argv) {
     else if (a === "--one") opts.one = true;
     else if (a === "--job") {
       opts.job = argv[++i] ?? "";
-      if (!Object.hasOwn(JOBS, opts.job)) throw new Error(`"${opts.job}" is no upkeep job: ${Object.keys(JOBS).join(" or ")}`);
+      if (!Object.hasOwn(JOBS, opts.job)) throw new Error(`"${opts.job}" is no upkeep job: ${Object.keys(JOBS).join(", ")}`);
     }
     else if (a.startsWith("-")) throw new Error(`unknown option ${a}`);
     else if (opts.lane) throw new Error(`one lane at a time: ${opts.lane} or ${a}`);

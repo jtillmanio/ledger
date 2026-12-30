@@ -102,7 +102,8 @@ After pushing, on GitHub:
   `gh workflow run lighthouse.yml --ref <branch>` (that branch head's preview,
   reported on its PR), `-f url=<deployment>` or `-f dry_run=true` (plan only;
   it prints what an automatic run would decide);
-  Claude never flips the switch or dispatches a run unasked. An automatic run
+  Claude never flips the switch or dispatches a run unasked, and a lane's session
+  never dispatches one at all (D-295). An automatic run
   waits 5 minutes after the preview deploys and measures only if its commit is
   still the PR's head, so a burst of pushes gets one measurement and the gate
   reads the last push's run; and once the UTC month's automatic measured runs

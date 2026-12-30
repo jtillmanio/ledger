@@ -288,7 +288,7 @@ npm run lane -- music              # runs the lane until it is done or stopped
 npm run lane -- music --account 2  # on the second subscription
 npm run lane -- music --one        # stops after one task
 npm run lane -- music --dry-run    # what it would start
-npm run lane -- --job docs         # one upkeep job, docs or cleanup, with no lane running
+npm run lane -- --job docs         # one upkeep job (docs/UPKEEP.md), with no lane running
 ```
 
 - **One lane per account, one terminal per lane.** The PC has to stay on and
@@ -319,16 +319,21 @@ npm run lane -- --job docs         # one upkeep job, docs or cleanup, with no la
   unless it only handles text. No comment may name `@claude`, which would start
   a session on GitHub. It can't see a call in a script file, or one that spells
   `gh` in pieces: against that stand the session's rules and auto mode's check.
-- **A lane starts only a PR's own checks** (CI, Lighthouse, Claude's review, the
-  preview link), and only those again. When a task changed another workflow, its
+- **A reply can't merge a PR.** To `1` or `merge` on the issue that asks for it, the
+  lane answers with the link and starts no session.
+- **A session starts only a PR's own checks** (CI, Claude's review, the preview), and
+  only those again. Never Lighthouse: each run takes the owner's yes (D-158), and the
+  lane script starts it (`docs/UPKEEP.md` § *App speed*). When a task changed another workflow, its
   PR says that the owner runs it on the branch before merging.
 - **No command waits for approval.** One that would ask, from the guard hook or
   an `ask` rule, is refused, and the session goes on without it. If the task
   can't do without it, the lane asks in an issue.
 - **Between two tasks it can run an upkeep job** (`docs/UPKEEP.md` § *Claude jobs*,
-  D-293): cleanup or the docs check, when one is due. The merge gate leaves its PR
-  to the owner, since it finishes no task.
-- Its notes and each session's log are in `.claude/state/lanes/`, on the PC only.
+  D-293, D-295) when one is due. The merge gate leaves its PR to the owner, since it
+  finishes no task.
+- Its notes and each session's log are in `.claude/state/lanes/`, on the PC only. A
+  log is deleted after 30 days. Its numbers stay, in the lane's `numbers.json`: time,
+  usage, and how long the local checks took.
 
 ## When something merged that shouldn't have
 

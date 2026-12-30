@@ -5,6 +5,7 @@ import { ASK_LABEL, askBody, laneStatuses, type Comment } from "../scripts/lib/l
 import { MAX_FIXES, laneProgress, newWatch, type Ending, type LaneTask, type Reason, type Watch } from "../scripts/lib/lane.mjs";
 import { makeLane, newState, type Held, type Io, type State } from "../scripts/lib/lane-runner.mjs";
 import { issueBody, TITLE } from "../scripts/lib/upkeep-issue.mjs";
+import { PREVIEW_CONTEXT } from "../scripts/lib/preview-deploy.mjs";
 import { JOBS, UPKEEP_LANE, upkeepJobs, type PrFile, type Record as JobRecord } from "../scripts/lib/upkeep-jobs.mjs";
 
 const MIN = 60_000;
@@ -55,6 +56,11 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     files: new Map<number, PrFile[]>(),
     note_: null as string | null,
     setAside: [] as string[],
+    /** The preview statuses, newest first, the Lighthouse runs, and every workflow the lane started. */
+    statuses: [] as { id: number; context: string; state: string; target_url: string | null; creator: { login: string } }[],
+    lighthouse: [] as { id: number; status: string; conclusion: string | null }[],
+    started: [] as { workflow: string; ref: string; inputs: Record<string, string> }[],
+    onStart: (() => {}) as (workflow: string, inputs: Record<string, string>) => void,
     /** The gate's answer for a PR: its reasons, one list per look; the last one stays. */
     gate: new Map<number, Reason[][]>(),
     onAsk: (() => {}) as (issue: Issue) => void,
@@ -86,6 +92,12 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     if (at === "actions/variables/AUTO_MERGE") return { value: w.mode };
     if (at === "actions/variables/UPKEEP") return { value: w.upkeep };
     if (path === "graphql") return { data: { repository: { issue: { body: w.upkeepText, lastEditedAt: null, editor: null } } } };
+    if ((m = at.match(/^actions\/workflows\/([\w.-]+)\/dispatches$/)) && method === "POST") {
+      const { ref, inputs } = body as { ref: string; inputs: Record<string, string> };
+      w.started.push({ workflow: m[1]!, ref, inputs });
+      return void w.onStart(m[1]!, inputs);
+    }
+    if (at.startsWith("actions/workflows/lighthouse.yml/runs")) return { workflow_runs: structuredClone(w.lighthouse) };
     if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ id: 1, event: "push", head_repository: { full_name: REPO }, status: "completed", conclusion: w.main }] : [] };
     if ((m = at.match(/^pulls\/(\d+)$/))) {
       const pr = w.prs.get(Number(m[1]));
@@ -124,6 +136,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
       if (at === "issues?state=closed&labels=unreviewed") return Array.from({ length: w.unreviewed }, () => ({ pull_request: { merged_at: "x" } }));
       if (at === "pulls?state=open") return [...w.prs.values()].filter((p) => p.state === "open");
       if (at.startsWith("issues?state=open&creator=")) return w.upkeepText === null ? [] : [{ number: 700, title: TITLE, body: w.upkeepText, state: "open" }];
+      if (/^commits\/[\w-]+\/statuses$/.test(at)) return structuredClone(w.statuses);
       const files = at.match(/^pulls\/(\d+)\/files$/);
       if (files) return w.files.get(Number(files[1])) ?? [];
       throw new Error(`the pretend GitHub doesn't know ${at}`);
@@ -196,7 +209,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
       return typeof next === "function" ? next(run, held) : next;
     },
   };
-  io.jobs = upkeepJobs({ repo: REPO, api, pages: io.pages, now: () => clock, read: () => w.record, write: (r) => void (w.record = r), tasksOnMain: io.tasksOnMain, mainSha: () => "main-sha", otherLane: () => null });
+  io.jobs = upkeepJobs({ repo: REPO, api, pages: io.pages, now: () => clock, read: () => w.record, write: (r) => void (w.record = r), tasksOnMain: io.tasksOnMain, mainSha: () => "main-sha", otherLane: () => null, numbers: () => "THE NUMBERS" });
   const start = (s: State = state, one = false, job: string | null = null) => makeLane(s, io, { lanesIssue: LANES, one, job });
   return Object.assign(w, { state, io, lane: start, saved, go: (one = false, job: string | null = null) => start(state, one, job).go() });
 }
@@ -529,6 +542,39 @@ describe("what the owner decides", () => {
     expect(w.runs[1]!.prompt).toContain("> Use the other library");
   });
 
+  it("a reply of `1` is answered with the link, once, and starts no session; a real reply after it still counts", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [ownerOnly]), said("pr", 11)]);
+    w.onAsk = (i) => {
+      if (!i.title.includes("merge #11")) return;
+      if (w.runs.length > 1) return void w.in(HOUR, () => w.merge(11));
+      w.in(HOUR, () => w.comment(i, "1"));
+      w.in(3 * HOUR, () => {
+        expect(w.runs).toHaveLength(1);
+        expect(i.state).toBe("open");
+        const answers = i.comments.filter((c) => /can't merge it/.test(c.body!));
+        expect(answers).toHaveLength(1);
+        expect(answers[0]!.body).toContain(`https://github.com/${REPO}/pull/11`);
+        w.comment(i, "Rename the button");
+      });
+    };
+    await w.go();
+    expect(w.runs).toHaveLength(2);
+    expect(w.runs[1]!.prompt).toContain("Rename the button");
+    expect(w.runs[1]!.prompt).not.toMatch(/can't merge it/);
+  });
+
+  it("closing the issue after a `1` doesn't skip the task: the merge is on its way", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [ownerOnly])]);
+    w.onAsk = (i) => {
+      if (!i.title.includes("merge #11")) return;
+      w.in(HOUR, () => (w.comment(i, "1"), (i.state = "closed")));
+      w.in(5 * HOUR, () => w.merge(11));
+    };
+    await w.go();
+    expect(w.state.skipped).toEqual([]);
+    expect(w.state.finished.map((f) => f.id)).toEqual(["TASK-1"]);
+  });
+
   it("text that looks private stays on the PC", async () => {
     const w: World = world([task(1)], [said("question", null, "Is postgresql://u:p@h/db right?")]);
     w.onAsk = (issue) => w.in(MIN, () => (issue.state = "closed"));
@@ -640,6 +686,16 @@ describe("a PR on its way to the merge", () => {
     await w.go();
     expect(w.asks().map((i) => i.title)).toEqual(["6.1 Work lost its PR", "6.2 Work is stuck", "Lane music has ended"]);
   });
+});
+
+it("the record of a task that is let go says what it took, in counts", async () => {
+  const w: World = world([task(1), task(2)], [
+    { kind: "crash", why: "it crashed" }, opens(() => w, 11, [wait("threads"), wait("red")], [wait("threads")], []), said("pr", 11), said("question", 11, "Which?"), said("pr", 11), opens(() => w, 12, []),
+  ]);
+  w.onAsk = (i) => i.title.includes("has a question") && w.in(HOUR, () => w.comment(i, "A"));
+  await w.go();
+  expect(w.state.past!.map((p) => [p.id, p.pr, p.tally])).toEqual([["TASK-2", 12, {}], ["TASK-1", 11, { crashes: 1, red: 1, threads: 1, questions: 1 }]]);
+  expect(w.state.past![1]!.to - w.state.past![1]!.from!).toBeGreaterThan(HOUR);
 });
 
 describe("what stops a lane, or holds it up", () => {
@@ -1005,5 +1061,130 @@ describe("an upkeep job (docs/UPKEEP.md)", () => {
     expect(w.runs).toHaveLength(1);
     expect(w.record!.runs).toHaveLength(1);
     expect(w.entered[0]!.startsWith(JOBS.docs.prefix)).toBe(true);
+  });
+
+  it("the speed job goes back once to its PR when CI has finished, to put the times after in", async () => {
+    const w: World = world([], [opens(() => w, 11, [wait("pending")], [noTask]), said("pr", 11)]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("speed", 40)] } });
+    mergesWhenAsked(w);
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["upkeep-speed", "upkeep-speed"]);
+    expect(w.runs[0]!.prompt).toContain("THE NUMBERS");
+    expect(w.runs[1]!.prompt).toContain("CI has finished on your PR #11");
+    expect(w.runs[1]!.resume).toBe(true);
+    expect(w.asks().filter((i) => i.title.includes("merge #11"))).toHaveLength(1);
+    expect(w.record!.runs.at(-1)).toMatchObject({ job: "speed", ended: "merged" });
+  });
+
+  describe("the app speed job's page times", () => {
+    const URL = "https://ledger-abc.vercel.app";
+    const status = (id: number, state: string, target_url: string | null, login = "github-actions[bot]") => ({ id, context: PREVIEW_CONTEXT, state, target_url, creator: { login } });
+    /** The job's PR waits for the owner, who replies `text`, then merges when asked again. */
+    function app(text: string, sessions: Say[], login = OWNER) {
+      const w: World = world([], [opens(() => w, 11, [noTask]), ...sessions]);
+      Object.assign(w, { upkeep: "on", record: { runs: [old("app", 40)] }, statuses: [status(1, "success", null)], lighthouse: [{ id: 5, status: "completed", conclusion: "success" }] });
+      w.onAsk = (i) => {
+        if (!i.title.includes("merge #11")) return;
+        const first = w.asks().filter((a) => a.title === i.title).length === 1;
+        if (first) w.in(HOUR, () => w.comment(i, text, login));
+        w.in(first && login === OWNER ? 20 * HOUR : 5 * HOUR, () => w.merge(11));
+      };
+      // GitHub and Vercel as they go when all is well.
+      w.onStart = (workflow, inputs) => {
+        if (workflow === "preview.yml" && inputs.build) {
+          w.in(2 * MIN, () => w.statuses.unshift(status(2, "pending", URL)));
+          w.in(7 * MIN, () => w.statuses.unshift(status(3, "success", URL)));
+        } else if (workflow === "preview.yml") w.in(2 * MIN, () => w.statuses.unshift(status(9, "success", null)));
+        else {
+          w.in(MIN, () => w.lighthouse.unshift({ id: 6, status: "in_progress", conclusion: null }));
+          w.in(12 * MIN, () => Object.assign(w.lighthouse[0]!, { status: "completed", conclusion: "success" }));
+        }
+      };
+      return w;
+    }
+    const titles = (w: World) => w.asks().filter((i) => i.title.includes("merge #11"));
+
+    it("one `measure` is one preview and one Lighthouse run of it, and the session gets the run", async () => {
+      const w = app("measure", [said("pr", 11)]);
+      await w.go();
+      expect(w.started).toEqual([
+        { workflow: "preview.yml", ref: "main", inputs: { pr: "11", build: "true" } },
+        { workflow: "lighthouse.yml", ref: "main", inputs: { url: URL } },
+      ]);
+      expect(w.runs).toHaveLength(2);
+      expect(w.runs[1]!.prompt).toContain("gh run download 6 -n lighthouse-metrics");
+      // The report comes back to the owner, who may ask again.
+      expect(titles(w)).toHaveLength(2);
+      for (const i of titles(w)) expect(i.body).toContain("Reply `measure`");
+      expect(titles(w)[0]!.state).toBe("closed");
+    });
+
+    it("nothing starts without the owner's word, or for another job", async () => {
+      const stranger = app("measure", [], "stranger");
+      await stranger.go();
+      expect(stranger.started).toEqual([]);
+      const other = app("measure", [said("pr", 11)]);
+      Object.assign(other, { record: { runs: [old("docs", 40)] } });
+      await other.go();
+      expect(other.started).toEqual([]);
+      expect(titles(other)[0]!.body).not.toContain("measure");
+    });
+
+    it("what else the owner wrote goes to the session with the numbers", async () => {
+      const w = app("measure", [said("pr", 11)]);
+      const ask = w.onAsk;
+      w.onAsk = (i) => (ask(i), titles(w).length === 1 && w.in(HOUR, () => w.comment(i, "Leave out TASK-900")));
+      await w.go();
+      expect(w.runs[1]!.prompt).toContain("gh run download 6");
+      expect(w.runs[1]!.prompt).toContain("Leave out TASK-900");
+    });
+
+    it("a lane stopped at any point goes on, and never starts a second run", async () => {
+      const w = app("measure", [said("pr", 11)]);
+      const lane = () => w.lane(JSON.parse(w.saved.at(-1) ?? JSON.stringify(w.state)));
+      for (let i = 0; i < 1000 && !w.record!.runs[1]?.ended; i++) {
+        const did = await lane().turn();
+        if (did === "wait") await w.io.sleep(2 * MIN);
+      }
+      expect(w.record!.runs.at(-1)).toMatchObject({ ended: "merged" });
+      expect(w.started.map((s) => s.workflow)).toEqual(["preview.yml", "lighthouse.yml"]);
+    });
+
+    it.each<[string, (w: World) => void, RegExp]>([
+      ["its preview fails", (w) => w.in(3 * MIN, () => w.statuses.unshift(status(3, "failure", URL))), /couldn't be built/],
+      ["Vercel has no room", (w) => w.in(3 * MIN, () => w.statuses.unshift(status(3, "pending", null))), /no room for another preview today/],
+    ])("%s: the PR gets its green status back, no Lighthouse run starts, and the owner hears why", async (_, goes, why) => {
+      const w = app("measure", []);
+      const start = w.onStart;
+      w.onStart = (workflow, inputs) => (inputs.build ? goes(w) : start(workflow, inputs));
+      await w.go();
+      expect(w.started.map((s) => [s.workflow, s.inputs.build])).toEqual([["preview.yml", "true"], ["preview.yml", undefined]]);
+      expect(w.runs).toHaveLength(1);
+      expect(titles(w)[1]!.body).toMatch(why);
+    });
+
+    it("measures no address but a preview of Vercel's that the workflow posted", async () => {
+      for (const bad of [status(3, "success", URL, "someone"), status(3, "success", "https://example.com")]) {
+        const w = app("measure", []);
+        w.onStart = (_, inputs) => inputs.build && w.in(MIN, () => w.statuses.unshift(bad));
+        await w.go();
+        expect(w.started.filter((s) => s.workflow === "lighthouse.yml")).toEqual([]);
+        expect(titles(w)[1]!.body).toContain("The page times weren't measured");
+      }
+    });
+
+    it("a run that never ends is given up, and one that ends red still has its numbers read", async () => {
+      const stuck = app("measure", []);
+      const start = stuck.onStart;
+      stuck.onStart = (workflow, inputs) => workflow === "preview.yml" && start(workflow, inputs);
+      await stuck.go();
+      expect(titles(stuck)[1]!.body).toContain("more than 90 minutes");
+
+      const red = app("measure", [said("pr", 11)]);
+      const go = red.onStart;
+      red.onStart = (workflow, inputs) => (workflow === "lighthouse.yml" ? red.in(MIN, () => red.lighthouse.unshift({ id: 6, status: "completed", conclusion: "failure" })) : go(workflow, inputs));
+      await red.go();
+      expect(red.runs[1]!.prompt).toContain("The run ended red");
+    });
   });
 });
