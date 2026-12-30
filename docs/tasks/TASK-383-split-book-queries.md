@@ -29,6 +29,7 @@ Seven kinds of books read each have a module of their own.
 - **One split PR at a time** across 6.79 and 6.80: check `gh pr list` first, and that no open PR changes `src/db/queries.ts`.
 - A part over eight files is so because each subject gets a file; the lines are moves.
 - Seven modules, about 1,360 lines, one commit each. The Collection comes before a book's own page, and follows before groupings, since the later one uses the earlier.
+- *From TASK-381 (6.80, PR #709):* `library-queries.ts` takes the type `ToReadLevel` from `./queries`. Point it at `book-status-queries.ts` when that exists; the type-check won't ask for it, since `queries.ts` will still re-export the name.
 
 ## Acceptance criteria
 

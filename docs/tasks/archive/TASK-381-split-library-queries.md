@@ -1,7 +1,7 @@
 ---
 id: TASK-381
 title: 6.80 `queries.ts` is split by subject (1 of 5) — the shared SQL pieces, the Library and the shared reads
-status: In progress
+status: Done
 depends_on: [TASK-375]
 size: M
 model: sonnet
@@ -37,8 +37,8 @@ The SQL pieces every books screen uses, the Library and the reads shared by all 
 - [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the script clause for its own moves; TASK-385 proves the rest. *6.79's* is that entry's Check, for this file):
 6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
 a stand-in replace the module the screen now reads.
-- [ ] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
-- [ ] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
+- [x] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
+- [x] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
 
 ## Out of scope
 
@@ -59,7 +59,7 @@ a stand-in replace the module the screen now reads.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- What the next part needs: where the scripts are (this PR's body), and the types `queries.ts` still takes from `./writes` with the modules that declare them, for the script's `HOME`: `BookCopy`, `CopyState` and `OwnedFormat` in `book-copy-writes.ts`; `AutoKind`, `FollowKind` and `FollowState` in `follow-writes.ts` → docs/tasks/TASK-382-split-comics-plan-queries.md § Context
+- What the next part needs: where the scripts are (this PR's body), and the types `queries.ts` still takes from `./writes` with the modules that declare them, for the script's `HOME`: `BookCopy`, `CopyState` and `OwnedFormat` in `book-copy-writes.ts`; `AutoKind`, `FollowKind` and `FollowState` in `follow-writes.ts`; and the two blank lines the script's cut leaves under a heading that stays → docs/tasks/TASK-382-split-comics-plan-queries.md § Context
 - `library-queries.ts` takes the type `ToReadLevel` from `./queries`; it is re-pointed when `book-status-queries.ts` exists → docs/tasks/TASK-383-split-book-queries.md § Context
 - A sixth test replaces `@/db/queries` with a stand-in: `test/word-count-screens.test.tsx`; the task lists five → docs/tasks/TASK-385-delete-queries-file.md § Context
 - P6-unlisted-genres, U3-parked-title and U2-draft-deleted in `docs/review/test-audit.md` are open on code that moved, and still name `src/db/queries.ts` → not tracked: they stay open there, and the next change to those functions finds each by its test file and break
@@ -157,13 +157,15 @@ Six code files, no schema, no UI: no split. No importer of `@/db/queries` change
 
 _Filled by /implement-task. One line per round._
 
+`Verify R1 PASS | Spec R1 APPROVE | Schema R1 APPROVE | Audit R1 PASS | UI n/a (no screen) | Drift R1 merge as-is`
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
