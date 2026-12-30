@@ -1,7 +1,7 @@
 ---
 id: TASK-382
 title: 6.80 `queries.ts` is split by subject (2 of 5) — comics and the plan
-status: Ready
+status: In progress
 depends_on: [TASK-381]
 size: M
 model: sonnet

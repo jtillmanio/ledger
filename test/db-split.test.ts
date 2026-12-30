@@ -168,6 +168,15 @@ const MOVED: Record<string, Record<string, Moved>> = {
         "createdBookAuthors", "waitingDecisions", "notInCalibre",
       ],
     },
+    "src/db/comics-queries.ts": {
+      exported: [
+        "RunRow", "listRuns", "readyToRead", "QueueRow", "upNext", "readyNotQueued", "inProgressRuns", "InFlightRun", "inFlightRuns",
+        "DoneRun", "doneRuns", "nextUnread", "runDetail", "IssuePlacement", "IssueCredit", "IssueDetail", "issueDetail", "catalogTotals",
+        "trackSummary", "volumeRules", "addContext", "AddContext", "catalogMatches", "metronFacts", "liveRun", "lastTouchedRun",
+        "runChoices", "volumeMapCounts",
+      ],
+      own: ["runHeader", "runSpine", "runPrereqs", "isDate"],
+    },
   },
 };
 
