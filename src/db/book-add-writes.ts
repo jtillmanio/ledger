@@ -9,16 +9,36 @@ import { resolveNote } from "./inbox-writes";
 import { type OwnedFormat, COPY, makeOwned } from "./book-copy-writes";
 import { shelfNamed, newShelf, lockShelf } from "./book-shelf-writes";
 import type { ReleaseSource, ReleaseDay } from "./book-release-writes";
-import { inPlan, placeInPlan, type Destination, SOMEDAY, toRead, type Unparked, promote } from "./plan-writes";
-import { DEFAULT_WORDS_PER_PAGE, seriesNameKey } from "@/lib/book-add";
-import { bookKey } from "@/lib/book-parse";
+import { inPlan, parseUnparked, placeInPlan, type Destination, SOMEDAY, toRead, type Unparked, promote } from "./plan-writes";
+import {
+  count, DEFAULT_WORDS_PER_PAGE, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, parseReleaseDay, seriesNameKey, text,
+} from "@/lib/book-add";
+import { parseHardcover } from "@/lib/book-items";
+import { bookKey, MAX_LINES } from "@/lib/book-parse";
 import { normalizeLine } from "@/lib/bulk-parse";
+import { isId } from "@/lib/field-checks";
+import { isDay } from "@/lib/finish-date";
 import { bookId, freeIdX, slug } from "@/lib/issue-slug";
 
 /** A pasted line to create, unless the library has the same title and author by now. */
 export type NewBook = { title: string; author: string; series: string | null; position: number | null };
 /** A pasted line, or a library book a line was pointed at (*Use that*, or a match with no status). */
 export type BookItem = NewBook | { use: string };
+
+export function parseBookItem(i: Record<string, unknown> | null): BookItem | undefined {
+  if (i && typeof i === "object" && "use" in i) {
+    const use = text(i.use);
+    return use ? { use } : undefined;
+  }
+  const title = text(i?.title);
+  const author = text(i?.author);
+  const series = i?.series == null ? null : text(i.series);
+  const position = i?.position == null ? null : i.position;
+  // series_position is a real: a number past any series' length is a mistake, and past a real's range a 500.
+  const okPosition = position === null || (typeof position === "number" && position >= 0 && position <= MAX_POSITION);
+  if (!title || !author || series === undefined || !okPosition) return undefined;
+  return { title, author, series, position: series ? position : null };
+}
 
 /** A destination as an add wrote it: a new shelf is a shelf by then. */
 type Placed = Exclude<Destination, { kind: "new_shelf" }>;
@@ -82,6 +102,81 @@ export function byDay(ids: string[], dayOf: (id: string) => ReleaseDay): { day: 
 
 /** A wanted copy an add to a format you own used up (task 5.54), and whether the book got Unlisted with it. */
 export type Got = { bookId: string; unlisted: boolean };
+
+/** An add's entry as its undo sends it back, checked whole and rebuilt; undefined when any part of it is no good. */
+export function parseAddedEntry(body: Record<string, unknown>): AddedEntry | undefined {
+  // An add or a paste to a format you own (task 5.17, 5.17b) is undone here, and an add to *Coming out* (task 5.7).
+  const destination = parseDestination(body.destination, { owned: true, want: true, release: true });
+  const created = bookIds(body.created);
+  const added = bookIds(body.added);
+  const statused = body.statused === undefined ? [] : bookIds(body.statused);
+  const promoted = body.promoted === undefined ? [] : bookIds(body.promoted);
+  const unparked = body.unparked === undefined ? [] : parseUnparked(body.unparked);
+  const got = body.got === undefined ? [] : parseGot(body.got);
+  // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
+  const dates = body.dates === undefined ? [] : parseDates(body.dates);
+  // What the books the add brought back from *Remove* had in their releases (task 5.7c), written back.
+  const restored = body.restored === undefined ? [] : parseRestored(body.restored);
+  // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
+  const newShelf = body.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
+  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates || !restored
+    || created.length + added.length === 0 || newShelf === undefined) return undefined;
+  return { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
+    ...(dates.length && { dates }), ...(restored.length && { restored }), ...(newShelf && { newShelf }) };
+}
+
+/** A list of book ids, possibly empty, or undefined. */
+function bookIds(raw: unknown): string[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  return raw.every(isId) ? raw : undefined;
+}
+
+/** The books an add to a format you own got a wanted copy for (task 5.54): `{ bookId, unlisted }` each, or undefined when malformed. */
+function parseGot(raw: unknown): Got[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Got[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, unlisted } = v as Record<string, unknown>;
+    if (!isId(bookId) || typeof unlisted !== "boolean") return undefined;
+    out.push({ bookId, unlisted });
+  }
+  return out;
+}
+
+/** The books an add to Coming out dated on their own day (task 5.55): `{ bookId, date, source }` each, or `date: null` alone, or undefined when malformed. */
+function parseDates(raw: unknown): Dated[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Dated[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, date, source } = v as Record<string, unknown>;
+    const day = parseReleaseDay(date, source);
+    if (!isId(bookId) || !day) return undefined;
+    out.push({ bookId, ...day });
+  }
+  return out;
+}
+
+/**
+ * The releases the books an add brought back from *Remove* had (task 5.7c), or undefined when malformed: a real day or
+ * null, a source only with a day, and the last move's two days both or neither, as `releases`' CHECKs hold them.
+ */
+function parseRestored(raw: unknown): Restored[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Restored[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, date, source, wasDate, movedOn } = v as Record<string, unknown>;
+    if (!isId(bookId)) return undefined;
+    if (!(date === null || isDay(date))) return undefined;
+    if (!(source === null || (date !== null && (source === "hardcover" || source === "hand")))) return undefined;
+    if (wasDate === null && movedOn === null) out.push({ bookId, date, source, wasDate, movedOn });
+    else if (isDay(wasDate) && isDay(movedOn)) out.push({ bookId, date, source, wasDate, movedOn });
+    else return undefined;
+  }
+  return out;
+}
 
 /**
  * An add refused before it wrote anything: the shelf isn't yours, or is a titles shelf (`wrong-kind`, task 8.6: a
@@ -710,6 +805,37 @@ async function copiesHad(tx: Tx, ids: string[], format: OwnedFormat): Promise<{ 
 export type HandItem = NewBook & { pages: number | null; words: number | null; seriesId?: string };
 /** One book to add: a library row the search listed, a Hardcover result, or one typed by hand. */
 export type AddBookItem = { use: string } | { hardcover: HardcoverItem } | { hand: HandItem };
+
+export function parseAddBookItem(raw: unknown): AddBookItem | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const i = raw as Record<string, unknown>;
+  if ("use" in i) {
+    const use = text(i.use);
+    return use && use.length <= MAX_ID ? { use } : undefined;
+  }
+  if ("hardcover" in i) {
+    // As an add of several reads each of its results (task 5.55), the series and its place included.
+    const hardcover = parseHardcover(i.hardcover);
+    return hardcover ? { hardcover } : undefined;
+  }
+  if ("hand" in i) {
+    const h = (i.hand ?? {}) as Record<string, unknown>;
+    const title = text(h.title);
+    const author = text(h.author);
+    const series = h.series == null || h.series === "" ? null : text(h.series);
+    const position = h.position == null ? null : h.position;
+    const okPosition = position === null || (typeof position === "number" && position >= 0 && position <= MAX_POSITION);
+    const pages = count(h.pages, MAX_PAGES);
+    const words = count(h.words, MAX_WORDS);
+    const seriesId = h.seriesId == null ? null : text(h.seriesId);
+    if (!title || !author || series === undefined || !okPosition || pages === undefined || words === undefined
+      || seriesId === undefined || (seriesId?.length ?? 0) > MAX_ID) return undefined;
+    return { hand: {
+      title, author, series, position: series ? position as number | null : null, pages, words, ...(seriesId !== null && { seriesId }),
+    } };
+  }
+  return undefined;
+}
 
 export type AddBookResult =
   | ({

@@ -3,7 +3,7 @@ import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { addContext, catalogMatches, metronFacts, takenIds } from "@/db/queries";
-import { addVolumeRules, insertIssuesIntoRun, undoInsert, type MetronFacts } from "@/db/comics-writes";
+import { addVolumeRules, insertIssuesIntoRun, isInsertUndo, undoInsert, type MetronFacts } from "@/db/comics-writes";
 import { reopenNote, resolveNote } from "@/db/inbox-writes";
 import type { Tx } from "@/db/write-base";
 import { noteId } from "@/lib/inbox";
@@ -116,19 +116,11 @@ export async function DELETE(req: Request, { params }: Params) {
   const runId = await runOf(params);
   if (runId === null) return bad("the run id is not valid");
   const body = await jsonBody(req);
-  const { after, created, restored, revived = [] } = body;
   const note = body.note == null ? null : noteId(body.note);
   if (note === undefined) return bad("note is the inbox note the insert resolved");
-  const valid = Number.isInteger(after) && after >= 0
-    && Array.isArray(created) && created.every((c: unknown) => id(c))
-    && Array.isArray(restored) && restored.every((r: { id?: unknown; sequence?: unknown }) =>
-      id(r?.id) && Number.isInteger(r?.sequence) && (r.sequence as number) > 0)
-    && created.length + restored.length > 0 && created.length + restored.length <= MAX_LABELS
-    && Array.isArray(revived) && revived.length <= MAX_LABELS
-    && revived.every((r: unknown) => typeof r === "string" && r !== "" && r.length <= MAX_LABEL);
-  if (!valid) return bad("after, created, restored and revived are the insert's own answer");
+  if (!isInsertUndo(body)) return bad("after, created, restored and revived are the insert's own answer");
   const within = note === null ? undefined : (tx: Tx) => reopenNote(tx, userId, note, { runId });
-  if (!(await undoInsert(runId, { after, created, restored, revived }, { within }))) {
+  if (!(await undoInsert(runId, body, { within }))) {
     return NextResponse.json({ error: "The run has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true, context: await addContext(runId) });

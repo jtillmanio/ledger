@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { MAX_ID, parseReleaseDay } from "@/lib/book-add";
-import { removeWanted, swapReleaseDate, undoRemoveWanted, type DatedRelease, type WantedRemoval } from "@/db/book-release-writes";
+import { MAX_ID } from "@/lib/book-add";
+import { parseDatedRelease, removeWanted, swapReleaseDate, undoRemoveWanted, type WantedRemoval } from "@/db/book-release-writes";
 
 export const runtime = "nodejs";
 
@@ -40,20 +40,13 @@ export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { bookId, from, to }: Record<string, unknown> = await jsonBody(req);
-  const [was, now] = [dated(from), dated(to)];
+  const [was, now] = [parseDatedRelease(from), parseDatedRelease(to)];
   if (!isBookId(bookId) || !was || !now || was.source === now.source) {
     return bad("bookId is a book's id; from and to are { date, source }, one hand and one hardcover");
   }
   const done = await swapReleaseDate(userId, bookId, was, now);
   if (done === "changed") return NextResponse.json({ error: "That date has changed since." }, { status: 409 });
   return answer(done, "That book isn't on Coming out any more.");
-}
-
-/** A day and its source, or undefined for anything else, no date included. */
-function dated(raw: unknown): DatedRelease | undefined {
-  const { date, source } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-  const day = parseReleaseDay(date, source);
-  return day && day.date !== null ? day : undefined;
 }
 
 function answer(done: WantedRemoval, gone: string) {

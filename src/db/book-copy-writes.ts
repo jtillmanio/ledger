@@ -2,6 +2,9 @@
 import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db, bookStatus, readEvents, bookCopies } from "./index";
 import { type Tx, shelfName, lockBook } from "./write-base";
+import { MAX_FIELD } from "@/lib/book-parse";
+import { isId } from "@/lib/field-checks";
+import { isRowId } from "@/lib/row-id";
 
 /** The formats you can own a copy in (task 5.17, D-132). The ebook is `books.calibre_id`, never a row. */
 export const OWNED_FORMATS = ["physical", "audio"] as const;
@@ -41,6 +44,46 @@ export const COPY = {
 
 /** A copy's name as stored (task 5.53): a shelf's form (`shelfName`), and none when that leaves nothing. */
 export const copyName = (raw: string | null): string | null => (raw === null ? null : shelfName(raw) || null);
+
+const FORMATS: readonly string[] = OWNED_FORMATS;
+export const isOwnedFormat = (v: unknown): v is OwnedFormat => FORMATS.includes(v as string);
+/** A copy's name as a request may give it: none, or a text no longer than a field. */
+export const isCopyName = (v: unknown): v is string | null => v === null || (typeof v === "string" && v.length <= MAX_FIELD);
+/** A name as a write stores it: none, or `copyName`'s form. */
+const isStoredName = (v: unknown): v is string | null => isCopyName(v) && copyName(v) === v;
+
+/** More reads than one copy will have: an undo naming more is not one a write here answered. */
+const MAX_READS = 1_000;
+
+/** The change a write of these answered, checked whole and rebuilt, so nothing else in it reaches a write. */
+export function parseCopyChange(v: unknown): CopyChange | null {
+  if (typeof v !== "object" || v === null) return null;
+  const c = v as Record<string, unknown>;
+  if (c.kind === "rename") {
+    const { copyId, prior, name } = c;
+    return isRowId(copyId) && isStoredName(prior) && isStoredName(name) ? { kind: "rename", copyId, prior, name } : null;
+  }
+  const copy = parseCopy(c.copy);
+  if (!copy) return null;
+  if (c.kind === "add") {
+    if (c.was === undefined) return { kind: "add", copy };
+    const { name, unlisted, any } = (c.was ?? {}) as Record<string, unknown>;
+    if (copy.state !== "own" || !isStoredName(name) || typeof unlisted !== "boolean") return null;
+    if (any === undefined) return { kind: "add", copy, was: { name, unlisted } };
+    return isRowId(any) ? { kind: "add", copy, was: { name, unlisted, any } } : null;
+  }
+  const { reads } = c;
+  if (c.kind !== "remove" || !Array.isArray(reads) || reads.length > MAX_READS || !reads.every(isRowId)) return null;
+  return { kind: "remove", copy, reads };
+}
+
+function parseCopy(v: unknown): BookCopy | null {
+  // A page open since before 5.54 sends back a change with no state: every copy it wrote was owned.
+  const { id, bookId, format, name, state = "own" } = (v ?? {}) as Record<string, unknown>;
+  if (!isRowId(id) || !isId(bookId)) return null;
+  return isOwnedFormat(format) && isStoredName(name) && (state === "own" || state === "want")
+    ? { id, bookId, format, name, state } : null;
+}
 
 /** The book's copy of this format with this name, case aside and no name counting as one, wanted or owned; null when
  * none has it. The unique index holds the same rule. `except` is the copy a rename is renaming. */

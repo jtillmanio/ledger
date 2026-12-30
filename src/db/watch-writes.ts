@@ -3,7 +3,7 @@ import { db, seasons, seasonStatus, titles, titleStatus, watchEvents } from "./i
 import { writeTitle } from "./watch-catalog";
 import type { Tx } from "./write-base";
 import { reopenNote, resolveNote } from "./inbox-writes";
-import { isFuture, today } from "@/lib/finish-date";
+import { isDay, isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";
 import { INT_MAX, isRowId } from "@/lib/row-id";
@@ -33,7 +33,7 @@ const SHOW_STATUSES: readonly (string | null)[] = ["dropped", "parked", null];
 export const TITLE_PARKS_FROM: readonly string[] = ["to_watch", "watching"];
 
 /** Every status a stored row may hold, by kind, for an undo's prior row. */
-export const STORED_STATUSES: Record<WatchKind, readonly (string | null)[]> = {
+const STORED_STATUSES: Record<WatchKind, readonly (string | null)[]> = {
   movie: FILM_STATUSES,
   tv: SHOW_STATUSES,
   season: SEASON_STATUSES,
@@ -77,6 +77,44 @@ export type WatchChange = {
   /** The watch_events row this write appended. */
   appended: number | null;
 };
+
+const isKey = (v: unknown): v is string => typeof v === "string" && v !== "";
+
+/** The one title or season two sent fields name, or null when they name none, or both. */
+export function watchTarget(titleId: unknown, seasonId: unknown): WatchTarget | null {
+  if (titleId !== undefined && seasonId !== undefined) return null;
+  if (isKey(titleId)) return { titleId };
+  if (isKey(seasonId)) return { seasonId };
+  return null;
+}
+
+const dayOrNull = (v: unknown) => v === null || isDay(v);
+const textOrNull = (v: unknown) => v === null || typeof v === "string";
+
+/** A stored row of this kind: a status it may hold, days or NULL, a rating on the scale or NULL, and the
+ * parked day exactly while parked (title_status_parked_on_check), so a forged undo is a 400, never a 500. */
+function isWatchRow(r: unknown, kind: WatchKind): r is WatchRow {
+  if (typeof r !== "object" || r === null) return false;
+  const { status, watchedOn, startedOn, rating, notes, parkedOn } = r as Record<string, unknown>;
+  return STORED_STATUSES[kind].includes(status as string | null)
+    && dayOrNull(watchedOn) && dayOrNull(startedOn) && dayOrNull(parkedOn) && textOrNull(notes)
+    && (rating === null || isRating(rating))
+    && (parkedOn !== null) === (status === "parked")
+    && (kind === "season" ? parkedOn === null : startedOn === null);
+}
+
+/** A watch write's change as the write answered it. */
+export function isWatchChange(c: unknown): c is WatchChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { target, kind, prior, after, appended } = c as Record<string, unknown>;
+  if (kind !== "movie" && kind !== "tv" && kind !== "season") return false;
+  if (typeof target !== "object" || target === null) return false;
+  const { titleId, seasonId } = target as Record<string, unknown>;
+  const aimed = watchTarget(titleId, seasonId);
+  if (!aimed || ("seasonId" in aimed) !== (kind === "season")) return false;
+  if (!(prior === null || isWatchRow(prior, kind)) || !isWatchRow(after, kind)) return false;
+  return appended === null || isRowId(appended);
+}
 
 /** A write refused by what it asks or what is stored: nothing is written, and the route answers 400. */
 export class RefusedWatch extends Error {}
@@ -332,6 +370,22 @@ export type AddInput = {
   /** The inbox note the add came from (D-64). */
   note?: number;
 };
+
+/** An add as a body sends it, or null when a field is missing or of the wrong kind. */
+export function parseAddInput(body: Record<string, unknown>): AddInput | null {
+  const { kind, tmdbId, status, watchedThrough, note } = body;
+  if ((kind !== "movie" && kind !== "tv") || !isRowId(tmdbId)) return null;
+  if (!(status === undefined || typeof status === "string")) return null;
+  if (!(watchedThrough === undefined || Number.isInteger(watchedThrough))) return null;
+  const n = note == null ? null : noteId(note);
+  if (n === undefined) return null;
+  return {
+    kind, tmdbId,
+    ...(status !== undefined && { status }),
+    ...(watchedThrough !== undefined && { watchedThrough: watchedThrough as number }),
+    ...(n !== null && { note: n }),
+  };
+}
 
 /** What an add wrote, enough for its undo to take exactly that out again. */
 export type AddChange = {

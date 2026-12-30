@@ -349,7 +349,7 @@ const UNDOS: Record<string, Undo> = {
       restored: [{ bookId: "b", date: DAY, source: "hardcover", wasDate: DAY, movedOn: DAY }], newShelf: true, note: { id: 1, bookId: "b" },
     },
     may: ["destination", "statused", "promoted", "unparked", "got", "dates", "restored", "newShelf", "note"],
-    never: [["destination.kind", "new_shelf"], ["destination.shelfId", ""], ["created.0", ""], ["added.0", LONG], ["added", Array(501).fill("b")],
+    never: [["", { created: [], added: [] }], ["destination.kind", "new_shelf"], ["destination.shelfId", ""], ["created.0", ""], ["added.0", LONG], ["added", Array(501).fill("b")],
       ["unparked.0.bookId", ""], ["unparked.0.parkedOn", "June"], ["got.0.bookId", LONG], ["dates.0.date", null], ["dates.0.source", "calibre"],
       ["restored.0.date", null], ["restored.0.source", "calibre"], ["restored.0.wasDate", null], ["restored.0.movedOn", "June"],
       ["note.id", 0], ["note.bookId", ""]],
@@ -401,7 +401,7 @@ const UNDOS: Record<string, Undo> = {
   "issues inserted in a run": {
     route: "DELETE runs/[runId]/issues", whole: true, token: { after: 1, created: [1], restored: [{ id: 2, sequence: 3 }], revived: ["x-men-1"] },
     passes: [409, "The run has changed since."], refused: "after, created, restored and revived are the insert's own answer", may: ["revived"],
-    never: [["after", -1], ["after", 0.5], ["created.0", 0], ["created", Array(1000).fill(1)], ["restored.0.id", 0], ["restored.0.sequence", 0], ["revived.0", ""], ["revived.0", LONG]],
+    never: [["", { after: 1, created: [], restored: [] }], ["after", -1], ["after", 0.5], ["created.0", 0], ["created", Array(1000).fill(1)], ["restored.0.id", 0], ["restored.0.sequence", 0], ["revived.0", ""], ["revived.0", LONG]],
     also: [["after", 0], ["created", Array(999).fill(1)]],
   },
   "the note those issues came from": {

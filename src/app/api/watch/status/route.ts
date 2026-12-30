@@ -1,13 +1,11 @@
 import { NextResponse } from "next/server";
 import {
-  RefusedWatch, STORED_STATUSES, saveWatchStatus, undoWatchStatus,
-  type WatchChange, type WatchInput, type WatchKind, type WatchRow, type WatchTarget,
+  RefusedWatch, isWatchChange, saveWatchStatus, undoWatchStatus, watchTarget, type WatchInput,
 } from "@/db/watch-writes";
 import { bad, jsonBody, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay, isFuture } from "@/lib/finish-date";
 import { isRating } from "@/lib/rating";
-import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
@@ -33,7 +31,7 @@ export async function POST(req: Request) {
   if (typeof body !== "object" || body === null) return bad("the body is a JSON object");
   const { titleId, seasonId, status, watchedOn, rewatch, rating, notes } = body as Record<string, unknown>;
 
-  const target = asTarget(titleId, seasonId);
+  const target = watchTarget(titleId, seasonId);
   if (!target) return bad("send one of titleId or seasonId");
   if (!(status === undefined || status === null || typeof status === "string")) return bad("status is text or null");
   if (!(watchedOn === undefined || watchedOn === null || (isDay(watchedOn) && !isFuture(watchedOn)))) {
@@ -61,45 +59,9 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   if (!(await apiUserId())) return unauthorized();
   const { change } = await jsonBody(req);
-  if (!validChange(change)) return bad("change is a watch write's answer");
+  if (!isWatchChange(change)) return bad("change is a watch write's answer");
   if (!(await undoWatchStatus(change))) {
     return NextResponse.json({ error: "This title has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-const isKey = (v: unknown): v is string => typeof v === "string" && v !== "";
-
-function asTarget(titleId: unknown, seasonId: unknown): WatchTarget | null {
-  if (titleId !== undefined && seasonId !== undefined) return null;
-  if (isKey(titleId)) return { titleId };
-  if (isKey(seasonId)) return { seasonId };
-  return null;
-}
-
-const dayOrNull = (v: unknown) => v === null || isDay(v);
-const textOrNull = (v: unknown) => v === null || typeof v === "string";
-
-/** A stored row of this kind: a status it may hold, days or NULL, a rating on the scale or NULL, and the
- * parked day exactly while parked (title_status_parked_on_check), so a forged undo is a 400, never a 500. */
-function validRow(r: unknown, kind: WatchKind): r is WatchRow {
-  if (typeof r !== "object" || r === null) return false;
-  const { status, watchedOn, startedOn, rating, notes, parkedOn } = r as Record<string, unknown>;
-  return STORED_STATUSES[kind].includes(status as string | null)
-    && dayOrNull(watchedOn) && dayOrNull(startedOn) && dayOrNull(parkedOn) && textOrNull(notes)
-    && (rating === null || isRating(rating))
-    && (parkedOn !== null) === (status === "parked")
-    && (kind === "season" ? parkedOn === null : startedOn === null);
-}
-
-function validChange(c: unknown): c is WatchChange {
-  if (typeof c !== "object" || c === null) return false;
-  const { target, kind, prior, after, appended } = c as Record<string, unknown>;
-  if (kind !== "movie" && kind !== "tv" && kind !== "season") return false;
-  if (typeof target !== "object" || target === null) return false;
-  const { titleId, seasonId } = target as Record<string, unknown>;
-  const aimed = asTarget(titleId, seasonId);
-  if (!aimed || ("seasonId" in aimed) !== (kind === "season")) return false;
-  if (!(prior === null || validRow(prior, kind)) || !validRow(after, kind)) return false;
-  return appended === null || isRowId(appended);
 }

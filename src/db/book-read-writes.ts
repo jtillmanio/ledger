@@ -4,7 +4,7 @@ import { db, books, bookStatus, readEvents, bookCopies } from "./index";
 import { IN_PROGRESS, RefusedStatus, type Tx, lockBook } from "./write-base";
 import type { AutoKind } from "./follow-writes";
 import type { ReadDates, BookRedateInput, BookRedate } from "./book-status-writes";
-import { START_AFTER_FINISH, startAfterFinish, type Finish } from "@/lib/finish-date";
+import { START_AFTER_FINISH, isFinish, startAfterFinish, type Finish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
 import { isRowId } from "@/lib/row-id";
 
@@ -247,6 +247,15 @@ export async function undoBookRedate(userId: string, redate: BookRedate): Promis
 /** A listen's copy as `setReadCopy` changed it (task 5.53): enough for its undo to put it back. */
 export type ReadCopyChange = { bookId: string; readId: number; before: number | null; after: number | null };
 
+/** A copy's id, or null for *Not sure*. */
+export const isCopyId = (n: unknown): n is number | null => n === null || isRowId(n);
+
+export function isReadCopyChange(c: unknown): c is ReadCopyChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { bookId, readId, before, after } = c as Record<string, unknown>;
+  return typeof bookId === "string" && bookId !== "" && isRowId(readId) && isCopyId(before) && isCopyId(after);
+}
+
 /**
  * Say which audiobook copy a finished listen was, change it, or take it off (`copyId` null; task 5.53,
  * D-249): the read's copy alone, never its dates, its rank or the book's status. Under the book's lock, so
@@ -309,6 +318,20 @@ export type PastRead = {
   /** The book's status and reads as the add left them (`bookLogState`): the undo refuses unless they still are. */
   reads: string;
 };
+
+/** Longer than any book's status and reads, as `bookLogState` writes them: not an add's answer. */
+const MAX_STATE = 200_000;
+
+export function isPastRead(l: unknown): l is PastRead {
+  if (typeof l !== "object" || l === null) return false;
+  const { bookId, readId, backfilled, prior, reads } = l as Record<string, unknown>;
+  if (typeof bookId !== "string" || bookId === "" || !isRowId(readId)) return false;
+  if (backfilled !== null && !isRowId(backfilled)) return false;
+  if (typeof prior !== "object" || prior === null) return false;
+  const p = prior as Record<string, unknown>;
+  if (!isFinish({ on: p.finishedOn, precision: p.precision })) return false;
+  return typeof reads === "string" && reads !== "" && reads.length <= MAX_STATE;
+}
 
 /**
  * Every value of a book's status row and its reads that a write could change,
@@ -657,6 +680,24 @@ function isRankRows(rows: unknown): rows is RankRow[] {
     const { readId, rank } = r as Record<string, unknown>;
     return isRowId(readId) && (rank === null || isRowId(rank));
   });
+}
+
+export function isRankChange(c: unknown): c is RankChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { readId, bookId, year, before, after, left, backfilled } = c as Record<string, unknown>;
+  if (!isRowId(readId) || typeof bookId !== "string" || bookId === "") return false;
+  if (year !== null && !Number.isInteger(year)) return false;
+  if (backfilled !== null && backfilled !== readId) return false;
+  if (!Array.isArray(left) || left.length > MAX_RANK_ROWS || !left.every(isRowId)) return false;
+  if (year === null && left.length > 0) return false;
+  if (!isRankRows(before) || !isRankRows(after) || before.length !== after.length) return false;
+  if (!before.every((r, i) => r.readId === after[i].readId)) return false;
+  // A read the write logged was ranked by it, from no rank: the undo deletes only that read.
+  if (backfilled !== null) {
+    const i = after.findIndex((r) => r.readId === backfilled);
+    if (i < 0 || after[i].rank === null || before[i].rank !== null) return false;
+  }
+  return true;
 }
 
 /**

@@ -3,6 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, authors, books, bookSourceNames } from "./index";
 import { type Tx, addLock, lockBook } from "./write-base";
 import { normalizeLine } from "@/lib/bulk-parse";
+import { isId } from "@/lib/field-checks";
 import { slug } from "@/lib/issue-slug";
 
 // ---------------------------------------------------------------------------
@@ -13,6 +14,25 @@ import { slug } from "@/lib/issue-slug";
 export type BookName = { title: string; authorId: string | null; titleByHand: boolean; authorByHand: boolean };
 /** A name write, for its undo: the book's name before it and after it. */
 export type NameChange = { bookId: string; prior: BookName; now: BookName };
+
+/** The undo's token, read field by field: only what `undoBookName` writes back. Null when anything in it is no good. */
+export function parseNameChange(raw: unknown): NameChange | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { bookId, prior, now } = raw as Record<string, unknown>;
+  const before = parseBookName(prior);
+  const after = parseBookName(now);
+  return isId(bookId) && before && after ? { bookId, prior: before, now: after } : null;
+}
+
+/** The title is capped only by what a book may already hold: a loaded one can be longer than a typed one. */
+function parseBookName(raw: unknown): BookName | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { title, authorId, titleByHand, authorByHand } = raw as Record<string, unknown>;
+  if (typeof title !== "string" || title === "" || !(authorId === null || isId(authorId))) return null;
+  if (typeof titleByHand !== "boolean" || typeof authorByHand !== "boolean") return null;
+  return { title, authorId, titleByHand, authorByHand };
+}
+
 /** A name write refused, writing nothing: another live book has that title and author (D-61). */
 export type NameTaken = { taken: { bookId: string; title: string } };
 /** A name write refused, writing nothing: the title or the author typed is empty. */

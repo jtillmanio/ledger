@@ -5,10 +5,13 @@ import { isStamp, type Tx, type Period, textArray, stampOf } from "./write-base"
 import { lockListen } from "./listen-writes";
 import type { OwnedFormat } from "./book-copy-writes";
 import type { ReleaseDay } from "./book-release-writes";
-import { today } from "@/lib/finish-date";
+import { MAX_LINES } from "@/lib/book-parse";
+import { isId } from "@/lib/field-checks";
+import { isDay, today } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import { moveTo } from "@/lib/order";
 import { closedReason, DEFAULT_PLAN_OPENS_WEEKS, isQuarterOpen, quarterOpensOn } from "@/lib/plan-open";
+import { isPlanEnd } from "@/lib/quarter";
 import { DEFAULT_SETTINGS, periodCapacity } from "@/lib/settings";
 
 /* ---------------------------------------------------------------- the plan */
@@ -406,6 +409,42 @@ export type PlacedMany = {
   readBefore: string[];
 };
 
+/** The most books one request names in a list: far past any quarter's draft. */
+export const MAX_BOOKS = 200;
+/** A list of book ids, none twice. */
+export const isBookIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_BOOKS && new Set(v).size === v.length
+  && v.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200);
+
+/** The books to place in `period`, `{ id, reread? }` each and one or more, or undefined when malformed. */
+export function parsePlaces(raw: unknown, period: Period): Place[] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+  const places: Place[] = [];
+  for (const b of raw) {
+    if (!b || typeof b !== "object") return undefined;
+    const { id, reread } = b as Record<string, unknown>;
+    if (typeof id !== "string" || (reread !== undefined && typeof reread !== "boolean")) return undefined;
+    places.push({ bookId: id, period, reread: reread === true });
+  }
+  return isBookIds(places.map((p) => p.bookId)) ? places : undefined;
+}
+
+export function parsePlacedMany(raw: unknown): PlacedMany | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const { moves, statused, promoted, unparked, readBefore } = raw as Record<string, unknown>;
+  if (!Array.isArray(moves) || moves.length === 0 || moves.length > MAX_BOOKS) return undefined;
+  const parsed = moves.map((m) => parsePlanMove(m, isPlanEnd));
+  if (!parsed.every((m): m is PlanMove => m !== undefined)) return undefined;
+  if (!isBookIds(statused) || !isBookIds(promoted) || !isBookIds(readBefore) || !Array.isArray(unparked)) return undefined;
+  const parked: PlacedMany["unparked"] = [];
+  for (const u of unparked) {
+    if (!u || typeof u !== "object") return undefined;
+    const { bookId, parkedOn } = u as Record<string, unknown>;
+    if (typeof bookId !== "string" || typeof parkedOn !== "string" || !isDay(parkedOn)) return undefined;
+    parked.push({ bookId, parkedOn });
+  }
+  return isBookIds(parked.map((u) => u.bookId)) ? { moves: parsed, statused, promoted, unparked: parked, readBefore } : undefined;
+}
+
 /**
  * Books of a list that can't be placed as they were offered (task 5.61, AC-6): each planned in a year or a quarter,
  * started, finished, given up or removed since. Thrown inside the write's transaction, so nothing is written; the
@@ -672,6 +711,19 @@ export async function toRead(tx: Tx, userId: string, ids: string[]): Promise<str
 
 /** A Parked book an add moved onto your list (task 5.15), with the day it was parked: its undo puts both back. */
 export type Unparked = { bookId: string; parkedOn: string };
+
+/** The Parked books an add unparked (task 5.15): `{ bookId, parkedOn }` each, a real day, or undefined when malformed. */
+export function parseUnparked(raw: unknown): Unparked[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Unparked[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, parkedOn } = v as Record<string, unknown>;
+    if (!isId(bookId) || !isDay(parkedOn)) return undefined;
+    out.push({ bookId, parkedOn });
+  }
+  return out;
+}
 
 /**
  * Move each Unlisted book (task 1.21, D-86) and each Parked book (task 5.15, D-105) onto your list, `to_read`,

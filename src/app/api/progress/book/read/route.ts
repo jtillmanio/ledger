@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import {
-  NotRead, isRankExit, logPastRead, redateBookRead, setReadCopy, undoBookRedate, undoPastRead, undoReadCopy,
-  type PastRead, type ReadCopyChange,
+  NotRead, isCopyId, isPastRead, isReadCopyChange, logPastRead, redateBookRead, setReadCopy, undoBookRedate,
+  undoPastRead, undoReadCopy,
 } from "@/db/book-read-writes";
-import type { BookRedate } from "@/db/book-status-writes";
+import { isBookRedate } from "@/db/book-status-writes";
 import { RefusedStatus } from "@/db/write-base";
 import { bookAudiobooks, bookReads } from "@/db/queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
-import { isFinish, resolveFinish, resolveStart, startAfterFinish, type Finish } from "@/lib/finish-date";
+import { resolveFinish, resolveStart, type Finish } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
 
@@ -92,7 +92,7 @@ export async function PATCH(req: Request) {
   const { bookId, readId, copyId } = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (!isRowId(readId)) return bad("readId is a read's id");
-  if (!isCopy(copyId)) return bad("copyId is a copy's id, or null");
+  if (!isCopyId(copyId)) return bad("copyId is a copy's id, or null");
   let copied;
   try {
     copied = await setReadCopy(userId, bookId, readId, copyId);
@@ -122,7 +122,7 @@ export async function PUT(req: Request) {
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
   if (finishChoice === undefined) return bad("a past read needs a finish");
   if (format !== "text" && format !== "audio") return bad("format is text or audio");
-  if (!isCopy(copyId)) return bad("copyId is a copy's id, or null");
+  if (!isCopyId(copyId)) return bad("copyId is a copy's id, or null");
 
   const finish = resolveFinish(finishChoice);
   if (!finish.ok) return bad(finish.error);
@@ -158,69 +158,23 @@ export async function DELETE(req: Request) {
   if (!userId) return unauthorized();
   const body = await jsonBody(req);
   if (typeof body === "object" && body !== null && "logged" in body) {
-    if (!validLogged(body.logged)) return bad("logged is a past read's answer");
+    if (!isPastRead(body.logged)) return bad("logged is a past read's answer");
     if (!(await undoPastRead(userId, body.logged))) {
       return NextResponse.json({ error: "The book's reads have changed since." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   }
   if (typeof body === "object" && body !== null && "copied" in body) {
-    if (!validCopied(body.copied)) return bad("copied is a copy change's answer");
+    if (!isReadCopyChange(body.copied)) return bad("copied is a copy change's answer");
     if (!(await undoReadCopy(userId, body.copied))) {
       return NextResponse.json({ error: "The read has changed since." }, { status: 409 });
     }
     return NextResponse.json({ ok: true });
   }
   const { redate } = body ?? {};
-  if (!validRedate(redate)) return bad("redate is a re-date's answer");
+  if (!isBookRedate(redate)) return bad("redate is a re-date's answer");
   if (!(await undoBookRedate(userId, redate))) {
     return NextResponse.json({ error: "The read has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-/** A copy's id, or null for *Not sure*. */
-const isCopy = (n: unknown): n is number | null => n === null || isRowId(n);
-
-function validCopied(c: unknown): c is ReadCopyChange {
-  if (typeof c !== "object" || c === null) return false;
-  const { bookId, readId, before, after } = c as Record<string, unknown>;
-  return typeof bookId === "string" && bookId !== "" && isRowId(readId) && isCopy(before) && isCopy(after);
-}
-
-/** A read's dates as a write could store them: each pair valid, the start not
- * after the finish; the read in progress's carry no finish. */
-function validDates(d: unknown, inProgress: boolean): boolean {
-  if (typeof d !== "object" || d === null) return false;
-  const o = d as Record<string, unknown>;
-  const start = { on: o.startedOn, precision: o.startPrecision };
-  const finish = { on: o.finishedOn, precision: o.precision };
-  if (!isFinish(start) || !isFinish(finish) || startAfterFinish(start, finish)) return false;
-  return !inProgress || finish.precision === "none";
-}
-
-function validRedate(r: unknown): r is BookRedate {
-  if (typeof r !== "object" || r === null) return false;
-  const { bookId, readId, before, after, unranked } = r as Record<string, unknown>;
-  if (typeof bookId !== "string" || bookId === "") return false;
-  if (readId !== null && !isRowId(readId)) return false;
-  // The old year's ranks a re-date out of it changed (task 3.4c): a finished read's only; missing before 3.4c.
-  if (unranked !== undefined && unranked !== null && !(readId !== null && isRankExit(unranked, readId as number))) {
-    return false;
-  }
-  return validDates(before, readId === null) && validDates(after, readId === null);
-}
-
-/** Longer than any book's status and reads, as `bookLogState` writes them: not an add's answer. */
-const MAX_STATE = 200_000;
-
-function validLogged(l: unknown): l is PastRead {
-  if (typeof l !== "object" || l === null) return false;
-  const { bookId, readId, backfilled, prior, reads } = l as Record<string, unknown>;
-  if (typeof bookId !== "string" || bookId === "" || !isRowId(readId)) return false;
-  if (backfilled !== null && !isRowId(backfilled)) return false;
-  if (typeof prior !== "object" || prior === null) return false;
-  const p = prior as Record<string, unknown>;
-  if (!isFinish({ on: p.finishedOn, precision: p.precision })) return false;
-  return typeof reads === "string" && reads !== "" && reads.length <= MAX_STATE;
 }

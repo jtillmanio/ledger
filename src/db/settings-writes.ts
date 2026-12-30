@@ -1,7 +1,7 @@
 // The writes of the reading settings and of the Parked review's day (6.79, D-282).
 import { and, eq } from "drizzle-orm";
 import { db, readingSettings } from "./index";
-import { today } from "@/lib/finish-date";
+import { isDay, today } from "@/lib/finish-date";
 import type { ParkedCadence } from "@/lib/parked";
 import type { PlanView, SavedSettings, SettingsPatch } from "@/lib/settings";
 
@@ -25,6 +25,12 @@ export async function saveReadingSettings(userId: string, patch: SettingsPatch):
 
 /** A *Done reviewing* as `markParkedReviewed` made it: the last review before and the day written. */
 export type ParkedReviewChange = { prior: string | null; reviewedOn: string };
+
+export function isParkedReviewChange(c: unknown): c is ParkedReviewChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { prior, reviewedOn } = c as Record<string, unknown>;
+  return isDay(reviewedOn) && (prior === null || isDay(prior));
+}
 
 /**
  * *Done reviewing* (task 5.15, TASK-110, D-105): records the parked review on the Eastern day

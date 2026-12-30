@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
+import { hasOnly, isId } from "@/lib/field-checks";
 import { titleShelves } from "@/db/watch-queries";
 import { shelfName } from "@/db/write-base";
-import { addTitlesToShelf, createTitleShelf, undoAddTitles, type TitleShelfAddChange } from "@/db/title-shelf-writes";
+import {
+  addTitlesToShelf, createTitleShelf, isTitleIds, MAX_TITLES, parseTitleShelfAddChange, undoAddTitles,
+} from "@/db/title-shelf-writes";
 
 export const runtime = "nodejs";
-
-/** More titles than one add will take: a list or an undo past this is not one a screen sends. */
-const MAX_TITLES = 5_000;
 
 /**
  * Your title shelves, for *Add these to a shelf…* (task 8.6, TASK-201). Asked when you open the picker, never
@@ -67,7 +66,7 @@ export async function PATCH(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const body = await jsonBody(req);
-  const change = Object.keys(body).length === 1 ? parseChange(body.undo) : undefined;
+  const change = Object.keys(body).length === 1 ? parseTitleShelfAddChange(body.undo) : undefined;
   if (!change) return bad(USAGE);
   const undone = await undoAddTitles(userId, change);
   if (undone === null) return NextResponse.json({ error: "No such shelf." }, { status: 404 });
@@ -81,12 +80,6 @@ type Ask =
   | { kind: "create"; name: string }
   | { kind: "add"; titleIds: string[]; to: { shelfId: string } | { newShelf: string } };
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
-const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_TITLES && v.every(isId);
-/** The object's keys are exactly these. */
-const keys = (o: Record<string, unknown>, ...names: string[]) =>
-  Object.keys(o).length === names.length && names.every((k) => k in o);
 /** A shelf's name as the write stores it, 1 to MAX_FIELD characters, or "". */
 const named = (v: unknown) => {
   const name = typeof v === "string" ? shelfName(v) : "";
@@ -94,28 +87,20 @@ const named = (v: unknown) => {
 };
 
 function parse(body: Record<string, unknown>): Ask | undefined {
-  if (keys(body, "name")) {
+  if (hasOnly(body, "name")) {
     const name = named(body.name);
     return name ? { kind: "create", name } : undefined;
   }
-  if (keys(body, "titleIds", "shelfId")) {
-    return ids(body.titleIds) && body.titleIds.length > 0 && isId(body.shelfId)
+  if (hasOnly(body, "titleIds", "shelfId")) {
+    return isTitleIds(body.titleIds) && body.titleIds.length > 0 && isId(body.shelfId)
       ? { kind: "add", titleIds: body.titleIds, to: { shelfId: body.shelfId } } : undefined;
   }
-  if (keys(body, "titleIds", "newShelf")) {
+  if (hasOnly(body, "titleIds", "newShelf")) {
     const name = named(body.newShelf);
-    return ids(body.titleIds) && body.titleIds.length > 0 && name
+    return isTitleIds(body.titleIds) && body.titleIds.length > 0 && name
       ? { kind: "add", titleIds: body.titleIds, to: { newShelf: name } } : undefined;
   }
   return undefined;
-}
-
-/** An add's change as it was answered, on any shelf; undefined for anything else. */
-function parseChange(raw: unknown): TitleShelfAddChange | undefined {
-  if (!isRecord(raw) || !keys(raw, "shelfId", "name", "created", "added")) return undefined;
-  return isId(raw.shelfId) && typeof raw.name === "string" && raw.name.length <= MAX_FIELD
-    && typeof raw.created === "boolean" && ids(raw.added)
-    ? { shelfId: raw.shelfId, name: raw.name, created: raw.created, added: raw.added } : undefined;
 }
 
 function taken(name: string) {

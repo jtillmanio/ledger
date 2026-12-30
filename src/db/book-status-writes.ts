@@ -1,16 +1,22 @@
 // The writes of a book's status, its notes and its place (6.79, D-282).
 import { and, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { db, bookStatus, readEvents, readingPlan } from "./index";
-import { PARKS_FROM, IN_PROGRESS, RefusedStatus, type Tx, UNLISTS_FROM, lockBook } from "./write-base";
+import {
+  BOOK_STATUSES, PARKS_FROM, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, type Tx, UNLISTS_FROM, isStamp, lockBook,
+} from "./write-base";
 import { lockListen, listenPosition, unqueueListen, restoreListenIn, LEAVES_LISTEN_QUEUE } from "./listen-writes";
 import {
   StartAfterFinish, type FinishFollow, checkListenCopy, latestRead, NO_START, asStart, newestRead, readSortsAfter,
-  readBefore, keepFinishInStep, readDates, type RankExit, inTx, setRanks, rankedRead, leaveYear, asLeft, rankedAcross,
+  readBefore, keepFinishInStep, readDates, type RankExit, inTx, isRankExit, setRanks, rankedRead, leaveYear, asLeft, rankedAcross,
 } from "./book-read-writes";
 import { inPlan, takeFromPlan, restoreToPlan, type PlanPrior } from "./plan-writes";
-import { type Decked, type OnDeck, followRow, followFinish, deckNext, stillDecked, undeck } from "./follow-writes";
-import { startAfterFinish, today, type Finish } from "@/lib/finish-date";
+import {
+  type Decked, type OnDeck, followRow, followFinish, deckNext, isAutoKind, isDecked, stillDecked, undeck,
+} from "./follow-writes";
+import { isDay, isFinish, startAfterFinish, today, type Finish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
+import { isPlanPeriod } from "@/lib/quarter";
+import { isRowId } from "@/lib/row-id";
 
 export type BookStatusInput = {
   bookId: string;
@@ -71,6 +77,89 @@ export type BookStatusChange = {
    * placed none; missing from a change sent before 5.36, or from a write that isn't the app's (the Calibre sync's). */
   decked?: Decked | null;
 };
+
+/** What a request may set. `parked` (task 5.15) is set only on a book To read, Reading or Listening, and `unlisted`
+ * (the parked review's *Unlisted*, D-86, D-105) only on a Parked one: `saveBookStatus` refuses the rest. */
+export const WRITABLE_STATUSES: readonly string[] = [...SETTABLE_STATUSES, "unlisted"];
+const STORED: readonly string[] = BOOK_STATUSES;
+
+const finishIn = (o: Record<string, unknown>) => ({ on: o.finishedOn, precision: o.precision });
+const startIn = (o: Record<string, unknown>) => ({ on: o.startedOn, precision: o.startPrecision });
+
+/** A follow a finish set (task 2.2h): its kind is one a finish follows, its prior no row or `tracking`. */
+function isFinishFollow(f: unknown): f is FinishFollow {
+  if (typeof f !== "object" || f === null) return false;
+  const { kind, id, prior } = f as Record<string, unknown>;
+  return typeof kind === "string" && isAutoKind(kind) && typeof id === "string" && id !== ""
+    && (prior === null || prior === "tracking");
+}
+
+/** A plan row a park took the book out of (task 5.15), or a finished reread's (task 5.26): a plan period and its
+ * place, a positive ordinal or none, and whether it was a planned reread (missing before 5.26: it wasn't). */
+function isPlanRow(p: unknown): p is PlanPrior {
+  if (typeof p !== "object" || p === null) return false;
+  const { period, ordinal, reread, addedAt } = p as Record<string, unknown>;
+  // `addedAt`: the row's date added (task 5.38c), which the undo puts back; missing for a row that had none.
+  return isPlanPeriod(period) && (ordinal === null || isRowId(ordinal))
+    && (reread === undefined || typeof reread === "boolean") && (addedAt === undefined || isStamp(addedAt));
+}
+
+export function isBookStatusChange(c: unknown): c is BookStatusChange {
+  if (typeof c !== "object" || c === null) return false;
+  const {
+    bookId, status, prior, appended, edited, backfilled, unranked, follows, unqueued, unplanned, decked,
+  } = c as Record<string, unknown>;
+  // The book a finish from Reading or Listening put On deck (task 5.36): another book than the one finished, and only
+  // on a change that appended a read from a read in progress. Missing from a change answered before 5.36.
+  if (decked !== undefined && decked !== null) {
+    if (!isDecked(decked) || decked.bookId === bookId || status !== "read" || appended === null) return false;
+    if (!(IN_PROGRESS as readonly string[]).includes((prior as Record<string, unknown> | null)?.status as string)) return false;
+  }
+  // The plan rows a park took the book out of (task 5.15); missing from a change answered before 5.15. A read
+  // appended takes out the book's planned reread (task 5.26): one row, a reread's. *Read again* takes out a
+  // reread On deck (task 5.39): one row, a reread's at `on_deck`, from a Read book. To read or DNF from Read takes
+  // the reread out of any period (task 5.32).
+  if (unplanned !== undefined && !(Array.isArray(unplanned) && unplanned.every(isPlanRow))) return false;
+  if (Array.isArray(unplanned) && unplanned.length > 0 && status !== "parked") {
+    const row = unplanned[0] as Record<string, unknown>;
+    const one = unplanned.length === 1 && row.reread === true;
+    const finished = one && status === "read" && appended !== null;
+    const offRead = one && appended === null && (prior as Record<string, unknown> | null)?.status === "read";
+    const again = offRead && (IN_PROGRESS as readonly string[]).includes(status as string) && row.period === "on_deck";
+    const calledOff = offRead && (status === "to_read" || status === "dnf");
+    if (!finished && !again && !calledOff) return false;
+  }
+  // The listen-queue position the write took the book off (task 5.14); missing from a change answered before 5.14.
+  if (unqueued !== undefined && unqueued !== null && !isRowId(unqueued)) return false;
+  // Missing from a change answered before 2.2h, which followed nothing.
+  if (follows !== undefined && !(Array.isArray(follows) && follows.every(isFinishFollow))) return false;
+  if (Array.isArray(follows) && follows.length > 0 && appended === null) return false;
+  if (typeof bookId !== "string" || !WRITABLE_STATUSES.includes(status as string)) return false;
+  if (appended !== null && !isRowId(appended)) return false;
+  if (backfilled !== null && !(isRowId(backfilled) && appended === null && edited === null)) return false;
+  if (prior !== null) {
+    if (typeof prior !== "object") return false;
+    const p = prior as Record<string, unknown>;
+    if (!STORED.includes(p.status as string) || !isFinish(finishIn(p)) || !isFinish(startIn(p))) return false;
+    // The day it was parked (task 5.15): there exactly when the prior status is Parked.
+    if (p.status === "parked" ? !isDay(p.parkedOn) : !(p.parkedOn === undefined || p.parkedOn === null)) return false;
+    // Where the book was (task 1.9b): a whole percent from 0 to 100, or none; missing from a change answered before 1.9b.
+    const at = p.positionPercent;
+    if (!(at === undefined || at === null || (Number.isInteger(at) && (at as number) >= 0 && (at as number) <= 100))) return false;
+  }
+  // The one write that sets `unlisted` comes from Parked (task 5.15): any other change claiming it is forged.
+  if (status === "unlisted" && (prior === null || (prior as Record<string, unknown>).status !== "parked")) return false;
+  if (edited !== null) {
+    if (typeof edited !== "object" || appended !== null) return false;
+    const e = edited as Record<string, unknown>;
+    if (!isRowId(e.id) || !isFinish(finishIn(e)) || !isFinish(startIn(e))) return false;
+  }
+  // The old year's ranks a re-date out of it changed (task 3.4c): only a write that re-dated a read; missing before 3.4c.
+  if (unranked !== undefined && unranked !== null) {
+    if (edited === null || !isRankExit(unranked, (edited as Record<string, unknown>).id as number)) return false;
+  }
+  return true;
+}
 
 /**
  * Set a book's status (task 1.5, R1-03). `read_events` is the log and
@@ -520,10 +609,53 @@ export type BookRedate = {
   unranked?: RankExit | null;
 };
 
+/** A read's dates as a write could store them: each pair valid, the start not
+ * after the finish; the read in progress's carry no finish. */
+function isReadDates(d: unknown, inProgress: boolean): d is ReadDates {
+  if (typeof d !== "object" || d === null) return false;
+  const o = d as Record<string, unknown>;
+  const start = startIn(o);
+  const finish = finishIn(o);
+  if (!isFinish(start) || !isFinish(finish) || startAfterFinish(start, finish)) return false;
+  return !inProgress || finish.precision === "none";
+}
+
+export function isBookRedate(r: unknown): r is BookRedate {
+  if (typeof r !== "object" || r === null) return false;
+  const { bookId, readId, before, after, unranked } = r as Record<string, unknown>;
+  if (typeof bookId !== "string" || bookId === "") return false;
+  if (readId !== null && !isRowId(readId)) return false;
+  // The old year's ranks a re-date out of it changed (task 3.4c): a finished read's only; missing before 3.4c.
+  if (unranked !== undefined && unranked !== null && !(readId !== null && isRankExit(unranked, readId as number))) {
+    return false;
+  }
+  return isReadDates(before, readId === null) && isReadDates(after, readId === null);
+}
+
 export type BookRedateInput = { bookId: string; readId: number | null; start?: Finish; finish?: Finish };
 
 /** A note write as `saveBookNote` made it: the note before and the note written. */
 export type NoteChange = { bookId: string; prior: string | null; note: string | null };
+
+/** Longer than any note worth keeping; a cap so a runaway paste is refused, not stored. */
+export const MAX_NOTE = 10000;
+
+const isNote = (n: unknown) => n === null || typeof n === "string";
+
+/** The note written is capped; the note it replaced may be anything stored (a longer one loaded earlier). */
+export function isNoteChange(c: unknown): c is NoteChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { bookId, prior, note } = c as Record<string, unknown>;
+  return typeof bookId === "string" && bookId !== "" && isNote(prior) && isNote(note)
+    && (note === null || (note as string).length <= MAX_NOTE);
+}
+
+/** A note write's answer for this book, undone with its status (the DNF's reason, task 5.5): neither note is capped. */
+export function isNoteChangeOf(n: unknown, bookId: string): n is NoteChange {
+  if (typeof n !== "object" || n === null) return false;
+  const { bookId: of, prior, note } = n as Record<string, unknown>;
+  return of === bookId && isNote(prior) && isNote(note);
+}
 
 /**
  * Write a book's note (task 3.4): trimmed, and an empty note clears it (NULL).
@@ -559,6 +691,16 @@ export async function undoBookNote(userId: string, change: NoteChange): Promise<
 
 /** A position write as `setBookPosition` made it: the percent before and the percent written (task 1.9b). */
 export type PositionChange = { bookId: string; prior: number | null; percent: number | null };
+
+/** A position: a whole percent from 0 to 100. */
+const isPercent = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 100;
+export const isPosition = (n: unknown): n is number | null => n === null || isPercent(n);
+
+export function isPositionChange(c: unknown): c is PositionChange {
+  if (typeof c !== "object" || c === null) return false;
+  const { bookId, prior, percent } = c as Record<string, unknown>;
+  return typeof bookId === "string" && bookId !== "" && isPosition(prior) && isPosition(percent);
+}
 
 /**
  * Where you are in a book (task 1.9b, owner at TASK-167's plan gate): a whole percent from 0 to 100 on

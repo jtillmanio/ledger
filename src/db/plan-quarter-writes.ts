@@ -3,13 +3,15 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, books, bookStatus, readingPlan, planAcceptance, planRecipe, quarterKeep, quarterPlanned } from "./index";
 import { IN_PROGRESS, type Tx, type Period, stampOf } from "./write-base";
 import {
-  inPlan, assertOpen, closeGap, movePlan, reorderQuarter, isQuarter, type PlanMove, planMove, undoPlanMoves,
+  inPlan, assertOpen, closeGap, movePlan, reorderQuarter, isQuarter, parsePlanMove, type PlanMove, planMove, undoPlanMoves,
   type Acceptance,
 } from "./plan-writes";
 import { type BookStatusChange, saveBookStatus } from "./book-status-writes";
 import { today } from "@/lib/finish-date";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { quarterAfter, quarterOf } from "@/lib/plan-open";
+// `isQuarter` above asks a period already known to be one whether it is a quarter; this one checks what a request sent.
+import { isPlanEnd, isPlanYear, isQuarter as isQuarterPeriod } from "@/lib/quarter";
 import { endedQuarter } from "@/lib/quarter-close";
 import { sameRecipe, type RecipeSlot } from "@/lib/plan-recipe";
 
@@ -315,6 +317,41 @@ export async function moveOverage(userId: string, year: number, to: OverageTo): 
 
 /** A year's quarters as they were (task 2.7): each quarter book with its period and place, which an even-out's undo puts back. */
 export type QuarterLayout = { year: number; rows: { bookId: string; period: Period; ordinal: number }[] };
+
+/** What a rebalance's one undo takes back: the action it did, and what that needs. */
+export type RebalanceUndo =
+  | { kind: "accept"; year: number } | { kind: "keep"; period: string } | { kind: "moves"; moves: PlanMove[] }
+  | { kind: "even"; layout: QuarterLayout };
+
+/** A year's overage is a few dozen books at most; past this a list is not one a rebalance answered. */
+const MAX_ROWS = 500;
+
+export function parseRebalanceUndo(raw: unknown): RebalanceUndo | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const u = raw as Record<string, unknown>;
+  if (u.kind === "accept") return isPlanYear(u.year) ? { kind: "accept", year: u.year } : undefined;
+  if (u.kind === "keep") return isQuarterPeriod(u.period) ? { kind: "keep", period: u.period } : undefined;
+  if (u.kind === "moves") {
+    if (!Array.isArray(u.moves) || u.moves.length > MAX_ROWS) return undefined;
+    const moves = u.moves.map((m) => parsePlanMove(m, isPlanEnd));
+    return moves.every((m): m is PlanMove => m !== undefined) ? { kind: "moves", moves } : undefined;
+  }
+  if (u.kind === "even") {
+    const layout = u.layout as Record<string, unknown> | null;
+    if (!layout || typeof layout !== "object" || !isPlanYear(layout.year)) return undefined;
+    if (!Array.isArray(layout.rows) || layout.rows.length > MAX_ROWS) return undefined;
+    const rows: QuarterLayout["rows"] = [];
+    for (const r of layout.rows) {
+      if (!r || typeof r !== "object") return undefined;
+      const { bookId, period, ordinal } = r as Record<string, unknown>;
+      if (typeof bookId !== "string" || bookId.length === 0 || bookId.length > 200 || !isQuarterPeriod(period)) return undefined;
+      if (!Number.isInteger(ordinal) || (ordinal as number) < 1) return undefined;
+      rows.push({ bookId, period, ordinal: ordinal as number });
+    }
+    return { kind: "even", layout: { year: layout.year, rows } };
+  }
+  return undefined;
+}
 
 /** Every row in `year`'s quarters, Q1 to Q4, each in its order, with the words it counts (0 when it counts none).
  * `done`: its read there is over (Read, a reread's own row aside; DNF; or read there and in hand again, `plan_finished`). */

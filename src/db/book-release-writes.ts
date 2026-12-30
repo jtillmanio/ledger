@@ -2,6 +2,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, books, bookStatus, readingPlan, bookCopies, hardcoverCache, releases } from "./index";
 import { type Tx, addLock } from "./write-base";
+import { parseReleaseDay } from "@/lib/book-add";
 
 /** Where a release date came from (task 5.57, D-252): Hardcover, or you typed it. */
 export type ReleaseSource = "hardcover" | "hand";
@@ -77,6 +78,13 @@ export async function undoRemoveWanted(userId: string, bookId: string): Promise<
 
 /** A release date there is, and whose it is. */
 export type DatedRelease = Extract<ReleaseDay, { date: string }>;
+
+/** A day and its source, or undefined for anything else, no date included. */
+export function parseDatedRelease(raw: unknown): DatedRelease | undefined {
+  const { date, source } = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const day = parseReleaseDay(date, source);
+  return day && day.date !== null ? day : undefined;
+}
 
 /**
  * *Use Hardcover's date* on a Coming out row, and its undo (task 5.57, D-252): the book's date goes from yours to

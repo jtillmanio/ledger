@@ -1,20 +1,17 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { isDay, today } from "@/lib/finish-date";
+import { today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
-import { isPlanEnd, isQuarter } from "@/lib/quarter";
+import { isQuarter } from "@/lib/quarter";
 import { quarterDraft, quarterSwap, readingSettings } from "@/db/queries";
 import {
-  ClosedQuarter, parsePlanMove, placeMany, PlacedSince, undoPlaceMany,
-  type Place, type PlacedMany, type PlanMove,
+  ClosedQuarter, isBookIds, MAX_BOOKS, parsePlacedMany, parsePlaces, placeMany, PlacedSince, undoPlaceMany,
 } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 
-/** The most books one request names in a list: far past any quarter's draft. */
-const MAX_BOOKS = 200;
 /** The query's own names; any other is a filter (`parsePlanFilters`) or a 400. */
 const PARAMS = ["period", "seed", "keep", "drop", "draft", "swap"];
 
@@ -50,7 +47,7 @@ export async function GET(req: Request) {
   const seed = params.get("seed") ?? "1";
   if (!/^\d{1,9}$/.test(seed)) return bad("seed is a whole number");
   const [keep, drop, draft] = ["keep", "drop", "draft"].map((name) => params.getAll(name));
-  if (![keep, drop, draft].every(isIds)) return bad(`keep, drop and draft are book ids, each once, at most ${MAX_BOOKS}`);
+  if (![keep, drop, draft].every(isBookIds)) return bad(`keep, drop and draft are book ids, each once, at most ${MAX_BOOKS}`);
   const out = params.get("swap");
   if ((out === null) !== (draft.length === 0)) return bad("a swap has draft, the draft's books, and swap, one of them");
   if (out !== null && (keep.length > 0 || !draft.includes(out))) return bad("swap is one of draft's books, with no keep");
@@ -83,44 +80,11 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const undo = parseUndo((await jsonBody(req)).undo);
+  const undo = parsePlacedMany((await jsonBody(req)).undo);
   if (!undo) return bad("undo is what POST answered");
   return (await undoPlaceMany(userId, undo))
     ? NextResponse.json({ ok: true })
     : NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
 }
-
-function parsePlaces(raw: unknown, period: string): Place[] | undefined {
-  if (!Array.isArray(raw) || raw.length === 0) return undefined;
-  const places: Place[] = [];
-  for (const b of raw) {
-    if (!b || typeof b !== "object") return undefined;
-    const { id, reread } = b as Record<string, unknown>;
-    if (typeof id !== "string" || (reread !== undefined && typeof reread !== "boolean")) return undefined;
-    places.push({ bookId: id, period, reread: reread === true });
-  }
-  return isIds(places.map((p) => p.bookId)) ? places : undefined;
-}
-
-function parseUndo(raw: unknown): PlacedMany | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const { moves, statused, promoted, unparked, readBefore } = raw as Record<string, unknown>;
-  if (!Array.isArray(moves) || moves.length === 0 || moves.length > MAX_BOOKS) return undefined;
-  const parsed = moves.map((m) => parsePlanMove(m, isPlanEnd));
-  if (!parsed.every((m): m is PlanMove => m !== undefined)) return undefined;
-  if (!isIds(statused) || !isIds(promoted) || !isIds(readBefore) || !Array.isArray(unparked)) return undefined;
-  const parked: PlacedMany["unparked"] = [];
-  for (const u of unparked) {
-    if (!u || typeof u !== "object") return undefined;
-    const { bookId, parkedOn } = u as Record<string, unknown>;
-    if (typeof bookId !== "string" || typeof parkedOn !== "string" || !isDay(parkedOn)) return undefined;
-    parked.push({ bookId, parkedOn });
-  }
-  return isIds(parked.map((u) => u.bookId)) ? { moves: parsed, statused, promoted, unparked: parked, readBefore } : undefined;
-}
-
-/** A list of book ids, none twice. */
-const isIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_BOOKS && new Set(v).size === v.length
-  && v.every((id) => typeof id === "string" && id.length > 0 && id.length <= 200);
 
 const fresh = (answer: object) => NextResponse.json(answer, { headers: { "cache-control": "no-store" } });

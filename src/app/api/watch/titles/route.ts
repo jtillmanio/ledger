@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { trackedTitles } from "@/db/queries";
 import { franchiseOffer } from "@/db/franchise-writes";
-import { ADD_FILM_STATUSES, RefusedWatch, addTitle, isAddChange, undoAddTitle, type AddInput } from "@/db/watch-writes";
+import { ADD_FILM_STATUSES, RefusedWatch, addTitle, isAddChange, parseAddInput, undoAddTitle } from "@/db/watch-writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { noteId } from "@/lib/inbox";
 import { outsideFailure } from "@/lib/outside";
-import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
@@ -34,7 +32,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const input = parseAdd(await jsonBody(req));
+  const input = parseAddInput(await jsonBody(req));
   if (!input) {
     return bad("send { kind: 'movie' | 'tv', tmdbId, status?, watchedThrough?, note? }: status is a film's "
       + `${ADD_FILM_STATUSES.join(", ")}; watchedThrough a show's season number; note an inbox note's id`);
@@ -62,19 +60,4 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function parseAdd(body: Record<string, unknown>): AddInput | null {
-  const { kind, tmdbId, status, watchedThrough, note } = body;
-  if ((kind !== "movie" && kind !== "tv") || !isRowId(tmdbId)) return null;
-  if (!(status === undefined || typeof status === "string")) return null;
-  if (!(watchedThrough === undefined || Number.isInteger(watchedThrough))) return null;
-  const n = note == null ? null : noteId(note);
-  if (n === undefined) return null;
-  return {
-    kind, tmdbId,
-    ...(status !== undefined && { status }),
-    ...(watchedThrough !== undefined && { watchedThrough: watchedThrough as number }),
-    ...(n !== null && { note: n }),
-  };
 }

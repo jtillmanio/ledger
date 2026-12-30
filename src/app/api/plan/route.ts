@@ -5,12 +5,11 @@ import { splitsPeriod } from "@/lib/book-add";
 import { planBook, planCapacity, planYears, readingSettings, unplacedBooks } from "@/db/queries";
 import { today } from "@/lib/finish-date";
 import { closedUntil, type Opens } from "@/lib/plan-open";
-import { isPlanEnd, isPlanPeriod, isQuarter, isYear, isYearOrQuarter } from "@/lib/quarter";
+import { isPlanEnd, isQuarter, isYear, isYearOrQuarter } from "@/lib/quarter";
 import {
-  ClosedQuarter, moveInQuarter, planMove, previewPlanMove, undoPlanMove,
-  type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
+  ClosedQuarter, moveInQuarter, parsePlanMove, planMove, previewPlanMove, undoPlanMove,
+  type PlanEnd, type PlanMove, type PreviewAsk,
 } from "@/db/plan-writes";
-import { isStamp } from "@/db/write-base";
 
 export const runtime = "nodejs";
 
@@ -75,7 +74,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const move = parseMove((await jsonBody(req)).move);
+  const move = parsePlanMove((await jsonBody(req)).move, isPlanEnd);
   if (!move) return bad("move is what POST answered: { bookId, from, to, placed, prior: [{ period, ordinal }] }");
   return (await undoPlanMove(userId, move))
     ? NextResponse.json({ ok: true })
@@ -153,31 +152,6 @@ function checkEnds(input: Record<string, unknown>, from: unknown, to: unknown): 
   if (!isPlanEnd(from) || !isPlanEnd(to)) return "from and to are periods: 2027-Q1, 2027, on_deck or someday";
   if (from === to) return "from and to are the same period";
   return null;
-}
-
-/** A book is in a handful of periods at most; past this a `prior` list is not one a move answered. */
-const MAX_PRIOR = 20;
-
-/** A move as POST answered it, or undefined when it isn't one. */
-function parseMove(raw: unknown): PlanMove | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const { bookId, from, to, placed, prior, reread } = raw as Record<string, unknown>;
-  if (!isText(bookId) || !isPlanEnd(from) || !isPlanEnd(to) || from === to || typeof placed !== "boolean") return undefined;
-  if (!Array.isArray(prior) || prior.length > MAX_PRIOR) return undefined;
-  // A planned reread's move (task 5.26) says so; one answered before 5.26 doesn't, and wasn't.
-  if (reread !== undefined && typeof reread !== "boolean") return undefined;
-  const rows: PlanPrior[] = [];
-  for (const p of prior) {
-    if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal, reread: again, addedAt } = p as Record<string, unknown>;
-    if (!isPlanPeriod(period)) return undefined;
-    if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
-    if (again !== undefined && typeof again !== "boolean") return undefined;
-    // The row's date added (task 5.38c), which the undo puts back; missing for a row that had none, or before 5.38c.
-    if (addedAt !== undefined && !isStamp(addedAt)) return undefined;
-    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }), ...(addedAt !== undefined && { addedAt }) });
-  }
-  return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
 
 const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;

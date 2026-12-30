@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
-import {
-  RELEASE_TYPES, RefusedFollow, followArtist, isFollowChange, releaseTypes, undoFollow, type FollowInput,
-} from "@/db/music-writes";
+import { RELEASE_TYPES, RefusedFollow, followArtist, isFollowChange, parseFollowInput, undoFollow } from "@/db/music-writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { noteId } from "@/lib/inbox";
 import { outsideFailure } from "@/lib/outside";
 
 export const runtime = "nodejs";
-
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
  * Follow an artist from a MusicBrainz result (task 9.2, TASK-230; F-55; data model 2.15, 2.21; D-43, D-64,
@@ -34,7 +29,7 @@ const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export async function POST(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const input = parseFollow(await jsonBody(req));
+  const input = parseFollowInput(await jsonBody(req));
   if (!input) {
     return bad(`send { mbid, types?, note? }: mbid an artist's MusicBrainz id; types one or more of ${RELEASE_TYPES.join(", ")}, `
       + "each once; note an inbox note's id");
@@ -59,14 +54,4 @@ export async function DELETE(req: Request) {
     return NextResponse.json({ error: "Couldn't undo. Something has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function parseFollow(body: Record<string, unknown>): FollowInput | null {
-  const { mbid, types, note } = body;
-  if (typeof mbid !== "string" || !MBID.test(mbid)) return null;
-  const kept = types === undefined ? undefined : releaseTypes(types);
-  if (types !== undefined && !kept) return null;
-  const n = note == null ? null : noteId(note);
-  if (n === undefined) return null;
-  return { mbid, ...(kept && { types: kept }), ...(n !== null && { note: n }) };
 }

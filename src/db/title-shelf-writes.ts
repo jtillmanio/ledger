@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, shelfFollows, shelfTitles, shelves, titles } from "./index";
 import { addLock, shelfName, textArray, type Tx } from "./write-base";
+import { MAX_FIELD } from "@/lib/book-parse";
+import { hasOnly, isId, isOrder, isRecord, isRemovalOrder, isStoredText } from "@/lib/field-checks";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { moveTo } from "@/lib/order";
 
@@ -117,6 +119,19 @@ export type TitleShelfDestination = { shelfId: string } | { newShelf: string };
  * order it added them (a title already there, or gone, is not among them).
  */
 export type TitleShelfAddChange = { shelfId: string; name: string; created: boolean; added: string[] };
+
+/** More titles than one add will take: a list or an undo past this is not one a screen sends. */
+export const MAX_TITLES = 5_000;
+/** The titles an add names, or added: none is a list too. */
+export const isTitleIds = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_TITLES && v.every(isId);
+
+/** An add's change as it was answered, on any shelf; undefined for anything else. */
+export function parseTitleShelfAddChange(raw: unknown): TitleShelfAddChange | undefined {
+  if (!isRecord(raw) || !hasOnly(raw, "shelfId", "name", "created", "added")) return undefined;
+  return isId(raw.shelfId) && typeof raw.name === "string" && raw.name.length <= MAX_FIELD
+    && typeof raw.created === "boolean" && isTitleIds(raw.added)
+    ? { shelfId: raw.shelfId, name: raw.name, created: raw.created, added: raw.added } : undefined;
+}
 
 /** An add's answer: its change, the titles the shelf already had, and the ids that are no live title. */
 export type TitleShelfAdd = TitleShelfAddChange & { already: string[]; gone: string[] };
@@ -312,6 +327,37 @@ export async function undoTitleShelfNote(userId: string, change: TitleShelfNoteC
 
 /** A description write, as `saveTitleShelfDescription` made it. */
 export type TitleShelfDescriptionChange = { shelfId: string; prior: string | null; description: string | null };
+
+/** One write to a title shelf, as its undo sends it back. */
+export type TitleShelfUndo =
+  | { kind: "move"; move: TitleShelfMove }
+  | { kind: "note"; note: TitleShelfNoteChange }
+  | { kind: "remove"; removal: TitleShelfRemoval }
+  | { kind: "description"; description: TitleShelfDescriptionChange };
+
+/** A write's answer sent back for its undo, on this shelf; undefined for anything else. */
+export function parseTitleShelfUndo(raw: unknown, shelfId: string): TitleShelfUndo | undefined {
+  if (!isRecord(raw)) return undefined;
+  const c = raw;
+  if (c.shelfId !== shelfId) return undefined;
+  if (hasOnly(c, "shelfId", "titleId", "before", "after")) {
+    return isId(c.titleId) && isOrder(c.before) && isOrder(c.after)
+      ? { kind: "move", move: { shelfId, titleId: c.titleId, before: c.before, after: c.after } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "titleId", "note", "before", "after")) {
+    return isId(c.titleId) && isStoredText(c.note) && isOrder(c.before) && isRemovalOrder(c.titleId, c.before, c.after)
+      ? { kind: "remove", removal: { shelfId, titleId: c.titleId, note: c.note, before: c.before, after: c.after } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "titleId", "prior", "note")) {
+    return isId(c.titleId) && isStoredText(c.prior) && isStoredText(c.note)
+      ? { kind: "note", note: { shelfId, titleId: c.titleId, prior: c.prior, note: c.note } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "prior", "description")) {
+    return isStoredText(c.prior) && isStoredText(c.description)
+      ? { kind: "description", description: { shelfId, prior: c.prior, description: c.description } } : undefined;
+  }
+  return undefined;
+}
 
 /** What a shelf is for: trimmed, an empty one NULL. Null, writing nothing, when the shelf isn't one of your title shelves. */
 export async function saveTitleShelfDescription(userId: string, shelfId: string, text: string): Promise<TitleShelfDescriptionChange | null> {

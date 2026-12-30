@@ -2,22 +2,18 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
-import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import {
-  addCopy, copyName, gotCopy, OWNED_FORMATS, removeCopy, renameCopy, setOwned, undoCopyChange, wantCopy,
-  type BookCopy, type CopyChange, type CopyTaken, type CopyUnnamed, type OwnedFormat,
+  addCopy, gotCopy, isCopyName, isOwnedFormat, OWNED_FORMATS, parseCopyChange, removeCopy, renameCopy, setOwned,
+  undoCopyChange, wantCopy, type CopyChange, type CopyTaken, type CopyUnnamed, type OwnedFormat,
 } from "@/db/book-copy-writes";
 
 export const runtime = "nodejs";
 
-const FORMATS: readonly string[] = OWNED_FORMATS;
 /** A copy as a refusal names it, in the mockup's words (`bookdetail`, TASK-278). */
 const COPY_OF: Record<OwnedFormat, string> = { physical: "a paper copy", audio: "an audiobook" };
 const OWN_IT: Record<OwnedFormat, string> = { physical: "own it on paper", audio: "own the audiobook" };
 const COPIES_OF: Record<OwnedFormat, string> = { physical: "paper copies", audio: "audiobook copies" };
-/** More reads than one copy will have: an undo naming more is not one this route answered. */
-const MAX_READS = 1_000;
 
 /**
  * What you own, and what you want (task 5.54). A copy is on paper or an audiobook, with a name or none (tasks
@@ -52,11 +48,11 @@ export async function POST(req: Request) {
   if (!userId) return unauthorized();
   const { bookId, format, owned, name, state }: Record<string, unknown> = await jsonBody(req);
   if (typeof bookId !== "string" || bookId === "") return bad("bookId is required");
-  if (!isFormat(format)) return bad(`format must be one of ${FORMATS.join(", ")}`);
+  if (!isOwnedFormat(format)) return bad(`format must be one of ${OWNED_FORMATS.join(", ")}`);
   if (state !== undefined && state !== "want") return bad("state is want, or left out for a copy you own");
   if (name !== undefined) {
     if (owned !== undefined) return bad("send owned or name, not both");
-    if (!isName(name)) return bad(BAD_NAME);
+    if (!isCopyName(name)) return bad(BAD_NAME);
     return answer(await (state === "want" ? wantCopy(bookId, format, name) : addCopy(userId, bookId, format, name)), "no such book");
   }
   if (state !== undefined) return bad("a copy you want has a name, null for none");
@@ -72,7 +68,7 @@ export async function PATCH(req: Request) {
   if (!userId) return unauthorized();
   const { copyId, name, remove, got, undo }: Record<string, unknown> = await jsonBody(req);
   if (undo !== undefined) {
-    const change = [copyId, name, remove, got].every((v) => v === undefined) ? parseChange(undo) : null;
+    const change = [copyId, name, remove, got].every((v) => v === undefined) ? parseCopyChange(undo) : null;
     if (!change) return bad("undo is a change this route answered, on its own");
     const undone = await undoCopyChange(userId, change);
     if (undone === null) return notFound("no such copy");
@@ -86,45 +82,11 @@ export async function PATCH(req: Request) {
     }
     return answer(await (got ? gotCopy(userId, copyId) : removeCopy(copyId)), "no such copy");
   }
-  if (!isName(name)) return bad(BAD_NAME);
+  if (!isCopyName(name)) return bad(BAD_NAME);
   return answer(await renameCopy(copyId, name), "no such copy");
 }
 
 const BAD_NAME = `name is the copy's name, at most ${MAX_FIELD} characters, or null for none`;
-
-const isFormat = (v: unknown): v is OwnedFormat => FORMATS.includes(v as string);
-const isName = (v: unknown): v is string | null => v === null || (typeof v === "string" && v.length <= MAX_FIELD);
-/** A name as a write stores it: none, or `copyName`'s form. */
-const isStored = (v: unknown): v is string | null => isName(v) && copyName(v) === v;
-
-/** The change a write of these answered, checked whole and rebuilt, so nothing else in it reaches a write. */
-function parseChange(v: unknown): CopyChange | null {
-  if (typeof v !== "object" || v === null) return null;
-  const c = v as Record<string, unknown>;
-  if (c.kind === "rename") {
-    const { copyId, prior, name } = c;
-    return isRowId(copyId) && isStored(prior) && isStored(name) ? { kind: "rename", copyId, prior, name } : null;
-  }
-  const copy = parseCopy(c.copy);
-  if (!copy) return null;
-  if (c.kind === "add") {
-    if (c.was === undefined) return { kind: "add", copy };
-    const { name, unlisted, any } = (c.was ?? {}) as Record<string, unknown>;
-    if (copy.state !== "own" || !isStored(name) || typeof unlisted !== "boolean") return null;
-    if (any === undefined) return { kind: "add", copy, was: { name, unlisted } };
-    return isRowId(any) ? { kind: "add", copy, was: { name, unlisted, any } } : null;
-  }
-  const { reads } = c;
-  if (c.kind !== "remove" || !Array.isArray(reads) || reads.length > MAX_READS || !reads.every(isRowId)) return null;
-  return { kind: "remove", copy, reads };
-}
-
-function parseCopy(v: unknown): BookCopy | null {
-  // A page open since before 5.54 sends back a change with no state: every copy it wrote was owned.
-  const { id, bookId, format, name, state = "own" } = (v ?? {}) as Record<string, unknown>;
-  if (!isRowId(id) || typeof bookId !== "string" || bookId === "" || bookId.length > MAX_ID) return null;
-  return isFormat(format) && isStored(name) && (state === "own" || state === "want") ? { id, bookId, format, name, state } : null;
-}
 
 function answer(result: CopyChange | CopyTaken | CopyUnnamed | null, gone: string) {
   if (result === null) return notFound(gone);

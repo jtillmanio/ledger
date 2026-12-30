@@ -83,6 +83,19 @@ export type FollowInput = {
   note?: number;
 };
 
+const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** A follow as a body sends it, or null when a field is missing or of the wrong kind. */
+export function parseFollowInput(body: Record<string, unknown>): FollowInput | null {
+  const { mbid, types, note } = body;
+  if (typeof mbid !== "string" || !MBID.test(mbid)) return null;
+  const kept = types === undefined ? undefined : releaseTypes(types);
+  if (types !== undefined && !kept) return null;
+  const n = note == null ? null : noteId(note);
+  if (n === undefined) return null;
+  return { mbid, ...(kept && { types: kept }), ...(n !== null && { note: n }) };
+}
+
 /** A follow row as stored. */
 export type FollowRow = { state: string; releaseTypes: string[] };
 

@@ -130,6 +130,11 @@ The 22 routes and 15 modules above; new: `src/lib/field-checks.ts`, `test/undo-c
 
 _Filled by /implement-task. One line per round._
 
+- Plan check R1: four fixes, applied.
+- The new test on the code before the move: 69 of 70 passed; the source test failed, naming the 36 checks still in routes. After it: 70 of 70.
+- Four moved checks broken on purpose (`isWatchChange`, `parseCopyChange`, `hasOnly`, `isInsertUndo`): the table caught three. A case for an insert's empty undo (and an add's) was added, and it caught all four; the checks were put back.
+- Verify R1 PASS (7,207 vitest, 446 ETL).
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
