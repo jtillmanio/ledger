@@ -608,8 +608,9 @@ tick them.
       can report when a usage limit resets. Install the GitHub mobile app and
       turn on its push notifications.
 - [ ] **Turn on upkeep** (D-289, [UPKEEP.md](UPKEEP.md)). *after the switch:* it
-      only affects how PRs merge, not the app. Add the repo variable `UPKEEP`
-      with the value `on`: Dependabot's small updates then merge themselves.
+      changes nothing in the app. Add the repo variable `UPKEEP`
+      with the value `on`: Dependabot's small updates then merge themselves,
+      and a check for unused things and slow CI runs every Monday.
       Then GitHub → Insights → Dependency graph → Dependabot → *Check for
       updates* on the root `package.json`: it has to read the new
       `dependabot.yml` without an error.

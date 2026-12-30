@@ -1,0 +1,30 @@
+// What knip checks for the weekly upkeep run (scripts/upkeep.mjs, docs/UPKEEP.md).
+// `!` marks what the app and the scripts run. A second run looks at that alone
+// (`--production`), which finds code only tests keep alive.
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // Knip knows Next.js's own files. Whether a script is run by anyone is
+  // scriptFindings' question (scripts/lib/upkeep-findings.mjs), not knip's.
+  "entry": [
+    "scripts/*.mjs!",
+    "scripts/perf/*.mjs!",
+    "scripts/lib/e2e-steps.mjs!", // Playwright loads it by path (ci.yml)
+    "vitest.config.ts!",
+    "playwright.config.ts!",
+    "drizzle.config.ts!",
+    "test/**/*.test.{ts,tsx}",
+    "test/global-setup.ts",
+    "test/e2e/*.{ts,mts}",
+    "test/fixtures/*.mjs"
+  ],
+  // design/support.js is a reference file, and every .d.mts belongs to the .mjs beside it.
+  "project": ["src/**/*.{ts,tsx}!", "scripts/**/*.mjs!", "test/**/*.{ts,tsx,mjs}"],
+  "ignoreExportsUsedInFile": true,
+  // Off so that knip never runs these configs: playwright.config.ts loads .env.
+  // As entries above they are only read. test/upkeep.test.ts holds this.
+  "playwright": false,
+  "vitest": false,
+  "drizzle": false,
+  // Installed by the machine, not by npm.
+  "ignoreBinaries": ["py", "powershell", "bash"]
+}

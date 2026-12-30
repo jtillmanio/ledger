@@ -1,0 +1,19 @@
+[
+  {
+    "why": "The owner keeps it for a later screen (D-281 (1), TD-07)",
+    "export": ["removeIssueFromRun"]
+  },
+  {
+    "why": "A test guard's own rule: it checks the repo, and nothing but its test runs it",
+    "export": ["NOT_EXPORTED", "areaProblems", "compounds", "listPages", "unmeasuredPages"]
+  },
+  {
+    "why": "The test's handle on code the app runs: a clock to swap, a label its two halves must join to, the type of an answer it builds",
+    "export": ["setClock", "stackLabel"],
+    "type": ["AddContext", "QueryLogLine"]
+  },
+  {
+    "why": "scripts/perf has a package.json of its own, installed only by the Lighthouse workflow",
+    "package not in package.json": ["lighthouse", "puppeteer-core"]
+  }
+]
