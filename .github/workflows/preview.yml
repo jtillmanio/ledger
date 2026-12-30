@@ -11,19 +11,21 @@ name: Preview
 #                          schedule asks Vercel again
 #   red                    the build failed, or this workflow did
 #
-# On pull_request_target, schedule and dispatch GitHub uses this file and the
-# scripts from main, never a pull request's, because this holds a Vercel token:
-# its files are compared through git and never run here. Vercel builds them, as
-# it always did. A fork's pull request gets nothing.
+# It starts when a pull request's CI does. On workflow_run, schedule and dispatch
+# GitHub uses this file and the scripts from main, never a pull request's,
+# because this holds a Vercel token: its files are compared through git and never
+# run here. Vercel builds them, as it always did. A fork's pull request gets
+# nothing. (Not pull_request_target: GitHub blocks it on public repositories.)
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
   schedule:
     - cron: "13,43 * * * *"
   workflow_dispatch:
     inputs:
       pr:
-        description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit, or whose run was cut off"
+        description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit, has no status yet, or whose run was cut off"
         required: false
         type: string
   # A pull request that changes this tries its own version: it says what it
@@ -41,14 +43,15 @@ permissions: {}
 # A newer push stops the older one's wait. Vercel finishes that build, and the
 # newer run links to it when it serves the same app.
 concurrency:
-  group: preview-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr || 'waiting' }}
+  group: preview-${{ github.event_name }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.number || inputs.pr || 'waiting' }}
   cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 jobs:
   preview:
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -64,8 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
-          BEFORE: ${{ github.event.before }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number || inputs.pr }}
         run: node scripts/preview-deploy.mjs
 
   try:
@@ -84,5 +86,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          BEFORE: ${{ github.event.before }}
         run: node scripts/preview-deploy.mjs --dry-run

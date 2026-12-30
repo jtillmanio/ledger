@@ -201,17 +201,13 @@ describe("the next step for a PR", () => {
     expect(step(["drift"], { text: "it needs main first: conflict in src/a.ts" }).do).toBe("fix");
     expect(step(["drift"], { text: "it needs main first: both added a migration" }).do).toBe("fix");
   });
-  it("waits out Vercel's daily limit without a session, and tries again an hour after each push", () => {
-    expect(step(["pending", "preview-limit"]).do).toBe("wait");
-    expect(step(["preview-limit"], { age: 59 })).toMatchObject({ do: "wait", limit: true });
-    expect(step(["preview-limit"], { age: 60 }).do).toBe("retry");
-    // The owner can't merge it either, and Claude's review needs no preview.
-    expect(step(["owner", "preview-limit"], { age: 60 }).do).toBe("retry");
-    expect(step(["review-stale", "preview-limit"], { age: 5 }).do).toBe("review");
-    // A rebase is a push, so it is the next try. A real failure doesn't wait.
-    expect(step(["drift", "preview-limit"], { age: 5 }).do).toBe("wait");
-    expect(step(["drift", "preview-limit"], { age: 60 }).do).toBe("rebase");
-    expect(step(["red", "preview-limit"], { age: 5 })).toMatchObject({ do: "fix", reasons: [{ code: "red" }] });
+  it("waits out Vercel's daily limit without a session, and does what needs no preview meanwhile", () => {
+    expect(step(["preview-limit"], { age: 600 })).toMatchObject({ do: "wait", limit: true });
+    // The owner can't merge it either.
+    expect(step(["owner", "preview-limit"], { age: 600 })).toMatchObject({ do: "wait", limit: true });
+    expect(step(["review-stale", "preview-limit"]).do).toBe("review");
+    expect(step(["drift", "preview-limit"]).do).toBe("rebase");
+    expect(step(["red", "preview-limit"])).toMatchObject({ do: "fix", reasons: [{ code: "red" }] });
   });
   it("gives CI 15 minutes to start, then says it is stuck", () => {
     expect(step(["missing"], { age: 5 }).do).toBe("wait");

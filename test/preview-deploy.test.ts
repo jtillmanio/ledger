@@ -88,12 +88,12 @@ describe("preview: a head's statuses, start to finish", () => {
     expect(w.asked).not.toContain("create");
   });
 
-  it("gives Vercel a minute to make its own before asking for one: two would both count", async () => {
-    const w = world();
+  it("asks at once, and gives Neon's replacement for a canceled one a minute to come: two would both count", async () => {
+    const w = world({ ends: { "https://new": "CANCELED" } });
     let looks = 0;
-    w.io.find = async () => (++looks === 3 ? { url: "https://late" } : null);
-    expect(await run(w)).toEqual([["pending", "https://late"], ["success", "https://late"]]);
-    expect(w.asked).toEqual(["pause", "pause", "finish https://late"]);
+    w.io.find = async () => (++looks === 4 ? { url: "https://late" } : null);
+    expect((await run(w)).at(-1)).toEqual(["success", "https://late"]);
+    expect(w.asked).toEqual(["create", "finish https://new", "pause", "pause", "finish https://late"]);
   });
 
   it("waits, not failed, when Vercel has no room, in a way the schedule finds again", async () => {
@@ -110,6 +110,14 @@ describe("preview: a head's statuses, start to finish", () => {
     const diffs = { [B]: DOCS };
     expect(await run(world({ statuses, diffs }))).toEqual([["pending", "https://b"], ["success", "https://b"]]);
     expect(await run(world({ statuses, diffs, ends: { "https://b": "CANCELED" } }))).toEqual([["pending", "https://b"], ["pending", "https://new"], ["success", "https://new"]]);
+  });
+
+  it("gives the replacement its minute when an earlier run asked for the build that was canceled", async () => {
+    const w = world({ statuses: { [HEAD]: { state: "pending", url: "https://mine" } }, ends: { "https://mine": "CANCELED" } });
+    let looks = 0;
+    w.io.find = async () => (++looks === 2 ? { url: "https://late" } : null);
+    expect((await run(w)).at(-1)).toEqual(["success", "https://late"]);
+    expect(w.asked).not.toContain("create");
   });
 
   it("looks for the deployment that replaces a canceled one: Neon cancels a branch's first to make its database", async () => {
@@ -144,14 +152,18 @@ describe("preview: a head's statuses, start to finish", () => {
   });
 });
 
-it("the schedule takes up a head that waits for room, and one whose run was cut off while it built", () => {
+it("the schedule takes up a head that waits for room, one no run got to, and one whose run was cut off while it built", () => {
   const now = Date.parse("2026-12-29T22:00:00Z");
+  const long = "2026-12-29T09:00:00Z";
   const status = (state: string, url: string | null, at: string) => ({ state, url, at: `2026-12-29T${at}:00Z` });
-  expect(needsAnotherRun(status("pending", null, "21:59"), now)).toBe(true);
-  expect(needsAnotherRun(status("pending", "https://b", "21:29"), now)).toBe(true);
-  expect(needsAnotherRun(status("pending", "https://b", "21:31"), now)).toBe(false);
-  expect(needsAnotherRun(status("failure", "https://b", "10:00"), now)).toBe(false);
-  expect(needsAnotherRun(null, now)).toBe(false);
+  expect(needsAnotherRun(status("pending", null, "21:59"), now, long)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:29"), now, long)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:31"), now, long)).toBe(false);
+  expect(needsAnotherRun(status("failure", "https://b", "10:00"), now, long)).toBe(false);
+  expect(needsAnotherRun(status("success", null, "10:00"), now, long)).toBe(false);
+  expect(needsAnotherRun(null, now, long)).toBe(true);
+  // Just pushed: its own run is about to ask, and two would both count.
+  expect(needsAnotherRun(null, now, "2026-12-29T21:56:00Z")).toBe(false);
 });
 
 it("knows Vercel's daily limit from a fault", () => {
@@ -168,11 +180,20 @@ describe("the workflow", () => {
 
   it("holds the token only while it runs main's code, and never checks out a pull request", () => {
     expect(job).toMatch(/if: >-\n\s+github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main' &&/);
-    expect(job).toContain("github.event.pull_request.head.repo.full_name == github.repository");
+    expect(job).toContain("github.event.workflow_run.head_repository.full_name == github.repository");
+    expect(job).toContain("github.event.workflow_run.event == 'pull_request'");
     expect(job).toContain("with: { ref: main, fetch-depth: 0, persist-credentials: false }");
     expect(yml).not.toMatch(/head\.sha|head_sha|head_ref|head\.ref/);
     expect(attempt).not.toMatch(/secrets\.|: write/);
     expect(attempt).toMatch(/preview-deploy\.mjs --dry-run\n/);
+  });
+
+  it("starts with each pull request's CI, on an event GitHub allows a public repository", () => {
+    const on = yml.slice(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
+    expect(on).toMatch(/\n {2}workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[requested\]\n/);
+    expect(on).not.toContain("pull_request_target:");
+    expect(readFileSync(".github/workflows/ci.yml", "utf8")).toMatch(/^name: CI\r?\n/);
+    expect(job).toContain("github.event.workflow_run.pull_requests[0].number || inputs.pr");
   });
 
   it("may write statuses and nothing else", () => {

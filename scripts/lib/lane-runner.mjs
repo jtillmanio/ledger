@@ -383,15 +383,14 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     const next = prStep({ ...verdict, since: held.since, reviews: held.reviews, now: now() });
     switch (next.do) {
       case "wait":
+        // The gate has the usual time to merge once Vercel has room, not since a push hours ago.
+        if (next.limit) held.since = now();
         if (next.late) await tell(`late.${held.pr}.${held.head.slice(0, 8)}`, `#${held.pr} passes the merge gate and hasn't merged`, `The gate's rules say #${held.pr} may merge, and it hasn't after 45 minutes. Look at the newest run of the Merge gate workflow.`);
         checkIn(held, next.limit ? "Waiting for Vercel's daily limit" : "Waiting for CI and review", `#${held.pr} waits for ${next.for}.`);
         return false;
       case "rebase":
         // Only the task's own branch. A plan's or a drawing's PR has another one, which its session made.
         if (!(pr.head.ref === held.branch && io.rebase(held))) await fix(held, verdict.reasons.filter((r) => r.code === "drift"), pr.head.ref);
-        return true;
-      case "retry":
-        if (!io.retry(held, pr.head.ref)) await fix(held, verdict.reasons.filter((r) => r.code === "preview-limit"), pr.head.ref);
         return true;
       case "fix":
         await fix(held, next.reasons, pr.head.ref);

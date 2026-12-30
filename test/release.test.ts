@@ -198,6 +198,12 @@ describe("ignoredBuildStep (scripts/vercel-ignore.mjs)", () => {
     });
   });
 
+  it("decides only main's builds: a preview is asked for by the Preview workflow, and nothing else makes one (D-290)", () => {
+    expect(JSON.parse(readFileSync("vercel.json", "utf8")).git).toEqual({ deploymentEnabled: { "**": false, main: true } });
+    const r = spawnSync(process.execPath, ["scripts/vercel-ignore.mjs"], { encoding: "utf8", env: { ...process.env, VERCEL_ENV: "preview", VERCEL_GIT_PREVIOUS_SHA: "HEAD" } });
+    expect([r.status, r.stdout]).toEqual([1, "build: a preview is made only when one is asked for\n"]);
+  });
+
   describe("what the comments tell the owner about a redeploy", () => {
     const header = readFileSync("scripts/vercel-ignore.mjs", "utf8");
     const lib = readFileSync("scripts/lib/release.mjs", "utf8");

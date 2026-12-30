@@ -2,9 +2,9 @@
 // for a pull request's preview only when the app changed, and posts the
 // `Preview` status (scripts/lib/preview-deploy.mjs decides; D-290).
 //
-//   PR_NUMBER set   that pull request's head. BEFORE is the head a push replaced
+//   PR_NUMBER set   that pull request's head
 //   PR_NUMBER unset every open pull request that waits for room in Vercel's daily limit,
-//                   or whose run was cut off
+//                   has no status yet, or whose run was cut off
 //   --dry-run       says what it would do: posts nothing and never asks Vercel
 //                   (a local check: PR_NUMBER=<n> node scripts/preview-deploy.mjs --dry-run)
 //
@@ -98,18 +98,22 @@ function ioFor(pull) {
   };
 }
 
+/** The heads force-pushes replaced, newest first: a rebased head's own commits have no preview yet, and one of these may. */
+function replaced(branch) {
+  return api(`repos/${repo}/activity?ref=${encodeURIComponent(`refs/heads/${branch}`)}&activity_type=force_push&per_page=20`).map((a) => a.before);
+}
+
 const ours = (pull) => pull.state === "open" && pull.head.repo?.full_name === repo;
 const pulls = env.PR_NUMBER
   ? [api(`repos/${repo}/pulls/${Number(env.PR_NUMBER)}`)].filter(ours)
-  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && needsAnotherRun(statusOf(p.head.sha), Date.now()));
+  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && needsAnotherRun(statusOf(p.head.sha), Date.now(), p.updated_at));
 if (!pulls.length) console.log(env.PR_NUMBER ? "Not an open pull request from this repository." : "No open pull request waits for Vercel.");
 
 await Promise.all(pulls.map(async (pull) => {
   const io = ioFor(pull);
-  const commits = pages(`repos/${repo}/pulls/${pull.number}/commits`).map((c) => c.sha).reverse();
-  const before = /^[0-9a-f]{40}$/.test(env.BEFORE ?? "") ? [env.BEFORE] : [];
-  const earlier = [...new Set([...before, ...commits])].filter((sha) => sha !== pull.head.sha);
   try {
+    const commits = pages(`repos/${repo}/pulls/${pull.number}/commits`).map((c) => c.sha).reverse();
+    const earlier = [...new Set([...commits, ...replaced(pull.head.ref)])].filter((sha) => sha !== pull.head.sha);
     await preview({ head: pull.head.sha, earlier }, io);
   } catch (e) {
     console.error(`::error::#${pull.number}: ${e.message}`);

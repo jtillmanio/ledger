@@ -45,8 +45,6 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     level4: false,
     canRebase: true,
     rebased: 0,
-    /** The branches Vercel was asked to build again. */
-    retried: [] as string[],
     down: 0,
     /** The gate's answer for a PR: its reasons, one list per look; the last one stays. */
     gate: new Map<number, Reason[][]>(),
@@ -154,12 +152,6 @@ function world(tasks: LaneTask[], sessions: Say[]) {
       if (!w.canRebase) return false;
       w.rebased++;
       w.prs.get(held.pr!)!.head.sha += "r";
-      return true;
-    },
-    retry(held, ref) {
-      if (!w.canRebase) return false;
-      w.retried.push(ref);
-      w.prs.get(held.pr!)!.head.sha += "t";
       return true;
     },
     // Like the real gate: a PR it lets through is merged a little later.
@@ -566,32 +558,16 @@ describe("a PR on its way to the merge", () => {
     expect(hard.runs[1]!.prompt).toContain("behind 6");
   });
 
-  it("waits out Vercel's daily limit: a push an hour, no session, and the Lanes issue says so", async () => {
-    const limit = wait("preview-limit", "Vercel has reached its daily limit of deployments");
-    const w: World = world([task(1)], [opens(() => w, 11, [limit])]);
+  it("waits out Vercel's daily limit: no session, no push, and the Lanes issue says so", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [wait("preview-limit", "Vercel has reached its daily limit of deployments")])]);
     let note = "";
-    w.in(90 * MIN, () => (note = w.note()));
-    const { retry } = w.io;
-    w.io.retry = (held, ref) => {
-      if (w.retried.length === 1) w.gate.set(11, [[]]);
-      return retry(held, ref);
-    };
+    w.in(5 * HOUR, () => (note = w.note()));
+    w.in(6 * HOUR, () => w.gate.set(11, [[]]));
     await w.go();
     expect(w.runs).toHaveLength(1);
-    expect(w.retried).toEqual(["task/6.1-work", "task/6.1-work"]);
     expect(note).toContain("Waiting for Vercel's daily limit");
     expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
     expect(w.state.finished).toHaveLength(1);
-  });
-
-  it("leaves it to a session when the lane can't push by itself", async () => {
-    const w: World = world([task(1)], [opens(() => w, 11, [wait("preview-limit", "Vercel has reached its daily limit")]), () => {
-      w.gate.set(11, [[]]);
-      return said("pr", 11);
-    }]);
-    w.canRebase = false;
-    await w.go();
-    expect(w.runs[1]!.prompt).toContain("Vercel has reached its daily limit");
   });
 
   it("says once when a PR that may merge doesn't", async () => {

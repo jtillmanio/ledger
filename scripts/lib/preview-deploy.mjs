@@ -14,8 +14,14 @@ export const waitsForRoom = (status) => status?.state === "pending" && !status.u
 
 /** A run that was killed left its head on "Building": the workflow stops itself well inside this. */
 const ABANDONED = 30 * 60_000;
-/** Whether the scheduled run takes a head up again. `at` is when its status was posted. */
-export const needsAnotherRun = (status, now) => waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
+/** A push's own run posts its first status well inside this. Before that, the schedule would ask Vercel for a second deployment. */
+const STARTING = 5 * 60_000;
+/**
+ * Whether the scheduled run takes a head up. `at` is when its status was posted,
+ * `touched` when the pull request last changed. One still without a status some
+ * minutes after that was missed: its run never started.
+ */
+export const needsAnotherRun = (status, now, touched) => (!status && now - Date.parse(touched) > STARTING) || waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
 
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {
@@ -80,7 +86,10 @@ export async function preview(pull, io) {
     io.say("that build was canceled, so this head needs its own");
   }
   for (let left = 2; ; left--) {
-    const made = (await look(io)) ?? (await io.create());
+    // Nothing makes a head's first deployment but this workflow, so there is one to
+    // wait for only when a deployment of this head was canceled, here or in an earlier run.
+    const replaced = left < 2 || (next.do === "follow" && next.from === pull.head);
+    const made = (await (replaced ? look(io) : io.find())) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
       return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
@@ -94,7 +103,7 @@ export async function preview(pull, io) {
   }
 }
 
-/** The head's deployment, or null when none shows up within a minute: Vercel can be slow to make its own, and a second one would count too. */
+/** The head's deployment, or null when none shows up within a minute: Neon's can be slow to come, and a second one would count too. */
 async function look(io) {
   for (let left = 2; ; left--) {
     const found = await io.find();

@@ -6,6 +6,7 @@
 // read and a check that can't be found all mean "not by itself".
 import { dependencyChange, notDependabots, releaseProblems } from "./dependency-gate.mjs";
 import { FULL_E2E_LABEL } from "./ci-scope.mjs";
+import { PREVIEW_CONTEXT, waitsForRoom } from "./preview-deploy.mjs";
 
 /** How many self-merged pull requests may wait for the owner's look. */
 export const UNREVIEWED_LIMIT = 8;
@@ -250,17 +251,21 @@ export function changedSince(judged, now) {
 }
 
 /**
- * A commit status as a check. Vercel's free plan makes 100 deployments a day,
- * skipped builds included, and refuses the rest with a red status. That one is
- * "limited": nothing is wrong with the code, and a later push gets a new answer.
+ * A commit status as a check. Vercel's free plan makes 100 deployments a day.
+ * Past that, `Preview` waits with no link to a build (preview-deploy.mjs), and
+ * that is "limited", not "pending": it can take hours, and nothing is running.
+ *
+ * Vercel's own status doesn't count, either way. `Preview` follows the same
+ * build to its end, and a refusal from before Vercel stopped deploying branches
+ * by itself stays red on its head for good.
  */
-export function statusCheck({ context, state, description }) {
-  const limited = context === "Vercel" && state !== "success" && /rate limited/i.test(description ?? "");
-  return { name: context, state: limited ? "limited" : state };
+export function statusCheck({ context, state, target_url: url = null }) {
+  if (context === "Vercel") return { name: context, state: "skipped" };
+  return { name: context, state: context === PREVIEW_CONTEXT && waitsForRoom({ state, url }) ? "limited" : state };
 }
 
 /** Checks that must be there and green, by name. `review` is judged on its own. */
-const REQUIRED = ["check", "Vercel"];
+const REQUIRED = ["check", PREVIEW_CONTEXT];
 const GREEN = new Set(["success", "neutral", "skipped"]);
 
 /**
