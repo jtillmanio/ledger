@@ -1,7 +1,7 @@
 ---
 id: TASK-380
 title: 6.79 `writes.ts` is split by subject (7 of 7) — importers use the modules, and the old file goes
-status: In progress
+status: Done
 depends_on: [TASK-379]
 size: M
 model: sonnet
@@ -45,8 +45,8 @@ and after (only `export` may differ) and that the exported names are the same;
 at the end `src/db/writes.ts` is gone, no document or `.claude/` file names it
 except as history, 6.73's test finds no circular import, and every suite is
 green with no expected value changed.
-- [ ] AC-2: `git grep` for `writes.ts` and for an import of the old module finds nothing in `src`, `test`, `scripts`, `.claude` or an open task; the PR lists each remaining mention and why it is history.
-- [ ] AC-3: `test/db-split.test.ts` fails if `src/db/writes.ts` exists again.
+- [x] AC-2: `git grep` for `writes.ts` and for an import of the old module finds nothing in `src`, `test`, `scripts`, `.claude` or an open task; the PR lists each remaining mention and why it is history.
+- [x] AC-3: `test/db-split.test.ts` fails if `src/db/writes.ts` exists again.
 
 ## Out of scope
 
@@ -69,6 +69,7 @@ green with no expected value changed.
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
 - (approved at plan) What worked here, for the last part of 6.80: the script's four shapes, `GONE` in `test/db-split.test.ts`, `queries` leaving `SHARED`, and the places a document names the file → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- TASK-394, TASK-425 and TASK-426 still say TASK-376 "moves" writes that it has moved (the spec reviewer's note; not caused by this branch) → not tracked: each already names the module that has the code now, so the wording misleads no one
 
 ## Plan
 
@@ -205,13 +206,16 @@ No browser spec changes, so none runs locally. ui-verifier doesn't apply: compon
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS → R2 PASS (after the review fix) | Spec R1 APPROVE | Schema R1 APPROVE (1 MINOR, fixed) | Audit R1 PASS
+- AC-1 is left unticked: its script, its no-mention and no-circle clauses and the local suites pass; the browser suite runs only in CI.
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (spec), 1 (schema), 1 (audit)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
