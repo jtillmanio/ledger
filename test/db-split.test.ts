@@ -210,6 +210,11 @@ const MOVED: Record<string, Record<string, Moved>> = {
         "booksListenNext", "DoneBook", "booksDone",
       ],
     },
+    "src/db/collection-queries.ts": {
+      exported: [
+        "CollectionBook", "CollectionSeries", "Collection", "COLLECTION_PAGE", "NameDifference", "bookNameDifferences", "collection",
+      ],
+    },
   },
 };
 
