@@ -9,15 +9,16 @@ before writing code.
 | PR | What | Status |
 |---|---|---|
 | 1 | This plan, and Dependabot's small updates merging themselves | Merged 2026-12-29 (#694) |
-| 2 | The weekly scripts and the **Upkeep** issue | Built 2026-12-29; runs every Monday once merged |
-| 3 | Claude jobs in the lane script: cleanup and docs | Not started. The `pilot` lane ended on 2026-12-29 (#696), but it changes the script every lane runs on, so check that no lane is running |
+| 2 | The weekly scripts and the **Upkeep** issue | Merged 2026-12-29 (#701); runs every Monday |
+| 3 | Claude jobs in the lane script: cleanup and docs | Built 2026-12-30. Each still needs its first run, which the owner starts |
 | 4 | The other five Claude jobs | Not started. Waits for PR 3's two to have each run well once |
 
 ## The switch
 
 The repo variable `UPKEEP`: `on` or `off`, and unset is off. Only the owner
 changes it. Upkeep merges nothing unless `AUTO_MERGE` is `on` too. The weekly
-check merges nothing, so it needs only `UPKEEP`.
+check merges nothing, so it needs only `UPKEEP`. The Claude jobs merge nothing
+either, but a lane runs them, and a lane needs `AUTO_MERGE`.
 
 ```powershell
 gh variable set UPKEEP --body on    # off stops it
@@ -92,18 +93,64 @@ with a reason. Names count, not files, so moving a function is not news.
 
 ## Claude jobs
 
-Run by the lane script between two tasks. At most two a week, the most overdue
-first.
+Run by the lane script between two tasks (D-293). Cleanup and the docs check are
+built; the others are PR 4.
 
 | Job | When | What | PR |
 |---|---|---|---|
 | Cleanup | Every 2 weeks | What the scripts found, in one small PR | 3 |
-| Docs check | Monthly | Docs that no longer match the code. `docs/STATUS.md` was last updated 2026-12-02 | 3 |
+| Docs check | Every 30 days | Docs that no longer match the code, `docs/STATUS.md` first | 3 |
 | Technical debt and weak tests | Monthly | Only code changed since the last run, at most 5 new tasks | 4 |
 | Speed of CI and local development | Monthly, or after a reported slowdown | One PR, with times before and after. Actions can't measure the PC, so local times come from the lanes' logs. Start with CI's `tests` job: its median went from 3.0 to 7.5 minutes in the nine weeks to 2026-12-29 | 4 |
 | Lane review | Monthly | Where lanes got stuck, needed fix rounds or used the most tokens, with proposed changes | 4 |
 | App speed | Monthly | The slowest pages (the Lighthouse workflow, on a preview) and queries (on the test database). Never production | 4 |
 | Architecture | Every 3 months | Proposals only, no code | 4 |
+
+### When one starts
+
+A lane that is running looks at each gap between two tasks, and starts the most
+overdue job when all of this holds. With no lane running, nothing starts.
+
+- `UPKEEP` and `AUTO_MERGE` are `on`, `main` is green and fewer than 8 merged PRs
+  wait for the owner's look.
+- Its days are up since its last start, and fewer than two jobs started in the
+  last seven days.
+- Its last PR isn't open any more.
+- No other lane is running, and the lane wasn't started with `--one`.
+- Cleanup has an entry it may take.
+- **The owner has started it by hand once, and that went well**: its PR merged, or
+  it found nothing to change. Until then it never starts by itself.
+
+By hand, only the due date, the weekly cap and the first run don't count:
+
+```powershell
+npm run lane -- --job docs              # one job alone, while no lane runs
+npm run lane -- split --job docs        # the lane does the job first, then its tasks
+npm run lane -- --job docs --dry-run    # whether it would start, and all its session would be told
+npm run lane                            # the lanes, and below them what each job waits for
+```
+
+A dry run fetches `main` and writes nothing else, on the PC or on GitHub.
+
+### What happens then
+
+A job gets its own branch (`chore/upkeep-cleanup-<date>`, `docs/upkeep-check-<date>`)
+and goes through a task's steps: CI, the review, rounds of fixes, questions in a
+`needs-you` issue. It ends in one of these ways:
+
+- **One PR, which the owner merges.** An issue asks for it. The lane goes on with its
+  tasks meanwhile. Closing the PR is a no, and nobody asks why.
+- **Nothing worth a PR.** No PR and no issue.
+- **`UPKEEP` turned off.** A session that is running finishes its turn. After that the
+  job gets no other, and its branch and PR stay as they are.
+
+The lane script checks the PR's files itself. It sends a PR back when cleanup
+deletes a test the owner hasn't answered about, or touches `src/db` too early or the
+schema, the views or a migration at all, and when the docs check changes anything
+but docs, or a decision, a task, a **Check:** or a tick.
+
+When each job ran, and how it ended, is in `.claude/state/upkeep.json` on the PC.
+If that file is lost, each job needs a first run by hand again.
 
 **App speed needs the owner's go for each Lighthouse run** (D-158): every run
 uses the Vercel account's CPU allowance.
@@ -116,15 +163,20 @@ uses the Vercel account's CPU allowance.
   paths, never a test.
 - Deleting a test always waits for the owner, with what else covers the same
   behaviour.
-- The cleanup job takes its work from the Upkeep issue's text, which only the
-  workflow writes, never from a comment.
-- Cleanup leaves `src/db` alone until the `split` lane is finished: that lane
-  moves nearly everything there.
+- The cleanup job takes its work from the Upkeep issue's text, never from a
+  comment. The lane script reads the text, without the comments, and refuses it when
+  anyone but the workflow edited it last.
+- Cleanup leaves `src/db` alone until every task of the `split` lane is Done: that
+  lane moves nearly everything there.
+- Cleanup only removes. What is missing (a package, a command) and what
+  `.env.example` names it leaves to the owner.
 - New tasks arrive in a PR the owner merges. A job never sets a task's `lane` or
   `merge` any other way.
 - The repo is public. No secret or personal detail goes in an issue or PR. An
   unfixed security finding is never written up in public: tell the owner
-  privately.
+  privately. A job's session writes it to a file that git ignores, the lane script
+  moves that to `.claude/state/lanes/` on the PC, and an issue says only that a note
+  is there.
 - Merging is not deploying. Release stays the owner's.
 
 ## The PRs
@@ -134,7 +186,10 @@ one each week. Run the workflow on the branch before it merges.
 
 **PR 3: Claude jobs in the lane script.** What is due, the caps, the skip rule, a
 dry run, and a way to start one job by hand. Only the cleanup and docs jobs. It
-changes the script every lane runs on, so start it while no lane is running.
+changes the script every lane runs on, but it can be built beside a running lane, in
+a worktree of its own (owner, 2026-12-29): a lane keeps the version it started with.
+Start no real job while a lane runs. Stop the lane before the merge, then pull `main`
+and start it again.
 
 **PR 4: the other five Claude jobs.**
 
@@ -142,4 +197,4 @@ changes the script every lane runs on, so start it while no lane is running.
 green, this file is up to date, and the owner has been told in plain English what
 now happens by itself, what they still do, and how to turn it off. Then stop: the
 owner merges, and starts the next one in a new session with "Continue
-docs/UPKEEP.md with PR 3".
+docs/UPKEEP.md with PR 4".

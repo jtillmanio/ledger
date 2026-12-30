@@ -163,4 +163,35 @@ describe("a lane's worktree", { timeout: SLOW }, () => {
     expect(git(tree.wt, "branch", "--list", task.branch)).toContain(task.branch);
     expect(said.at(-1)).toContain("didn't merge");
   });
+
+  it("drops an upkeep job's branch that holds nothing, and keeps one that holds something", () => {
+    const { tree, main } = repo();
+    const job = "docs/upkeep-check-2026-12-28";
+    tree.enter({ branch: job });
+    main({ "c.txt": "c\n" });
+    tree.leave(job, null);
+    expect(git(tree.wt, "branch", "--list", job)).toBe("");
+    tree.enter({ branch: job });
+    commit(tree.wt, { "b.txt": "b\n" }, "work");
+    tree.leave(job, null);
+    expect(git(tree.wt, "branch", "--list", job)).toContain(job);
+  });
+
+  it("commits what a job that was let go left behind, so that the next task can start, and never a task's own work", () => {
+    const { tree, at, said } = repo();
+    const job = "chore/upkeep-cleanup-2026-12-28";
+    tree.setAside(job); // No worktree yet.
+    tree.enter({ branch: job });
+    const before = at("HEAD");
+    tree.setAside(job);
+    expect(at("HEAD")).toBe(before);
+    writeFileSync(join(tree.wt, "b.txt"), "b\n");
+    tree.setAside(job);
+    expect(git(tree.wt, "show", "--name-only", "--format=", job)).toBe("b.txt");
+    expect(said.at(-1)).toContain(job);
+    tree.enter(task);
+    writeFileSync(join(tree.wt, "a.txt"), "half done\n");
+    tree.setAside(job);
+    expect(git(tree.wt, "status", "--porcelain")).toContain("a.txt");
+  });
 });

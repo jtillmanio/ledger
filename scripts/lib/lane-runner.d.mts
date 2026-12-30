@@ -1,3 +1,4 @@
+import type { Jobs } from "./upkeep-jobs.mjs";
 import type { Ending, LaneTask, Reason, Watch } from "./lane.mjs";
 
 export type Held = Omit<LaneTask, "model"> & {
@@ -17,6 +18,9 @@ export type Held = Omit<LaneTask, "model"> & {
   steps?: { at: number; text: string }[];
   /** How long the lane has been on it, in ms. */
   spent?: number;
+  /** The upkeep job this is, when it is no task. `answered`: the owner has replied about it. */
+  upkeep?: string;
+  answered?: boolean;
   ask?: { key: string; title: string; text: string; issue: number | null } | null;
 };
 export type State = {
@@ -46,13 +50,18 @@ export type Io = {
   enter(held: Held): void;
   branch(): string | null;
   rebase(held: Held): boolean;
-  leave(branch: string, sha: string): void;
+  leave(branch: string, sha: string | null): void;
+  /** Commits what a job left uncommitted, so that the worktree is free for the next task. */
+  setAside(branch: string): void;
   judge(pr: number): { merge: boolean; reasons: Reason[] };
+  jobs: Jobs;
+  /** Takes in the private note a session left: where it is on this PC now, or null. */
+  privateNote(held: Held): string | null;
   runOnce(held: Held, run: { prompt: string; model: string; resume: boolean; onTick(watch: Watch): void }): Promise<Ending>;
 };
 
 export function newState(lane: string): State;
-export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean }): {
+export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean; job?: string | null }): {
   go(): Promise<string>;
   turn(): Promise<string>;
   checkIn(held: Held | null, status: string, note?: string, laneState?: string): void;

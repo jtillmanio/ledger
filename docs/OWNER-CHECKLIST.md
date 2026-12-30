@@ -614,6 +614,11 @@ tick them.
       Then GitHub → Insights → Dependency graph → Dependabot → *Check for
       updates* on the root `package.json`: it has to read the new
       `dependabot.yml` without an error.
+- [ ] **Start each upkeep job once** (D-293, [UPKEEP.md](UPKEEP.md) § Claude jobs).
+      *after the switch:* it changes nothing in the app. While no lane runs:
+      `npm run lane -- --job docs`, and `npm run lane -- --job cleanup` once the
+      **Upkeep** issue has an entry. Merge the PR, or close it if it isn't good
+      enough. After one that went well, a running lane starts that job by itself.
 
 ## Approvals from follow-ups
 

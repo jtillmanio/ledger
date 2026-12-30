@@ -6,10 +6,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  envFindings, keyOf, knipFindings, routeFindings, runTimes, scriptFindings, slowdowns, sortFindings, spread, templateNames,
+  envFindings, knipFindings, routeFindings, runTimes, scriptFindings, slowdowns, sortFindings, spread, templateNames,
   type Baseline, type Finding, type KnipReport, type RunTimes,
 } from "../scripts/lib/upkeep-findings.mjs";
-import { carryOut, issueBody, plan, unusedLog, upkeepIssue, type Issue } from "../scripts/lib/upkeep-issue.mjs";
+import { carryOut, issueBody, keyOf, plan, unusedLog, upkeepIssue, type Issue } from "../scripts/lib/upkeep-issue.mjs";
 
 const read = (file: string) => readFileSync(file, "utf8").replaceAll("\r\n", "\n");
 const finding = (kind: string, name: string, over: Partial<Finding> = {}): Finding => ({ kind, name, where: [], note: "", ...over });

@@ -8,7 +8,6 @@ export type RunTimes = { tests?: number; steps?: Record<string, number>; setup?:
 
 export const WEEKS: number;
 export const RUNS_A_WEEK: number;
-export function keyOf(finding: { kind: string; name: string }): string;
 export function knipFindings(all: KnipReport, production: KnipReport, files?: Record<string, string>): Finding[];
 export function routeFindings(files: Record<string, string>): Finding[];
 export function scriptFindings(files: Record<string, string>): Finding[];

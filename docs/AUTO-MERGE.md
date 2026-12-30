@@ -288,6 +288,7 @@ npm run lane -- music              # runs the lane until it is done or stopped
 npm run lane -- music --account 2  # on the second subscription
 npm run lane -- music --one        # stops after one task
 npm run lane -- music --dry-run    # what it would start
+npm run lane -- --job docs         # one upkeep job, docs or cleanup, with no lane running
 ```
 
 - **One lane per account, one terminal per lane.** The PC has to stay on and
@@ -324,10 +325,13 @@ npm run lane -- music --dry-run    # what it would start
 - **No command waits for approval.** One that would ask, from the guard hook or
   an `ask` rule, is refused, and the session goes on without it. If the task
   can't do without it, the lane asks in an issue.
+- **Between two tasks it can run an upkeep job** (`docs/UPKEEP.md` § *Claude jobs*,
+  D-293): cleanup or the docs check, when one is due. The merge gate leaves its PR
+  to the owner, since it finishes no task.
 - Its notes and each session's log are in `.claude/state/lanes/`, on the PC only.
 
 ## When something merged that shouldn't have
 
 Revert it with a PR, the newest first when later tasks built on it. Nothing is
 live until Release runs. To stop everything, set `AUTO_MERGE` to `off`. To stop
-only the dependency updates, set `UPKEEP` to `off`.
+only the dependency updates and the other upkeep, set `UPKEEP` to `off`.
