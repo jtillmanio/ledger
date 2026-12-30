@@ -197,6 +197,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["planRoom"],
       own: ["SuggestionRow", "suggestionRows"],
     },
+    "src/db/plan-recipe-queries.ts": {
+      exported: [
+        "planRecipe", "recipeGenreNames", "RecipeFillBook", "recipeFill", "DraftPickRow", "QuarterDraft", "QuarterSwap", "quarterDraft",
+        "quarterSwap", "SurpriseBook", "QuarterSurprise", "quarterSurprise", "seriesToFinish", "SeriesFinish", "seriesFinish",
+      ],
+      own: ["recipeBooks", "PoolBook", "DraftAsk", "draftPool", "draftStart", "ownLine", "pickRow", "fillBook"],
+    },
   },
 };
 
