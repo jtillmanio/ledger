@@ -125,9 +125,8 @@ describe("what cleanup works on", () => {
       finding("script", "tidy"), finding("route", "/api/x"), finding("package", "left-over"), finding("environment variable", "OLD_KEY", [".env.example", "src/a.ts"]),
     ];
     const back = entriesOf(issueBody({ repo: REPO, findings }));
-    expect(back.map((e) => e.name)).toEqual(findings.slice(1).map((f) => f.name));
-    expect(back[1]).toEqual(findings[2]);
-    expect(back.find((e) => e.name === "OLD_KEY")).toEqual(findings.at(-1));
+    // The kind too: the baseline and the weekly check know an entry by both.
+    expect(back).toEqual(findings.slice(1));
     expect(entriesOf(issueBody({ repo: REPO, findings: [] }))).toEqual([]);
   });
 

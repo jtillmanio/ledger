@@ -20,7 +20,7 @@ const ROWS = 60;
 const id = (f) => createHash("sha256").update(keyOf(f)).digest("hex").slice(0, 12);
 const line = (f) => {
   const name = f.kind === "slowdown" ? f.name[0].toUpperCase() + f.name.slice(1) : `\`${f.name}\``;
-  const kind = ["slowdown", "route", "environment variable", "file", "script"].includes(f.kind) ? "" : ` (${f.kind})`;
+  const kind = ["slowdown", "route", "environment variable", "file"].includes(f.kind) ? "" : ` (${f.kind})`;
   const where = f.where.length ? `, in ${f.where.map((w) => `\`${w}\``).join(" and ")}` : "";
   return `- ${name}${kind}${where}${f.note ? `: ${f.note}` : ""}`;
 };
