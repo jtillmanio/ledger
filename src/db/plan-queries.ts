@@ -2,7 +2,7 @@
 import { sql } from "./index";
 import { bookWords, wordsEstimated } from "./query-parts";
 import { readingSettings } from "./shared-queries";
-import type { ToReadLevel } from "./queries";
+import type { ToReadLevel } from "./book-status-queries";
 import type { Precision } from "@/lib/format";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
 import { periodCapacity, type ReadingSettings } from "@/lib/settings";

@@ -31,6 +31,8 @@ The last three subjects have modules of their own, and the old file holds no cod
 - Three modules, about 1,060 lines, one commit each.
 - `progress-queries.ts` takes the `nextSeasonSql` import with it, so its entry on TASK-364's named list changes file. TASK-387 removes it.
 - After this `queries.ts` is only a list of named re-exports.
+- *From TASK-383 (6.80, PR #721):* the scripts are in that PR's body. `STAY` has to name the `Raw SQL against the views…` comment for `book-add-queries.ts`, whose first read is under it, and for any module moved after that one (`progress-queries.ts` in the map's order), since the comment then sits above its first read. `FREE` has to name the headings that go along: `add issues` for `book-add-queries.ts`, *The books dashboard* and *Next in what you follow as Reading* for `book-dashboard-queries.ts`, *In the middle of, and completed* for `progress-queries.ts`. The dashboard has two, so `found !== 1` has to allow it.
+- *From TASK-383 (6.80, PR #721):* `progress-queries.ts` matches no pattern in `MEDIUM` (`test/module-boundaries.test.ts`), so it needs a place there or in `SHARED` (there with `["books"]`, since it takes `listOrder` from `library-queries.ts`). `book-add-` and `book-dashboard-` already match.
 
 ## Acceptance criteria
 

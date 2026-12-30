@@ -204,6 +204,42 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["recipeBooks", "PoolBook", "DraftAsk", "draftPool", "draftStart", "ownLine", "pickRow", "fillBook"],
     },
+    "src/db/book-status-queries.ts": {
+      exported: [
+        "TO_READ_LEVELS", "ToReadLevel", "StatusBook", "FlyingBook", "booksInFlight", "PlannedBook", "booksUpNext", "ListenNextBook",
+        "booksListenNext", "DoneBook", "booksDone",
+      ],
+    },
+    "src/db/collection-queries.ts": {
+      exported: [
+        "CollectionBook", "CollectionSeries", "Collection", "COLLECTION_PAGE", "NameDifference", "bookNameDifferences", "collection",
+      ],
+    },
+    "src/db/book-detail-queries.ts": {
+      exported: ["BookRead", "bookReads", "bookAudiobooks", "HistoryRead", "BookDetail", "SourceName", "OwnedBookCopy", "bookDetail"],
+      own: ["bookFacts"],
+    },
+    "src/db/follow-queries.ts": {
+      exported: [
+        "StartedGroup", "StartedSeries", "startedSeries", "startedSeriesCount", "Grouping", "FollowPassCount", "bookGroupings", "followable",
+        "followTargetExists", "followPass", "FinishOffer", "finishOffer",
+      ],
+      shared: ["PASS_JSON"],
+      own: ["BOOK_COLUMN"],
+    },
+    "src/db/grouping-queries.ts": {
+      exported: [
+        "SeriesNext", "SeriesSummary", "seriesList", "SeriesShow", "parseSeriesShow", "seriesCounts", "UniverseSummary", "universesList",
+        "universeCounts", "SeriesBook", "SeriesPageData", "seriesPage", "GroupingBook", "GroupingPageData", "authorPage", "universePage",
+      ],
+      own: ["groupingNext"],
+    },
+    "src/db/shelf-queries.ts": {
+      exported: ["shelfFor", "bookShelves", "ShelfNext", "ShelfSummary", "shelfList", "ShelfRow", "ShelfDetail", "shelfDetail"],
+    },
+    "src/db/book-top-queries.ts": {
+      exported: ["TopBookYears", "topBookYears", "TopRead", "topBooksYear", "rankSorterRead"],
+    },
   },
 };
 

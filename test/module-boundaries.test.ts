@@ -16,7 +16,7 @@ const ACROSS_MEDIA = [
 
 /** The medium a src/db module belongs to, by its file name. Franchises and title shelves are watch's own. */
 const MEDIUM: [RegExp, string][] = [
-  [/^(?:book-.+|calibre-.+|follow-.+|library-.+|listen-.+|plan-.+|backfill|carry)$/, "books"],
+  [/^(?:book-.+|calibre-.+|collection-.+|follow-.+|grouping-.+|library-.+|listen-.+|plan-.+|shelf-.+|backfill|carry)$/, "books"],
   [/^comics-.+$/, "comics"],
   [/^music-.+$/, "music"],
   [/^(?:watch-.+|franchise-.+|title-shelf-.+)$/, "watch"],
