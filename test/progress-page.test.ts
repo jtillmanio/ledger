@@ -1065,6 +1065,42 @@ describe("Watch: franchises (task 8.8, TASK-199; E9)", () => {
   });
 });
 
+// Rules of watch's piece that no row of the recording below turns on (the test audit of TASK-387).
+describe("Watch: what the recording doesn't reach (6.82)", () => {
+  it("a show whose only day is its season's watched day, not in the log, stands at that day", async () => {
+    for (const id of ["tv-1", "tv-2"]) await show(sql, id, 2);
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-03-01", event: false });
+    await season(sql, "tv-2", 1, "watched", { watched: "2026-02-01" });
+    expect((await q.progressRows(USER, "recent", "desc")).middle.map(key)).toEqual(["show:tv-1", "show:tv-2"]);
+  });
+
+  it("a franchise's next is never a removed title, though it comes first in release order", async () => {
+    await watchedFilm("movie-1");
+    await film(sql, "movie-2", { status: "to_watch", deleted: true });
+    await film(sql, "movie-3", { status: "to_watch" });
+    await franchise("f", ["movie-1", "movie-2", "movie-3"]);
+    expect(find((await q.progressRows(USER)).middle, "franchise", "f")).toMatchObject({ read: 1, total: 2, next: { id: "movie-3" } });
+  });
+
+  it("a franchise's next is never a caught-up show: it counts as watched", async () => {
+    await watchedFilm("movie-1");
+    await show(sql, "tv-5", 1, { tmdbStatus: "Returning Series" });
+    await season(sql, "tv-5", 1, "watched", { watched: "2026-02-01" });
+    await film(sql, "movie-3", { status: "to_watch" });
+    await franchise("f", ["movie-1", "tv-5", "movie-3"]);
+    expect(find((await q.progressRows(USER)).middle, "franchise", "f")).toMatchObject({ read: 2, total: 3, next: { id: "movie-3" } });
+  });
+
+  it("a franchise with no day known comes after a dated one", async () => {
+    await film(sql, "movie-1", { status: "watched", watched: [null] });
+    await watchedFilm("movie-3");
+    for (const id of ["movie-2", "movie-4"]) await film(sql, id, { status: "to_watch" });
+    await franchise("a", ["movie-1", "movie-2"]);
+    await franchise("b", ["movie-3", "movie-4"]);
+    expect((await q.progressRows(USER, "recent", "desc")).middle.map(key)).toEqual(["franchise:b", "franchise:a"]);
+  });
+});
+
 // Task 6.82 (TASK-387, TASK-388; D-282): each medium gives its own piece of the statement, and nothing on the page
 // changes. What the page read before that, over one row of every kind, is test/fixtures/progress-recorded.json: a row
 // for each thing listed, whole, and each list's order in every sort. The code moved after it was recorded, so a
