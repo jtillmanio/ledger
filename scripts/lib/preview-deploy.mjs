@@ -62,17 +62,18 @@ export function plan({ head, earlier }, { statusOf, changed, own }) {
   const now = statusOf(head);
   if (now?.state === "success") return { do: "done", why: `${short(head)} has its preview` };
   if (now?.state === "pending" && now.url) return { do: "follow", from: head, url: now.url, why: `${short(head)} is building` };
+  // Before the earlier commits: after a rebase they differ from the head by what main changed too.
+  const files = own();
+  if (files && !needsBuild(files)) return { do: "none", why: "the pull request changes nothing the app is built from" };
   for (const sha of earlier) {
     const status = statusOf(sha);
     // A failed build is asked for again, and one Vercel had no room for never started.
     if (!(status?.state === "success" || (status?.state === "pending" && status.url))) continue;
-    const files = changed(sha);
-    if (!files) return { do: "deploy", why: `git can't say what changed since ${short(sha)}` };
-    if (needsBuild(files)) return { do: "deploy", why: `the app changed since ${short(sha)}` };
+    const since = changed(sha);
+    if (!since) return { do: "deploy", why: `git can't say what changed since ${short(sha)}` };
+    if (needsBuild(since)) return { do: "deploy", why: `the app changed since ${short(sha)}` };
     return { do: status.state === "success" ? "carry" : "follow", from: sha, url: status.url, why: `nothing the app is built from changed since ${short(sha)}` };
   }
-  const files = own();
-  if (files && !needsBuild(files)) return { do: "none", why: "the pull request changes nothing the app is built from" };
   return { do: "deploy", why: "the pull request changes the app, and has no preview yet" };
 }
 

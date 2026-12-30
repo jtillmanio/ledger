@@ -36,6 +36,7 @@ describe("plan: what a head needs", () => {
   it.each<[string, Parameters<typeof world>[0], string]>([
     ["a first push that changes the app", {}, "deploy"],
     ["a pull request of docs and tooling only", { own: DOCS }, "none"],
+    ["one of tooling only, rebased on a main whose app changed", { own: DOCS, statuses: { [B]: green(null) }, diffs: { [B]: APP } }, "none"],
     ["a pull request git can't list", { own: null }, "deploy"],
     ["a close-out after a build", { statuses: { [B]: green("https://b") }, diffs: { [B]: DOCS } }, "carry"],
     ["a fix after a build", { statuses: { [B]: green("https://b") }, diffs: { [B]: APP } }, "deploy"],
