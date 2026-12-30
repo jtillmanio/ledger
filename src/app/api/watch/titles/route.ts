@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { trackedTitles } from "@/db/progress-queries";
 import { franchiseOffer } from "@/db/franchise-writes";
+import { trackedTitles } from "@/db/watch-queries";
 import { ADD_FILM_STATUSES, RefusedWatch, addTitle, isAddChange, parseAddInput, undoAddTitle } from "@/db/watch-writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";

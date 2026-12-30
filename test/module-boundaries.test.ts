@@ -5,14 +5,27 @@ import { readFileSync, readdirSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { code } from "./db-source";
 
 /** Server components that read the database themselves: the only ones that may. */
 const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/components/nav/LastRun.tsx"];
 
-/** Imports from one medium's module into another's, or from a shared one into a medium's, by name. Only take away. */
+/**
+ * Imports from one medium's module into another's, or from a shared one into a medium's, by name. What is here to stay
+ * is a medium's piece of a statement that lists every medium: its own module writes it, the shared one puts it in (6.82).
+ */
 const ACROSS_MEDIA = [
-  "src/db/progress-queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82
+  "src/db/progress-queries.ts imports watchProgress from src/db/watch-progress-queries.ts",
+  "src/db/shared-queries.ts imports parkedTitleCount from src/db/watch-queries.ts",
 ];
+
+/** The modules that put those pieces in, and what neither may read itself: watch's tables and the views over them. */
+const TAKES_PIECES = ["src/db/progress-queries.ts", "src/db/shared-queries.ts"];
+const WATCH_TABLES = [
+  "titles", "seasons", "title_status", "season_status", "watch_events", "franchises", "franchise_titles", "people", "title_credits",
+  "title_providers", "title_provider_checks", "watch_views", "watch_view_titles", "shelf_titles",
+];
+const WATCH_VIEWS = ["show_progress", "franchise_progress", "franchise_tree_progress"];
 
 /** The medium a src/db module belongs to, by its file name. Franchises and title shelves are watch's own. */
 const MEDIUM: [RegExp, string][] = [
@@ -197,6 +210,16 @@ describe("the boundaries in src/ (AC-1)", () => {
   it("no route under src/app/api/progress takes the database connection, so none writes a table itself (6.81)", () => {
     expect(Object.keys(source)).toContain("src/app/api/progress/issue/route.ts");
     expect(progressFromConnection(source)).toEqual([]);
+  });
+
+  it("the shared modules name no watch table or view: they take watch's pieces (6.82)", () => {
+    const named = (text: string) => [...WATCH_TABLES, ...WATCH_VIEWS].filter((name) => new RegExp(`\\b${name}\\b`).test(code(text)));
+    expect(TAKES_PIECES.flatMap((file) => named(source[file]).map((name) => `${file} names ${name}`))).toEqual([]);
+    // The names are the real ones, and are found where watch reads them.
+    const views = readFileSync("etl/views.sql", "utf8");
+    expect(WATCH_TABLES.filter((name) => !source["src/db/schema.ts"].includes(`pgTable("${name}"`))).toEqual([]);
+    expect(WATCH_VIEWS.filter((name) => !new RegExp(`CREATE (?:OR REPLACE )?VIEW ${name}\\b`).test(views))).toEqual([]);
+    expect(named(source["src/db/watch-queries.ts"])).toEqual(expect.arrayContaining(["titles", "season_status", "show_progress"]));
   });
 
   it("the build refuses a client file that reaches the database: src/db/index.ts is server-only", () => {

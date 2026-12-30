@@ -151,9 +151,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
       exported: ["WithTotal"],
       shared: [
         "likeText", "ownedAs", "ownedFormats", "inLength", "inSeries", "PlanFor", "targetStart", "newAuthor", "plannedIn", "bookWords",
-        "wordsEstimated", "latestRead", "filterTests", "meets", "notOnSheet", "sheetPool",
+        "wordsEstimated", "latestRead", "filterTests", "meets", "notOnSheet", "sheetPool", "SqlPart",
       ],
-      own: ["SqlPart", "inGenre", "isRead", "fillsSlot", "wordSource"],
+      own: ["inGenre", "isRead", "fillsSlot", "wordSource"],
     },
     "src/db/library-queries.ts": {
       exported: ["BookRow", "OWNED_FILTERS", "OwnedFilter", "OwnedKind", "listBooks", "GenreChip", "listCounts"],
@@ -254,7 +254,7 @@ const MOVED: Record<string, Record<string, Moved>> = {
       own: ["BookMatchRow"],
     },
     "src/db/progress-queries.ts": {
-      exported: ["ProgressKind", "ProgressNext", "ProgressRow", "ProgressRows", "progressRows", "trackedTitles"],
+      exported: ["ProgressKind", "ProgressNext", "ProgressRow", "ProgressRows", "progressRows"],
     },
   },
 };

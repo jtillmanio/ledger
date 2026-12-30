@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { trackedTitles } from "@/db/progress-queries";
-import { personTmdbId } from "@/db/watch-queries";
+import { personTmdbId, trackedTitles } from "@/db/watch-queries";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { outsideFailure } from "@/lib/outside";
 import { DEFAULT_IMAGE_BASE, readPersonCredits, type CreditRole, type TitleKind } from "@/lib/tmdb";
