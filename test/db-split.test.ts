@@ -234,6 +234,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["groupingNext"],
     },
+    "src/db/shelf-queries.ts": {
+      exported: ["shelfFor", "bookShelves", "ShelfNext", "ShelfSummary", "shelfList", "ShelfRow", "ShelfDetail", "shelfDetail"],
+    },
   },
 };
 
