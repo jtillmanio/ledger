@@ -9,8 +9,8 @@ autonomy: attended
 ui: false
 lane: split
 merge: 2
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: cee5f4f4
 ---
 
 # TASK-384 — 6.80 `queries.ts` is split by subject (4 of 5) — the books dashboard, matching before an add, and `/progress`
@@ -64,7 +64,125 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_A lane plan (`docs/AUTO-MERGE.md`): checked by an agent that didn't write it. Level 2, within `merge: 2`._
+
+The map matches `queries.ts` at `cee5f4f4`: the 33 declarations left in it are exactly the ones it lists for these three modules. The whole move was tried on a copy outside the repo with the scripts below. It type-checked after each module, eslint was clean on the changed files, the comparison found nothing lost or changed, and `db-split` and `module-boundaries` failed before and passed after. The checker repeated all of it from this plan alone, with the same numbers. Nothing that needs the database was run.
+
+**Steps**
+
+0. `gh pr list`: no open PR may change `src/db/queries.ts` or be another split part (none was at planning; `gh pr view <n> --json files`). If one is, end with the outcome `blocked` and name it. Then `git fetch origin main`; if `main` has moved, `git rebase origin/main` (the branch holds only this plan). Then note the base commit (`git rev-parse HEAD`) for the scripts.
+1. **Scripts**, saved in the session temp folder, not in the repo, and run from the project's folder. `gh pr view 721 --json body --jq .body` holds `move.mjs`, `lines.mjs` and `compare.mjs`, each a `js` block that starts with a comment naming it. Change them as *Changes to the scripts* says.
+2. **One module at a time, one commit each,** in the order of steps 3 to 5. For each:
+   - Add that module's entry (*Test entries*) to `test/db-split.test.ts` and run `node scripts/test-files.mjs test/db-split.test.ts test/module-boundaries.test.ts`. The module's three `db-split` tests fail. Keep the output for the PR.
+   - Run the move script, then `npx tsc --noEmit` and the same two tests: all pass. Commit.
+   - No move needs a hand edit in `src`. The line counts below are what the script prints.
+3. `node <temp>/move.mjs book-dashboard-queries.ts`: 16 declarations, 304 lines; `queries.ts` imports back nothing.
+4. `node <temp>/move.mjs book-add-queries.ts`: 11 declarations, 291 lines; imports back nothing. It prints that the `Raw SQL against the views…` comment stays in `queries.ts`.
+5. `progress-queries.ts`. Before the move, add its `db-split` entry, the new `db-split` test and the three changes to `test/module-boundaries.test.ts` (*Test entries*). Seven tests fail: the module's three, the new one, and `module-boundaries` "hold: …", "are read from the real files: …" and "every src/db module has a medium …". Then `node <temp>/move.mjs progress-queries.ts`: 6 declarations, 458 lines; imports back nothing, and the same comment stays. All pass.
+6. `npm run lint` on the three commits together.
+7. Read the tops of the new files and all of `queries.ts`. Expected:
+   - `book-dashboard-queries.ts` takes values from `./index`, `./query-parts` (`bookWords`), `./library-queries` (`STILL_TO_READ`) and `@/lib/finish-date`; `book-add-queries.ts` from `./index`, `./query-parts` (`ownedFormats`) and `@/lib/issue-slug`; `progress-queries.ts` from `./index`, `./watch-queries` (`nextSeasonSql`) and `./library-queries` (`listOrder`). Everything else they import is a type. None imports from `./queries`.
+   - `queries.ts` is 71 lines (`wc -l`; the script's counts are one higher): 17 export lists, then the `Raw SQL against the views…` comment at the end, and no import. The comment is no code, and it stays: TASK-385's Context says it goes with the file.
+   - The new lists name what the map gives as *Exported today*: 15 from the dashboard, 10 from adds, 6 from `/progress`. `REASON_ORDER` and `BookMatchRow` are private and on no list.
+8. `node <temp>/compare.mjs <base> src/db/queries.ts`: the same number of declarations before and after (1,169 at planning), 33 moved, none "now exported", 214 exported names before and after, "nothing lost, changed or written twice". `node <temp>/lines.mjs <base>`: only imports, export lists and the three header lines differ. Both outputs and the three scripts go in the PR.
+9. The two touched tests with `test/query-fragments.test.ts`, `test/write-rules.test.ts`, `test/progress-page.test.ts`, `test/list-sort.test.ts`, `test/books-dashboard.test.ts`, `test/add-book.test.ts`, `test/metron-search.test.ts` and `test/media-lookups.test.ts`, then `verify.full`.
+
+**Changes to the scripts** (PR #721's)
+
+- `compare.mjs` runs as it is.
+- `lines.mjs`: in `after`, the files are `"queries.ts", "book-dashboard-queries.ts", "book-add-queries.ts", "progress-queries.ts"`.
+- `move.mjs`: these replace `HEAD`, `FREE`, `OVER` and `STAY`:
+
+  ```js
+  const HEAD = {
+    "book-dashboard-queries.ts": "// The books dashboard: Now, the quarter's shelf, On deck, the year so far and what to keep going",
+    "book-add-queries.ts": "// Before an add: which comics issues and which books you already have, for a search or a pasted list",
+    "progress-queries.ts": "// The /progress page's rows for books, comics and watch, and which titles you track",
+  };
+  const FREE = {
+    "book-dashboard-queries.ts": /^\/\* ── (The books dashboard|Next in what you follow as Reading) \(/,
+    "book-add-queries.ts": /^\/\* -+ add issues \*\/$/,
+    "progress-queries.ts": /^\/\* ── In the middle of, and completed \(/,
+  };
+  const HEADINGS = { "book-dashboard-queries.ts": 2 };
+  const OVER = /^\/\* Raw SQL against the views in etl\/views\.sql\./;
+  const STAY = { "book-add-queries.ts": OVER, "progress-queries.ts": OVER };
+  ```
+
+  and `if (FREE[mod] && found !== 1)` becomes `if (FREE[mod] && found !== (HEADINGS[mod] ?? 1))`. Nothing else changes.
+
+**Test entries**
+
+- `test/db-split.test.ts`, in the `queries` part of `MOVED`, after `"src/db/book-top-queries.ts"`:
+
+  ```ts
+  "src/db/book-dashboard-queries.ts": {
+    exported: [
+      "InHandBook", "Level", "NextIn", "booksInHand", "ShelfBook", "PlannedShelfBook", "quarterShelf", "onDeck", "LastFinish",
+      "lastFinish", "YearSoFar", "yearSoFar", "KeepLevel", "KeepGoing", "keepGoing",
+    ],
+    own: ["REASON_ORDER"],
+  },
+  "src/db/book-add-queries.ts": {
+    exported: [
+      "knownSeries", "CatalogHit", "catalogSearch", "takenIds", "LibraryHit", "librarySearch", "LibraryMatch", "authorSpelling",
+      "libraryMatches", "bookMatches",
+    ],
+    own: ["BookMatchRow"],
+  },
+  "src/db/progress-queries.ts": {
+    exported: ["ProgressKind", "ProgressNext", "ProgressRow", "ProgressRows", "progressRows", "trackedTitles"],
+  },
+  ```
+
+- `test/db-split.test.ts`, a new test (step 5) above `it.each(GONE)`. It is about every old file that isn't gone, so it ends by itself when TASK-385 adds `queries` to `GONE` (tried):
+
+  ```ts
+  it.each(Object.keys(MOVED).filter((old) => !GONE.includes(old)))("src/db/%s.ts holds nothing but named re-exports", (old) => {
+    const all = statements(`src/db/${old}.ts`);
+    expect(all).not.toHaveLength(0);
+    const other = all.filter((s) => !(ts.isExportDeclaration(s) && s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)));
+    expect(other.map((s) => declared(s).join(", ") || s.getText())).toEqual([]);
+  });
+  ```
+
+- `test/module-boundaries.test.ts` (step 5):
+  - `ACROSS_MEDIA`: the one entry becomes `"src/db/progress-queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82`.
+  - `SHARED` gains `"progress-queries": ["books"]`, on the line of `"shared-queries"`. It is shared and not a medium's, since its rows are books, comics and watch, and TASK-387 (6.82) counts it among the shared modules. `queries: ["books", "comics"]` stays: it re-exports both.
+  - The comment above `SHARED`: its last sentence becomes "`queries` only re-exports the parts 6.80 split it into, until that task's last part deletes it."
+
+**Files**
+
+- `src/db/book-dashboard-queries.ts`, `src/db/book-add-queries.ts`, `src/db/progress-queries.ts` (new): the moved reads
+- `src/db/queries.ts`: loses them and re-exports their names
+- `test/db-split.test.ts`: three entries and the AC-4 test
+- `test/module-boundaries.test.ts`: the named import's file, and the new module's place
+- At close-out: this file, and the notes in TASK-385, TASK-387 and TASK-388 (*Follow-ups*). `docs/review/db-split-map.md` needs no correction. The roadmap's 6.80 stays open: TASK-385 ticks it.
+
+Six code files, all in *Files likely touched*; no schema, no UI. No importer of `@/db/queries` changes, and no test's stand-in for it: the screens still read the old file.
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script. `npm run test:no-e2e` passes with no expected value changed, and `module-boundaries` "hold: components and the database, circles in src/db, and one medium and another" finds no circular import. The clause on stand-ins is TASK-385's. AC-1 stays unticked.
+- AC-2: `compare.mjs`'s output in the PR. `db-split` "is re-exported by the old file for the names it exported before, and no others" keeps it true.
+- AC-3: `db-split` "exists, declares each name once, and exports all but its own" and "left none of them declared in the old file", for each of the three modules; all fail before the move.
+- AC-4: `db-split` "src/db/queries.ts holds nothing but named re-exports"; it fails until the last move.
+- No browser spec is added or changed, so none runs locally; CI runs the suite.
+
+**Test-audit findings:** none taken. U4-catalog-year and U4-search-removed are open on `catalogSearch`, which moves, but no function changes; the earlier parts did the same.
+
+**Risks:** the text matches but a name is taken from the wrong module: the type-check, `write-rules` and schema-reviewer cover it.
+
+**If `main` changes `queries.ts` during the build:** don't merge the two sides by hand. Take `main`'s `src/db/queries.ts` and the two tests, delete the three new modules and do steps 2 to 7 again. Step 8 then compares with the new base commit.
+
+**Owner merges list:** nothing on it. No schema, date, read or ranking rule changes: the code moves with its text as it is. No new service or key.
+
+**Follow-ups**, written at close-out, each note headed `*From TASK-384 (6.80, PR #<n>):*`; none needs approval:
+
+- `queries.ts` now holds only its export lists and the `Raw SQL…` comment. `db-split` "holds nothing but named re-exports" ends by itself once `queries` is in `GONE`. The comment above `SHARED` in `test/module-boundaries.test.ts` has a sentence about `queries` that goes with its entry. `src/db/carry.ts` is the one module in `src/db` that imports from `@/db/queries` → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- `progress-queries.ts` is on `SHARED` (`test/module-boundaries.test.ts`) with `["books"]`, and the named import to take off is `src/db/progress-queries.ts imports nextSeasonSql from src/db/watch-queries.ts` → `docs/tasks/TASK-387-progress-watch-piece.md` § Context
+- `progress-queries` is on `SHARED` with `["books"]`: it needs `"comics"` too once it takes the comics piece from `comics-queries.ts` → `docs/tasks/TASK-388-progress-books-comics-pieces.md` § Context
+- The two findings under *Test-audit findings* still name `src/db/queries.ts` → not tracked: they stay open in `docs/review/test-audit.md`, and the next change to `catalogSearch` finds each by its test file and break
 
 ## Review log
 
