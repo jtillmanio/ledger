@@ -219,6 +219,14 @@ const MOVED: Record<string, Record<string, Moved>> = {
       exported: ["BookRead", "bookReads", "bookAudiobooks", "HistoryRead", "BookDetail", "SourceName", "OwnedBookCopy", "bookDetail"],
       own: ["bookFacts"],
     },
+    "src/db/follow-queries.ts": {
+      exported: [
+        "StartedGroup", "StartedSeries", "startedSeries", "startedSeriesCount", "Grouping", "FollowPassCount", "bookGroupings", "followable",
+        "followTargetExists", "followPass", "FinishOffer", "finishOffer",
+      ],
+      shared: ["PASS_JSON"],
+      own: ["BOOK_COLUMN"],
+    },
   },
 };
 
