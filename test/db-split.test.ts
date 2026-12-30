@@ -127,6 +127,22 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["countCarried", "inHandIn", "quarterRows", "layOut"],
     },
+    "src/db/book-add-writes.ts": {
+      exported: [
+        "NewBook", "BookItem", "AddedEntry", "Restored", "Dated", "Got", "AddBooksResult", "BookRow", "AmbiguousSeries", "createBooks",
+        "addBooks", "restoreRemoved", "HardcoverItem", "PickedItem", "PickedResult", "addPicked", "HandItem", "AddBookItem",
+        "AddBookResult", "addBook",
+      ],
+      shared: ["plannedIn", "byDay"],
+      own: [
+        "Placed", "sameDay", "Refused", "seriesFor", "ownShelf", "refuseDestination", "placeDestination", "writeDestination", "booksNamed",
+        "sameBooks", "removedBooks", "HardcoverMatch", "matchHardcover", "copiesHad", "copyHas", "newBookRows",
+      ],
+    },
+    "src/db/book-add-undo.ts": {
+      exported: ["undoAddBooks"],
+      own: ["undoInside", "undoRelease", "undoCopies"],
+    },
   },
   "src/db/queries.ts": {},
 };
@@ -165,4 +181,11 @@ describe.each(parts)("$module, moved out of $old", ({ old, module, exported, sha
   it("is re-exported by the old file for the names it exported before, and no others", () => {
     expect(reExported(old, module).sort()).toEqual([...exported].sort());
   });
+});
+
+it("src/db/writes.ts holds only named re-exports", () => {
+  const all = statements("src/db/writes.ts");
+  expect(all.length).toBeGreaterThan(0);
+  const other = all.filter((s) => !(ts.isExportDeclaration(s) && s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)));
+  expect(other.map((s) => s.getText().split("\n")[0])).toEqual([]);
 });
