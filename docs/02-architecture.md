@@ -95,7 +95,7 @@ Every page. One dashboard per medium, with the lists one level down (design §11
 | `/comics/[runId]` | The reading spine. One marker per placement, 3rem rows, optimistic `POST` to `/api/progress/issue`; a range (shift-click, long-press, *Mark everything through here*, *Adopt N prior reads*) goes through the range sheet to `/api/progress/range` (task 1.1) |
 | `POST /api/progress/range` | Mark a range of one run's placements read in one statement: `{ runId, placementIds, mode, date?, from?, to? }`, `mode` one of `today · date · spread · none · original`. Placement ids, never sequences (R3-10); every id must be a live placement of `runId` or nothing is written. `ON CONFLICT DO NOTHING`, so a date already recorded is kept and counted as skipped (R3-07). Answers `{ inserted, skipped }`; `DELETE` with `{ runId, placementIds: inserted }` is its undo (task 1.1) |
 | `/comics/[runId]/add` | Add issues: search Metron, or type/paste labels, with an insertion preview |
-| `/comics/[runId]/[issueId]` | The issue sheet: every run that places the issue, with a read toggle per placement (intercepted route) |
+| `/comics/[runId]/issue/[issueId]` | The issue sheet: every run that places the issue, with a read toggle per placement (intercepted route) |
 | `/comics/[runId]/path` | *Why blocked?*: the cheapest ordered chain of prerequisite runs (intercepted route) |
 | `/comics/releases` | New issues in the series you follow, each offered for adding to its run (task 5.8, D-35) |
 | `/comics/editions` | Trades and omnibuses, with *Collected* and *Read* per edition (task 5.10) |
@@ -206,7 +206,7 @@ tables.
 | F-26 Run list | `runs` | `/comics/runs` | `run_state`, `block_position` |
 | F-27 Completion | — (feel pass) | `/comics/[runId]` | `run_state` |
 | F-28 Edit the catalog | `newrun`, `runs`, `spine` | `/comics/runs`, `/comics/[runId]` | `runs`, `run_tracks`, `blocks`, `prereqs` |
-| F-29 Detail sheets | `bookdetail`, `issuedetail`, `titledetail` | `/books/[id]`, `/comics/[runId]/[issueId]`, `/watch/[id]` | `books`, `issues`, `issue_read_runs` |
+| F-29 Detail sheets | `bookdetail`, `issuedetail`, `titledetail` | `/book/[id]`, `/comics/[runId]/issue/[issueId]`, `/watch/title/[id]` | `books`, `issues`, `issue_read_runs` |
 | F-30 Eras and spine v2 | `spine`, `krakoa` | `/comics/[runId]` | `eras`, `run_read_segments` |
 | F-31 Ratings and DNF | `top` | `/books/list`, the finish moment | `book_status`, `runs` |
 | F-32 Adding at scale | `addsearch`, `bulk` | `/comics/[runId]/add` | `issues`, `run_issues`, `metron_cache` |
@@ -626,11 +626,10 @@ Phase 0 and Phase 1.
 
 ## 12. Known gaps
 
-1. **The pace engine is missing.** `To-Read Master List` carried minutes-read-per-day,
-   words-per-minute, words-per-week, and quarter projections as formula columns.
-   v1 dropped them, which removes the answer to "is next year overcommitted" —
-   the reason word counts are tracked at all. `reading_settings` plus a capacity
-   view restores it. See product § Beyond the list, item 1.
+1. ~~The pace engine is missing.~~ Done in Phase 2: `reading_settings` holds
+   minutes a day and words a minute (2.0), and the capacity views and
+   `/books/plan` answer "is next year overcommitted". The comics telescope and
+   unlock cost (2.5, 2.6) are still to come.
 2. `Ultimate Order` and `Ultimate Collection` (174 + 152 rows) are not migrated
    and are confirmed out of scope.
 3. `Reading Orders (old)`, `Master`, `Sheet8` are left behind. `Master` is loaded
@@ -645,18 +644,19 @@ Phase 0 and Phase 1.
    `books.id`. The old To-Read tab's lines are settled by extract before the
    final load, in `etl/data/wishlist_review.csv`, and their table is gone
    (1.27, D-111, amending D-39's 1.4d screen).
-7. No editing UI. Reads are complete; writes are limited to issue check-off and
-   book status.
-8. The watchlist is entirely unbuilt — `titles`, `seasons`, `franchises`, and
-   their status and event tables are drafted in data model §4.2 but no
-   migration exists yet. It has no data to migrate, so it is the one feature
-   that starts from an empty table rather than a spreadsheet.
+7. The comics catalog can't be edited in the app: you can add issues to a run,
+   but runs, prerequisites and blocks are still changed in the workbook until
+   3.1–3.3. Books, shelves, plans, films and shows are added and edited in the
+   app.
+8. ~~The watchlist is entirely unbuilt.~~ Built (Phase 8): search, seasons,
+   shelves, franchises, people and where to watch. Open: 8.4b, 8.6b,
+   8.11–8.13.
 9. Cross-media franchises are hand-curated. TMDB collections cover film series
    only; nothing in any public API links a film franchise to its television
    entries.
-10. Music is unbuilt (Phase 9, D-75), and like the watchlist it starts empty.
-    Its design (9.0) comes before its schema, because a fourth medium changes
-    the phone media bar every screen shares.
+10. Music is only started (Phase 9, D-75): its design, its tables and following
+    an artist are built (9.0–9.2). Albums, song ranks and its dashboard come
+    with 9.3–9.6.
 11. Reading sources and outside ratings (Marvel Unlimited, League of Comic
     Geeks) have no public API. They are parked in roadmap *Later*, each behind an
     open question.

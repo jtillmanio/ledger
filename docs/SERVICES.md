@@ -31,9 +31,9 @@ variables were not checked from here: compare them by hand with
 | [Marvel Fandom wiki](#marvel-fandom-wiki) | Story titles Metron lacks; a few issue covers | None | None | Free | In use (ETL; covers in the app) |
 | [wsrv.nl](#wsrvnl) | Small copies of the covers, at twice each box's width (4.3b, D-192) | None | None | Free | In use (the app's cover images) |
 | [Calibre](#calibre) | Word counts, series, read dates from your ebook library | None: a local app | `CALIBRE_LIBRARY` (a folder path, not a secret); the sync's `CALIBRE_SYNC_URL`, `CALIBRE_SERVER_URL`, `CALIBREDB`, `CALIBRE_SYNC_READS` | Free | In use (ETL; the sync, 4.4) |
-| [Google Sheets](#google-sheets) | `Comics.xlsx` and `Books.xlsx`, the record until cutover | Your Google account | None: exported by hand | Free | Until cutover (1.26) |
-| [TMDB](#tmdb) | Films and TV (Phase 8): Watch search, titles, seasons, credits | themoviedb.org account (to create: Owner checklist) | `TMDB_API_KEY` | Free, non-commercial; credit TMDB on screen | In use from 8.1 (the client); answers once the key is set, search from 8.2 |
-| [MusicBrainz](#musicbrainz) | Music (Phase 9): artist search, discographies, tracklists; covers from the Cover Art Archive | None | `MUSICBRAINZ_CONTACT` (a contact for the User-Agent, not a secret) | Free: one request a second, a real User-Agent | In use from 9.1 (the client); answers once the contact is set, search from 9.2 |
+| [Google Sheets](#google-sheets) | `Comics.xlsx`, the comics record until 1.28. `Books.xlsx` is history since the books cutover (1.26, 2026-12-02) | Your Google account | None: exported by hand | Free | Comics only, until 1.28 |
+| [TMDB](#tmdb) | Films and TV (Phase 8): Watch search, titles, seasons, credits | themoviedb.org account | `TMDB_API_KEY` | Free, non-commercial; credit TMDB on screen | In use (8.1, 8.2) |
+| [MusicBrainz](#musicbrainz) | Music (Phase 9): artist search, discographies, tracklists; covers from the Cover Art Archive | None | `MUSICBRAINZ_CONTACT` (a contact for the User-Agent, not a secret) | Free: one request a second, a real User-Agent | In use (9.1, 9.2) |
 
 Comic Vine, Google Books and the Marvel API appear in architecture § 10 as
 alternatives. Nothing calls them, and they need no account.
@@ -82,8 +82,8 @@ to be changed in both.
 | `CALIBRE_SERVER_URL` | Calibre's content server on your PC, which the sync writes through while it answers (not secret) | ✓ (empty: `http://localhost:8080`) | — | — | — | Calibre → Preferences → Sharing over the net |
 | `CALIBREDB` | Where `calibredb` is (not secret) | ✓ (empty: on PATH, else `C:\Program Files\Calibre2`) | — | — | — | Calibre's install folder |
 | `CALIBRE_SYNC_READS` | `true` lets the sync write the Ledger's reads into Calibre | `false` | — | — | — | You set it at the books cutover (1.26) |
-| `TMDB_API_KEY` | TMDB for Watch (8.1: `src/lib/tmdb.ts`; search and add from 8.2) | ✓ | — | — | Production (and Preview, to search on a preview), before 8.2 | themoviedb.org → Settings → API (the API key, or the API Read Access Token) |
-| `MUSICBRAINZ_CONTACT` | The contact MusicBrainz's User-Agent must carry (9.1: `src/lib/musicbrainz.ts`; not secret, but the repo is public, so it lives here and not in code) | ✓ | — | — | Production (and Preview, to search on a preview), before 9.2 | You choose: an email address or a URL MusicBrainz can reach you at |
+| `TMDB_API_KEY` | TMDB for Watch (8.1: `src/lib/tmdb.ts`; search and add, 8.2) | ✓ | — | — | Production (and Preview, to search on a preview) | themoviedb.org → Settings → API (the API key, or the API Read Access Token) |
+| `MUSICBRAINZ_CONTACT` | The contact MusicBrainz's User-Agent must carry (9.1: `src/lib/musicbrainz.ts`; not secret, but the repo is public, so it lives here and not in code) | ✓ | — | — | Production (and Preview, to search on a preview) | You choose: an email address or a URL MusicBrainz can reach you at |
 
 ## GitHub
 
@@ -135,7 +135,8 @@ to be changed in both.
   | `SESSION_SECRET` | its own value | its own value | its own value |
   | `LEDGER_LIVE_DB_HOST` | — | ✓ | — |
   | `METRON_USERNAME`, `METRON_PASSWORD` | ✓ | optional | — |
-  | `TMDB_API_KEY` | ✓ (before 8.2) | optional | — |
+  | `TMDB_API_KEY` | ✓ | optional | — |
+  | `MUSICBRAINZ_CONTACT` | ✓ | optional | — |
   | `HARDCOVER_API_TOKEN` | ✓ | optional | — |
 
 - **Two tokens, both in GitHub:** `VERCEL_TOKEN` (an account token, scoped to
@@ -265,9 +266,10 @@ to be changed in both.
 ## Google Sheets
 
 - **Account:** your Google account, which owns the two Sheets.
-- **No key.** Nothing calls Google: you export `Comics.xlsx` and `Books.xlsx`
-  by hand into `etl/data/` (Step 5). After cutover (1.26) the Sheets are
-  history.
+- **No key.** Nothing calls Google: you export `Comics.xlsx` by hand into
+  `etl/data/`, then run the comics-only load (START-HERE § Until Step 14b).
+  `Books.xlsx` is history since the books cutover (1.26, 2026-12-02), and
+  `Comics.xlsx` will be after 1.28.
 
 ## TMDB
 
@@ -280,9 +282,10 @@ to be changed in both.
   and `/tv/{id}` with credits, read on a submit, never on a page render, and
   written to `titles`, `seasons`, `people` and `title_credits`
   (`src/db/watch-catalog.ts`); `/configuration` once per server instance for
-  the image base. No database cache (D-213). Search and add arrive with 8.2.
-- **Condition:** every `/watch` page credits TMDB (`src/components/TmdbCredit.tsx`);
-  8.9 adds JustWatch beside it.
+  the image base. No database cache (D-213). Search and add are at `/watch/add`
+  (8.2).
+- **Condition:** every `/watch` page credits TMDB, and JustWatch for where to
+  watch (`src/components/TmdbCredit.tsx`).
 - **If it lapses:** a revoked key answers 401, which the client reports as
   `failed`; make a new one on the same settings page.
 
@@ -301,8 +304,8 @@ to be changed in both.
   and written to `artists`, `albums` and `album_tracks`
   (`src/db/music-catalog.ts`). Covers are the Cover Art Archive's
   release-group front image (`coverartarchive.org/release-group/<mbid>/front-500`),
-  stored as a URL and never fetched by the server. Search and add arrive with
-  9.2.
+  stored as a URL and never fetched by the server. Search and follow are at
+  `/music` and `/music/add` (9.2).
 - **Condition:** one request a second (D-75). Every answer is kept in
   `musicbrainz_cache` for 7 days, and the table's `pace` row spaces requests a
   second apart across every serverless instance (D-53's approach).

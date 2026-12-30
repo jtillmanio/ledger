@@ -477,10 +477,9 @@ Six questions that changed code, none blocking:
 ## 9. State of the repo
 
 **For current task progress, what's built, and what's next, see
-`docs/STATUS.md` — it's a rollup of `TASKS.md`'s checkboxes and is kept
-current there, not here.** As of this writing: 4 of 81 tasks done, still in
-Phase 0, task 0.8a (read state per run) is next and gates everything in
-Phase 1.
+`docs/STATUS.md` — it's a rollup of `05-roadmap.md`'s checkboxes and is kept
+current there, not here.** The books cutover is done (1.26, 2026-12-02), and
+the comics cutover is 1.28.
 
 **Documents:**
 
@@ -490,11 +489,15 @@ Phase 1.
 | `STATUS.md` | Current progress: task done/next, what's built, what's next |
 | `CLAUDE-CODE.md` | Technique reference for driving Claude Code. Not a sequence |
 | `HANDOFF.md` | This file |
-| `FEATURES.md` | Scope, additions, APIs, metrics, schema additions |
-| `TASKS.md` | 81 tasks in 9 phases, each with a pass/fail check |
-| `design/mockups.html` | 40 annotated screens, authoritative for layout |
-| `DIAGRAMS.md` | 13 Mermaid diagrams — ERDs, derived layer, runtime, pipelines, add flow |
-| `ARCHITECTURE.md` | Why the schema looks like this |
+| `01-product.md` | Scope, the feature index, metrics |
+| `02-architecture.md` | The system: stack, routes, environments, metadata sources |
+| `03-data-model.md` | Why the schema looks like this |
+| `04-design.md` | How it looks: the blueprint index, the UX floor |
+| `05-roadmap.md` | The backlog, phases 0–10, each entry with a pass/fail check |
+| `06-tasklist.md` | Milestones M1–M26, in build order |
+| `design/mockups.html` | Annotated screens, authoritative for layout |
+| `DIAGRAMS.md` | Mermaid diagrams — ERDs, derived layer, runtime, pipelines, add flow |
+| `archive/` | The `TASKS`, `FEATURES`, `ARCHITECTURE` and `DESIGN` files these replaced; older text here cites them |
 | `CLAUDE.md` | Auto-loaded by Claude Code each session |
 
 ---
@@ -513,11 +516,11 @@ needed.
 
 **The three things most likely to be forgotten and most costly to get wrong:**
 
-1. **Task 1.5 (`read_events`) must land before real reading data accumulates.**
-   A second read currently overwrites the first, and that history cannot be
-   reconstructed. The same applies to `watch_events` in Phase 8. Task 0.8
-   (per-run read state) goes before it, because `read_events` keys comics on the
-   placement.
+1. **The app is the record for books** (1.26, 2026-12-02), and `Comics.xlsx`
+   for comics until 1.28. `LEDGER_LIVE` stays `true` in `.env.live`: it keeps a
+   rebuild or a full load, which would erase what only the app holds, off
+   production. Every read is kept: `read_events` for books (1.5), `watch_events`
+   for films and shows (Phase 8). Comic reads aren't logged there yet.
 2. **Do not cut over from Sheets before Phase 1 finishes.** Bulk entry has to
    exist, or adding a run is slower than the spreadsheet and the migration was
    wasted effort.
