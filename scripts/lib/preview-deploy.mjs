@@ -14,8 +14,8 @@ export const waitsForRoom = (status) => status?.state === "pending" && !status.u
 
 /** A run that was killed left its head on "Building": the workflow stops itself well inside this. */
 const ABANDONED = 30 * 60_000;
-/** Whether the scheduled run takes a head up again. `at` is when its status was posted. */
-export const needsAnotherRun = (status, now) => waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
+/** Whether the scheduled run takes a head up. `at` is when its status was posted. One with none was missed: its run never started. */
+export const needsAnotherRun = (status, now) => !status || waitsForRoom(status) || (status.state === "pending" && now - Date.parse(status.at) > ABANDONED);
 
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {

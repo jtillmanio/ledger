@@ -144,14 +144,15 @@ describe("preview: a head's statuses, start to finish", () => {
   });
 });
 
-it("the schedule takes up a head that waits for room, and one whose run was cut off while it built", () => {
+it("the schedule takes up a head that waits for room, one no run got to, and one whose run was cut off while it built", () => {
   const now = Date.parse("2026-12-29T22:00:00Z");
   const status = (state: string, url: string | null, at: string) => ({ state, url, at: `2026-12-29T${at}:00Z` });
   expect(needsAnotherRun(status("pending", null, "21:59"), now)).toBe(true);
   expect(needsAnotherRun(status("pending", "https://b", "21:29"), now)).toBe(true);
   expect(needsAnotherRun(status("pending", "https://b", "21:31"), now)).toBe(false);
   expect(needsAnotherRun(status("failure", "https://b", "10:00"), now)).toBe(false);
-  expect(needsAnotherRun(null, now)).toBe(false);
+  expect(needsAnotherRun(status("success", null, "10:00"), now)).toBe(false);
+  expect(needsAnotherRun(null, now)).toBe(true);
 });
 
 it("knows Vercel's daily limit from a fault", () => {
@@ -168,11 +169,20 @@ describe("the workflow", () => {
 
   it("holds the token only while it runs main's code, and never checks out a pull request", () => {
     expect(job).toMatch(/if: >-\n\s+github\.event_name != 'pull_request' && github\.ref == 'refs\/heads\/main' &&/);
-    expect(job).toContain("github.event.pull_request.head.repo.full_name == github.repository");
+    expect(job).toContain("github.event.workflow_run.head_repository.full_name == github.repository");
+    expect(job).toContain("github.event.workflow_run.event == 'pull_request'");
     expect(job).toContain("with: { ref: main, fetch-depth: 0, persist-credentials: false }");
     expect(yml).not.toMatch(/head\.sha|head_sha|head_ref|head\.ref/);
     expect(attempt).not.toMatch(/secrets\.|: write/);
     expect(attempt).toMatch(/preview-deploy\.mjs --dry-run\n/);
+  });
+
+  it("starts with each pull request's CI, on an event GitHub allows a public repository", () => {
+    const on = yml.slice(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
+    expect(on).toMatch(/\n {2}workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[requested\]\n/);
+    expect(on).not.toContain("pull_request_target:");
+    expect(readFileSync(".github/workflows/ci.yml", "utf8")).toMatch(/^name: CI\r?\n/);
+    expect(job).toContain("github.event.workflow_run.pull_requests[0].number || inputs.pr");
   });
 
   it("may write statuses and nothing else", () => {
