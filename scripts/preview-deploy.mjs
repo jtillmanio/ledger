@@ -5,6 +5,8 @@
 //   PR_NUMBER set   that pull request's head
 //   PR_NUMBER unset every open pull request that waits for room in Vercel's daily limit,
 //                   has no status yet, or whose run was cut off
+//   BUILD=true      with PR_NUMBER: builds one though the app didn't change, for the
+//                   app speed job's page times (docs/UPKEEP.md § App speed)
 //   --dry-run       says what it would do: posts nothing and never asks Vercel
 //                   (a local check: PR_NUMBER=<n> node scripts/preview-deploy.mjs --dry-run)
 //
@@ -125,7 +127,7 @@ await Promise.all(pulls.map(async (pull) => {
   try {
     const commits = pages(`repos/${repo}/pulls/${pull.number}/commits`).map((c) => c.sha).reverse();
     const earlier = [...new Set([...commits, ...replaced(pull.head.ref)])].filter((sha) => sha !== pull.head.sha);
-    await preview({ head: pull.head.sha, earlier }, io);
+    await preview({ head: pull.head.sha, earlier, build: Boolean(env.PR_NUMBER) && env.BUILD === "true" }, io);
   } catch (e) {
     console.error(`::error::#${pull.number}: ${e.message}`);
     process.exitCode = 1;

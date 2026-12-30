@@ -58,6 +58,18 @@ describe("plan: what a head needs", () => {
   });
 });
 
+it("one asked for by hand is built though the app didn't change, once, and only then", () => {
+  const does = (over: Parameters<typeof world>[0], build = true) => plan({ head: HEAD, earlier: [B, A], build }, world({ own: DOCS, ...over }).io).do;
+  expect(does({})).toBe("deploy");
+  expect(does({}, false)).toBe("none");
+  // "It needs none" is a green status too, but one with nothing to measure.
+  expect(does({ statuses: { [HEAD]: green(null) } })).toBe("deploy");
+  expect(does({ statuses: { [HEAD]: green(null) } }, false)).toBe("done");
+  expect(does({ statuses: { [HEAD]: green("https://c") } })).toBe("done");
+  expect(does({ statuses: { [HEAD]: { state: "pending", url: "https://c" } } })).toBe("follow");
+  expect(does({ statuses: { [HEAD]: { state: "failure", url: "https://c" } } })).toBe("deploy");
+});
+
 describe("preview: a head's statuses, start to finish", () => {
   const run = async (w: ReturnType<typeof world>) => {
     await preview({ head: HEAD, earlier: [B, A] }, w.io);
@@ -211,6 +223,12 @@ describe("the workflow", () => {
     const sweep = "(github.event_name == 'schedule' || github.event.action == 'completed' || (github.event_name == 'workflow_dispatch' && !inputs.pr))";
     expect(yml).toContain(`group: \${{ ${sweep} && 'preview-waiting' || format(`);
     expect(yml).toContain(`cancel-in-progress: \${{ !${sweep} }}`);
+  });
+
+  it("builds one the app doesn't need only when a person or the lane script says so, for one named pull request", () => {
+    expect(yml).toMatch(/\n {6}build:\n(?: {8}.*\n)*? {8}type: boolean\n {8}default: false\n/);
+    expect(job).toContain("BUILD: ${{ inputs.build }}");
+    expect(readFileSync("scripts/preview-deploy.mjs", "utf8")).toContain('build: Boolean(env.PR_NUMBER) && env.BUILD === "true"');
   });
 
   it("may write statuses and nothing else", () => {
