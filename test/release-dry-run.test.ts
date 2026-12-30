@@ -18,17 +18,30 @@ describe("unsafeSteps: what a dry run of a branch's release.yml would do", () =>
   it.each([
     ["a step that lost its condition", "      - name: Promote\n        if: ${{ !inputs.dry_run && !inputs.build_only }}\n", "      - name: Promote\n", ["Promote"]],
     ["a condition that lets a dry run through", "      - name: Smoke test\n        if: ${{ !inputs.dry_run && !inputs.build_only }}", "      - name: Smoke test\n        if: ${{ !inputs.dry_run && !inputs.build_only || always() }}", ["Smoke test"]],
-    ["a new step without one", "      - run: npm ci\n", "      - run: npm ci\n      - run: npx drizzle-kit migrate\n", ["- run: npx drizzle-kit migrate"]],
-    ["a new action without one", "      - run: npm ci\n", "      - run: npm ci\n      - uses: some/action@v1\n", ["- uses: some/action@v1"]],
+    ["a new step without one", "      - run: npm ci\n", "      - run: npm ci\n      - run: npx drizzle-kit migrate\n", ["npx drizzle-kit migrate"]],
+    ["a new action without one", "      - run: npm ci\n", "      - run: npm ci\n      - uses: some/action@v1\n", ["some/action@v1"]],
+    ["two expressions, which GitHub reads as a text and so as true", "      - name: Migrate\n        if: ${{ !inputs.dry_run && ", "      - name: Migrate\n        if: ${{ !inputs.dry_run && true }} ${{ ", ["Migrate"]],
+    ["another repository's code", "      - uses: actions/checkout@v7\n        with: { fetch-depth: 0 }", "      - uses: actions/checkout@v7\n        with: { fetch-depth: 0, repository: some/other }", ["actions/checkout@v7"]],
+    ["a container for the job", "    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n    container: some/image\n", ["container: on the job"]],
+    ["defaults for every step", "\njobs:\n", "\ndefaults: { run: { shell: sh } }\njobs:\n", ["defaults: at the top"]],
     ["more than plan in the plan step", "run: node scripts/release.mjs plan", "run: node scripts/release.mjs plan && node scripts/release.mjs promote", ["Plan"]],
     ["a script written over several lines", "run: node scripts/release.mjs plan", "run: |\n          node scripts/release.mjs plan", ["Plan"]],
   ])("names %s", (_, from, to, names) => {
     expect(unsafeSteps(change(from, to))).toEqual(names);
   });
 
-  it("refuses a file it can't read, or one with a second job", () => {
-    expect(unsafeSteps("name: Release\n")).toHaveLength(1);
-    expect(unsafeSteps(`${yml}\n  more:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm ci\n`)).toHaveLength(1);
+  it("refuses a file it can't read, or without the job", () => {
+    for (const text of ["", "name: Release\n", "jobs: [", yml.replace("runs-on: ubuntu-latest", "runs-on: self-hosted")]) expect(unsafeSteps(text), text.slice(0, 20)).toHaveLength(1);
+  });
+
+  // Each of these got past a check that looked at the lines (#731's review).
+  it.each([
+    ["with steps", "  more:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm ci\n"],
+    ["with a comment after steps:", "  more:\n    runs-on: ubuntu-latest\n    steps: # migrate\n      - run: npm ci\n"],
+    ["indented by six spaces", "  more:\n      runs-on: ubuntu-latest\n      steps:\n        - run: npm ci\n"],
+    ["that calls another workflow", "  more:\n    uses: ./.github/workflows/migrate.yml\n    secrets: inherit\n"],
+  ])("names a second job %s", (_, job) => {
+    expect(unsafeSteps(`${yml.trimEnd()}\n${job}`)).toEqual(["job more"]);
   });
 });
 
