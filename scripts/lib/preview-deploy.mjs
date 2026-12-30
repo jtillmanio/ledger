@@ -1,6 +1,6 @@
 // Whether a pull request's head needs a Vercel deployment of its own, and what
 // its `Preview` status says (D-290). Vercel's free plan makes 100 deployments a
-// day, and one its Ignored Build Step cancels counts too, so a push that leaves
+// day, and a canceled one counts too, so a push that leaves
 // the app alone must never reach Vercel. scripts/preview-deploy.mjs feeds this
 // the real GitHub and Vercel; test/preview-deploy.test.ts feeds it fakes.
 import { needsBuild } from "./release.mjs";

@@ -179,7 +179,7 @@ development (`.env`). No real connection string is in a tracked file; the Neon
 hosts in `.env.example` and `test/*.test.ts` are fake fixtures.
 
 **Hosting.** Vercel (`vercel.json`: `scripts/vercel-build.mjs` migrates only the
-preview's own Neon branch and refuses the live host; `scripts/vercel-ignore.mjs`).
+preview's own Neon branch and refuses the live host; nothing deploys on a push, D-292).
 Env var names: `DATABASE_URL`, `TEST_DATABASE_URL`, `OWNER_ID`, `OWNER_NAME`,
 `APP_PASSCODE`, `SESSION_SECRET`, `TMDB_API_KEY`, `METRON_API_TOKEN`,
 `METRON_USERNAME`, `METRON_PASSWORD`, `LEDGER_LIVE`. GitHub secrets:

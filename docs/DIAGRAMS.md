@@ -459,15 +459,14 @@ flowchart LR
         REPO[repo]
         CI["Actions: typecheck<br/>lint · build"]
         BAK["Actions: nightly<br/>pg_dump to R2"]
-        REL["Actions: Release, by hand<br/>CI check · snapshot · migrate · promote"]
+        REL["Actions: Release, by hand<br/>CI check · build · snapshot · migrate · promote"]
     end
 
     UI --> MW --> RSC --> VW --> TBL
     SPINE -- POST --> API --> TBL
     REPO --> CI
-    REPO -. git push builds, staged .-> vercel
     REL --> TBL
-    REL -. promote .-> vercel
+    REL -. build, then promote .-> vercel
     BAK --> TBL
     METRON -. enrichment script .-> TBL
     HC -.-> TBL

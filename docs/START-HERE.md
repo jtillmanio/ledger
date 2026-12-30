@@ -1028,13 +1028,14 @@ added, so this is a once-before-Step-14 look, not a chore.
 
 **~15 minutes, once.** Out of the box Vercel puts every merge to `main` live
 immediately, whether CI passed or not, and leaves the schema for you to catch
-up by hand. After this step a build of `main` waits, *staged*, until you run
-the **Release** workflow. Release checks CI, migrates, and promotes, in that
-order (Step 13).
+up by hand. After this step a merge builds nothing, and the live site changes only
+when you run the **Release** workflow. Release checks CI, builds, migrates, and
+promotes, in that order (Step 13).
 
 1. **Vercel: stage production builds.** Project → **Settings → Environments →
    Production → Branch Tracking** → turn **Auto-assign Custom Production
-   Domains** off. Leave **Settings → Build and Deployment → Deployment Checks**
+   Domains** off, so that a new production build waits, *staged*, until Release
+   promotes it. Leave **Settings → Build and Deployment → Deployment Checks**
    empty: they only work with auto-assign on, and Release checks CI itself.
 2. **Vercel token.** vercel.com → **Account Settings → Tokens** → create
    `ledger-release`, scoped to the team that owns the project (`justin-tillman`).
@@ -1080,16 +1081,18 @@ order (Step 13).
 is by default), **Run**. It is green, and its summary names the build it
 would promote, *CI on it: success*, and *Migrations to apply: none*.
 
-A merge that only touches `backups/`, `docs/`, `design/`, `.github/`,
-`.claude/`, tests, tooling or Markdown shows **Canceled** in Vercel's Deployments
-tab. That is `vercel.json`'s ignore step skipping a build that would change
-nothing, not a failure. The build log says which files it compared. A PR's push
-like that never reaches Vercel: its **Preview** check
+Vercel builds nothing by itself (`vercel.json`, D-292), since every build counts
+against its 100 deployments a day. A merge to `main` shows nothing in Vercel's
+Deployments tab: Release asks for the production build. A PR's push gets a preview
+only when the app changed. Otherwise its **Preview** check
 (`.github/workflows/preview.yml`) links to the preview that still serves the same
 app.
 
 **Building a preview again** (say, so a changed environment variable reaches it):
 open the deployment from the PR's **Preview** check, then **⋯ → Redeploy**.
+
+**Building production again** for the same reason: run Release with **Build only**
+ticked, then run it as usual. It promotes the newest build.
 
 GitHub's approval gate for deployments (environments with required reviewers)
 is not available to a private repo on the free plan. Release has no second
@@ -1353,8 +1356,8 @@ doesn't stall.
 
 ## Step 13 — Deploy what you built
 
-**Merging is not deploying.** Vercel builds every push, but a build of `main`
-sits *staged* until you run **Release** (10e). Release is also the only way a
+**Merging is not deploying.** A merge updates `main` on GitHub and runs CI there.
+Vercel builds it only when you run **Release** (10e). Release is also the only way a
 migration reaches the live database, so the rule is one line:
 
 > **Merge, then Release. Never migrate before the merge, and never by hand.**
@@ -1398,7 +1401,7 @@ on `main` expects yet.
 
 | What                                       | Do                                                                                                   |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Refused: CI still running                  | Wait, run it again                                                                                   |
+| Refused: CI *has not finished*             | Wait until CI on `main` is green, about 10 minutes after a merge, then run it again                  |
 | Vercel had *no room in its daily limit*    | Nothing changed. Release asked for an hour. Places come back as the last 24 hours' deployments age: run it again later. To undo a bad release meanwhile, Instant Rollback needs no build |
 | The production build *failed*              | Nothing changed. Read the build's log on Vercel's Deployments tab, fix it on a branch, merge and run Release again |
 | *The new build went live by itself*        | Release went on and migrated, so the app and the database agree. Tell Claude: a build must wait until Release promotes it (D-292) |
@@ -1419,8 +1422,8 @@ Anything you enter in the deployed app before Step 14 — test marks, a queue,
 shelves — is erased by the next rebuild and by Step 14's final load. Use it to
 try things, not to keep things.
 
-**Never let a deploy auto-migrate.** Vercel builds on every push, and an
-automatic migration on a bad push has no undo. That is why the migration is a
+**Never let a deploy auto-migrate.** An automatic migration in a bad build has
+no undo. That is why the migration is a
 step of Release, which only you start, and not of the build. The one build that
 migrates is a preview, on its own throwaway Neon branch (10f).
 

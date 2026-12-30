@@ -2,7 +2,7 @@ name: Preview
 
 # Asks Vercel for a pull request's preview only when the app changed (D-290;
 # the code: scripts/preview-deploy.mjs). Vercel's free plan makes 100
-# deployments a day, and one its ignore step cancels counts too. Every head gets
+# deployments a day, and a canceled one counts too. Every head gets
 # a `Preview` status:
 #   green, with a link     its own preview, or an earlier commit's that serves
 #                          the same app (a close-out push)
