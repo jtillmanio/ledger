@@ -88,7 +88,8 @@ After pushing, on GitHub:
   (`preview.yml`, D-290), which asks Vercel for a deployment only when the app
   changed. After a docs-only push it links to the earlier build, which serves the
   same app. A yellow one that names Vercel's daily limit needs nothing: the
-  workflow asks again every half hour. A red one is a failed build, or the
+  workflow asks again when a CI run ends, and each half hour while a lane runs. To
+  ask now: `gh workflow run preview.yml`. A red one is a failed build, or the
   workflow's own fault: its log says which, and re-running it asks again.
 - **Lighthouse** (`.github/workflows/lighthouse.yml`, task 0.10) runs on that
   preview once it deploys and is green, and its PR comment shows nothing over

@@ -23,6 +23,22 @@ const STARTING = 5 * 60_000;
  */
 export const needsAnotherRun = (status, now, touched) => (!status && now - Date.parse(touched) > STARTING) || waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
 
+const ASK_AGAIN = 30 * 60_000;
+/**
+ * A running lane starts the run for every head that waits, each half hour: GitHub's
+ * own timer can be hours late. `state.previews` is when it last did. A start that
+ * fails is tried again on the next check-in.
+ */
+export function startPreviews(state, now, start) {
+  if (now - (state.previews ?? 0) < ASK_AGAIN) return;
+  try {
+    start();
+    state.previews = now;
+  } catch {
+    // The lane goes on: the next check-in asks.
+  }
+}
+
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {
   return httpStatus === 429 || /^api-deployments-/.test(error?.code ?? "")
@@ -92,7 +108,7 @@ export async function preview(pull, io) {
     const made = (await (replaced ? look(io) : io.find())) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
-      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
+      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again by itself when there may be room" });
     }
     io.post({ state: "pending", url: made.url, description: "Building" });
     const end = await io.finish(made.url);

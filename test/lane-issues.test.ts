@@ -153,8 +153,8 @@ describe("the daily digest", () => {
     expect(runs).toBe(2);
   });
 
-  it("the lane script asks for it on its every-minute check-in, which goes on while a session works", () => {
-    expect(readFileSync("scripts/lane.mjs", "utf8")).toMatch(/setInterval\(\(\) => \{\s*startDigest\(state, Date\.now\(\), startIssues\);\s*save\(state\);\s*\}, MINUTE\)/);
+  it("the lane script asks for it, and for the previews that wait, on its every-minute check-in, which goes on while a session works", () => {
+    expect(readFileSync("scripts/lane.mjs", "utf8")).toMatch(/setInterval\(\(\) => \{\s*startDigest\(state, Date\.now\(\), startIssues\);\s*startPreviews\(state, Date\.now\(\), askVercel\);\s*save\(state\);\s*\}, MINUTE\)/);
   });
 
   it("counts only the App's own digests as sent", () => {

@@ -70,7 +70,7 @@ Stopping loses no work. The same command carries on from there.
   resets.
 - **It says it waits for Vercel's daily limit.** Leave it. Vercel allows 100
   deployments a day. A PR that changes the app can't merge until there is room again,
-  and its preview is asked for every half hour. One that changes only docs, tests or
+  and a running lane asks for its preview each half hour. One that changes only docs, tests or
   tooling needs no room.
 - **It says it waits for `main` to be green.** CI failed on `main`. No lane starts a
   task until that is fixed: ask in a Claude chat.
