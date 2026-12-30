@@ -32,6 +32,11 @@ Each screen and route names the module it depends on, and the old file is gone.
 - `test/write-rules.test.ts` lists `STARTED_GROUPS` under `queries`, a name that is already gone: drop the entry. `test/ci-scope.test.ts` and `test/release.test.ts` use the old path as an example: use a module that exists.
 - *From TASK-374 (6.79, PR #657):* `STARTED_GROUPS` has already left `write-rules`' list, so there is no entry to drop.
 - *From TASK-381 (6.80, PR #709):* a sixth test replaces `@/db/queries` with a stand-in: `test/word-count-screens.test.tsx`.
+- *From PR #712 (TASK-380, 6.79), what worked for the old writes file:*
+  - A script that edits by syntax tree needed four shapes: a named `import` (one per module, sorted); `const { … } = await import(…)`; one variable or type alias for the whole module (`typeof import(A) & typeof import(B)`, `{ ...(await import(A)), ...(await import(B)) }`); and `import("…").Name` as a type. It takes the name → module map from the old file's export lists.
+  - `test/db-split.test.ts`: add `queries` to `GONE`. That alone drops the old-file tests for its modules.
+  - `test/module-boundaries.test.ts`: `queries` leaves `SHARED`, and the case that says `SHARED` lets `queries.ts` re-export books and comics parts has nothing left to say there.
+  - Besides the documents listed above, the old file was named in comments in `src`, `test` and `etl/views.sql` (one in a comment inside a query string), in `docs/STATUS.md`, and by path in open findings of `docs/review/test-audit.md`, which got one bullet in § Closing a finding.
 
 ## Acceptance criteria
 

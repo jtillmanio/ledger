@@ -7,8 +7,9 @@ import { closedUntil } from "@/lib/plan-open";
 import { isPlanEnd, isQuarter } from "@/lib/quarter";
 import { quarterDraft, quarterSwap, readingSettings } from "@/db/queries";
 import {
-  ClosedQuarter, parsePlanMove, placeMany, PlacedSince, undoPlaceMany, type Place, type PlacedMany, type PlanMove,
-} from "@/db/writes";
+  ClosedQuarter, parsePlanMove, placeMany, PlacedSince, undoPlaceMany,
+  type Place, type PlacedMany, type PlanMove,
+} from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 

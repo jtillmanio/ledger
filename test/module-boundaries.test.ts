@@ -23,12 +23,12 @@ const MEDIUM: [RegExp, string][] = [
 ];
 
 /**
- * No medium's: any module may import these. Each names the media it may import from in turn. `writes` and `queries`
- * hold books, comics and what every medium shares; while 6.79 and 6.80 split them, they re-export the parts.
+ * No medium's: any module may import these. Each names the media it may import from in turn. `queries` holds books,
+ * comics and what every medium shares; while 6.80 splits it, it re-exports the parts.
  */
 const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], "write-base": [], "inbox-writes": [], "settings-writes": [],
-  writes: ["books", "comics"], queries: ["books", "comics"], "query-parts": [],
+  queries: ["books", "comics"], "query-parts": [],
   "shared-queries": ["books"],
 };
 
@@ -196,8 +196,8 @@ describe("the boundaries in src/ (AC-1)", () => {
 describe("each break is reported with the file and what it imports (AC-2)", () => {
   const db = {
     "src/db/index.ts": "export const db = 1; export type Row = number;",
-    "src/db/writes.ts": 'import { db } from "./index"; export type Tx = typeof db; export const save = db;',
-    "src/db/watch-writes.ts": 'import { save } from "./writes"; export const rate = save; export type Rating = number;',
+    "src/db/inbox-writes.ts": 'import { db } from "./index"; export type Tx = typeof db; export const save = db;',
+    "src/db/watch-writes.ts": 'import { save } from "./inbox-writes"; export const rate = save; export type Rating = number;',
   };
 
   it("nothing, for a set that keeps to the rules", () => {
@@ -206,17 +206,17 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
 
   it.each([
     ["a named import", 'import { db } from "@/db";', "db", "src/db/index.ts"],
-    ["one value beside a type", 'import { type Tx, save } from "@/db/writes";', "save", "src/db/writes.ts"],
-    ["a renamed import", 'import { save as keep } from "@/db/writes";', "save", "src/db/writes.ts"],
+    ["one value beside a type", 'import { type Tx, save } from "@/db/inbox-writes";', "save", "src/db/inbox-writes.ts"],
+    ["a renamed import", 'import { save as keep } from "@/db/inbox-writes";', "save", "src/db/inbox-writes.ts"],
     ["a relative path", 'import { db } from "../db";', "db", "src/db/index.ts"],
     ["a folder with its slash", 'import { db } from "@/db/";', "db", "src/db/index.ts"],
-    ["a path that goes back up", 'import { save } from "@/lib/../db/writes";', "save", "src/db/writes.ts"],
-    ["a .js ending", 'import { save } from "@/db/writes.js";', "save", "src/db/writes.ts"],
+    ["a path that goes back up", 'import { save } from "@/lib/../db/inbox-writes";', "save", "src/db/inbox-writes.ts"],
+    ["a .js ending", 'import { save } from "@/db/inbox-writes.js";', "save", "src/db/inbox-writes.ts"],
     ["a default import", 'import db from "@/db";', "default", "src/db/index.ts"],
-    ["a namespace import", 'import * as w from "@/db/writes";', "*", "src/db/writes.ts"],
+    ["a namespace import", 'import * as w from "@/db/inbox-writes";', "*", "src/db/inbox-writes.ts"],
     ["an import for its effects", 'import "@/db";', "(everything)", "src/db/index.ts"],
     ["a re-export", 'export { db } from "@/db";', "db", "src/db/index.ts"],
-    ["a lazy import", 'const load = () => import("@/db/writes");', "*", "src/db/writes.ts"],
+    ["a lazy import", 'const load = () => import("@/db/inbox-writes");', "*", "src/db/inbox-writes.ts"],
   ])("a component that takes a value from src/db: %s", (_, text, name, to) => {
     expect(breaks({ ...db, "src/components/Card.tsx": text })).toEqual({
       ...NONE, componentToDb: [`src/components/Card.tsx imports ${name} from ${to}`],
@@ -226,8 +226,8 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
   it.each([
     ["import type", 'import type { Row } from "@/db";'],
     ["a type in braces", 'import { type Row } from "@/db";'],
-    ["export type", 'export type { Tx } from "@/db/writes";'],
-    ["typeof import()", 'type W = typeof import("@/db/writes");'],
+    ["export type", 'export type { Tx } from "@/db/inbox-writes";'],
+    ["typeof import()", 'type W = typeof import("@/db/inbox-writes");'],
   ])("not a component's type-only import: %s", (_, text) => {
     expect(breaks({ ...db, "src/components/Card.tsx": text })).toEqual(NONE);
   });
@@ -268,7 +268,7 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     });
     expect(music('import { rate } from "./watch-writes.js";').acrossMedia).toEqual(["src/db/music-writes.ts imports rate from src/db/watch-writes.ts"]);
     expect(music('import type { Rating } from "./watch-writes";')).toEqual(NONE);
-    expect(music('import { save } from "./writes";')).toEqual(NONE);
+    expect(music('import { save } from "./inbox-writes";')).toEqual(NONE);
   });
 
   it("a music route, screen or component that takes anything from watch (6.75), and not a watch file that does", () => {
@@ -296,13 +296,13 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     expect(breaks({ ...db, "src/db/franchise-writes.ts": 'import { rate } from "./watch-writes";' })).toEqual(NONE);
   });
 
-  it("not writes.ts re-exporting a part split off it, for books or comics (6.79), but one for watch", () => {
+  it("not queries.ts re-exporting a part split off it, for books or comics (6.80), but one for watch", () => {
     const part = (name: string) => breaks({
-      ...db, [`src/db/${name}.ts`]: "export const part = 1;", "src/db/writes.ts": `export const save = 1; export { part } from "./${name}";`,
+      ...db, [`src/db/${name}.ts`]: "export const part = 1;", "src/db/queries.ts": `export const save = 1; export { part } from "./${name}";`,
     });
     expect(part("book-read-writes")).toEqual(NONE);
     expect(part("comics-writes")).toEqual(NONE);
-    expect(part("watch-other").acrossMedia).toEqual(["src/db/writes.ts imports part from src/db/watch-other.ts"]);
+    expect(part("watch-other").acrossMedia).toEqual(["src/db/queries.ts imports part from src/db/watch-other.ts"]);
   });
 
   it("a name on a list that no file needs any more (AC-3), and not one that is needed", () => {

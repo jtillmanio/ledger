@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { EMPTY_NOTE, MAX_NOTE, noteKind, noteText } from "@/lib/inbox";
-import { saveNote } from "@/db/writes";
+import { saveNote } from "@/db/inbox-writes";
 
 export const runtime = "nodejs";
 

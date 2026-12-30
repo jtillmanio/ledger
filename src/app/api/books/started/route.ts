@@ -6,7 +6,7 @@ import { startedSeries } from "@/db/queries";
 import {
   deckStartedSeries, isStartedReview, skipStartedSeries, STARTED_DECISIONS, undoStartedSeries,
   type StartedDecision, type StartedReview,
-} from "@/db/writes";
+} from "@/db/follow-writes";
 
 export const runtime = "nodejs";
 

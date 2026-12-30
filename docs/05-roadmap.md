@@ -5579,7 +5579,7 @@ it is converted.
     `src/db/calibre-sync.ts`).
   - **An add's undo refused.** *Remove* leaves a book's shelf places and
     Calibre id, and an add's undo refuses (409) a book that has either
-    (`undoRelease`, `src/db/writes.ts`), so a restored book with one can't be
+    (`undoRelease`, `src/db/book-add-undo.ts`), so a restored book with one can't be
     taken off again by *Undo*.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     with the test database: a sync whose payload has a near spelling of a
@@ -9021,7 +9021,7 @@ it is converted.
     its named list builds a JSON write itself, and that list is empty at the end;
     and the component tests pass with their expected messages unchanged.
 
-- ☐ 6.79 **`writes.ts` is split by subject** · L. From the architecture
+- ☑ 6.79 **`writes.ts` is split by subject** · L. From the architecture
   review (AR-2, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   17 modules, in the order and with the names the review gives, one PR at a time.
   A move PR only moves code: `writes.ts` stays as a list of named re-exports until

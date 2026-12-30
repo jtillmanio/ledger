@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import {
-  NotRead, RefusedStatus, isRankExit, logPastRead, redateBookRead, setReadCopy, undoBookRedate, undoPastRead, undoReadCopy,
-  type BookRedate, type PastRead, type ReadCopyChange,
-} from "@/db/writes";
+  NotRead, isRankExit, logPastRead, redateBookRead, setReadCopy, undoBookRedate, undoPastRead, undoReadCopy,
+  type PastRead, type ReadCopyChange,
+} from "@/db/book-read-writes";
+import type { BookRedate } from "@/db/book-status-writes";
+import { RefusedStatus } from "@/db/write-base";
 import { bookAudiobooks, bookReads } from "@/db/queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";

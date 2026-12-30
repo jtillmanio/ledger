@@ -2,7 +2,7 @@ import { and, asc, between, desc, eq, inArray, isNull, or, sql } from "drizzle-o
 import { db, seasons, seasonStatus, titles, titleStatus, watchEvents } from "./index";
 import { writeTitle } from "./watch-catalog";
 import type { Tx } from "./write-base";
-import { reopenNote, resolveNote } from "./writes";
+import { reopenNote, resolveNote } from "./inbox-writes";
 import { isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { RATING_MAX, RATING_MIN, isRating } from "@/lib/rating";

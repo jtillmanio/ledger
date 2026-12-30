@@ -1,5 +1,5 @@
 import { endedQuarterInHand } from "@/db/queries";
-import { carryEndedQuarter, type QuarterCarry } from "@/db/writes";
+import { carryEndedQuarter, type QuarterCarry } from "@/db/plan-quarter-writes";
 
 /**
  * The carry a page's server render runs (task 5.35, TASK-213 and TASK-214, D-210): a quarter that has ended hands its books

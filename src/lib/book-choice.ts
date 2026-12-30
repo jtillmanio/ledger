@@ -3,7 +3,7 @@
  * in a series' or author's list. No database: safe in the browser, and testable
  * without a screen.
  */
-import type { HardcoverItem } from "@/db/writes";
+import type { HardcoverItem } from "@/db/book-add-writes";
 import type { LibraryMatch } from "@/db/queries";
 import type { Target } from "@/lib/book-add";
 import type { HardcoverBook } from "@/lib/hardcover";

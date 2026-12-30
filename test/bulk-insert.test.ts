@@ -275,7 +275,7 @@ describe("nothing is written until confirm, and then all or nothing (AC-2)", () 
 
 describe("the transaction's edges", () => {
   it("a throw inside `within` (1.12's volume rule) rolls the whole insert back", async () => {
-    const writes = await import("../src/db/writes");
+    const writes = await import("../src/db/comics-writes");
     const before = await tables();
     await expect(writes.insertIssuesIntoRun("thor", null, [thor(400), thor(339)], {
       within: async () => { throw new Error("rule refused"); },

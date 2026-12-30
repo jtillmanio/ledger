@@ -3,7 +3,7 @@
  * sends for a book, and how that day reads. No database: safe in the browser.
  */
 import type { DatesChecked } from "@/db/backfill";
-import type { ReleaseDay } from "@/db/writes";
+import type { ReleaseDay } from "@/db/book-release-writes";
 import { isDay, today } from "@/lib/finish-date";
 import { releaseDay } from "@/lib/format";
 

@@ -1,5 +1,5 @@
 // Task 5.55, 2 of 3 (TASK-286, D-250) against the TEST database: the results checked in Search, and a series'
-// or an author's list, added in one step (`POST /api/books/bulk { picked }`, `addPicked` in src/db/writes.ts)
+// or an author's list, added in one step (`POST /api/books/bulk { picked }`, `addPicked` in src/db/book-add-writes.ts)
 // and undone in one (`DELETE /api/books`). Library books are used as they are, a Hardcover result is your book
 // when it matches one (D-61) and is created otherwise, with what the search showed; two items that are one book
 // are written once; 100 is the most one add takes, in a fixed number of queries. Listing a series is

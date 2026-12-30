@@ -7,9 +7,10 @@ import { today } from "@/lib/finish-date";
 import { closedUntil, type Opens } from "@/lib/plan-open";
 import { isPlanEnd, isPlanPeriod, isQuarter, isYear, isYearOrQuarter } from "@/lib/quarter";
 import {
-  ClosedQuarter, isStamp, moveInQuarter, planMove, previewPlanMove, undoPlanMove, type PlanEnd, type PlanMove, type PlanPrior,
-  type PreviewAsk,
-} from "@/db/writes";
+  ClosedQuarter, moveInQuarter, planMove, previewPlanMove, undoPlanMove,
+  type PlanEnd, type PlanMove, type PlanPrior, type PreviewAsk,
+} from "@/db/plan-writes";
+import { isStamp } from "@/db/write-base";
 
 export const runtime = "nodejs";
 

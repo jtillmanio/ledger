@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { CloseBook } from "@/db/queries";
-import type { CloseDecision, PlanMove } from "@/db/writes";
+import type { CloseDecision } from "@/db/plan-quarter-writes";
+import type { PlanMove } from "@/db/plan-writes";
 import { quarterName } from "@/lib/format";
 import { undoError } from "@/lib/undo-refusal";
 

@@ -6,7 +6,7 @@ import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
 import { isQuarter } from "@/lib/quarter";
 import { quarterSurprise, readingSettings } from "@/db/queries";
-import { ClosedQuarter } from "@/db/writes";
+import { ClosedQuarter } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 

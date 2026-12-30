@@ -6,7 +6,7 @@ import { restYear, splitProblem } from "@/lib/finish-series";
 import { closedUntil } from "@/lib/plan-open";
 import { isQuarter } from "@/lib/quarter";
 import { readingSettings, seriesFinish, seriesToFinish } from "@/db/queries";
-import { ClosedQuarter, placeMany, PlacedSince } from "@/db/writes";
+import { ClosedQuarter, placeMany, PlacedSince } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 

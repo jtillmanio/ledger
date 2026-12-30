@@ -64,10 +64,10 @@ import {
   calibreSyncReads, calibreSyncs, readEvents,
 } from "@/db";
 import { hardcoverAsker, lookUpBook, Stop, wait, type Lookup } from "@/db/backfill";
-import {
-  addLock, createBooks, logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, restoreRemoved, saveBookStatusIn, StartAfterFinish,
-  type BookRow, type Tx,
-} from "@/db/writes";
+import { createBooks, restoreRemoved, type BookRow } from "@/db/book-add-writes";
+import { logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, StartAfterFinish } from "@/db/book-read-writes";
+import { saveBookStatusIn } from "@/db/book-status-writes";
+import { addLock, type Tx } from "@/db/write-base";
 import { seriesNameKey } from "@/lib/book-add";
 import { cleanKey } from "@/lib/book-match";
 import type { Finish } from "@/lib/finish-date";
@@ -258,7 +258,7 @@ async function loadLedger(tx: Tx | typeof db) {
     id: books.id, title: books.title, author: authors.name, authorId: books.authorId, calibreId: books.calibreId,
     deletedAt: books.deletedAt,
   }).from(books).leftJoin(authors, eq(authors.id, books.authorId));
-  // As `removedBooks` (writes.ts) knows one: only *Remove* leaves a removed book with its release and no status.
+  // As `removedBooks` (book-add-writes.ts) knows one: only *Remove* leaves a removed book with its release and no status.
   const wanted = new Set((await tx.select({ id: books.id }).from(books).where(and(isNotNull(books.deletedAt),
     sql`EXISTS (SELECT 1 FROM releases r WHERE r.book_id = ${books.id})`,
     sql`NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = ${books.id})`))).map((r) => r.id));
@@ -999,7 +999,7 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
                      WHERE c.book_id = b.id AND c.state = 'own'), '{}') AS owned
     FROM books b
     LEFT JOIN book_status bs ON bs.book_id = b.id AND bs.user_id = ${userId}
-    -- The latest read: the latest finish, an undated one last (task 1.17c, as latestRead in writes.ts).
+    -- The latest read: the latest finish, an undated one last (task 1.17c, as latestRead in book-read-writes.ts).
     LEFT JOIN LATERAL (
       SELECT r.id, r.finished_on, r.finished_on_precision FROM read_events r
       WHERE r.book_id = b.id AND r.user_id = ${userId}

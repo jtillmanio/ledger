@@ -14,7 +14,9 @@ import ReleaseDate, { dateFieldId, focusDate } from "@/components/ReleaseDate";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { BookMatchAnswer } from "@/app/api/books/match/route";
-import type { AddBookResult, AddedEntry, Destination, HandItem, PickedResult, ReleaseDay } from "@/db/writes";
+import type { AddBookResult, AddedEntry, HandItem, PickedResult } from "@/db/book-add-writes";
+import type { ReleaseDay } from "@/db/book-release-writes";
+import type { Destination } from "@/db/plan-writes";
 import {
   COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
   WANT_NAMES, type HandStart, type Target,

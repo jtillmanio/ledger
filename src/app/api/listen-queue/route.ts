@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
-import { RefusedStatus, moveListen, queueListen, removeListen, restoreListen } from "@/db/writes";
+import { moveListen, queueListen, removeListen, restoreListen } from "@/db/listen-writes";
+import { RefusedStatus } from "@/db/write-base";
 
 export const runtime = "nodejs";
 
 /**
  * The listen queue (task 5.14, F-59): the audiobooks you mean to listen to
- * next, in order. Each verb is one transaction in src/db/writes.ts, and every
+ * next, in order. Each verb is one transaction in src/db/listen-writes.ts, and every
  * answer carries the book's position. Setting a queued book to Listening, Read
  * or DNF takes it off through the status write (`/api/progress/book`), not here.
  *

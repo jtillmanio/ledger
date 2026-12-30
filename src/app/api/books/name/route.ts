@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { setBookName, undoBookName, useSourceName as takeSourceName, type BookName, type NameChange } from "@/db/writes";
+import { setBookName, undoBookName, useSourceName as takeSourceName, type BookName, type NameChange } from "@/db/book-name-writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";

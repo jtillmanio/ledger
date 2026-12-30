@@ -26,7 +26,7 @@ Every book shows a publication year that could be true, and sorts by it.
 - **A twelfth, found while writing this:** *The Iliad* is 801, beside *The Odyssey* at -700. Probably meant to be before year 1. Look it up with the others.
 - Real and kept: *The Arabian Nights* 800, *The Aeneid* -19, *The Art of War* -500, *Le Morte d'Arthur* 1485, and years a little ahead (2028, 2030). *Blue Mars* at 199 shows that *below 100* alone doesn't catch them all, so the rule may need more than a floor.
 - **The correct years come from a source the PR names, one line each,** and the owner sees the list before it is committed.
-- Two ways in: `etl/enrich_books.py`, whose rows `etl/extract.py` folds in, and `src/db/backfill.ts` in the app, which fills an empty year. Adding a found book (`BookSearch`, `writes.ts`) takes the same field. One rule, stated once for each language.
+- Two ways in: `etl/enrich_books.py`, whose rows `etl/extract.py` folds in, and `src/db/backfill.ts` in the app, which fills an empty year. Adding a found book (`BookSearch`, `book-add-writes.ts`) takes the same field. One rule, stated once for each language.
 - **For the plan gate: how the live books are corrected.** `load` and `rebuild` refuse against production (D-18) and the backfill only fills an empty year, so changing the file changes development alone. A small data migration that corrects these books by id, only where the year is still the wrong one, is proposed. It writes `books`, never a progress table.
 - Years are printed in `BookDetail.tsx` (three places), `BookSearch.tsx`, the Library's row and an author's page: one formatter in `src/lib/format.ts`. 0 isn't a year.
 - TASK-322 and TASK-331 change `BookDetail.tsx`. Rules: `.claude/rules/schema.md`.

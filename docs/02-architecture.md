@@ -71,7 +71,7 @@ everything: catalog and per-user progress are separate tables keyed
 | Route handlers | Writes (progress, add, inbox), search proxies, export, health | The writes below; Metron, Hardcover, TMDB, MusicBrainz | `src/app/api/` |
 | Passcode gate | HMAC-signed cookie; `/login`; the last-medium cookie; `/api/health` is the one route outside it | — | `src/proxy.ts`, `src/lib/auth.ts` |
 | Reads | Every read the UI performs, each page's queries in one wave | Postgres views | `src/db/queries.ts` (books, comics, shared), `watch-queries.ts`, `franchise-queries.ts`; split by subject in 6.80 (D-282) |
-| Writes | Every insert and update, one transaction per user action | Postgres | `src/db/writes.ts` (books, comics, shared), the other `src/db/*-writes.ts` modules; split by subject in 6.79 (D-282) |
+| Writes | Every insert and update, one transaction per user action | Postgres | the `src/db/*-writes.ts` modules, one per subject, and `book-add-undo.ts`; what they share is in `write-base.ts` (D-282) |
 | Schema and migrations | Drizzle tables; generated SQL migrations, down files for destructive ones | — | `src/db/schema.ts`, `drizzle/` |
 | Derived layer | Every view and function: readiness, progress, spans, plan levels | — | `etl/views.sql` |
 | Domain logic | The bulk-entry parser, book parsing and review, finish dates, API clients | Metron, Hardcover, TMDB, MusicBrainz | `src/lib/` |

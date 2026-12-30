@@ -1,4 +1,4 @@
-import type { NameChange } from "@/db/writes";
+import type { NameChange } from "@/db/book-name-writes";
 import { UndoRefused } from "@/lib/undo-refusal";
 
 /** Why a name write was refused, in the route's words, and the field to say it under. */

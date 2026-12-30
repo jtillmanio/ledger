@@ -8,7 +8,7 @@ import { useUndo } from "@/components/Undo";
 import { useBookWrite } from "@/components/useBookWrite";
 import { KeptParked, useParkedRow } from "@/components/useParkedRow";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
-import type { AddBooksResult, AddedEntry } from "@/db/writes";
+import type { AddBooksResult, AddedEntry } from "@/db/book-add-writes";
 
 // The picker loads when Plan… is pressed, as it does from Add books and the Library's ⋯ (task 2.3).
 const PlanPickerBody = dynamic(() => import("@/components/PlanPicker").then((m) => m.PlanPickerBody), { ssr: false });

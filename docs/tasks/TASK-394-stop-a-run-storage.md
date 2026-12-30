@@ -59,7 +59,7 @@ export test passes with the new table.
 ## Files likely touched
 
 - `src/db/schema.ts`, `drizzle/` (generated), `src/db/export-tables.ts`
-- the comics writes and reads in `src/db/` (`writes.ts`, `queries.ts`, or their modules after 6.79 and 6.80)
+- the comics writes and reads in `src/db/` (`comics-writes.ts`, and `queries.ts` or its module after 6.80)
 - a route under `src/app/api/runs/`, and the issue, range and batch mark routes under `src/app/api/progress/`
 - `etl/load-comics.ps1`, `etl/load-comics.sh`
 - `docs/03-data-model.md`

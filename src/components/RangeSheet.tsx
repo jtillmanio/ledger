@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import Sheet, { useSheetClose } from "@/components/Sheet";
-import type { RangeMode } from "@/db/writes";
+import type { RangeMode } from "@/db/comics-writes";
 import { today } from "@/lib/finish-date";
 
 export type RangeRow = { placement_id: number; label: string; type: string };

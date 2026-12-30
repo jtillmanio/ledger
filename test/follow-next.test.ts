@@ -192,7 +192,7 @@ describe("Next in, under Now (AC-3)", () => {
 describe("5.51: a reread pass's next in Or keep going", () => {
   /** Logs a finished read through the status write, so each read's reread_of is the one before it. */
   async function logRead(id: string, on: string) {
-    const w = await import("../src/db/writes");
+    const w = await import("../src/db/book-status-writes");
     await w.saveBookStatus(USER, { bookId: id, status: "reading", start: { on, precision: "exact" } });
     await w.saveBookStatus(USER, { bookId: id, status: "read", finish: { on, precision: "exact" } });
   }
@@ -210,7 +210,7 @@ describe("5.51: a reread pass's next in Or keep going", () => {
 
     // *Start*: the row's write (StartBook, useBookVerb), Read to Reading. It writes no read; book 2 is in hand, so
     // the pass names nothing next.
-    const w = await import("../src/db/writes");
+    const w = await import("../src/db/book-status-writes");
     await w.saveBookStatus(USER, { bookId: "s-2", status: "reading" });
     expect(await sql`SELECT 1 FROM follow_next WHERE user_id = ${USER} AND entity_id = 's'`).toHaveLength(0);
     const [prev] = await sql<{ id: number }[]>`SELECT id FROM read_events WHERE book_id = 's-2' ORDER BY id`;

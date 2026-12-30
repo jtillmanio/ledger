@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID, parseReleaseDay } from "@/lib/book-add";
-import { removeWanted, swapReleaseDate, undoRemoveWanted, type DatedRelease, type WantedRemoval } from "@/db/writes";
+import { removeWanted, swapReleaseDate, undoRemoveWanted, type DatedRelease, type WantedRemoval } from "@/db/book-release-writes";
 
 export const runtime = "nodejs";
 

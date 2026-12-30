@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { bookGroupings, followable, followPass, followTargetExists } from "@/db/queries";
 import {
-  FOLLOW_KINDS, FOLLOW_STATES, isAutoKind, setFollowPass, type AutoKind, type FollowKind, type FollowValue,
-} from "@/db/writes";
+  FOLLOW_KINDS, FOLLOW_STATES, isAutoKind, setFollowPass,
+  type AutoKind, type FollowKind, type FollowValue,
+} from "@/db/follow-writes";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 

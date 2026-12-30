@@ -11,12 +11,15 @@ import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { CalibreRecord, SyncResult } from "../src/db/calibre-sync";
-import type { HardcoverItem, NameChange } from "../src/db/writes";
+import type { HardcoverItem } from "../src/db/book-add-writes";
+import type { NameChange } from "../src/db/book-name-writes";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 const sql = testSql();
-let writes: typeof import("../src/db/writes");
+let writes: typeof import("../src/db/book-add-writes")
+  & typeof import("../src/db/book-name-writes")
+  & typeof import("../src/db/plan-writes");
 let queries: typeof import("../src/db/queries");
 let calibre: typeof import("../src/db/calibre-sync");
 let appSql: { end: () => Promise<void> };
@@ -24,7 +27,11 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  writes = await import("../src/db/writes");
+  writes = {
+    ...(await import("../src/db/book-add-writes")),
+    ...(await import("../src/db/book-name-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   queries = await import("../src/db/queries");
   calibre = await import("../src/db/calibre-sync");
   appSql = (await import("../src/db")).sql;

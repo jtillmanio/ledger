@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import {
-  BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isAutoKind, isDecked, isRankExit, isStamp, saveBookStatus,
-  undoBookStatus,
-  type BookStatusChange, type NoteChange,
-} from "@/db/writes";
+import { isRankExit } from "@/db/book-read-writes";
+import { saveBookStatus, undoBookStatus, type BookStatusChange, type NoteChange } from "@/db/book-status-writes";
+import { isAutoKind, isDecked } from "@/db/follow-writes";
+import { BOOK_STATUSES, IN_PROGRESS, RefusedStatus, SETTABLE_STATUSES, isStamp } from "@/db/write-base";
 import { finishOffer } from "@/db/queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";

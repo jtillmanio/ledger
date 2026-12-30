@@ -3,7 +3,7 @@
 // isn't a quarter, a year or on_deck, an ordinal on a bare year and none on a
 // quarter or On deck (ranked since task 5.33, D-210);
 // to_read_level puts each to_read book at one level. Every ordinal move goes
-// through src/db/writes.ts's plan helpers, and Add books' *On deck* writes the
+// through src/db/plan-writes.ts's plan helpers, and Add books' *On deck* writes the
 // book, its status and its plan row in one transaction. The migration's
 // up → down → up is test/plan-period-migration.test.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,7 +25,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-add-writes")
+  & typeof import("../src/db/plan-writes");
 let q: typeof import("../src/db/queries");
 let books: typeof import("../src/app/api/books/route");
 let planRoute: typeof import("../src/app/api/plan/route");
@@ -34,7 +35,10 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-add-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   q = await import("../src/db/queries");
   books = await import("../src/app/api/books/route");
   planRoute = await import("../src/app/api/plan/route");

@@ -23,7 +23,7 @@ An issue you add, take back and add again gets the number it had, and a searched
 
 - Roadmap: `docs/05-roadmap.md` § 6.111 (M21; screen audit, batch AC). Feature F-45. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **The findings**, in `docs/review/screen-audit.md` § *Add issues*, checked on `main` at `ef0dad9f`:
-  - SA-104: an add at the end starts from `Math.max(0, ...placed.map((r) => r.sequence))` in `src/db/writes.ts`, and `placed` includes removed placements. Count from the highest live one.
+  - SA-104: an add at the end starts from `Math.max(0, ...placed.map((r) => r.sequence))` in `src/db/comics-writes.ts`, and `placed` includes removed placements. Count from the highest live one.
   - SA-105 (owner: keep the question, change the words): `src/lib/bulk-review.ts` offers *Keep as typed* for every new series, searched or typed. A searched one says *Add as a new series*; a typed or pasted one keeps its words. `IssueSearch.tsx`'s row says *✓ Added* as soon as it is chosen.
 - **TASK-080 keeps numbers as they are after a removal, on purpose.** This changes only where an add at the end starts. The write already moves every row above the insertion point up by the batch, removed ones included, so `(run_id, sequence)` stays unique: the constraint is deferred (R0-15). Prove that with a removed row at the end.
 - What a removed row's restore does with its old number (a removal's *Undo* after such an add) must still work: the test covers it.
@@ -53,7 +53,7 @@ series*, and its row doesn't say *✓ Added* until it is answered.
 
 ## Files likely touched
 
-- `src/db/writes.ts` or the module TASK-376 moved it to, `src/lib/bulk-review.ts`
+- `src/db/comics-writes.ts`, `src/lib/bulk-review.ts`
 - `src/components/AddIssues.tsx`, `src/components/IssueSearch.tsx`
 
 ## Verification

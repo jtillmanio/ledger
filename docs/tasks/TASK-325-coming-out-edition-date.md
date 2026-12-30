@@ -59,7 +59,7 @@ typed is under *January 2027*; a book added by an ISBN whose edition is dated
 - `src/lib/hardcover.ts`: the edition's identity and its query
 - `src/db/backfill.ts`: `refreshReleases`
 - `src/lib/book-add.ts`, `src/lib/book-items.ts`: `parseReleaseDay` and the add's shape
-- `src/db/writes.ts`: the release write and its undo
+- `src/db/book-release-writes.ts`, and `src/db/book-add-writes.ts` with `src/db/book-add-undo.ts` for the add's release: the release write and its undo
 - `test/release-check.test.ts`, `test/hardcover-search.test.ts`, `test/releases.test.ts`
 
 ## Verification

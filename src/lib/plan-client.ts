@@ -1,4 +1,4 @@
-import type { PlanMove } from "@/db/writes";
+import type { PlanMove } from "@/db/plan-writes";
 import { undoError } from "@/lib/undo-refusal";
 
 /**

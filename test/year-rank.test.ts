@@ -26,7 +26,8 @@ let note: typeof import("../src/app/api/progress/book/note/route");
 let status: typeof import("../src/app/api/progress/book/route");
 let books: typeof import("../src/app/api/books/route");
 let reads: typeof import("../src/app/api/progress/book/read/route");
-let writes: typeof import("../src/db/writes");
+let writes: typeof import("../src/db/book-read-writes")
+  & typeof import("../src/db/book-status-writes");
 let appSql: { end: () => Promise<void> };
 /** The TEST database's URL, read before DATABASE_URL points at it (requireTestUrl refuses after). */
 let testUrl: string;
@@ -40,7 +41,10 @@ beforeAll(async () => {
   status = await import("../src/app/api/progress/book/route");
   books = await import("../src/app/api/books/route");
   reads = await import("../src/app/api/progress/book/read/route");
-  writes = await import("../src/db/writes");
+  writes = {
+    ...(await import("../src/db/book-read-writes")),
+    ...(await import("../src/db/book-status-writes")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 

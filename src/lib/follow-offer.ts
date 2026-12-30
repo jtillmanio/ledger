@@ -1,6 +1,6 @@
 import type { FollowChip, UndoEntry } from "@/components/Undo";
 import type { FinishOffer, FollowPassCount, Grouping } from "@/db/queries";
-import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/writes";
+import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/follow-writes";
 import { undoError } from "@/lib/undo-refusal";
 
 /**

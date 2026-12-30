@@ -4,7 +4,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { parseRecipe } from "@/lib/plan-recipe";
 import { isQuarter } from "@/lib/quarter";
 import { planRecipe, recipeFill, recipeGenreNames } from "@/db/queries";
-import { RecipeChanged, saveRecipe, UnknownGenre } from "@/db/writes";
+import { RecipeChanged, saveRecipe, UnknownGenre } from "@/db/plan-quarter-writes";
 
 export const runtime = "nodejs";
 

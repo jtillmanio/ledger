@@ -10,7 +10,7 @@ import { CopyRefused, OWNED_COPY, sendCopies, undoCopy } from "@/components/Owne
 import { bookHref } from "@/components/StatusBookRow";
 import { useUndo } from "@/components/Undo";
 import type { CollectionBook, CollectionSeries } from "@/db/queries";
-import type { CopyChange, CopyState, OwnedFormat } from "@/db/writes";
+import type { CopyChange, CopyState, OwnedFormat } from "@/db/book-copy-writes";
 import type { CollectionFormat } from "@/lib/collection";
 import { releaseDay } from "@/lib/format";
 

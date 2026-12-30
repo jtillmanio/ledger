@@ -31,14 +31,18 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/plan-quarter-writes")
+  & typeof import("../src/db/plan-writes");
 let carry: typeof import("../src/db/carry");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/plan-quarter-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   carry = await import("../src/db/carry");
   appSql = (await import("../src/db")).sql;
 });

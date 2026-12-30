@@ -7,7 +7,7 @@ import { MAX_FIELD } from "@/lib/book-parse";
 import {
   addCopy, copyName, gotCopy, OWNED_FORMATS, removeCopy, renameCopy, setOwned, undoCopyChange, wantCopy,
   type BookCopy, type CopyChange, type CopyTaken, type CopyUnnamed, type OwnedFormat,
-} from "@/db/writes";
+} from "@/db/book-copy-writes";
 
 export const runtime = "nodejs";
 

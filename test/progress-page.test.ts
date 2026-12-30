@@ -741,10 +741,10 @@ describe("a reread pass: the series, subseries or universe reread from a day (ro
   type PassKind = "series" | "subseries" | "universe";
   const VIEW = { series: "series_progress", subseries: "subseries_progress", universe: "universe_progress" } as const;
   const VIEW_KEY = { series: "series_id", subseries: "subseries_id", universe: "universe_id" } as const;
-  let w: typeof import("../src/db/writes");
+  let w: typeof import("../src/db/follow-writes");
   let today: string, yesterday: string;
   beforeAll(async () => {
-    w = await import("../src/db/writes");
+    w = await import("../src/db/follow-writes");
     const fd = await import("../src/lib/finish-date");
     today = fd.today();
     // The Eastern day before today, from the day itself: 24 hours back is still today on the fall-back Sunday.

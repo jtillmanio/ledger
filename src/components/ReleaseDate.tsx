@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReleaseDay } from "@/db/writes";
+import type { ReleaseDay } from "@/db/book-release-writes";
 import { NO_HARDCOVER_DATE, RELEASE_REQUIRED, releaseWords, type ReleaseValue } from "@/lib/release-date";
 
 /** The id of a book's date field, its key after a dash; *By hand*'s one field has no key. */

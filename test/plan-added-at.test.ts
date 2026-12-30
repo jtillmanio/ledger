@@ -1,5 +1,5 @@
 // Task 5.38c, part 1 (TASK-225; D-220): On deck's date added. reading_plan.added_at says when a row entered its period:
-// the plan helpers in src/db/writes.ts stamp it as a book joins a period (placeInPlan, movePlan into a period it isn't
+// the plan helpers in src/db/plan-writes.ts stamp it as a book joins a period (placeInPlan, movePlan into a period it isn't
 // in, 5.35's carry), nothing restamps it within one (a reorder, *Move to top*), and every undo puts back the value it
 // took, the undo tokens carrying it (`addedAt`, only when the row had one). A loaded row has none: the column has no
 // default and load.ps1's \copy names its columns. *Recommended* reads it (test/plan-recommended.test.ts).
@@ -26,7 +26,10 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-status-writes")
+  & typeof import("../src/db/follow-writes")
+  & typeof import("../src/db/plan-quarter-writes")
+  & typeof import("../src/db/plan-writes");
 let planRoute: typeof import("../src/app/api/plan/route");
 let deckedRoute: typeof import("../src/app/api/plan/decked/route");
 let progressRoute: typeof import("../src/app/api/progress/book/route");
@@ -35,7 +38,12 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-status-writes")),
+    ...(await import("../src/db/follow-writes")),
+    ...(await import("../src/db/plan-quarter-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   planRoute = await import("../src/app/api/plan/route");
   deckedRoute = await import("../src/app/api/plan/decked/route");
   progressRoute = await import("../src/app/api/progress/book/route");

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";
-import { markRange, RANGE_MODES, unmarkRange, type RangeMode } from "@/db/writes";
+import { markRange, RANGE_MODES, unmarkRange, type RangeMode } from "@/db/comics-writes";
 import { isDay as day, isFuture } from "@/lib/finish-date";
 
 export const runtime = "nodejs";

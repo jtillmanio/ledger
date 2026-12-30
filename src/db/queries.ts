@@ -1,6 +1,7 @@
 import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
-import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat } from "./writes";
+import type { BookCopy, CopyState, OwnedFormat } from "./book-copy-writes";
+import type { AutoKind, FollowKind, FollowState } from "./follow-writes";
 import {
   type WithTotal, likeText, ownedAs, ownedFormats, inLength, inSeries, type PlanFor, targetStart, newAuthor, plannedIn,
   bookWords, wordsEstimated, latestRead, filterTests, meets, notOnSheet, sheetPool,

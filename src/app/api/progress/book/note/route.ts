@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { RefusedStatus, saveBookNote, undoBookNote, type NoteChange } from "@/db/writes";
+import { saveBookNote, undoBookNote, type NoteChange } from "@/db/book-status-writes";
+import { RefusedStatus } from "@/db/write-base";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 

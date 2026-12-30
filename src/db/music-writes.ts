@@ -29,7 +29,7 @@ import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { albumStatus, albumTracks, albumTrackStatus, albums, artistFollows, artists, db, listenEvents } from "./index";
 import { writeAlbumTracks, writeArtist } from "./music-catalog";
 import type { Tx } from "./write-base";
-import { reopenNote, resolveNote } from "./writes";
+import { reopenNote, resolveNote } from "./inbox-writes";
 import { isDay, isFuture, today } from "@/lib/finish-date";
 import { noteId } from "@/lib/inbox";
 import { readAlbumTracks, readArtist, type MbAlbum, type MbArtist, type MbFailure } from "@/lib/musicbrainz";

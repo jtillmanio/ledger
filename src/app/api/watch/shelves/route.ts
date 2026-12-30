@@ -4,7 +4,7 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { titleShelves } from "@/db/watch-queries";
-import { shelfName } from "@/db/writes";
+import { shelfName } from "@/db/write-base";
 import { addTitlesToShelf, createTitleShelf, undoAddTitles, type TitleShelfAddChange } from "@/db/title-shelf-writes";
 
 export const runtime = "nodejs";

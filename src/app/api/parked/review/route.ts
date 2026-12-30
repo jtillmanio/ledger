@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { markParkedReviewed, undoParkedReviewed, type ParkedReviewChange } from "@/db/writes";
+import { markParkedReviewed, undoParkedReviewed, type ParkedReviewChange } from "@/db/settings-writes";
 import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isDay } from "@/lib/finish-date";

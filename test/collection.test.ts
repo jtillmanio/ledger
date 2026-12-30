@@ -6,7 +6,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import type { SyncResult } from "../src/db/calibre-sync";
-import type { CopyChange } from "../src/db/writes";
+import type { CopyChange } from "../src/db/book-copy-writes";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";

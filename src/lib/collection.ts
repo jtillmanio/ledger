@@ -2,7 +2,7 @@
 // format, *Paper · Audiobook · Both*, are in the URL, so a reload and Back keep them, and so is the page of 50
 // (`COLLECTION_PAGE`). It opens on *Want* and *Both*; anything it doesn't know is the default, never an error.
 // Pure, so the server page and the tests read it alike.
-import type { CopyState, OwnedFormat } from "@/db/writes";
+import type { CopyState, OwnedFormat } from "@/db/book-copy-writes";
 
 export const COLLECTION_PATH = "/books/collection";
 

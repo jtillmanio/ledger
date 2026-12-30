@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import type { FollowPassCount, Grouping } from "@/db/queries";
-import type { FollowKind, FollowState } from "@/db/writes";
+import type { FollowKind, FollowState } from "@/db/follow-writes";
 import { followEntry, middle, notFollowing, postFollow, postReread } from "@/lib/follow-offer";
 
 // The middle option reads *On hold* on something part-read (`middle`, task 2.2h, D-118).

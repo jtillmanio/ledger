@@ -7,7 +7,10 @@ import { normalizeLine } from "@/lib/bulk-parse";
 import { isDay } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import { isYearOrQuarter } from "@/lib/quarter";
-import type { AddedEntry, Destination, OwnedFormat, ReleaseDay, ReleaseSource } from "@/db/writes";
+import type { AddedEntry } from "@/db/book-add-writes";
+import type { OwnedFormat } from "@/db/book-copy-writes";
+import type { ReleaseDay, ReleaseSource } from "@/db/book-release-writes";
+import type { Destination } from "@/db/plan-writes";
 import { undoError } from "@/lib/undo-refusal";
 
 /** `reading_settings.words_per_page`'s column default, for a user with no settings row (architecture § Metadata sources: pages × 275). */
@@ -41,12 +44,12 @@ export type Target =
 /** *Coming out*'s name on the screen (task 5.7): the chip, *Add to Coming out*, the toast. */
 export const COMING_OUT = "Coming out";
 
-/** A shelf's name as the write stores it (`shelfName` in `src/db/writes.ts`, which the browser can't import): NFKC, trimmed, spaces collapsed. */
+/** A shelf's name as the write stores it (`shelfName` in `src/db/write-base.ts`, which the browser can't import): NFKC, trimmed, spaces collapsed. */
 export const shelfLabel = (name: string) => name.normalize("NFKC").trim().replace(/\s+/g, " ");
 
 /** The owned destinations' names (task 5.17): the Library's *Owned* filter calls them *Physical* and *Audiobook*. */
 export const OWNED_NAMES: Record<OwnedFormat, string> = { physical: "Physical copy", audio: "Audiobook" };
-/** The formats Add to offers, in its order (writes.ts's OWNED_FORMATS, which the browser can't import). */
+/** The formats Add to offers, in its order (book-copy-writes.ts's OWNED_FORMATS, which the browser can't import). */
 export const OWNED_CHOICES = Object.keys(OWNED_NAMES) as OwnedFormat[];
 /** What the toast says of a book that has the format already, so the add wrote nothing (task 5.17b). */
 export const OWNED_HAVE: Record<OwnedFormat, string> = { physical: "already owned on paper", audio: "already own the audiobook" };
@@ -110,7 +113,7 @@ export const seriesNameKey = (name: string) => normalizeLine(name).toLowerCase()
 /**
  * A series page's gap row *Add* (task 5.9b, TASK-142): Add books on *By hand*, *Series* and *#* filled. The link
  * names the series and carries its id (task 5.19), which says which one when two have that name. A link with no id,
- * or one no series has, goes by the name (`createBooks` in `src/db/writes.ts`), so a shared link needs no lookup,
+ * or one no series has, goes by the name (`createBooks` in `src/db/book-add-writes.ts`), so a shared link needs no lookup,
  * and a name the Ledger doesn't hold is made by the add, as typing it is.
  */
 export const handHref = (series: { id: string; name: string }, n: number) =>

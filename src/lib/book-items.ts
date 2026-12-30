@@ -6,7 +6,7 @@
 import { count, MAX_ID, MAX_PAGES, MAX_PICKED, MAX_POSITION, parseReleaseDay, text } from "@/lib/book-add";
 import { COVERS } from "@/lib/hardcover";
 import { INT_MAX } from "@/lib/row-id";
-import type { HardcoverItem, PickedItem } from "@/db/writes";
+import type { HardcoverItem, PickedItem } from "@/db/book-add-writes";
 
 const YEAR_MAX = 3000;
 /** Authors a Hardcover result lists, at most. */

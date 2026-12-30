@@ -243,14 +243,18 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     const rowsTitled = (title: string) => sql`SELECT id, deleted_at FROM books WHERE title = ${title} ORDER BY id`;
 
     it("By hand (addBook) to Someday brings the same row back on your list; the add's Undo removes it again", async () => {
-      const w = await import("../src/db/writes");
+      const w = {
+        ...(await import("../src/db/book-add-undo")),
+        ...(await import("../src/db/book-add-writes")),
+        ...(await import("../src/db/plan-writes")),
+      };
       expect((await remove("due-today")).status).toBe(200);
       const done = await w.addBook(USER, { hand: hand("BOOK DUE-TODAY") }, w.SOMEDAY);
       expect(done).toMatchObject({ ok: true, bookId: "due-today", created: ["due-today"], added: ["due-today"] });
       expect(await rowsTitled("Book due-today")).toEqual([{ id: "due-today", deleted_at: null }]);
       expect(await sql`SELECT status FROM book_status WHERE book_id = 'due-today'`).toEqual([{ status: "to_read" }]);
 
-      expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
+      expect(await w.undoAddBooks(USER, done as import("../src/db/book-add-writes").AddedEntry)).toBe(true);
       expect(await deletedAt("due-today")).not.toBeNull();
       expect(await sql`SELECT status FROM book_status WHERE book_id = 'due-today'`).toEqual([]);
       // Back where Remove left it: soft-deleted, its release kept, so the next add finds it again.
@@ -259,7 +263,10 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     });
 
     it("By hand to Coming out restores it with the new date, back on the list; its Undo removes it again", async () => {
-      const w = await import("../src/db/writes");
+      const w = {
+        ...(await import("../src/db/book-add-undo")),
+        ...(await import("../src/db/book-add-writes")),
+      };
       // Hardcover had moved the date it was removed with (task 5.57): the add's own date has no move behind it.
       await sql`UPDATE releases SET source = 'hardcover', was_date = '2026-11-10', moved_on = '2026-11-12' WHERE book_id = 'tomorrow'`;
       expect((await remove("tomorrow")).status).toBe(200);
@@ -270,7 +277,7 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
       expect(await rowsTitled("Book tomorrow")).toEqual([{ id: "tomorrow", deleted_at: null }]);
       expect((await q.wantedReleases(USER, TODAY)).find((r) => r.id === "tomorrow")?.grp).toBe("2027-01");
 
-      expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
+      expect(await w.undoAddBooks(USER, done as import("../src/db/book-add-writes").AddedEntry)).toBe(true);
       expect(await deletedAt("tomorrow")).not.toBeNull();
       expect(await rowsTitled("Book tomorrow")).toHaveLength(1);
       // The release is the one it was removed with again (task 5.7c), never gone.
@@ -279,7 +286,10 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     });
 
     it("a paste (addBooks) restores it too, and a book the paste names twice is restored once", async () => {
-      const w = await import("../src/db/writes");
+      const w = {
+        ...(await import("../src/db/book-add-writes")),
+        ...(await import("../src/db/plan-writes")),
+      };
       expect((await remove("undated")).status).toBe(200);
       const line = { title: "Book undated", author: "An Author", series: null, position: null };
       const done = await w.addBooks(USER, [line, { ...line }], w.SOMEDAY);
@@ -288,7 +298,10 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     });
 
     it("Remove's Undo after an add restored the book is refused, and the book stays as the add left it", async () => {
-      const w = await import("../src/db/writes");
+      const w = {
+        ...(await import("../src/db/book-add-writes")),
+        ...(await import("../src/db/plan-writes")),
+      };
       expect((await remove("due-today")).status).toBe(200);
       await w.addBook(USER, { hand: hand("Book due-today") }, w.SOMEDAY);
       expect((await restore("due-today")).status).toBe(404);
@@ -296,7 +309,10 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
     });
 
     it("a book soft-deleted by anything but Remove (no release) is never restored: the add creates its own", async () => {
-      const w = await import("../src/db/writes");
+      const w = {
+        ...(await import("../src/db/book-add-writes")),
+        ...(await import("../src/db/plan-writes")),
+      };
       await sql`UPDATE books SET deleted_at = now() WHERE id = 'no-release'`;
       await sql`UPDATE books SET author_id = 'author' WHERE id = 'no-release'`;
       const done = await w.addBook(USER, { hand: hand("Book no-release") }, w.SOMEDAY);

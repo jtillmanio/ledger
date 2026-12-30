@@ -6,7 +6,7 @@ import BookPlace from "@/components/BookPlace";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { PeriodCapacity, PlanBook } from "@/db/queries";
-import type { PlanBudget } from "@/db/writes";
+import type { PlanBudget } from "@/db/plan-writes";
 import { formatWords, quarterName, subParts } from "@/lib/format";
 import { readPlan, sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, refusal, type Opens } from "@/lib/plan-open";

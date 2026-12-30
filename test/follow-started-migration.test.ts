@@ -1,7 +1,7 @@
 // Task 5.38b (TASK-224, D-220 amending D-117's *past reads are not backfilled*): migration 0047 follows, once,
 // every series, subseries and universe with a live book read (a read_events row, a listen included, or a `read`
 // status with no log row: what book_reads counts) and a live book neither read nor DNF (followFinish's test at a
-// finish, src/db/writes.ts), and no follow row, as `reading`. A stored `off` or `tracking` stays, and nothing but
+// finish, src/db/follow-writes.ts), and no follow row, as `reading`. A stored `off` or `tracking` stays, and nothing but
 // follow rows is written. The test database is already at 0047 (test:db:reset), so each case runs the migration's
 // statements again over its own fixtures inside one transaction, rolled back at the end.
 import { spawnSync } from "node:child_process";

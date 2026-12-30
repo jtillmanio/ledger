@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { moveQueued, queueRun, removeQueued, restoreQueued } from "@/db/writes";
+import { moveQueued, queueRun, removeQueued, restoreQueued } from "@/db/comics-writes";
 
 export const runtime = "nodejs";
 
 /**
  * The comics Up next queue (task 1.10, data model 2.16). Each verb is one
- * transaction in src/db/writes.ts, and every answer carries the run's ordinal
+ * transaction in src/db/comics-writes.ts, and every answer carries the run's ordinal
  * so the screen can say *In Up next · #N* without asking again.
  *
  * - POST `{ runId, at: "end" | "top" }`: *+ Up next* or *Read next*. A run

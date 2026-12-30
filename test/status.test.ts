@@ -20,7 +20,9 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-status-writes")
+  & typeof import("../src/db/listen-writes")
+  & typeof import("../src/db/plan-writes");
 let q: typeof import("../src/db/queries");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
@@ -28,7 +30,11 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-status-writes")),
+    ...(await import("../src/db/listen-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   q = await import("../src/db/queries");
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;
