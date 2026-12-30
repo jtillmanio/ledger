@@ -1,7 +1,7 @@
 ---
 id: TASK-383
 title: 6.80 `queries.ts` is split by subject (3 of 5) — status, a book, the Collection, follows, groupings, shelves and Top books
-status: In progress
+status: Done
 depends_on: [TASK-382]
 size: M
 model: sonnet
@@ -38,8 +38,8 @@ Seven kinds of books read each have a module of their own.
 - [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the script clause for its own moves; TASK-385 proves the rest. *6.79's* is that entry's Check, for this file):
 6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
 a stand-in replace the module the screen now reads.
-- [ ] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
-- [ ] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
+- [x] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
+- [x] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
 
 ## Out of scope
 
@@ -60,6 +60,11 @@ a stand-in replace the module the screen now reads.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The scripts are in PR #721's body. `STAY` has to name the `Raw SQL against the views…` comment for `book-add-queries.ts` and for any module moved after it, and `FREE` the headings that go along (the books dashboard has two) → `docs/tasks/TASK-384-split-progress-queries.md` § Context
+- `progress-queries.ts` matches no pattern in `MEDIUM` (`test/module-boundaries.test.ts`), so it needs a place there or in `SHARED` → `docs/tasks/TASK-384-split-progress-queries.md` § Context
+- The header comments of `book-status-queries.ts` and `collection-queries.ts` are narrower or looser than what the modules hold (schema review, optional) → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- The four findings under *Test-audit findings* still name `src/db/queries.ts` → not tracked: they stay open in `docs/review/test-audit.md`, and the next change to those functions finds each by its test file and break
 
 ## Plan
 
@@ -162,6 +167,7 @@ _Filled by /implement-task. One line per round._
 
 - Build: seven modules, one commit each; `db-split` failed 3 tests before each move. `compare.mjs 71ddb2b5`: 1,169 declarations before and after, 71 moved, 214 exported names, nothing lost or changed.
 - Verify R1 PASS (tsc, lint, `test:no-e2e` in parallel parts: 7,237 passed, 20 skipped; ETL 446 OK)
+- Spec R1 APPROVE | Schema R1 APPROVE (two optional header-comment notes, placed below) | Audit R1 PASS (21 tests fail on the code before, 91 pass after) | Claude's PR review: no issues
 
 ## Blocked
 
@@ -169,7 +175,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

@@ -39,6 +39,8 @@ Each screen and route names the module it depends on, and the old file is gone.
   - `test/module-boundaries.test.ts`: `queries` leaves `SHARED`, and the case that says `SHARED` lets `queries.ts` re-export books and comics parts has nothing left to say there.
   - Besides the documents listed above, the old file was named in comments in `src`, `test` and `etl/views.sql` (one in a comment inside a query string), in `docs/STATUS.md`, and by path in open findings of `docs/review/test-audit.md`, which got one bullet in § Closing a finding.
 
+- *From TASK-383 (6.80, PR #721):* two header comments can be said better when those files are next touched. `book-status-queries.ts` lists four "tabs", but *Listen next* is a group inside *Up next*, not a tab. `collection-queries.ts` says "the books you own by series", but `collection()` also serves the *Want* tab and the books in no series.
+
 ## Acceptance criteria
 
 - [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the end state. *6.79's* is that entry's Check, for this file):
