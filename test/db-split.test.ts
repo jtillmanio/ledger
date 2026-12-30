@@ -158,6 +158,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["bookListOrder", "listOrder", "STILL_TO_READ"],
       own: ["LIBRARY_KEYS", "libraryOrder", "GroupCols"],
     },
+    "src/db/shared-queries.ts": {
+      exported: [
+        "healthCheck", "WantedRelease", "wantedReleases", "InboxNote", "unresolvedNotes", "inboxCount", "wordsPerPage", "readingSettings",
+        "ParkedReview", "parkedReview", "ParkedBook", "parkedBooks", "CalibreRun", "calibreRuns", "calibreReports", "lastCalibreSync",
+        "createdBookAuthors", "waitingDecisions", "notInCalibre",
+      ],
+    },
   },
 };
 

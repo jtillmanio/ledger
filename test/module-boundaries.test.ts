@@ -29,6 +29,7 @@ const MEDIUM: [RegExp, string][] = [
 const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], "write-base": [], "inbox-writes": [], "settings-writes": [],
   writes: ["books", "comics"], queries: ["books", "comics"], "query-parts": [],
+  "shared-queries": ["books"],
 };
 
 /** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */
