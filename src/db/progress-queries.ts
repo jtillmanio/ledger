@@ -1,7 +1,8 @@
-// The /progress page's rows for books, comics and watch, and which titles you track (6.80, D-282).
+// The /progress page's rows: books and comics here, watch's from its own module, in one statement (6.80, 6.82, D-282).
 import { sql } from "./index";
-import { nextSeasonSql } from "./watch-queries";
 import { listOrder } from "./library-queries";
+import type { SqlPart } from "./query-parts";
+import { watchProgress } from "./watch-progress-queries";
 import type { Dir } from "@/lib/library-sort";
 import type { Medium } from "@/lib/last-medium";
 import type { ListSort } from "@/lib/list-sort";
@@ -54,6 +55,15 @@ export type ProgressRow = {
 export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiting: ProgressRow[]; completed: ProgressRow[] };
 
 /**
+ * One medium's piece of `progressRows`' statement, written in the medium's own module (6.82, D-282). `parts` are its
+ * named parts, `a AS (…), b AS (…)`, with no WITH and no comma at the end, every name its own; `rows` are the SELECTs
+ * that list its rows. Neither is sent: the page is one query. The union matches columns by their place, so each SELECT
+ * gives `listed`'s in its order: section, medium, kind, id, name, read, total, next, parent_kind, parent_id, last_on,
+ * subseries, waiting, missing, rereading.
+ */
+export type ProgressPiece = { parts: SqlPart; rows: SqlPart };
+
+/**
  * Everything you are in the middle of, on hold and have completed (task 5.12), in one statement: derived
  * from the progress views, nothing stored (hard rule 2), and a read only.
  * - Books are *in the middle* only through a follow set to *Reading* (D-108, D-117): a series, subseries,
@@ -79,13 +89,7 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiti
  *   Derived from the follows, never from reads (D-108), and never stored.
  * - Comics need no follow: a run part-read (`run_progress`'s `reading`, 1.9's In flight) or a track with some
  *   of its issues read is in the middle; every issue read is completed. Placeholders are on no tab.
- * - Watch needs no follow either (task 8.8, TASK-199; D-109, MR-D23): a show whose `show_progress` state is
- *   `watching` is in the middle (`read / total` its seasons watched of its seasons), `caught_up` (a returning show
- *   with every season out watched) is *Waiting*, `watched` completed; `dropped`, `parked`, `to_watch` and a show with
- *   no season known are on no tab, and a film is a row nowhere. A franchise, over `franchise_progress`, is in the
- *   middle with some but not all of its titles watched, and completed with every one of two or more watched, or
- *   waiting when one of them is a caught-up show (a returning show is not done). Both stand flat, nesting under
- *   nothing, and name their next as `ProgressNext` says.
+ * - Watch's shows and franchises are its own piece: `watchProgress` says which are listed, and where (6.82).
  * Each list is the latest read first (`book_reads.finished_on` over the thing's live books, as
  * `follow_queue.last_read_on`; the latest `issue_progress.completed_at`, its Eastern day), an undated one last,
  * then by name. TASK-105 draws it. `sort` and `dir` are the page's *Sort* (task 5.47, D-227 (2); `listOrder`):
@@ -98,6 +102,7 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
     read: "l.read", total: "l.total", last: "l.last_on",
     name: ["lower(l.name)", "l.name", "l.kind", "l.id"], tie: "l.name, l.kind, l.id",
   });
+  const watch = watchProgress();
   const rows = await sql<(ProgressRow & { section: "middle" | "on_hold" | "waiting" | "completed" })[]>`
     WITH members AS (
       -- Each books grouping's live books.
@@ -323,60 +328,7 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
         WHERE rt.track_id = tp.track_id
       ) lr ON true
       WHERE tp.user_id = ${userId} AND tp.read_issues > 0
-    ), show_touch AS (
-      -- A show's last touch as watchInFlight derives it (D-213 (3)): its seasons' watched and started days and their
-      -- logged watches.
-      SELECT s.title_id, GREATEST(MAX(ss.watched_on), MAX(ss.started_on), MAX(e.watched_on)) AS last_on
-      FROM seasons s
-      LEFT JOIN season_status ss ON ss.season_id = s.id
-      LEFT JOIN watch_events e   ON e.season_id = s.id
-      GROUP BY s.title_id
-    ), show_rows AS (
-      -- A show by its state (task 8.8): nothing stored, no title_status read but through show_progress itself.
-      SELECT sp.title_id AS id, t.name, sp.watched_seasons AS read, sp.total_seasons AS total, st.last_on,
-             CASE sp.state WHEN 'watching' THEN 'middle' WHEN 'caught_up' THEN 'waiting' ELSE 'completed' END AS section,
-             CASE WHEN ns.id IS NOT NULL THEN json_build_object('id', ns.id, 'label', 'season ' || ns.season_number, 'ordinal', NULL) END AS next
-      FROM show_progress sp
-      JOIN titles t ON t.id = sp.title_id
-      LEFT JOIN show_touch st ON st.title_id = sp.title_id
-      LEFT JOIN seasons ns ON sp.state = 'watching' AND ns.title_id = sp.title_id
-                          AND ns.season_number = ${sql.unsafe(nextSeasonSql("sp.title_id", "sp"))}
-      WHERE sp.state IN ('watching', 'caught_up', 'watched')
-    ), franchise_members AS (
-      -- A franchise's live titles, each watched as franchise_progress counts it (a film watched, a show watched
-      -- or caught up), with the day it was last watched or touched and, for a show, its next season.
-      SELECT ft.franchise_id, t.id AS title_id, t.name, ft.release_ordinal,
-             -- A film with no title_status row is to_watch (watch-writes' undo deletes the row): never NULL here.
-             COALESCE((t.kind = 'movie' AND ts.status = 'watched') OR (t.kind = 'tv' AND sp.state IN ('watched', 'caught_up')), false) AS watched,
-             COALESCE(ts.status, sp.state, 'to_watch') IN ('dropped', 'parked') AS set_aside,
-             COALESCE(sp.state = 'caught_up', false) AS caught_up,
-             CASE WHEN t.kind = 'tv' THEN ${sql.unsafe(nextSeasonSql("t.id", "sp"))} END AS next_season,
-             CASE WHEN t.kind = 'movie' THEN COALESCE((SELECT MAX(e.watched_on) FROM watch_events e WHERE e.title_id = t.id), ts.watched_on)
-                  ELSE stc.last_on END AS last_on
-      FROM franchise_titles ft
-      JOIN titles t              ON t.id = ft.title_id AND t.deleted_at IS NULL
-      LEFT JOIN title_status ts  ON ts.title_id = t.id
-      LEFT JOIN show_progress sp ON sp.title_id = t.id
-      LEFT JOIN show_touch stc   ON stc.title_id = t.id
-    ), franchise_next AS (
-      -- The first title not watched in release order (a title with no place last), not one set aside.
-      SELECT DISTINCT ON (fm.franchise_id) fm.franchise_id, fm.title_id, fm.name, fm.next_season
-      FROM franchise_members fm
-      WHERE NOT fm.watched AND NOT fm.set_aside
-      ORDER BY fm.franchise_id, fm.release_ordinal NULLS LAST, lower(fm.name), fm.title_id
-    ), franchise_rows AS (
-      SELECT fp.franchise_id AS id, fp.name, fp.watched_titles AS read, fp.total_titles AS total,
-             MAX(fm.last_on) AS last_on, COALESCE(bool_or(fm.caught_up), false) AS caught_up
-      FROM franchise_progress fp
-      JOIN franchise_members fm ON fm.franchise_id = fp.franchise_id
-      GROUP BY fp.franchise_id, fp.name, fp.watched_titles, fp.total_titles
-    ), franchise_sections AS (
-      SELECT fr.*,
-             CASE WHEN fr.read > 0 AND fr.read < fr.total THEN 'middle'
-                  WHEN fr.read = fr.total AND fr.total >= 2 THEN CASE WHEN fr.caught_up THEN 'waiting' ELSE 'completed' END
-             END AS section
-      FROM franchise_rows fr
-    ), listed AS (
+    ), ${watch.parts}, listed AS (
       -- A row's own follow decides only its next (follow_next has Reading follows alone), and only in the middle
       -- and Waiting; a series' next is series_next's, listed by follow_next's rule (unread, not in hand).
       -- A level rereading counts its pass and names the pass's next (task 5.50).
@@ -411,19 +363,7 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
       SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0, false, 0, false
       FROM track_rows tr
       UNION ALL
-      SELECT sr.section, 'watch', 'show', sr.id, sr.name, sr.read, sr.total, sr.next, NULL, NULL, sr.last_on, 0,
-             sr.section = 'waiting', 0, false
-      FROM show_rows sr
-      UNION ALL
-      SELECT fs.section, 'watch', 'franchise', fs.id, fs.name, fs.read, fs.total,
-             CASE WHEN fs.section = 'middle' AND fn.title_id IS NOT NULL THEN
-               json_build_object('id', fn.title_id,
-                                 'label', CASE WHEN fn.next_season IS NOT NULL THEN fn.name || ' S' || fn.next_season ELSE fn.name END,
-                                 'ordinal', NULL) END,
-             NULL, NULL, fs.last_on, 0, fs.section = 'waiting', 0, false
-      FROM franchise_sections fs
-      LEFT JOIN franchise_next fn ON fn.franchise_id = fs.id
-      WHERE fs.section IS NOT NULL
+      ${watch.rows}
     )
     SELECT l.section, l.medium, l.kind, l.id, l.name, l.read, l.total, l.next,
            l.parent_kind AS "parentKind", l.parent_id AS "parentId",
@@ -436,22 +376,4 @@ export async function progressRows(userId: string, sort: ListSort = "recent", di
   const out: ProgressRows = { middle: [], onHold: [], waiting: [], completed: [] };
   for (const { section, ...row } of rows) out[section === "on_hold" ? "onHold" : section].push(row);
   return out;
-}
-
-/**
- * Which of these titles you track, and where each stands (task 8.2, TASK-184): a live `titles` row is
- * tracked, so Search shows *Open*, not *Add*. A film's status is its `title_status` row's (NULL while it
- * has none); a show's is its `show_progress` state, derived from its seasons (2.20). A removed title
- * (hard rule 4) is not tracked and is left out.
- */
-export async function trackedTitles(ids: string[]): Promise<Map<string, string | null>> {
-  if (ids.length === 0) return new Map();
-  const rows = await sql<{ id: string; status: string | null }[]>`
-    SELECT t.id, CASE WHEN t.kind = 'movie' THEN ts.status ELSE sp.state END AS status
-    FROM titles t
-    LEFT JOIN title_status ts  ON ts.title_id = t.id
-    LEFT JOIN show_progress sp ON sp.title_id = t.id
-    WHERE t.deleted_at IS NULL AND t.id = ANY(${ids}::text[])
-  `;
-  return new Map(rows.map((r) => [r.id, r.status]));
 }

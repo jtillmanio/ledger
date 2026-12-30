@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { addMonths, reviewDue } from "../src/lib/parked";
 import { testSql, truncateAll } from "./db";
+import { film, season, show } from "./watch-fixtures";
 
 const USER = "test-user";
 
@@ -22,6 +23,7 @@ const sql = testSql();
 let review: typeof import("../src/app/api/parked/review/route");
 let settings: typeof import("../src/app/api/settings/route");
 let q: typeof import("../src/db/shared-queries");
+let parkedTitles: typeof import("../src/db/watch-queries").parkedTitles;
 let appSql: { end: () => Promise<void> };
 
 /** Noon UTC on 2027-03-15 is the 15th in Eastern too: a fixed today. */
@@ -36,6 +38,7 @@ beforeAll(async () => {
   review = await import("../src/app/api/parked/review/route");
   settings = await import("../src/app/api/settings/route");
   q = await import("../src/db/shared-queries");
+  ({ parkedTitles } = await import("../src/db/watch-queries"));
   appSql = (await import("../src/db")).sql;
 });
 
@@ -256,6 +259,65 @@ describe("parkedBooks: what /parked lists (TASK-111 AC-2)", () => {
 
   it("nothing parked lists nothing", async () => {
     expect(await q.parkedBooks(USER)).toEqual([]);
+  });
+});
+
+// Task 6.82 (TASK-387, TASK-388): the review's counts come from each medium's own module, and nothing it reads changes.
+// The rows below are what the three reads gave before that.
+describe("the parked review as it was before each medium gave its own count (6.82)", () => {
+  beforeEach(async () => {
+    await sql`INSERT INTO authors (id, name) VALUES ('au', 'Brandon Sanderson')`;
+    await sql`INSERT INTO book_series (id, name) VALUES ('mb', 'Mistborn')`;
+    await sql`INSERT INTO books (id, title, author_id, series_id, series_position, word_count, word_count_source)
+              VALUES ('c', 'Charlie', 'au', 'mb', 4, 120000, 'stated'), ('d', 'Delta', NULL, NULL, NULL, NULL, NULL)`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'c', 'to_read'), (${USER}, 'd', 'reading')`;
+    await sql`UPDATE book_status SET status = 'parked', parked_on = ${ago(120)} WHERE book_id IN ('b', 'c', 'gone')`;
+
+    const park = (id: string, kind: string, on: string) =>
+      sql`INSERT INTO title_status (title_id, kind, status, parked_on) VALUES (${id}, ${kind}, 'parked', ${on})`;
+    await film(sql, "movie-1", { name: "Dune", year: 2021 });
+    await park("movie-1", "movie", ago(30));
+    await film(sql, "movie-2", { name: "Removed film", deleted: true });
+    await park("movie-2", "movie", ago(300));
+    await film(sql, "movie-3", { name: "Watched", status: "watched", watched: ["2026-01-01"] });
+    await film(sql, "movie-4", { name: "Dropped", status: "dropped" });
+    await film(sql, "movie-5", { name: "No status row" });
+    await show(sql, "tv-6", 3, { name: "Andor", year: 2022 });
+    await season(sql, "tv-6", 1, "watched", { watched: "2026-01-01" });
+    await park("tv-6", "tv", ago(200));
+    await show(sql, "tv-7", 2, { name: "Ahsoka" });
+    await park("tv-7", "tv", ago(30));
+    await show(sql, "tv-8", 2, { name: "Removed show", deleted: true });
+    await park("tv-8", "tv", ago(300));
+    await show(sql, "tv-9", 2, { name: "Dropped show", dropped: true });
+  });
+
+  it.each([
+    ["monthly", 40, true], ["quarterly", 40, false], ["quarterly", 100, true], ["never", 400, false],
+  ] as const)("%s, reviewed %i days ago: two live books and three live titles, due %s", async (cadence, days, due) => {
+    await settle(cadence, ago(days));
+    expect(await q.parkedReview(USER, NOW)).toEqual({ cadence, reviewedOn: ago(days), parked: 5, books: 2, watch: 3, due });
+  });
+
+  it("the books it lists, whole and in order", async () => {
+    expect(await q.parkedBooks(USER)).toEqual([
+      { id: "b", title: "Bravo", author: null, cover_url: null, universe: null, series: null, series_position: null, author_id: null,
+        series_id: null, universe_id: null, parked_on: ago(120), started_on_precision: "none", words: null, estimated: false },
+      { id: "c", title: "Charlie", author: "Brandon Sanderson", cover_url: null, universe: null, series: "Mistborn", series_position: 4,
+        author_id: "au", series_id: "mb", universe_id: null, parked_on: ago(120), started_on_precision: "none", words: 120000,
+        estimated: false },
+    ]);
+  });
+
+  it("the films and shows it lists, whole and in order", async () => {
+    expect(await parkedTitles()).toEqual([
+      { id: "tv-6", kind: "tv", name: "Andor", release_year: 2022, poster_path: null, parked_on: ago(200), total_seasons: 3,
+        last_watched: 1, mid_way: true },
+      { id: "tv-7", kind: "tv", name: "Ahsoka", release_year: null, poster_path: null, parked_on: ago(30), total_seasons: 2,
+        last_watched: null, mid_way: false },
+      { id: "movie-1", kind: "movie", name: "Dune", release_year: 2021, poster_path: null, parked_on: ago(30), total_seasons: null,
+        last_watched: null, mid_way: false },
+    ]);
   });
 });
 
