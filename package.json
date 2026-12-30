@@ -48,6 +48,7 @@
     "test:no-e2e": "npm run test:tokens && npm run check:migrations && npm run test:db:reset && npm test && npm run test:views && npm run test:etl",
     "verify:docs": "node scripts/verify-docs.mjs",
     "drift": "node scripts/branch-drift.mjs",
+    "release:dry-run": "node scripts/release-dry-run.mjs",
     "lane": "node scripts/lane.mjs",
     "upkeep": "node scripts/upkeep.mjs",
     "mockups:index": "node scripts/mockups-index.mjs",

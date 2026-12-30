@@ -147,7 +147,8 @@ After pushing, on GitHub:
   A workflow with only a `schedule` trigger gets `workflow_dispatch` so it can
   be run. If the run has side effects (the backup commits a dump to the branch),
   say so in the PR. Workflows triggered by `pull_request` are tested by the PR
-  itself.
+  itself. For `release.yml` and its scripts, use `npm run release:dry-run`
+  (`.claude/rules/git.md` § *Merging*).
 
 Tests only ever touch `TEST_DATABASE_URL`. If it is not set locally, say which
 suites ran locally and which ran only in CI. Never point a test at

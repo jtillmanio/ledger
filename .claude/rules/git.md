@@ -150,7 +150,12 @@ never edits `AUTO_MERGE` or `UPKEEP`, or a task's
 Merging does not deploy. The owner runs the **Release** workflow (START-HERE
 Step 13), which migrates the live database and promotes the build. Never start
 it yourself, dry run included, unless the owner says to for that release: it
-reads and writes the live database.
+reads and writes the live database. One exception (owner, 2026-12-30): on a
+branch that changes Release, start `npm run release:dry-run` without asking. It
+reads the live database and changes nothing live. First read what the branch
+changes in `release.yml` and in what its *Plan* step runs: that must still only
+read. The command refuses `main` and a `release.yml` that would do more: leave
+those to the owner. A lane session never starts one.
 
 A PR can merge while behind `main`. Before merging one that is, run
 `npm run drift -- <PR number>`: "merge as-is", or "update first" with the

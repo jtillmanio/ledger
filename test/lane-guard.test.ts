@@ -140,6 +140,8 @@ describe("what would be the owner's word is refused, however it is written", () 
     ["echo x >&2; gh pr merge 5"],
     ["git credential fill"],
     ["npm run lane -- books"],
+    ["npm run release:dry-run"],
+    ["node scripts/release-dry-run.mjs"],
     ["node ./scripts/lane.mjs books"],
     ["gh $VERB 5"],
     ["gh toString valueOf"],

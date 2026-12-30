@@ -272,6 +272,7 @@ export const LANE_DENY = [
   ...["create", "comment", "close", "reopen", "edit", "delete", "lock", "unlock", "transfer"].map((c) => `gh issue ${c} *`), "gh variable set *", "gh variable delete *", "gh secret *", ...["create", "edit", "delete", "clone"].map((c) => `gh label ${c} *`), "gh pr merge *", "gh pr close *",
   "gh pr edit * --remove-label hold*", "gh pr edit * --remove-label unreviewed*",
   "gh workflow run lane-issues.yml*", "gh workflow run merge-gate.yml*", "gh workflow run release.yml*", "npm run lane*", "node scripts/lane*",
+  "npm run release:dry-run*", "node scripts/release-dry-run*",
 ].flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
 /**
