@@ -2,7 +2,7 @@
 import { sql } from "./index";
 import type { ReleaseSource } from "./book-release-writes";
 import { bookWords, wordsEstimated } from "./query-parts";
-import { bookListOrder } from "./library-queries";
+import { bookListOrder, parkedBookCount } from "./library-queries";
 import { parkedTitleCount } from "./watch-queries";
 import type { Precision } from "@/lib/format";
 import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
@@ -156,10 +156,7 @@ export async function parkedReview(userId: string, now = new Date()): Promise<Pa
     SELECT
       (SELECT parked_review FROM reading_settings WHERE user_id = ${userId}) AS cadence,
       (SELECT parked_reviewed_on::text FROM reading_settings WHERE user_id = ${userId}) AS "reviewedOn",
-      (SELECT COUNT(*)::int
-       FROM book_status st
-       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'parked') AS books,
+      ${parkedBookCount(userId)} AS books,
       ${parkedTitleCount()} AS watch`;
   const state: ParkedReviewState = {
     cadence: isParkedCadence(row.cadence) ? row.cadence : DEFAULT_PARKED_CADENCE,

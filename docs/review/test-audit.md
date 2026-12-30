@@ -37,7 +37,6 @@ A tick does not mean a file was proven sound:
   - `src/db/plan-recipe-queries.ts`: U2-draft-new-genre-year
   - `src/db/plan-pick-queries.ts`: U2-genre-order
   - `src/db/shared-queries.ts`: U3-parked-title
-  - `src/db/library-queries.ts`: P6-unlisted-genres
   - `src/db/grouping-queries.ts`: E2-universe-started-follow-only
   - `src/db/comics-queries.ts`: P30-issue-this-run
 
@@ -830,6 +829,7 @@ Run on `e441d8a3`. Each file was searched for weak tests and only those were rea
 - Files: `test/unlisted.test.ts`; break at `src/db/queries.ts:1407`
 - Evidence: genre chips do not count Unlisted or Parked books. With the break: 21 passed, 0 failed (baseline 21 passed).
 - Fix: Give an Unlisted book a genre of its own and assert the genre chips do not list or count it.
+- Fixed: PR #735, test/queries.test.ts "draws a chip for each top-level genre of the listed books, most books first, Unlisted books making none (AC-2)" and test/parked.test.ts "listBooks({ status: 'parked' }) returns exactly the parked books; Everything and the genre chips none" (the tests already caught it)
 
 ### P7-copy-undo-notes (P1)
 

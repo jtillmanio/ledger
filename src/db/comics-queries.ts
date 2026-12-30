@@ -1,5 +1,6 @@
 // The comics reads: the runs, their issues, the reading queue and what adding issues looks up (6.80, D-282).
 import { sql } from "./index";
+import type { ProgressPiece } from "./progress-queries";
 import type { WithTotal } from "./query-parts";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { FRESH_DAYS } from "@/lib/metron";
@@ -662,6 +663,65 @@ export async function lastTouchedRun(userId: string): Promise<string | null> {
 export async function runChoices() {
   return sql<{ id: string; title: string }[]>`
     SELECT id, title FROM runs WHERE deleted_at IS NULL AND NOT placeholder ORDER BY title`;
+}
+
+/**
+ * Comics' rows on `/progress`, its runs and its tracks, as a piece of that page's one statement (task 5.12; 6.82).
+ * Comics need no follow: a run part-read (`run_progress`'s `reading`, 1.9's In flight) or a track with some
+ * of its issues read is in the middle; every issue read is completed. Placeholders are on no tab. A row's last day is
+ * its latest `issue_progress.completed_at`, as its Eastern day. `progressRows` puts this in.
+ */
+export function comicsProgress(userId: string): ProgressPiece {
+  return {
+    parts: sql`run_rows AS (
+      SELECT r.id, r.title AS name, rp.read_issues::int AS read, rp.total_issues::int AS total,
+             CASE rp.state WHEN 'reading' THEN 'middle' ELSE 'completed' END AS section,
+             (lr.last_at AT TIME ZONE 'America/New_York')::date AS last_on,
+             CASE WHEN rp.state = 'reading' THEN
+               json_build_object('id', nx.issue_id, 'label', nx.label, 'ordinal', nx.ordinal) END AS next
+      FROM runs r
+      JOIN run_progress rp ON rp.run_id = r.id AND rp.user_id = ${userId}
+      LEFT JOIN LATERAL (
+        SELECT MAX(p.completed_at) AS last_at
+        FROM live_run_issues ri
+        JOIN issue_progress p ON p.placement_id = ri.id AND p.user_id = ${userId}
+        WHERE ri.run_id = r.id
+      ) lr ON true
+      -- The resume pointer (task 1.6), by inFlightRuns' rule: the lowest sequence whose placement is unread.
+      LEFT JOIN LATERAL (
+        SELECT ri.issue_id, i.label,
+               (SELECT COUNT(*)::int FROM live_run_issues o
+                WHERE o.run_id = ri.run_id AND o.sequence <= ri.sequence) AS ordinal
+        FROM live_run_issues ri
+        JOIN issues i ON i.id = ri.issue_id
+        LEFT JOIN issue_progress p ON p.placement_id = ri.id AND p.user_id = ${userId}
+        WHERE ri.run_id = r.id AND p.placement_id IS NULL
+        ORDER BY ri.sequence
+        LIMIT 1
+      ) nx ON rp.state = 'reading'
+      WHERE r.deleted_at IS NULL AND NOT r.placeholder AND rp.state IN ('reading', 'read')
+    ), track_rows AS (
+      SELECT tp.track_id AS id, tp.track_name AS name, tp.read_issues::int AS read, tp.total_issues::int AS total,
+             CASE WHEN tp.read_issues = tp.total_issues THEN 'completed' ELSE 'middle' END AS section,
+             (lr.last_at AT TIME ZONE 'America/New_York')::date AS last_on
+      FROM track_progress tp
+      LEFT JOIN LATERAL (
+        SELECT MAX(p.completed_at) AS last_at
+        FROM run_tracks rt
+        JOIN runs r ON r.id = rt.run_id AND NOT r.placeholder AND r.deleted_at IS NULL
+        JOIN live_run_issues ri ON ri.run_id = r.id
+        JOIN issue_progress p ON p.placement_id = ri.id AND p.user_id = ${userId}
+        WHERE rt.track_id = tp.track_id
+      ) lr ON true
+      WHERE tp.user_id = ${userId} AND tp.read_issues > 0
+    )`,
+    rows: sql`
+      SELECT rr.section, 'comics', 'run', rr.id, rr.name, rr.read, rr.total, rr.next, NULL, NULL, rr.last_on, 0, false, 0, false
+      FROM run_rows rr
+      UNION ALL
+      SELECT tr.section, 'comics', 'track', tr.id, tr.name, tr.read, tr.total, NULL, NULL, NULL, tr.last_on, 0, false, 0, false
+      FROM track_rows tr`,
+  };
 }
 
 /** The volume map's size for Settings' *N rules · M series* (task 2.0): derived, never stored. */
