@@ -104,7 +104,7 @@ AC-2 and AC-3 are behaviour that must not change, so their tests pass before the
 
 ## Review log
 
-Plan check R1 PASS (a separate agent) | Verify R1 PASS
+Plan check R1 PASS (a separate agent) | Verify R1 PASS | Schema R1 APPROVE | Spec R1 APPROVE (one gap noted, closed: the source check covers the schema file too)
 
 ## Blocked
 

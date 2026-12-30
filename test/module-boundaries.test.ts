@@ -157,12 +157,12 @@ const musicFromWatch = (files: Record<string, string>) => Object.keys(files).fil
   importsOf(file, files).filter((i) => isWatch(i.to)).flatMap((i) => i.names.map((name) => `${file} imports ${name} from ${i.to}`)));
 
 /**
- * Every value a file under src/app/api/progress takes from src/db/index.ts, which holds the connection. No table is
- * written without it, so a route that takes none leaves its writes to a src/db module (6.81).
+ * Every value a file under src/app/api/progress takes from src/db/index.ts, which holds the connection, or from
+ * src/db/schema.ts, which holds the tables. A route that takes neither leaves its writes to a src/db module (6.81).
  */
 const progressFromConnection = (files: Record<string, string>) => Object.keys(files)
   .filter((file) => file.startsWith("src/app/api/progress/")).flatMap((file) =>
-    importsOf(file, files).filter((i) => !i.type && i.to === "src/db/index.ts")
+    importsOf(file, files).filter((i) => !i.type && /^src\/db\/(?:index|schema)\.ts$/.test(i.to))
       .flatMap((i) => i.names.map((name) => `${file} imports ${name} from ${i.to}`)));
 
 const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unresolved: [], unused: [] };
@@ -316,6 +316,12 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
     const file = "src/app/api/progress/issue/route.ts";
     expect(progressFromConnection({ ...db, [file]: text, "src/app/api/export/route.ts": 'import { db } from "@/db";' }))
       .toEqual(names.map((name) => `${file} imports ${name} from src/db/index.ts`));
+  });
+
+  it("a progress route that takes the tables from the schema (6.81)", () => {
+    const file = "src/app/api/progress/range/route.ts";
+    expect(progressFromConnection({ ...db, "src/db/schema.ts": "export const runs = 1;", [file]: 'import { runs } from "@/db/schema";' }))
+      .toEqual([`${file} imports runs from src/db/schema.ts`]);
   });
 
   it("a shared module that takes a value from a medium's, and not one watch module from another", () => {
