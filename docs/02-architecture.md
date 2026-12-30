@@ -482,7 +482,8 @@ stored is in [SERVICES.md](SERVICES.md).
 
 **How merged code goes live.** A merge is not a deploy. The owner runs the
 Release workflow (START-HERE Step 13): it refuses unless CI passed on the exact
-commit, snapshots the live database when migrating, runs `drizzle-kit migrate`,
+commit, asks Vercel for the production build when there is none (D-292), snapshots
+the live database when migrating, runs `drizzle-kit migrate`,
 re-applies `etl/views.sql`, promotes the build and smoke-tests `/api/health`
 (`.github/workflows/release.yml`).
 

@@ -14,6 +14,7 @@ export type Io = Questions & {
   say(line: string): void;
 };
 export const PREVIEW_CONTEXT: string;
+export const PREVIEW_LIMIT: number;
 export function waitsForRoom(status: PreviewStatus | null): boolean;
 export function needsAnotherRun(status: (PreviewStatus & { at: string }) | null, now: number, touched: string): boolean;
 export function startPreviews(state: { previews?: number }, now: number, start: () => void): void;

@@ -5,16 +5,20 @@ name: Release
 # Actions tab after merging (START-HERE Step 13). It never runs on a push:
 # a deploy must not migrate on its own (HANDOFF §10).
 #
-#   1. plan      the newest production build Vercel has ready for a commit on
-#                main; refuses unless CI passed on that exact commit, nothing
-#                newer on main is still building, the repo variable LEDGER_LIVE
+#   1. plan      main's tip, or the newest finished production build when the
+#                app hasn't changed since; refuses unless CI passed on it,
+#                Vercel leaves a new build staged, the repo variable LEDGER_LIVE
 #                is "true" when there is something to migrate, and a real
 #                release was started from main
-#   2. snapshot  Neon branch of the live database, only when migrating
-#   3. migrate   drizzle-kit migrate, from that commit's drizzle/
-#   4. views     etl/views.sql, from that commit
-#   5. promote   the staged Vercel build becomes the production URL
-#   6. smoke     production's /api/health answers with that commit, the
+#   2. build     asks Vercel for the production build when there is none, and
+#                waits. Before anything touches the live database, so a build
+#                that fails or finds no room in Vercel's daily limit changes
+#                nothing (D-292)
+#   3. snapshot  Neon branch of the live database, only when migrating
+#   4. migrate   drizzle-kit migrate, from that commit's drizzle/
+#   5. views     etl/views.sql, from that commit
+#   6. promote   the staged Vercel build becomes the production URL
+#   7. smoke     production's /api/health answers with that commit, the
 #                database reachable and the views applied
 #
 # Schema first, code second: the old code runs on the new schema for the
@@ -28,19 +32,24 @@ on:
         description: "Dry run: report what would happen, change nothing"
         type: boolean
         default: true
+      # Shows whether a build Release asks for stays staged, and gets one ready ahead of a release.
+      build_only:
+        description: "Build only: make a new production build, check that it doesn't go live, and stop. Overrides Dry run"
+        type: boolean
+        default: false
 
 concurrency: { group: release, cancel-in-progress: false }
 
 permissions:
   contents: read
-  deployments: read
   checks: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      DRY_RUN: ${{ inputs.dry_run }}
+      DRY_RUN: ${{ inputs.dry_run && !inputs.build_only }}
+      BUILD_ONLY: ${{ inputs.build_only }}
     steps:
       # The workflow's own scripts come from the ref it was started on (main,
       # unless a branch is testing a change to Release). What it releases is
@@ -57,18 +66,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           LEDGER_LIVE: ${{ vars.LEDGER_LIVE }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
         run: node scripts/release.mjs plan
 
       # Migrations and views come from the commit being released, not from
-      # main's tip: a docs-only commit after it has no build of its own.
+      # main's tip: a docs-only commit after it has no build of its own. Before
+      # the build, so that nothing slow stands between it and the migrations.
       - name: Check out the release
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.build_only }}
         run: |
           git worktree add --detach "$RUNNER_TEMP/release" "${{ steps.plan.outputs.sha }}"
           cd "$RUNNER_TEMP/release" && npm ci
 
+      - name: Build
+        id: build
+        if: ${{ inputs.build_only || (!inputs.dry_run && steps.plan.outputs.url == '') }}
+        timeout-minutes: 90   # an hour of asking for room, then the build
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+          RELEASE_SHA: ${{ steps.plan.outputs.sha }}
+          PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+        run: node scripts/release.mjs build
+
       - name: Snapshot the live database
-        if: ${{ !inputs.dry_run && steps.plan.outputs.pending != '0' }}
+        if: ${{ !inputs.dry_run && !inputs.build_only && steps.plan.outputs.pending != '0' }}
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
           NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
@@ -76,29 +100,29 @@ jobs:
         run: node scripts/release.mjs snapshot
 
       - name: Migrate
-        if: ${{ !inputs.dry_run && steps.plan.outputs.pending != '0' }}
+        if: ${{ !inputs.dry_run && !inputs.build_only && steps.plan.outputs.pending != '0' }}
         working-directory: ${{ runner.temp }}/release
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node "$GITHUB_WORKSPACE/scripts/release.mjs" migrate   # direct endpoint, not the pooler
 
       - name: Apply views
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.build_only }}
         working-directory: ${{ runner.temp }}/release
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node scripts/sql.mjs live etl/views.sql
 
       - name: Promote
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.build_only }}
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
-          RELEASE_URL: ${{ steps.plan.outputs.url }}
+          RELEASE_URL: ${{ steps.build.outputs.url || steps.plan.outputs.url }}
         run: node scripts/release.mjs promote   # Vercel REST API, not the CLI
 
       - name: Smoke test
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && !inputs.build_only }}
         env:
           PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
           RELEASE_SHA: ${{ steps.plan.outputs.sha }}

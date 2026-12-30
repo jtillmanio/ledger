@@ -1,20 +1,25 @@
 // The Release workflow's two steps that need thinking (.github/workflows/release.yml).
-//   node scripts/release.mjs plan       pick the build, check CI, list pending migrations
+//   node scripts/release.mjs plan       pick the commit and its build, check CI, list pending migrations
+//   node scripts/release.mjs build      ask Vercel for the production build, when there is none yet
 //   node scripts/release.mjs snapshot   Neon branch of the live database, before migrating
 //   node scripts/release.mjs migrate    drizzle-kit migrate in the current directory
 //   node scripts/release.mjs promote    the staged Vercel build becomes production
 //   node scripts/release.mjs smoke      production's /api/health answers with that build
 //
-// plan reads the live database (the migrations table only) and writes nothing.
+// plan reads the live database (the migrations table only) and Vercel, and writes nothing.
 // It fails with every reason not to release, so a dry run shows them all at once.
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import postgres from "postgres";
+import { isDailyLimit } from "./lib/preview-deploy.mjs";
+import { autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live } from "./lib/release-build.mjs";
 import {
   alreadyProduction, ciCommit, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
 } from "./lib/release.mjs";
 
 const env = process.env;
+const PROJECT = "ledger";
+const BUILD_ONLY = env.BUILD_ONLY === "true";
 const KEEP_SNAPSHOTS = 2; // Neon Free allows 10 branches; previews and `test` need the rest
 
 const git = (...args) => {
@@ -36,17 +41,14 @@ async function github(path) {
   return res.json();
 }
 
-/** The newest production deployment Vercel finished for a commit on main. */
-async function newestReadyDeployment() {
-  const deployments = await github("deployments?environment=Production&per_page=30");
-  for (const d of deployments) {
-    const [status] = await github(`deployments/${d.id}/statuses?per_page=1`);
-    if (status?.state !== "success" || !status.environment_url) continue;
-    if (git("merge-base", "--is-ancestor", d.sha, "origin/main") === null) continue;
-    return { sha: d.sha, url: status.environment_url };
-  }
-  return null;
+/** The project's newest production deployments. Vercel's own list: GitHub's leaves out the ones it canceled. */
+async function deployments(query = "") {
+  const { body } = await vercel(`v6/deployments?app=${PROJECT}&target=production&limit=50${query}`);
+  return body.deployments ?? [];
 }
+
+/** Paths, without renames, that differ between a commit and main's tip, or null when git can't say. */
+const changedSince = (sha) => git("diff", "--name-only", "--no-renames", sha, "origin/main")?.split("\n").filter(Boolean) ?? null;
 
 async function ciOn(sha) {
   const { check_runs: runs } = await github(`commits/${sha}/check-runs?check_name=check&per_page=20`);
@@ -66,29 +68,36 @@ async function appliedMigrations() {
 }
 
 async function plan() {
-  const live = env.LEDGER_LIVE === "true";
-  const target = await newestReadyDeployment();
-  const unreleasedFiles = target ? (git("diff", "--name-only", "--no-renames", target.sha, "origin/main") ?? "").split("\n").filter(Boolean) : [];
-  // A test-only fix after a red build gets no build of its own: its CI vouches for the same app.
-  const ciSha = ciCommit({ target, tip: git("rev-parse", "origin/main"), unreleasedFiles });
-  const ci = ciSha ? await ciOn(ciSha) : null;
-  const journal = target ? JSON.parse(git("show", `${target.sha}:drizzle/meta/_journal.json`)).entries : [];
+  const cutover = env.LEDGER_LIVE === "true";
+  const tip = git("rev-parse", "origin/main");
+  if (!tip) throw new Error("git can't read origin/main.");
+  const target = chooseBuild(await deployments(), {
+    tip, onMain: (sha) => git("merge-base", "--is-ancestor", sha, "origin/main") !== null, changed: changedSince,
+  });
+  const unreleasedFiles = changedSince(target.sha) ?? [];
+  // A test-only fix after a red build needs no build of its own: its CI vouches for the same app.
+  const ciSha = ciCommit({ target, tip, unreleasedFiles });
+  const ci = await ciOn(ciSha);
+  const journal = JSON.parse(git("show", `${target.sha}:drizzle/meta/_journal.json`)).entries;
   const { pending, unknown } = pendingMigrations(journal, await appliedMigrations());
+  const { body: project } = await vercel(`v9/projects/${PROJECT}`);
   const problems = [
     refProblem(env.GITHUB_REF, env.DRY_RUN === "true"),
-    ...releaseProblems({ live, target, ci, ciSha, unreleasedFiles, pending, unknown }),
+    autoAssignProblem(project),
+    buildOnlyProblem({ buildOnly: BUILD_ONLY, pending }),
+    ...releaseProblems({ live: cutover, target, ci, ciSha, unreleasedFiles, pending, unknown }),
   ].filter(Boolean);
 
   const notice = dryRunNotice({ dryRun: env.DRY_RUN === "true", target, problems });
   summary([
-    `### Release ${env.DRY_RUN === "true" ? "(dry run: nothing changes)" : ""}`,
+    `### Release ${env.DRY_RUN === "true" ? "(dry run: nothing changes)" : BUILD_ONLY ? "(build only: nothing goes live)" : ""}`,
     "",
-    `- Build: ${target ? `\`${target.sha.slice(0, 7)}\` ${target.url}` : "none found"}`,
+    `- Build: \`${target.sha.slice(0, 7)}\` ${target.url && !BUILD_ONLY ? target.url : "(Vercel is asked for a new one)"}`,
     `- CI on it: ${ci ? (ci.conclusion ?? ci.status) : "no run"}` +
-      (ciSha && target && ciSha !== target.sha ? ` (on main's tip \`${ciSha.slice(0, 7)}\`: only tests, docs or config since the build)` : ""),
-    `- Cutover done (LEDGER_LIVE): ${live ? "yes" : "no"}`,
+      (ciSha !== target.sha ? ` (on main's tip \`${ciSha.slice(0, 7)}\`: only tests, docs or config since the build)` : ""),
+    `- Cutover done (LEDGER_LIVE): ${cutover ? "yes" : "no"}`,
     `- Migrations to apply: ${pending.length ? pending.join(", ") : "none"}`,
-    `- Steps: ${pending.length ? "snapshot → migrate → " : ""}views → promote`,
+    `- Steps: ${BUILD_ONLY ? "build" : `${target.url ? "" : "build → "}${pending.length ? "snapshot → migrate → " : ""}views → promote`}`,
     ...(problems.length ? ["", "**Refused:**", ...problems.map((p) => `- ${p}`)] : []),
     ...(notice ? ["", `> **${notice}**`] : []),
   ]);
@@ -96,7 +105,7 @@ async function plan() {
   if (notice) console.log(`::warning title=Dry run, nothing released::${notice}`);
   if (problems.length) process.exit(1);
   output("sha", target.sha);
-  output("url", target.url);
+  output("url", target.url ?? "");
   output("pending", String(pending.length));
 }
 
@@ -172,6 +181,67 @@ async function vercel(path, init = {}, accept = () => false) {
   return { status: res.status, body: text ? JSON.parse(text) : {} };
 }
 
+/** What production's /api/health answers, or null when PRODUCTION_URL isn't set. */
+async function health() {
+  if (!env.PRODUCTION_URL) return null;
+  // Every deployment of the project, production included, is behind Vercel
+  // Authentication; this header is how automation gets past it.
+  const bypass = env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const headers = { "cache-control": "no-cache", ...(bypass && { "x-vercel-protection-bypass": bypass }) };
+  const res = await fetch(new URL("/api/health", env.PRODUCTION_URL), { headers });
+  return { status: res.status, body: await res.json().catch(() => null), finalUrl: res.url };
+}
+/** The commit production serves, or null when it can't be asked. */
+const serving = () => health().then((h) => h?.body?.commit ?? null, () => null);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Asks Vercel for the production build of RELEASE_SHA and waits for it. It must stay staged: `promote` puts it live. */
+async function buildStep() {
+  const sha = env.RELEASE_SHA;
+  const [org, repo] = env.GITHUB_REPOSITORY.split("/");
+  const before = await serving();
+  const read = async (url) => (await vercel(`v13/deployments/${new URL(url).hostname}`, {}, (status) => status >= 500 || status === 429)).body;
+  const url = await build({ sha, fresh: BUILD_ONLY }, {
+    find: async () => buildOf(await deployments(`&sha=${sha}`), sha),
+    async create() {
+      const { status, body } = await vercel("v13/deployments?forceNew=1", {
+        method: "POST", body: JSON.stringify(buildRequest({ project: PROJECT, org, repo, sha })),
+      }, (code, answer) => isDailyLimit(code, answer?.error));
+      return isDailyLimit(status, body?.error) ? { limited: true } : { url: `https://${body.url}` };
+    },
+    async finish(at) {
+      for (const deadline = Date.now() + 20 * 60_000; Date.now() < deadline; await wait(10_000)) {
+        const { readyState } = await read(at) ?? {};
+        if (["READY", "ERROR", "CANCELED"].includes(readyState)) return readyState;
+      }
+      return "SLOW";
+    },
+    pause: wait,
+    say: (line) => console.log(line),
+  });
+  output("url", url);
+
+  // Vercel gives a build its addresses just after it is ready. Build only is there
+  // to find out, so it looks for two minutes; a release goes on to the migrations.
+  let early = null;
+  for (let left = BUILD_ONLY ? 12 : 0; ; left--) {
+    early = live({ sha, substate: (await read(url))?.readySubstate, before, after: await serving() });
+    if (early || !left) break;
+    await wait(10_000);
+  }
+  const now = (await serving())?.slice(0, 7) ?? "unknown";
+  summary([`- Built: \`${sha.slice(0, 7)}\` ${url}`, `- Production served \`${before?.slice(0, 7) ?? "unknown"}\` before the build and \`${now}\` after it`]);
+  if (early === false) {
+    if (BUILD_ONLY) summary(["", "> **The build waits, staged. Nothing went live.**"]);
+    return;
+  }
+  const what = early ? "The new build went live by itself, before Release promoted it." : "Nothing could tell whether the new build went live by itself.";
+  if (BUILD_ONLY) throw new Error(`${what} Don't turn off main's own builds (D-292).`);
+  // Stopping here would leave the new code on the old schema: the migrations are the next step.
+  console.log(`::warning title=Check this release::${what} Release goes on, so that the database catches up.`);
+  summary([`- **${what}** Release went on, so that the database catches up`]);
+}
+
 /**
  * Point the production domains at the staged build, through Vercel's REST API.
  * The CLI's `vercel promote` loads the token's user first, which a token scoped
@@ -205,16 +275,10 @@ async function smoke() {
     return;
   }
   const url = new URL("/api/health", env.PRODUCTION_URL);
-  // Every deployment of the project, production included, is behind Vercel
-  // Authentication; this header is how automation gets past it.
-  const bypass = env.VERCEL_AUTOMATION_BYPASS_SECRET;
-  const headers = { "cache-control": "no-cache", ...(bypass && { "x-vercel-protection-bypass": bypass }) };
   let problem = "no answer";
   for (let i = 0; i < 24; i++) {
     try {
-      const res = await fetch(url, { headers });
-      const body = await res.json().catch(() => null);
-      problem = smokeProblem({ status: res.status, body, sha: env.RELEASE_SHA, finalUrl: res.url, bypass: !!bypass });
+      problem = smokeProblem({ ...(await health()), sha: env.RELEASE_SHA, bypass: !!env.VERCEL_AUTOMATION_BYPASS_SECRET });
       // Retrying cannot get past a login page.
       if (/Vercel Authentication/.test(problem ?? "")) break;
     } catch (e) {
@@ -224,15 +288,15 @@ async function smoke() {
       summary([`- Smoke test: ${url} serves ${env.RELEASE_SHA.slice(0, 7)}, database and views ok`]);
       return;
     }
-    await new Promise((r) => setTimeout(r, 5000));
+    await wait(5000);
   }
   throw new Error(`Smoke test failed: ${problem} (START-HERE Step 13, "When a release goes wrong").`);
 }
 
 const command = process.argv[2];
-const run = { plan, snapshot, migrate, promote, smoke }[command];
+const run = { plan, build: buildStep, snapshot, migrate, promote, smoke }[command];
 if (!run) {
-  console.error("usage: node scripts/release.mjs <plan|snapshot|migrate|promote|smoke>");
+  console.error("usage: node scripts/release.mjs <plan|build|snapshot|migrate|promote|smoke>");
   process.exit(2);
 }
 await run().catch((e) => {
