@@ -4,6 +4,7 @@ import { db, issueProgress, issues, runIssues, runQueue, runs, sql as pg, volume
 import type { Tx } from "./write-base";
 import type { Finish } from "@/lib/finish-date";
 import { freeIdNumbered, issueSlug } from "@/lib/issue-slug";
+import { isRowId } from "@/lib/row-id";
 
 /** A read placement's date as it stood before a re-date: what its undo puts back. */
 export type IssuePrior = { completedAt: string | null; precision: string };
@@ -322,6 +323,27 @@ export async function insertIssuesIntoRun(
   });
 }
 
+/** What an insert's undo takes back: its answer, less what the undo doesn't read. */
+export type InsertUndo = { after: number; created: number[]; restored: { id: number; sequence: number }[]; revived?: string[] };
+
+// More than any paste a screen sends (a range stops at 500), and a label longer than any in the catalog is a mistake,
+// not a comic. The insert's undo names no more, and no longer an issue id.
+export const MAX_LABELS = 1000;
+export const MAX_LABEL = 300;
+
+/** An insert's own answer sent back for its undo. */
+export function isInsertUndo(v: unknown): v is InsertUndo {
+  if (typeof v !== "object" || v === null) return false;
+  const { after, created, restored, revived = [] } = v as Record<string, unknown>;
+  return Number.isInteger(after) && (after as number) >= 0
+    && Array.isArray(created) && created.every(isRowId)
+    && Array.isArray(restored) && restored.every((r: { id?: unknown; sequence?: unknown }) =>
+      isRowId(r?.id) && Number.isInteger(r?.sequence) && (r.sequence as number) > 0)
+    && created.length + restored.length > 0 && created.length + restored.length <= MAX_LABELS
+    && Array.isArray(revived) && revived.length <= MAX_LABELS
+    && revived.every((r: unknown) => typeof r === "string" && r !== "" && r.length <= MAX_LABEL);
+}
+
 /**
  * An insert's undo (task 1.3c, AC-5): every placement it created is
  * soft-deleted (Hard rule 4), every one it restored is removed again at the
@@ -340,7 +362,7 @@ export async function insertIssuesIntoRun(
  */
 export async function undoInsert(
   runId: string,
-  insert: { after: number; created: number[]; restored: { id: number; sequence: number }[]; revived?: string[] },
+  insert: InsertUndo,
   { within }: { within?: (tx: Tx) => Promise<void> } = {},
 ): Promise<boolean> {
   return db.transaction(async (tx) => {

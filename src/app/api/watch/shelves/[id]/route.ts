@@ -1,21 +1,15 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { MAX_ID } from "@/lib/book-add";
+import { hasOnly, isId, isText, MAX_TEXT } from "@/lib/field-checks";
 import {
-  moveOnTitleShelf, saveTitleShelfDescription, saveTitleShelfNote, takeOffTitleShelf, undoCreateTitleShelf,
-  undoTakeOffTitleShelf, undoTitleShelfDescription, undoTitleShelfMove, undoTitleShelfNote,
-  type TitleShelfDescriptionChange, type TitleShelfMove, type TitleShelfNoteChange, type TitleShelfRemoval,
+  moveOnTitleShelf, parseTitleShelfUndo, saveTitleShelfDescription, saveTitleShelfNote, takeOffTitleShelf, undoCreateTitleShelf,
+  undoTakeOffTitleShelf, undoTitleShelfDescription, undoTitleShelfMove, undoTitleShelfNote, type TitleShelfUndo,
 } from "@/db/title-shelf-writes";
 
 export const runtime = "nodejs";
 
 type Params = { params: Promise<{ id: string }> };
-
-/** Longer than any note or description worth keeping; a cap so a runaway paste is refused, not stored. */
-const MAX_TEXT = 10_000;
-/** More titles than a shelf will hold: a move's order past this is not one. */
-const MAX_TITLES = 5_000;
 
 /**
  * One of your title shelves (task 8.6, TASK-201), as `/api/shelves/<id>` is for a book shelf, on `titleId`.
@@ -80,63 +74,20 @@ type Ask =
   | { kind: "note"; titleId: string; text: string }
   | { kind: "move"; titleId: string; to: number }
   | { kind: "remove"; titleId: string }
-  | { kind: "undo"; change: Undo };
-
-type Undo =
-  | { kind: "move"; move: TitleShelfMove }
-  | { kind: "note"; note: TitleShelfNoteChange }
-  | { kind: "remove"; removal: TitleShelfRemoval }
-  | { kind: "description"; description: TitleShelfDescriptionChange };
-
-const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
-const isText = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_TEXT;
-/** A text a change says is stored: NULL, or what a write stores (trimmed, so never empty; at most MAX_TEXT). */
-const isStored = (v: unknown): v is string | null => v === null || (isText(v) && v !== "");
-const isOrder = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_TITLES && v.every(isId);
-/** A removal's order: `before` names each row once, the title among them, and `after` is `before` without it (empty when it was the only one). */
-const isRemoval = (titleId: string, before: string[], after: unknown): after is string[] =>
-  Array.isArray(after) && new Set(before).size === before.length && before.includes(titleId)
-  && after.length === before.length - 1 && before.filter((id) => id !== titleId).every((id, i) => id === after[i]);
-/** The object's keys are exactly these. */
-const keys = (o: Record<string, unknown>, ...names: string[]) =>
-  Object.keys(o).length === names.length && names.every((k) => k in o);
+  | { kind: "undo"; change: TitleShelfUndo };
 
 /** The write a body asks for, or undefined when it names none, or more than one. */
 function parse(b: Record<string, unknown>, shelfId: string): Ask | undefined {
-  if (keys(b, "description")) return isText(b.description) ? { kind: "description", text: b.description } : undefined;
-  if (keys(b, "titleId", "note")) return isId(b.titleId) && isText(b.note) ? { kind: "note", titleId: b.titleId, text: b.note } : undefined;
-  if (keys(b, "titleId", "to")) {
+  if (hasOnly(b, "description")) return isText(b.description) ? { kind: "description", text: b.description } : undefined;
+  if (hasOnly(b, "titleId", "note")) return isId(b.titleId) && isText(b.note) ? { kind: "note", titleId: b.titleId, text: b.note } : undefined;
+  if (hasOnly(b, "titleId", "to")) {
     return isId(b.titleId) && Number.isInteger(b.to) && (b.to as number) >= 1
       ? { kind: "move", titleId: b.titleId, to: b.to as number } : undefined;
   }
-  if (keys(b, "titleId", "remove")) return isId(b.titleId) && b.remove === true ? { kind: "remove", titleId: b.titleId } : undefined;
-  if (keys(b, "undo")) {
-    const change = parseUndo(b.undo, shelfId);
+  if (hasOnly(b, "titleId", "remove")) return isId(b.titleId) && b.remove === true ? { kind: "remove", titleId: b.titleId } : undefined;
+  if (hasOnly(b, "undo")) {
+    const change = parseTitleShelfUndo(b.undo, shelfId);
     return change && { kind: "undo", change };
-  }
-  return undefined;
-}
-
-/** A write's answer sent back for its undo, on this shelf; undefined for anything else. */
-function parseUndo(raw: unknown, shelfId: string): Undo | undefined {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const c = raw as Record<string, unknown>;
-  if (c.shelfId !== shelfId) return undefined;
-  if (keys(c, "shelfId", "titleId", "before", "after")) {
-    return isId(c.titleId) && isOrder(c.before) && isOrder(c.after)
-      ? { kind: "move", move: { shelfId, titleId: c.titleId, before: c.before, after: c.after } } : undefined;
-  }
-  if (keys(c, "shelfId", "titleId", "note", "before", "after")) {
-    return isId(c.titleId) && isStored(c.note) && isOrder(c.before) && isRemoval(c.titleId, c.before, c.after)
-      ? { kind: "remove", removal: { shelfId, titleId: c.titleId, note: c.note, before: c.before, after: c.after } } : undefined;
-  }
-  if (keys(c, "shelfId", "titleId", "prior", "note")) {
-    return isId(c.titleId) && isStored(c.prior) && isStored(c.note)
-      ? { kind: "note", note: { shelfId, titleId: c.titleId, prior: c.prior, note: c.note } } : undefined;
-  }
-  if (keys(c, "shelfId", "prior", "description")) {
-    return isStored(c.prior) && isStored(c.description)
-      ? { kind: "description", description: { shelfId, prior: c.prior, description: c.description } } : undefined;
   }
   return undefined;
 }

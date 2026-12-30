@@ -384,6 +384,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-draft.test.ts`; break at `src/app/api/plan/draft/route.ts:61`
 - Evidence: no route test sends drop=. With the break: 62 passed, 0 failed (baseline 62 passed).
 - Fix: Call the draft route with drop= and assert the book is excluded.
+- Fixed: PR #720, test/plan-draft.test.ts "a dropped book is left out of the draft, and of a Swap"
 
 ### U2-genre-order
 

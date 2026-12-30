@@ -8,13 +8,12 @@ import {
   type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
 } from "@/db/queries";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
-import { isPlanEnd, isPlanYear, isQuarter, isYear } from "@/lib/quarter";
+import { isPlanYear, isQuarter, isYear } from "@/lib/quarter";
 import {
-  acceptStretch, evenOutQuarters, inTwoQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, undoAcceptance, undoEvenOut,
-  undoKeepQuarter,
-  type QuarterLayout,
+  acceptStretch, evenOutQuarters, inTwoQuarters, keepQuarter, moveOverage, moveQuarterOverage, nextQuarter, parseRebalanceUndo,
+  undoAcceptance, undoEvenOut, undoKeepQuarter, type RebalanceUndo,
 } from "@/db/plan-quarter-writes";
-import { ClosedQuarter, parsePlanMove, undoPlanMoves, type PlanMove } from "@/db/plan-writes";
+import { ClosedQuarter, undoPlanMoves } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 
@@ -65,11 +64,11 @@ async function rebalanceWrite(userId: string, { action, year, period }: Record<s
         // Only the quarter you're in has a line to settle; a keep for any other would wait unseen.
         if (period !== thisQuarter()) return NextResponse.json({ error: `${period} isn't the quarter you're in` }, { status: 409 });
         await keepQuarter(period);
-        return NextResponse.json({ ok: true, undo: { kind: "keep", period } satisfies Undo });
+        return NextResponse.json({ ok: true, undo: { kind: "keep", period } satisfies RebalanceUndo });
       case "next":
       case "on_deck": {
         const moves = await moveQuarterOverage(userId, period, action);
-        return NextResponse.json({ ok: true, moves, undo: { kind: "moves", moves } satisfies Undo });
+        return NextResponse.json({ ok: true, moves, undo: { kind: "moves", moves } satisfies RebalanceUndo });
       }
       default:
         return bad("action is keep, next or on_deck");
@@ -80,18 +79,18 @@ async function rebalanceWrite(userId: string, { action, year, period }: Record<s
     case "accept": {
       const acceptance = await acceptStretch(userId, year);
       return acceptance
-        ? NextResponse.json({ ok: true, acceptance, undo: { kind: "accept", year } satisfies Undo })
+        ? NextResponse.json({ ok: true, acceptance, undo: { kind: "accept", year } satisfies RebalanceUndo })
         : NextResponse.json({ error: `${year} fits. No action is needed` }, { status: 409 });
     }
     case "next":
     case "on_deck": {
       const moves = await moveOverage(userId, year, action);
-      return NextResponse.json({ ok: true, moves, undo: { kind: "moves", moves } satisfies Undo });
+      return NextResponse.json({ ok: true, moves, undo: { kind: "moves", moves } satisfies RebalanceUndo });
     }
     case "even": {
       const layout = await evenOutQuarters(userId, year);
       return layout
-        ? NextResponse.json({ ok: true, layout, undo: { kind: "even", layout } satisfies Undo })
+        ? NextResponse.json({ ok: true, layout, undo: { kind: "even", layout } satisfies RebalanceUndo })
         : NextResponse.json({ error: `A book is in two of ${year}'s quarters. Nothing was moved.` }, { status: 409 });
     }
     default:
@@ -102,7 +101,7 @@ async function rebalanceWrite(userId: string, { action, year, period }: Record<s
 export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
-  const undo = parseUndo((await jsonBody(req)).undo);
+  const undo = parseRebalanceUndo((await jsonBody(req)).undo);
   if (!undo) return bad("undo is what POST answered");
   const done = undo.kind === "accept" ? await undoAcceptance(undo.year)
     : undo.kind === "keep" ? await undoKeepQuarter(undo.period)
@@ -176,39 +175,5 @@ export type QuarterRebalance = {
   next: { period: string; books: number } & Opens;
 };
 
-/** What DELETE takes back: one POST's undo. */
-type Undo = { kind: "accept"; year: number } | { kind: "keep"; period: string } | { kind: "moves"; moves: PlanMove[] } | { kind: "even"; layout: QuarterLayout };
-
-/** A year's overage is a few dozen books at most; past this a list is not one POST answered. */
-const MAX_ROWS = 500;
-
-function parseUndo(raw: unknown): Undo | undefined {
-  if (!raw || typeof raw !== "object") return undefined;
-  const u = raw as Record<string, unknown>;
-  if (u.kind === "accept") return isPlanYear(u.year) ? { kind: "accept", year: u.year } : undefined;
-  if (u.kind === "keep") return isQuarter(u.period) ? { kind: "keep", period: u.period } : undefined;
-  if (u.kind === "moves") {
-    if (!Array.isArray(u.moves) || u.moves.length > MAX_ROWS) return undefined;
-    const moves = u.moves.map((m) => parsePlanMove(m, isPlanEnd));
-    return moves.every((m): m is PlanMove => m !== undefined) ? { kind: "moves", moves } : undefined;
-  }
-  if (u.kind === "even") {
-    const layout = u.layout as Record<string, unknown> | null;
-    if (!layout || typeof layout !== "object" || !isPlanYear(layout.year)) return undefined;
-    if (!Array.isArray(layout.rows) || layout.rows.length > MAX_ROWS) return undefined;
-    const rows: QuarterLayout["rows"] = [];
-    for (const r of layout.rows) {
-      if (!r || typeof r !== "object") return undefined;
-      const { bookId, period, ordinal } = r as Record<string, unknown>;
-      if (!isText(bookId) || !isQuarter(period)) return undefined;
-      if (!Number.isInteger(ordinal) || (ordinal as number) < 1) return undefined;
-      rows.push({ bookId, period, ordinal: ordinal as number });
-    }
-    return { kind: "even", layout: { year: layout.year, rows } };
-  }
-  return undefined;
-}
-
 /** The quarter the Eastern day is in: `2026-Q4`. */
 const thisQuarter = () => quarterOf(today());
-const isText = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 200;

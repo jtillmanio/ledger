@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
-import { saveBookNote, undoBookNote, type NoteChange } from "@/db/book-status-writes";
+import { MAX_NOTE, isNoteChange, saveBookNote, undoBookNote } from "@/db/book-status-writes";
 import { RefusedStatus } from "@/db/write-base";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 
 export const runtime = "nodejs";
-
-/** Longer than any note worth keeping; a cap so a runaway paste is refused, not stored. */
-const MAX_NOTE = 10000;
 
 /**
  * A book's note (task 3.4): `{ bookId, note }`. Stored trimmed in
@@ -38,19 +35,9 @@ export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { change } = await jsonBody(req);
-  if (!validChange(change)) return bad("change is a note write's answer");
+  if (!isNoteChange(change)) return bad("change is a note write's answer");
   if (!(await undoBookNote(userId, change))) {
     return NextResponse.json({ error: "The note has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-/** The note written is capped; the note it replaced may be anything stored (a longer one loaded earlier). */
-const isText = (n: unknown) => n === null || typeof n === "string";
-
-function validChange(c: unknown): c is NoteChange {
-  if (typeof c !== "object" || c === null) return false;
-  const { bookId, prior, note } = c as Record<string, unknown>;
-  return typeof bookId === "string" && bookId !== "" && isText(prior) && isText(note)
-    && (note === null || (note as string).length <= MAX_NOTE);
 }

@@ -2,6 +2,8 @@ import { and, eq, isNull, like, ne, or, sql } from "drizzle-orm";
 import { db, titles, watchViews, watchViewTitles } from "./index";
 import { storedFilter, type WatchView } from "./watch-queries";
 import { shelfName, type Tx } from "./write-base";
+import { MAX_FIELD } from "@/lib/book-parse";
+import { isId, isRecord } from "@/lib/field-checks";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { watchFilterHref } from "@/lib/watch-filters";
 
@@ -22,7 +24,7 @@ import { watchFilterHref } from "@/lib/watch-filters";
  */
 
 export type Hand = "added" | "removed";
-export const HANDS: readonly Hand[] = ["added", "removed"];
+const HANDS: readonly Hand[] = ["added", "removed"];
 
 /** What *Add*, *Remove* and *Put back* ask of a title in a view. */
 export type TitleVerb = "add" | "remove" | "put_back";
@@ -38,6 +40,29 @@ export type NamedWrite = { ok: true; change: ViewChange } | { ok: false; reason:
 
 /** A view's name as it is stored: `shelfName`'s rule (NFKC, trimmed, inner spaces one). */
 export const viewName = shelfName;
+
+/** More titles than a view will hold by hand: a deleted view's change past this is not one. */
+const MAX_TITLES = 10_000;
+
+/** A name as a write stores it: `viewName`'s, never empty, at most MAX_FIELD. */
+export const isViewName = (v: unknown): v is string => typeof v === "string" && v !== "" && v.length <= MAX_FIELD && viewName(v) === v;
+const isHand = (v: unknown): v is Hand => (HANDS as readonly unknown[]).includes(v);
+const isView = (v: unknown) => isRecord(v) && isId(v.id) && isViewName(v.name) && isRecord(v.filters);
+
+/** A change as a view write answered it. */
+export function isViewChange(v: unknown): v is ViewChange {
+  if (!isRecord(v)) return false;
+  switch (v.kind) {
+    case "create": return isView(v.view);
+    case "rename": return isId(v.id) && isViewName(v.before) && isViewName(v.after);
+    case "delete":
+      return isView(v.view) && Array.isArray(v.titles) && v.titles.length <= MAX_TITLES
+        && v.titles.every((t) => isRecord(t) && isId(t.titleId) && isHand(t.hand));
+    case "title":
+      return isId(v.id) && isId(v.titleId) && (v.before === null || isHand(v.before)) && (v.after === null || isHand(v.after));
+    default: return false;
+  }
+}
 
 /**
  * Name writes take this lock first, so two can't both find a name free (5.1's rule: refused in the write, not

@@ -2,13 +2,9 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { MAX_ID } from "@/lib/book-add";
-import { HANDS, createWatchView, undoWatchView, viewName, type Hand, type ViewChange } from "@/db/watch-view-writes";
+import { createWatchView, isViewChange, isViewName, undoWatchView, viewName } from "@/db/watch-view-writes";
 
 export const runtime = "nodejs";
-
-/** More titles than a view will hold by hand: a deleted view's change past this is not one. */
-const MAX_TITLES = 10_000;
 
 /**
  * Saved views of the watch list (task 8.3, TASK-189; F-51).
@@ -26,7 +22,7 @@ export async function POST(req: Request) {
   const b: Record<string, unknown> = await jsonBody(req);
 
   if ("undo" in b) {
-    if (Object.keys(b).length !== 1 || !isChange(b.undo)) return bad(USAGE);
+    if (Object.keys(b).length !== 1 || !isViewChange(b.undo)) return bad(USAGE);
     if (!(await undoWatchView(b.undo))) {
       return NextResponse.json({ error: "Couldn't undo. The view has changed since." }, { status: 409 });
     }
@@ -36,32 +32,10 @@ export async function POST(req: Request) {
   const extra = Object.keys(b).filter((k) => k !== "name" && k !== "filters");
   const name = typeof b.name === "string" ? viewName(b.name) : "";
   const filters = b.filters ?? {};
-  if (extra.length || !isName(name) || typeof filters !== "object" || Array.isArray(filters) || filters === null) return bad(USAGE);
+  if (extra.length || !isViewName(name) || typeof filters !== "object" || Array.isArray(filters) || filters === null) return bad(USAGE);
   const made = await createWatchView(name, filters);
   if (!made.ok) return NextResponse.json({ error: `You already have a view called ${made.name}.` }, { status: 409 });
   return NextResponse.json({ ok: true, change: made.change });
 }
 
 const USAGE = `the body is { name, filters? } (a name of 1 to ${MAX_FIELD} characters, filters an object) or { undo: change }`;
-
-const isId = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= MAX_ID;
-/** A name as a write stores it: `viewName`'s, never empty, at most MAX_FIELD. */
-const isName = (v: unknown): v is string => typeof v === "string" && v !== "" && v.length <= MAX_FIELD && viewName(v) === v;
-const isHand = (v: unknown): v is Hand => (HANDS as readonly unknown[]).includes(v);
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isView = (v: unknown) => isObject(v) && isId(v.id) && isName(v.name) && isObject(v.filters);
-
-/** A change as a view write answered it. */
-function isChange(v: unknown): v is ViewChange {
-  if (!isObject(v)) return false;
-  switch (v.kind) {
-    case "create": return isView(v.view);
-    case "rename": return isId(v.id) && isName(v.before) && isName(v.after);
-    case "delete":
-      return isView(v.view) && Array.isArray(v.titles) && v.titles.length <= MAX_TITLES
-        && v.titles.every((t) => isObject(t) && isId(t.titleId) && isHand(t.hand));
-    case "title":
-      return isId(v.id) && isId(v.titleId) && (v.before === null || isHand(v.before)) && (v.after === null || isHand(v.after));
-    default: return false;
-  }
-}

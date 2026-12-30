@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { destinationShapes, MAX_PICKED, MAX_POSITION, parseDestination, text } from "@/lib/book-add";
+import { destinationShapes, MAX_PICKED, parseDestination, text } from "@/lib/book-add";
 import { parsePicked } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
 import { bookMatches } from "@/db/queries";
-import { addBooks, addPicked, AmbiguousSeries, type BookItem } from "@/db/book-add-writes";
+import { addBooks, addPicked, AmbiguousSeries, parseBookItem } from "@/db/book-add-writes";
 import { ClosedQuarter } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
@@ -49,20 +49,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ answers: await bookMatches(userId, lines) });
   }
 
-  const items = list(body.items, (i): BookItem | undefined => {
-    if (i && typeof i === "object" && "use" in i) {
-      const use = text(i.use);
-      return use ? { use } : undefined;
-    }
-    const title = text(i?.title);
-    const author = text(i?.author);
-    const series = i?.series == null ? null : text(i.series);
-    const position = i?.position == null ? null : i.position;
-    // series_position is a real: a number past any series' length is a mistake, and past a real's range a 500.
-    const okPosition = position === null || (typeof position === "number" && position >= 0 && position <= MAX_POSITION);
-    if (!title || !author || series === undefined || !okPosition) return undefined;
-    return { title, author, series, position: series ? position : null };
-  });
+  const items = list(body.items, parseBookItem);
   // A format you own (task 5.17) is a paste's destination: a matched book gets its row, a new one is Unlisted with it.
   // A new shelf (task 5.1) is made once, for every line.
   // A copy you want (task 5.54) is a paste's too: a book you have gets the copy and keeps its status, a new one has none.

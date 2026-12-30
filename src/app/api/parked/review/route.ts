@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { markParkedReviewed, undoParkedReviewed, type ParkedReviewChange } from "@/db/settings-writes";
+import { isParkedReviewChange, markParkedReviewed, undoParkedReviewed } from "@/db/settings-writes";
 import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { isDay } from "@/lib/finish-date";
 
 export const runtime = "nodejs";
 
@@ -24,15 +23,9 @@ export async function DELETE(req: Request) {
   const body = await jsonValue(req);
   if (body === undefined) return bad("send JSON");
   const change = (body as { change?: unknown } | null)?.change;
-  if (!validChange(change)) return bad("change is a Done reviewing's answer");
+  if (!isParkedReviewChange(change)) return bad("change is a Done reviewing's answer");
   if (!(await undoParkedReviewed(userId, change))) {
     return NextResponse.json({ error: "The review has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function validChange(c: unknown): c is ParkedReviewChange {
-  if (typeof c !== "object" || c === null) return false;
-  const { prior, reviewedOn } = c as Record<string, unknown>;
-  return isDay(reviewedOn) && (prior === null || isDay(prior));
 }

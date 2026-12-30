@@ -8999,7 +8999,7 @@ it is converted.
     shelf, title shelf and plan order tests pass with their expected values
     unchanged.
 
-- ☐ 6.77 **Every route reads its body the same way** · M. From the architecture
+- ☑ 6.77 **Every route reads its body the same way** · M. From the architecture
   review (AR-7, the rest of TD-29, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   `src/lib/api-body.ts` exists (6.16), and 32 routes still define their own
   refusal. They use the shared one. No answer or status code changes. Each undo's

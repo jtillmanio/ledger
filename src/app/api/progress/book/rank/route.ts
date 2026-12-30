@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { rankSorterRead, type TopRead } from "@/db/queries";
-import { rankRead, undoRank, type RankChange, type RankRow, type RankTarget } from "@/db/book-read-writes";
+import { isRankChange, rankRead, undoRank, type RankTarget } from "@/db/book-read-writes";
 import { RefusedStatus } from "@/db/write-base";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
@@ -37,9 +37,6 @@ export async function GET(req: Request) {
   if (found.year === null) return bad("a read with no finish date has no year to rank in");
   return NextResponse.json({ year: found.year, read: sorterRead(found.read), ranked: found.ranked.map(sorterRead) });
 }
-
-/** More rows than any year's reads: a change bigger than this isn't one `rankRead` answered. */
-const MAX_ROWS = 1000;
 
 /**
  * A finished read's place in its year's ranking (task 3.4b, D-101, D-122): the
@@ -79,35 +76,9 @@ export async function DELETE(req: Request) {
   const userId = await apiUserId();
   if (!userId) return unauthorized();
   const { change } = await jsonBody(req);
-  if (!validChange(change)) return bad("change is a rank write's answer");
+  if (!isRankChange(change)) return bad("change is a rank write's answer");
   if (!(await undoRank(userId, change))) {
     return NextResponse.json({ error: "The ranking has changed since." }, { status: 409 });
   }
   return NextResponse.json({ ok: true });
-}
-
-function validRows(rows: unknown): rows is RankRow[] {
-  return Array.isArray(rows) && rows.length <= MAX_ROWS && rows.every((r) => {
-    if (typeof r !== "object" || r === null) return false;
-    const { readId, rank } = r as Record<string, unknown>;
-    return isRowId(readId) && (rank === null || isRowId(rank));
-  });
-}
-
-function validChange(c: unknown): c is RankChange {
-  if (typeof c !== "object" || c === null) return false;
-  const { readId, bookId, year, before, after, left, backfilled } = c as Record<string, unknown>;
-  if (!isRowId(readId) || typeof bookId !== "string" || bookId === "") return false;
-  if (year !== null && !Number.isInteger(year)) return false;
-  if (backfilled !== null && backfilled !== readId) return false;
-  if (!Array.isArray(left) || left.length > MAX_ROWS || !left.every(isRowId)) return false;
-  if (year === null && left.length > 0) return false;
-  if (!validRows(before) || !validRows(after) || before.length !== after.length) return false;
-  if (!before.every((r, i) => r.readId === after[i].readId)) return false;
-  // A read the write logged was ranked by it, from no rank: the undo deletes only that read.
-  if (backfilled !== null) {
-    const i = after.findIndex((r) => r.readId === backfilled);
-    if (i < 0 || after[i].rank === null || before[i].rank !== null) return false;
-  }
-  return true;
 }

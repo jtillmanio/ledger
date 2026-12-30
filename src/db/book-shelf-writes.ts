@@ -2,6 +2,8 @@
 import { and, eq, inArray, isNotNull, isNull, like, ne, or, sql } from "drizzle-orm";
 import { db, books, shelfBooks, shelfFollows, shelves } from "./index";
 import { type Tx, textArray, addLock, shelfName } from "./write-base";
+import { MAX_FIELD } from "@/lib/book-parse";
+import { hasOnly, isId, isOrder, isRecord, isRemovalOrder, isStoredText } from "@/lib/field-checks";
 import { freeIdNumbered, slug } from "@/lib/issue-slug";
 import { moveTo } from "@/lib/order";
 
@@ -319,6 +321,50 @@ export async function undoShelfRename(userId: string, change: ShelfRename): Prom
 
 /** A delete, as `deleteShelf` made it: the stamp it wrote, as Postgres prints it, so its undo knows it is this delete. */
 export type ShelfDelete = { shelfId: string; deletedAt: string };
+
+/** One write to a book shelf, as its undo sends it back. */
+export type ShelfUndo =
+  | { kind: "move"; move: ShelfMove }
+  | { kind: "note"; note: ShelfNoteChange }
+  | { kind: "remove"; removal: ShelfRemoval }
+  | { kind: "description"; description: ShelfDescriptionChange }
+  | { kind: "rename"; rename: ShelfRename }
+  | { kind: "delete"; deletion: ShelfDelete };
+
+/** A shelf's name as a write stores it: `shelfName`'s form, 1 to MAX_FIELD characters. */
+const isStoredName = (v: unknown): v is string => typeof v === "string" && v !== "" && v.length <= MAX_FIELD && shelfName(v) === v;
+
+/** A write's answer sent back for its undo, on this shelf; undefined for anything else. */
+export function parseShelfUndo(raw: unknown, shelfId: string): ShelfUndo | undefined {
+  if (!isRecord(raw)) return undefined;
+  const c = raw;
+  if (c.shelfId !== shelfId) return undefined;
+  if (hasOnly(c, "shelfId", "bookId", "before", "after")) {
+    return isId(c.bookId) && isOrder(c.before) && isOrder(c.after)
+      ? { kind: "move", move: { shelfId, bookId: c.bookId, before: c.before, after: c.after } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "bookId", "note", "before", "after")) {
+    return isId(c.bookId) && isStoredText(c.note) && isOrder(c.before) && isRemovalOrder(c.bookId, c.before, c.after)
+      ? { kind: "remove", removal: { shelfId, bookId: c.bookId, note: c.note, before: c.before, after: c.after } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "bookId", "prior", "note")) {
+    return isId(c.bookId) && isStoredText(c.prior) && isStoredText(c.note)
+      ? { kind: "note", note: { shelfId, bookId: c.bookId, prior: c.prior, note: c.note } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "prior", "name")) {
+    return isStoredName(c.prior) && isStoredName(c.name)
+      ? { kind: "rename", rename: { shelfId, prior: c.prior, name: c.name } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "deletedAt")) {
+    return typeof c.deletedAt === "string" && c.deletedAt.length > 0 && c.deletedAt.length <= 64
+      ? { kind: "delete", deletion: { shelfId, deletedAt: c.deletedAt } } : undefined;
+  }
+  if (hasOnly(c, "shelfId", "prior", "description")) {
+    return isStoredText(c.prior) && isStoredText(c.description)
+      ? { kind: "description", description: { shelfId, prior: c.prior, description: c.description } } : undefined;
+  }
+  return undefined;
+}
 
 /**
  * *Delete shelf* (task 5.49, D-227): a soft delete (hard rule 4). `deleted_at` is set and nothing
