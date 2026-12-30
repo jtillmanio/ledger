@@ -158,6 +158,20 @@ describe("POST /api/progress/issue", () => {
       .toEqual(before);
   });
 
+  it("answers each refusal in its own words", async () => {
+    const placementId = await placement("a", "x");
+    const refused = async (body: unknown) => {
+      const res = await post(body);
+      return [res.status, await res.json()];
+    };
+    expect(await refused({ placementId })).toEqual([400, { error: "placementId and completed are required" }]);
+    expect(await refused({ placementId, completed: true, restore: "2026-03-14" }))
+      .toEqual([400, { error: "restore is a prior read: a date with its precision" }]);
+    expect(await refused({ placementId, completed: true, restore: { completedAt: "2026-02-30", precision: "exact" } }))
+      .toEqual([400, { error: "restore.completedAt is not a date" }]);
+    expect(await refused({ placementId: 999999, completed: true })).toEqual([404, { error: "no such placement" }]);
+  });
+
   it("will not mark a placement removed from its run", async () => {
     const id = await placement("a", "x");
     await w.removeIssueFromRun("a", "x");
@@ -208,6 +222,7 @@ describe("undo through POST /api/progress/issue", () => {
     const before = await row(placementId);
     const prior = await write({ placementId, completed: true });
     expect(prior).toEqual({ completedAt: before.at, precision: "approximate" });
+    expect(await row(placementId)).toEqual(before);
     await undo(placementId, prior);
     expect(await row(placementId)).toEqual(before);
   });
@@ -218,6 +233,19 @@ describe("undo through POST /api/progress/issue", () => {
     const before = await row(placementId);
     expect(before.precision).toBe("exact");
     const prior = await write({ placementId, completed: false });
+    expect(await row(placementId)).toBeUndefined();
+    await undo(placementId, prior);
+    expect(await row(placementId)).toEqual(before);
+  });
+
+  it("untick then undo restores a read dated to the microsecond, with its precision", async () => {
+    const placementId = await placement("a", "x");
+    await sql`INSERT INTO issue_progress (user_id, placement_id, completed_at, completed_at_precision)
+              VALUES (${USER}, ${placementId}, '2026-03-14 05:06:07.123456+00'::timestamptz, 'approximate')`;
+    const before = await row(placementId);
+    expect(before.at).toContain("07.123456");
+    const prior = await write({ placementId, completed: false });
+    expect(prior).toEqual({ completedAt: before.at, precision: "approximate" });
     expect(await row(placementId)).toBeUndefined();
     await undo(placementId, prior);
     expect(await row(placementId)).toEqual(before);

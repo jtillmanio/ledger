@@ -156,6 +156,15 @@ function breaks(files: Record<string, string>, { read = [], across = [] }: { rea
 const musicFromWatch = (files: Record<string, string>) => Object.keys(files).filter(isMusic).flatMap((file) =>
   importsOf(file, files).filter((i) => isWatch(i.to)).flatMap((i) => i.names.map((name) => `${file} imports ${name} from ${i.to}`)));
 
+/**
+ * Every value a file under src/app/api/progress takes from src/db/index.ts, which holds the connection, or from
+ * src/db/schema.ts, which holds the tables. A route that takes neither leaves its writes to a src/db module (6.81).
+ */
+const progressFromConnection = (files: Record<string, string>) => Object.keys(files)
+  .filter((file) => file.startsWith("src/app/api/progress/")).flatMap((file) =>
+    importsOf(file, files).filter((i) => !i.type && /^src\/db\/(?:index|schema)\.ts$/.test(i.to))
+      .flatMap((i) => i.names.map((name) => `${file} imports ${name} from ${i.to}`)));
+
 const NONE = { componentToDb: [], dbToComponent: [], circular: [], acrossMedia: [], unresolved: [], unused: [] };
 
 const source = Object.fromEntries(
@@ -186,6 +195,11 @@ describe("the boundaries in src/ (AC-1)", () => {
   it("every src/db module has a medium or is on the shared list, which names no other: a new one is placed, not missed", () => {
     const unplaced = Object.keys(source).filter((f) => isDb(f) && !mediumOf(f)).map(moduleName).sort();
     expect(unplaced, "give a new module a medium in MEDIUM, or add it to SHARED").toEqual(Object.keys(SHARED).sort());
+  });
+
+  it("no route under src/app/api/progress takes the database connection, so none writes a table itself (6.81)", () => {
+    expect(Object.keys(source)).toContain("src/app/api/progress/issue/route.ts");
+    expect(progressFromConnection(source)).toEqual([]);
   });
 
   it("the build refuses a client file that reaches the database: src/db/index.ts is server-only", () => {
@@ -287,6 +301,27 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
       "src/db/music-writes.ts imports Rating from src/db/watch-writes.ts",
     ]);
     expect(musicFromWatch({ ...watch, "src/app/api/watch/status/route.ts": rate, "src/components/TitleStatus.tsx": select })).toEqual([]);
+  });
+
+  it.each([
+    ["a named import", 'import { db } from "@/db";', ["db"]],
+    ["the client beside a type", 'import { type Row, sql } from "@/db";', ["sql"]],
+    ["a renamed import", 'import { db as store } from "@/db/index";', ["db"]],
+    ["a namespace import", 'import * as all from "@/db";', ["*"]],
+    ["a relative path", 'import { db } from "../../../../db";', ["db"]],
+    ["a lazy import", 'const load = () => import("@/db");', ["*"]],
+    ["not a type", 'import type { Row } from "@/db";', []],
+    ["not a src/db module's write", 'import { save } from "@/db/inbox-writes";', []],
+  ])("a progress route that takes the connection (6.81): %s", (_, text, names) => {
+    const file = "src/app/api/progress/issue/route.ts";
+    expect(progressFromConnection({ ...db, [file]: text, "src/app/api/export/route.ts": 'import { db } from "@/db";' }))
+      .toEqual(names.map((name) => `${file} imports ${name} from src/db/index.ts`));
+  });
+
+  it("a progress route that takes the tables from the schema (6.81)", () => {
+    const file = "src/app/api/progress/range/route.ts";
+    expect(progressFromConnection({ ...db, "src/db/schema.ts": "export const runs = 1;", [file]: 'import { runs } from "@/db/schema";' }))
+      .toEqual([`${file} imports runs from src/db/schema.ts`]);
   });
 
   it("a shared module that takes a value from a medium's, and not one watch module from another", () => {
