@@ -118,12 +118,12 @@ describe("a check sits beside its type", () => {
 
 const sql = testSql();
 let appSql: { end: () => Promise<void> };
-/** Every table's rows, as one text: a write anywhere changes it. */
-async function counts() {
+/** Every table's rows, each table's as one hash: a write anywhere changes it. */
+async function stored() {
   const tables = await sql<{ name: string }[]>`
     SELECT quote_ident(table_name) AS name FROM information_schema.tables
     WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY 1`;
-  const [row] = await sql.unsafe(`SELECT ${tables.map((t) => `(SELECT count(*)::int FROM ${t.name}) AS ${t.name}`).join(", ")}`);
+  const [row] = await sql.unsafe(`SELECT ${tables.map((t) => `(SELECT md5(string_agg(r::text, ' ' ORDER BY r::text)) FROM ${t.name} r) AS ${t.name}`).join(", ")}`);
   return JSON.stringify(row);
 }
 
@@ -443,7 +443,7 @@ async function send({ route, key = "change", whole, beside }: Undo, token: Json)
 describe("an undo that isn't what a write answered is refused, and writes nothing", () => {
   it.each(Object.entries(UNDOS))("%s", async (_, undo) => {
     const { token, passes, refused, may = [], unread = [], never = [], also = [] } = undo;
-    const before = await counts();
+    const before = await stored();
     const wrong: string[] = [];
     const answers = async (what: string, sent: Json, [status, error]: Answer) => {
       const got = await send(undo, sent);
@@ -464,6 +464,6 @@ describe("an undo that isn't what a write answered is refused, and writes nothin
     if (typeof token === "object") await answers("a field of no write's", put(token, "eaten", true), undo.exact ? no : passes);
 
     expect(wrong).toEqual([]);
-    expect(await counts()).toBe(before);
+    expect(await stored()).toBe(before);
   });
 });

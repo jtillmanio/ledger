@@ -326,9 +326,10 @@ export async function insertIssuesIntoRun(
 /** What an insert's undo takes back: its answer, less what the undo doesn't read. */
 export type InsertUndo = { after: number; created: number[]; restored: { id: number; sequence: number }[]; revived?: string[] };
 
-/** More placements than one paste inserts, and a longer id than an issue has: a bound on what an undo may name. */
-const MAX_INSERTED = 1000;
-const MAX_ISSUE_ID = 300;
+// More than any paste a screen sends (a range stops at 500), and a label longer than any in the catalog is a mistake,
+// not a comic. The insert's undo names no more, and no longer an issue id.
+export const MAX_LABELS = 1000;
+export const MAX_LABEL = 300;
 
 /** An insert's own answer sent back for its undo. */
 export function isInsertUndo(v: unknown): v is InsertUndo {
@@ -338,9 +339,9 @@ export function isInsertUndo(v: unknown): v is InsertUndo {
     && Array.isArray(created) && created.every(isRowId)
     && Array.isArray(restored) && restored.every((r: { id?: unknown; sequence?: unknown }) =>
       isRowId(r?.id) && Number.isInteger(r?.sequence) && (r.sequence as number) > 0)
-    && created.length + restored.length > 0 && created.length + restored.length <= MAX_INSERTED
-    && Array.isArray(revived) && revived.length <= MAX_INSERTED
-    && revived.every((r: unknown) => typeof r === "string" && r !== "" && r.length <= MAX_ISSUE_ID);
+    && created.length + restored.length > 0 && created.length + restored.length <= MAX_LABELS
+    && Array.isArray(revived) && revived.length <= MAX_LABELS
+    && revived.every((r: unknown) => typeof r === "string" && r !== "" && r.length <= MAX_LABEL);
 }
 
 /**

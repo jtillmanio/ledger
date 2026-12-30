@@ -113,7 +113,7 @@ The 22 routes and 15 modules above; new: `src/lib/field-checks.ts`, `test/undo-c
 | AC-2 | `test/undo-checks.test.ts` "no file under src/app/api checks a type src/db exports", and its made-up cases. Fails before step 3 |
 | AC-3 | `test/undo-checks.test.ts`, the table: passes before step 3 and after, which is what "answers today" asks. Shown to bite by breaking moved checks and seeing it fail |
 
-**Test-audit findings:** none. The open ones on these files are in writes and reads the plan doesn't change (`test-audit.md` lines 25 to 31, `U2-draft-route-drop` in the draft's GET).
+**Test-audit findings:** `U2-draft-route-drop`, in the draft's GET, whose list check is renamed: its test is `test/plan-draft.test.ts` "a dropped book is left out of the draft, and of a Swap" (added at review). The other open ones on these files are in writes and reads the plan doesn't change (`test-audit.md` lines 25 to 31).
 
 ### Risks
 
@@ -133,7 +133,9 @@ _Filled by /implement-task. One line per round._
 - Plan check R1: four fixes, applied.
 - The new test on the code before the move: 69 of 70 passed; the source test failed, naming the 36 checks still in routes. After it: 70 of 70.
 - Four moved checks broken on purpose (`isWatchChange`, `parseCopyChange`, `hasOnly`, `isInsertUndo`): the table caught three. A case for an insert's empty undo (and an add's) was added, and it caught all four; the checks were put back.
-- Verify R1 PASS (7,207 vitest, 446 ETL).
+- Verify R1 PASS (7,207 vitest, 446 ETL). PR #720 opened.
+- Spec R1 CHANGES (every AC PASS and every move equivalent; `U2-draft-route-drop` was open on a function the diff touches) → its test added; the table now compares each table's rows, not their number.
+- Schema R1 APPROVE (one minor: an insert and its undo had each their own caps) → one pair, in `comics-writes.ts`.
 
 ## Blocked
 

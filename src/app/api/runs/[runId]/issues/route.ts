@@ -3,7 +3,9 @@ import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { addContext, catalogMatches, metronFacts, takenIds } from "@/db/queries";
-import { addVolumeRules, insertIssuesIntoRun, isInsertUndo, undoInsert, type MetronFacts } from "@/db/comics-writes";
+import {
+  addVolumeRules, insertIssuesIntoRun, isInsertUndo, MAX_LABEL, MAX_LABELS, undoInsert, type MetronFacts,
+} from "@/db/comics-writes";
 import { reopenNote, resolveNote } from "@/db/inbox-writes";
 import type { Tx } from "@/db/write-base";
 import { noteId } from "@/lib/inbox";
@@ -13,10 +15,6 @@ import { isRowId } from "@/lib/row-id";
 
 export const runtime = "nodejs";
 
-// More than any paste a screen sends (a range stops at 500), and a label longer
-// than any in the catalog is a mistake, not a comic.
-const MAX_LABELS = 1000;
-const MAX_LABEL = 300;
 // The "Always use" rules one paste can stage: one per ambiguous series.
 const MAX_RULES = 50;
 

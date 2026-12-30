@@ -528,6 +528,17 @@ describe("the roadmap Check, the draft (AC-1)", () => {
     expect(d.words - out.words! + json.pick.words).toBeLessThanOrEqual(500_000);
   });
 
+  it("a dropped book is left out of the draft, and of a Swap", async () => {
+    for (const id of ["a", "b", "c"]) await book(id, 50_000);
+    await recipe();
+    expect(rowIds(await drafted()).sort()).toEqual(["a", "b", "c"]);
+    expect(rowIds(await drafted("seed=1&drop=b")).sort()).toEqual(["a", "c"]);
+
+    const swap = async (more: string) => (await get(`period=2027-Q1&seed=1&draft=a&swap=a&${more}`)).json.pick?.id ?? null;
+    expect(await swap("drop=b")).toBe("c");
+    expect(await swap("drop=b&drop=c")).toBe(null);
+  });
+
   it("with too few books a slot stays open and the draft says so", async () => {
     await book("only-short", 50_000);
     await recipe(...LONG_AND_SHORTS);
