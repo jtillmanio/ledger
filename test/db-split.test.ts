@@ -153,6 +153,11 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["SqlPart", "inGenre", "isRead", "fillsSlot", "wordSource"],
     },
+    "src/db/library-queries.ts": {
+      exported: ["BookRow", "OWNED_FILTERS", "OwnedFilter", "OwnedKind", "listBooks", "GenreChip", "listCounts"],
+      shared: ["bookListOrder", "listOrder", "STILL_TO_READ"],
+      own: ["LIBRARY_KEYS", "libraryOrder", "GroupCols"],
+    },
   },
 };
 
