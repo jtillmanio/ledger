@@ -63,7 +63,86 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_A lane plan (`docs/AUTO-MERGE.md`): checked by an agent that didn't write it. Level 2, within `merge: 2`._
+
+The map matches `queries.ts` at `b02a29e6`: every declaration left in it is on the map, and none the map lists is gone. The whole move was tried on a copy outside the repo with the script below, on `b02a29e6` and again with PR #712 (TASK-380) applied: the four modules came out the same. Both type-checked, the comparison found nothing lost or changed, lint was clean, and the two source-reading tests passed after the move. Before it, the 12 new `db-split` tests failed. Nothing that needs the database was run.
+
+**Steps**
+
+0. `gh pr list`: no open PR may change `src/db/queries.ts` or be another split part. PR #712 (TASK-380) was open at planning and does both. If it, or another, is still open, end with the outcome `blocked` and name it. If it has merged and this branch doesn't have it, bring the branch up to date with `main` first (`git rebase origin/main`; the branch holds only this plan). Then note the base commit (`git rev-parse HEAD`) for the scripts.
+1. **Scripts**, saved as files in the session temp folder, not in the repo, and run from the project's folder. `gh pr view 709 --json body --jq .body` holds `move.mjs`, `lines.mjs` and `compare.mjs`, each a `js` block that starts with a comment naming it. Change them as *Changes to the scripts* says.
+2. **One module at a time, one commit each,** in the order of steps 3 to 6. For each:
+   - Add that module's entry (*Test entries*) to `test/db-split.test.ts` and run `node scripts/test-files.mjs test/db-split.test.ts test/module-boundaries.test.ts`. The module's three `db-split` tests fail. Keep the output for the PR.
+   - Run the move script, make the hand edit the step names, then `npx tsc --noEmit` and the same two tests: all pass. Commit.
+3. `node <temp>/move.mjs comics-queries.ts`: 32 declarations; the script prints 673 lines. It also prints that the comment `Raw SQL against the views…` stays in `queries.ts`: it is about the whole file, and later parts' reads are still under it.
+4. `node <temp>/move.mjs plan-queries.ts`: 36 declarations, 557 lines. `queries.ts` imports back `TOP_GENRES` and `planPeriod`.
+5. `node <temp>/move.mjs plan-pick-queries.ts`: 17 declarations, 358 lines. The heading *Plan a year or a quarter: the suggestions* goes with it. The cut leaves two blank lines above `shelfFor`'s comment (*One of your live book shelves, for Add books…*) in `queries.ts`: take one out with Edit before the commit.
+6. `node <temp>/move.mjs plan-recipe-queries.ts`: 23 declarations, 391 lines. The heading *Draft my quarter* goes with it. `queries.ts` has about 2,370 lines left.
+7. `npm run lint` on the four commits together.
+8. Read the imports and the re-export lists at the top of all five files. Expected:
+   - `plan-queries.ts` and `plan-pick-queries.ts` take the type `ToReadLevel` from `./queries`; its own module comes in TASK-383. It is an `import type`, erased at build, so there is no circle.
+   - `plan-pick-queries.ts` takes `planPeriod` from `./plan-queries`. `plan-recipe-queries.ts` takes `planPeriod` from `./plan-queries`, `planRoom` and the suggestion names from `./plan-pick-queries`, and `readingSettings` from `./shared-queries`. No import goes the other way.
+   - No new module names `./writes`.
+   - `queries.ts` still imports one value from the new modules, `TOP_GENRES`, for a read that moves in a later part.
+   - `queries.ts` re-exports by name what the map lists as *Exported today*: 28 from comics, 32 from plan, 14 from picks, 15 from recipe. `TOP_GENRES`, `planPeriod` and `planRoom` are on no list.
+9. `node <temp>/compare.mjs <base> src/db/queries.ts`: the same number of declarations before and after (1,096 at `b02a29e6`), 108 moved, 214 exported names before and after, "nothing lost, changed or written twice". `node <temp>/lines.mjs <base>`: only imports, export lists and the four header lines differ. Both outputs and the three scripts go in the PR.
+10. The two touched tests with `test/query-fragments.test.ts` and `test/write-rules.test.ts`, then `verify.full`.
+
+**Changes to the scripts** (PR #709's)
+
+- `compare.mjs` runs as it is.
+- `lines.mjs`: in `after`, the files are `"queries.ts", "comics-queries.ts", "plan-queries.ts", "plan-pick-queries.ts", "plan-recipe-queries.ts"`.
+- `move.mjs`: `found !== 3` becomes `found !== 1`, and these replace `HEAD`, `FREE` and `STAY`. `HOME` can stay as it is: no declaration in these four modules uses a type from a write module.
+
+  ```js
+  const HEAD = {
+    "comics-queries.ts": "// The comics reads: the runs, their issues, the reading queue and what adding issues looks up",
+    "plan-queries.ts": "// The plan's own reads: the quarter that ended, the capacity, the pace, the rail and the plan's rows",
+    "plan-pick-queries.ts": "// What to plan next: the suggestions, the plan's search and its filters",
+    "plan-recipe-queries.ts": "// Filling a quarter: the recipe, the draft, the surprise and finishing a series",
+  };
+  const FREE = {
+    "plan-pick-queries.ts": /^\/\* ── Plan a year or a quarter: the suggestions /,
+    "plan-recipe-queries.ts": /^\/\* ── Draft my quarter /,
+  };
+  const STAY = { "comics-queries.ts": /^\/\* Raw SQL against the views in etl\/views\.sql\./ };
+  ```
+
+**Test entries**
+
+- `test/db-split.test.ts`: the four modules join the `queries.ts` part of `MOVED`, after `shared-queries.ts`, names copied from the map: *Exported today* is `exported`, *Shared with a sibling module only* is `shared`, *Private* is `own`. That part's key is `"src/db/queries.ts"` at `b02a29e6` and `queries` once PR #712 has merged: use the one that is there. The tests themselves don't change.
+- `test/module-boundaries.test.ts` needs no change, though *Files likely touched* lists it: `comics-.+` and `plan-.+` already give the new modules their medium, and `queries` may import from books and comics.
+
+**Files**
+
+- `src/db/comics-queries.ts`, `src/db/plan-queries.ts`, `src/db/plan-pick-queries.ts`, `src/db/plan-recipe-queries.ts` (new): the moved reads
+- `src/db/queries.ts`: loses them and re-exports their names
+- `test/db-split.test.ts`: the four entries
+- At close-out: this file, and the notes in TASK-383 and TASK-385 (*Follow-ups*). `docs/review/db-split-map.md` needs no correction.
+
+Six code files, no schema, no UI: no split. No importer of `@/db/queries` changes, and no test's stand-in for it: the screens still read the old file.
+
+**Test strategy**
+
+- AC-1: this part's share is AC-2's script. `npm run test:no-e2e` passes with no expected value changed, and `module-boundaries` "hold: components and the database, circles in src/db, and one medium and another" finds no circular import. The clause on stand-ins is TASK-385's. AC-1 stays unticked.
+- AC-2: `compare.mjs`'s output in the PR. `db-split` "is re-exported by the old file for the names it exported before, and no others" keeps it true.
+- AC-3: `db-split` "exists, declares each name once, and exports all but its own" and "left none of them declared in the old file", for each of the four modules; all fail before the move.
+- No browser spec is added or changed, so none runs locally; CI runs the suite.
+
+**Test-audit findings:** none taken. U2-draft-new-genre-year, U2-genre-order, U3-carried-start, U3-close-deleted, U3-close-order, U3-genres-order, U3-rest-order-get, U4-catalog-year and U4-search-removed (and the P3 P30-issue-this-run) are open on code that moves, but no function changes; the earlier parts did the same.
+
+**Risks:** the text matches but a name is taken from the wrong module: the type-check, `write-rules` and schema-reviewer cover it.
+
+**If `main` changes `queries.ts` during the build:** don't merge the two sides by hand. Take `main`'s `queries.ts` and `test/db-split.test.ts`, delete the four new modules and do steps 2 to 6 again. Step 9 then compares with the new base commit.
+
+**Owner merges list:** nothing on it. No schema, date, read or ranking rule changes: the code moves with its text as it is. No new service or key.
+
+**Follow-ups**, written at close-out; none needs approval:
+
+- The scripts are in this PR's body, with a `FREE` that is used and `found !== 1`; `STAY` has to name both the `Raw SQL against the views…` comment and the `books` heading when their first declaration (`TO_READ_LEVELS`) moves → `docs/tasks/TASK-383-split-book-queries.md` § Context
+- `plan-queries.ts` and `plan-pick-queries.ts` take the type `ToReadLevel` from `./queries` too, as `library-queries.ts` does; all three are re-pointed when `book-status-queries.ts` exists → `docs/tasks/TASK-383-split-book-queries.md` § Context
+- The `Raw SQL against the views…` comment goes when the file does, since `.claude/rules/schema.md` holds the rule → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- The ten findings under *Test-audit findings* still name `src/db/queries.ts` → not tracked: they stay open in `docs/review/test-audit.md`, and the next change to those functions finds each by its test file and break
 
 ## Review log
 
