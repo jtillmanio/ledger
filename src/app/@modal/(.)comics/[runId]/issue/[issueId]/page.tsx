@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import IssueDetail from "@/components/IssueDetail";
-import { issueDetail } from "@/db/queries";
+import { issueDetail } from "@/db/comics-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

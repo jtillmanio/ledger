@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { IssueDetail as Issue, IssuePlacement } from "../src/db/queries";
+import type { IssueDetail as Issue, IssuePlacement } from "../src/db/comics-queries";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),

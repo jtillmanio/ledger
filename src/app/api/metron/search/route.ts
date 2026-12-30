@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { catalogSearch, knownSeries, takenIds, type CatalogHit } from "@/db/queries";
+import { catalogSearch, knownSeries, takenIds, type CatalogHit } from "@/db/book-add-queries";
 import { issueSlug } from "@/lib/issue-slug";
 import {
   metronIssues, normalizeMetronLabel, parseSearch, wholeSeries, type SearchResult,

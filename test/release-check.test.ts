@@ -27,7 +27,7 @@ const sql = testSql();
 let backfill: typeof import("../src/db/backfill");
 let check: typeof import("../src/app/api/releases/check/route");
 let route: typeof import("../src/app/api/releases/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/shared-queries");
 let words: typeof import("../src/lib/release-date");
 let appSql: { end: () => Promise<void> };
 
@@ -43,7 +43,7 @@ beforeAll(async () => {
   backfill = await import("../src/db/backfill");
   check = await import("../src/app/api/releases/check/route");
   route = await import("../src/app/api/releases/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/shared-queries");
   words = await import("../src/lib/release-date");
   appSql = (await import("../src/db")).sql;
 });

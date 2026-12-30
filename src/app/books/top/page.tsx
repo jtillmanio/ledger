@@ -1,7 +1,7 @@
 import Link from "next/link";
 import TopBooks, { UndatedReads, YearSwitch, type TopRow } from "@/components/TopBooks";
 import TopEmpty from "@/components/TopEmpty";
-import { topBooksYear, topBookYears, type TopRead } from "@/db/queries";
+import { topBooksYear, topBookYears, type TopRead } from "@/db/book-top-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { subParts } from "@/lib/format";

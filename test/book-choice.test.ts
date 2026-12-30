@@ -2,7 +2,7 @@
 // one choice per book however it was found. Pure rules (src/lib/book-choice.ts);
 // the screen is test/add-book-sheet.test.tsx.
 import { describe, expect, it } from "vitest";
-import type { LibraryMatch } from "../src/db/queries";
+import type { LibraryMatch } from "../src/db/book-add-queries";
 import type { Target } from "../src/lib/book-add";
 import { chosenOf, hadWords, hasAlready, selectable, renamed, renamedChoice } from "../src/lib/book-choice";
 

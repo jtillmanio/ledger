@@ -12,12 +12,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 
 const listBooks = vi.hoisted(() => vi.fn<(userId: string, options: Record<string, unknown>) => Promise<unknown[]>>(async () => []));
-vi.mock("@/db/queries", () => ({
+vi.mock("@/db/library-queries", () => ({
   listBooks,
   OWNED_FILTERS: ["physical", "audio", "ebook", "none"],
   listCounts: async () => ({ unlisted: 0, genres: [] }),
-  inboxCount: async () => 0,
 }));
+vi.mock("@/db/shared-queries", () => ({ inboxCount: async () => 0 }));
 
 const { default: Books } = await import("../src/app/books/list/page");
 

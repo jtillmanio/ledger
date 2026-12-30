@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { partHref } from "@/components/BookPlace";
-import type { Level } from "@/db/queries";
+import type { Level } from "@/db/book-dashboard-queries";
 
 /** How much of the track a level fills: read over total, whole at most; nothing for an empty total. */
 export function fillShare(read: number, total: number): number {

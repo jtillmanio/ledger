@@ -13,7 +13,7 @@ import StatusTabs from "@/components/StatusTabs";
 import { requireUserId } from "@/lib/auth";
 import {
   booksDone, booksInFlight, booksListenNext, booksUpNext, type DoneBook, type FlyingBook, type PlannedBook, type StatusBook,
-} from "@/db/queries";
+} from "@/db/book-status-queries";
 import { today } from "@/lib/finish-date";
 import { bookDates, formatWords, quarterName, type Precision } from "@/lib/format";
 import { bookListHref, parseBookListSort, type BookListOrder } from "@/lib/library-sort";

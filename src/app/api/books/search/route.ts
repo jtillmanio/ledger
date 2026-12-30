@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { librarySearch, wordsPerPage, type LibraryHit } from "@/db/queries";
+import { librarySearch, type LibraryHit } from "@/db/book-add-queries";
+import { wordsPerPage } from "@/db/shared-queries";
 import { searchHardcover, type HardcoverBook } from "@/lib/hardcover";
 
 export const runtime = "nodejs";

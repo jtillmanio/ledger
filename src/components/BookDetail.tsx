@@ -10,7 +10,7 @@ import { Headphones } from "@/components/nav/Icons";
 import QueueListen from "@/components/QueueListen";
 import ReadAgain from "@/components/ReadAgain";
 import { SheetHeading } from "@/components/RouteSheet";
-import type { BookDetail as Book, HistoryRead } from "@/db/queries";
+import type { BookDetail as Book, HistoryRead } from "@/db/book-detail-queries";
 import {
   bookPlace, dayWhen, listenGlyph, ownedWords, placeParts, placeTag, readDays, readSummary,
 } from "@/lib/format";

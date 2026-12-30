@@ -7,7 +7,7 @@ import { ArtCover } from "@/components/Cover";
 import EmptySlate from "@/components/EmptySlate";
 import { bookHref } from "@/components/StatusBookRow";
 import { useShelfPager } from "@/components/useShelfPager";
-import type { PlannedShelfBook } from "@/db/queries";
+import type { PlannedShelfBook } from "@/db/book-dashboard-queries";
 import { bookSub, subParts, wordsK } from "@/lib/format";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import BookPlace from "@/components/BookPlace";
-import type { DraftPickRow, QuarterDraft, QuarterSwap } from "@/db/queries";
+import type { DraftPickRow, QuarterDraft, QuarterSwap } from "@/db/plan-recipe-queries";
 import { subParts } from "@/lib/format";
 import { fillPlaces, settle } from "@/lib/plan-draft";
 import { kWords } from "@/lib/plan-rail";

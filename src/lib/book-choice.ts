@@ -4,7 +4,7 @@
  * without a screen.
  */
 import type { HardcoverItem } from "@/db/book-add-writes";
-import type { LibraryMatch } from "@/db/queries";
+import type { LibraryMatch } from "@/db/book-add-queries";
 import type { Target } from "@/lib/book-add";
 import type { HardcoverBook } from "@/lib/hardcover";
 

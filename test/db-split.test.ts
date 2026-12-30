@@ -1,18 +1,17 @@
-// Tasks 6.79 and 6.80 (D-282): the two big files of src/db, `writes` and `queries`, are split by subject. What has
-// moved so far, module by module: a name is declared in its module and no longer in the old file. Each part adds its
-// modules here, from docs/review/db-split-map.md.
+// Tasks 6.79 and 6.80 (D-282): the two big files of src/db, `writes` and `queries`, were split by subject, and both are
+// gone. What moved, module by module, from docs/review/db-split-map.md: each name is declared in its module.
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { DB, declared, parse } from "./db-source";
 
 /**
- * `exported`: exported before the move, so the old file re-exports it until its last part. `shared`: private before it
- * and exported now for a sibling module, so it is on no list. `own`: still private.
+ * `exported`: exported before the move, from the old file. `shared`: private there, and exported since for a sibling
+ * module. `own`: still private.
  */
 type Moved = { exported: string[]; shared?: string[]; own?: string[] };
 
-/** The old files that are deleted, by bare name: 6.79's last part took the first, 6.80's last part adds `queries`. */
-const GONE = ["writes"];
+/** The old files, by bare name: 6.79's last part deleted the first, 6.80's the second. */
+const GONE = ["writes", "queries"];
 
 const MOVED: Record<string, Record<string, Moved>> = {
   writes: {
@@ -264,18 +263,10 @@ const statements = (file: string) => (file in DB ? [...parse(file, DB[file]).sta
 const isExported = (s: ts.Statement) =>
   ts.canHaveModifiers(s) && Boolean(ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
 
-/** The names a file re-exports from a module, as `export { … } from` gives them; `*` for a list that names none. */
-const reExported = (file: string, module: string) => statements(file).flatMap((s) => {
-  if (!ts.isExportDeclaration(s) || !s.moduleSpecifier) return [];
-  const from = (s.moduleSpecifier as ts.StringLiteral).text;
-  if (from !== module.replace("src/db/", "./").replace(/\.ts$/, "")) return [];
-  return s.exportClause && ts.isNamedExports(s.exportClause) ? s.exportClause.elements.map((e) => e.getText().replace(/^type /, "")) : ["*"];
-});
-
 const parts = Object.entries(MOVED).flatMap(([old, modules]) =>
   Object.entries(modules).map(([module, { exported, shared = [], own = [] }]) => ({ old, module, exported, shared, own })));
 
-describe.each(parts)("$module, moved out of $old", ({ old, module, exported, shared, own }) => {
+describe.each(parts)("$module, moved out of $old", ({ module, exported, shared, own }) => {
   it("exists, declares each name once, and exports all but its own", () => {
     expect(Object.keys(DB)).toContain(module);
     const all = statements(module);
@@ -285,24 +276,6 @@ describe.each(parts)("$module, moved out of $old", ({ old, module, exported, sha
     const out = all.filter(isExported).flatMap(declared);
     expect(out.filter((n) => moved.includes(n)).sort()).toEqual([...exported, ...shared].sort());
   });
-
-  if (GONE.includes(old)) return;
-
-  it("left none of them declared in the old file", () => {
-    const names = statements(`src/db/${old}.ts`).flatMap(declared);
-    expect([...exported, ...shared, ...own].filter((n) => names.includes(n))).toEqual([]);
-  });
-
-  it("is re-exported by the old file for the names it exported before, and no others", () => {
-    expect(reExported(`src/db/${old}.ts`, module).sort()).toEqual([...exported].sort());
-  });
-});
-
-it.each(Object.keys(MOVED).filter((old) => !GONE.includes(old)))("src/db/%s.ts holds nothing but named re-exports", (old) => {
-  const all = statements(`src/db/${old}.ts`);
-  expect(all).not.toHaveLength(0);
-  const other = all.filter((s) => !(ts.isExportDeclaration(s) && s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)));
-  expect(other.map((s) => declared(s).join(", ") || s.getText())).toEqual([]);
 });
 
 it.each(GONE)("src/db has no %s module again", (name) => {

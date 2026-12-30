@@ -22,7 +22,7 @@ const sql = testSql();
 let w: typeof import("../src/db/book-add-writes");
 let tw: typeof import("../src/db/title-shelf-writes");
 let q: typeof import("../src/db/watch-queries");
-let bq: typeof import("../src/db/queries");
+let bq: typeof import("../src/db/shelf-queries");
 let list: typeof import("../src/app/api/watch/shelves/route");
 let one: typeof import("../src/app/api/watch/shelves/[id]/route");
 let books: typeof import("../src/app/api/books/route");
@@ -35,7 +35,7 @@ beforeAll(async () => {
   w = await import("../src/db/book-add-writes");
   tw = await import("../src/db/title-shelf-writes");
   q = await import("../src/db/watch-queries");
-  bq = await import("../src/db/queries");
+  bq = await import("../src/db/shelf-queries");
   list = await import("../src/app/api/watch/shelves/route");
   one = await import("../src/app/api/watch/shelves/[id]/route");
   books = await import("../src/app/api/books/route");

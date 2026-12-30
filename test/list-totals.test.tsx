@@ -20,16 +20,18 @@ const book = (id: string, total: number) => ({
   finished_on_precision: "none", rating: null, plan_year: null, total,
 });
 
-vi.mock("@/db/queries", () => ({
+vi.mock("@/db/comics-queries", () => ({
   // Five runs in the catalog, two of them being read.
   listRuns: async () => [run("a", "reading"), run("b", "reading"), run("c", "unread"), run("d", "unread"), run("e", "read")],
   trackSummary: async () => [],
+}));
+vi.mock("@/db/library-queries", () => ({
   // listBooks caps its page: two rows came back of five that match.
   listBooks: async () => [book("x", 5), book("y", 5)],
   OWNED_FILTERS: ["physical", "audio", "ebook", "none"],
   listCounts: async () => ({ unlisted: 0, genres: [] }),
-  inboxCount: async () => 0,
 }));
+vi.mock("@/db/shared-queries", () => ({ inboxCount: async () => 0 }));
 
 describe("list totals (AC-1)", () => {
   it("/books/list prints the query's total, not the rows it holds", async () => {

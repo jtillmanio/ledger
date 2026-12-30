@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
 const sql = testSql();
 let decide: typeof import("../src/app/api/calibre/decide/route");
 let syncRoute: typeof import("../src/app/api/calibre/sync/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/shared-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -34,7 +34,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   decide = await import("../src/app/api/calibre/decide/route");
   syncRoute = await import("../src/app/api/calibre/sync/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/shared-queries");
   appSql = (await import("../src/db")).sql;
 });
 

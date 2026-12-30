@@ -14,7 +14,7 @@ import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import UniversesError from "../src/app/books/universes/error";
 import Loading from "../src/app/books/universes/loading";
 import UniversesList from "../src/components/UniversesList";
-import type { SeriesShow, UniverseSummary } from "../src/db/queries";
+import type { SeriesShow, UniverseSummary } from "../src/db/grouping-queries";
 import { middle } from "../src/lib/follow-offer";
 import { testSql, truncateAll } from "./db";
 
@@ -22,13 +22,13 @@ const USER = "test-user";
 const OTHER = "someone-else";
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/grouping-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/grouping-queries");
   appSql = (await import("../src/db")).sql;
 });
 

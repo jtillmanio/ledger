@@ -25,7 +25,8 @@ let writes: typeof import("../src/db/book-read-writes")
   & typeof import("../src/db/book-release-writes")
   & typeof import("../src/db/book-status-writes")
   & typeof import("../src/db/calibre-writes");
-let queries: typeof import("../src/db/queries");
+let queries: typeof import("../src/db/library-queries")
+  & typeof import("../src/db/shared-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -38,7 +39,10 @@ beforeAll(async () => {
     ...(await import("../src/db/book-status-writes")),
     ...(await import("../src/db/calibre-writes")),
   };
-  queries = await import("../src/db/queries");
+  queries = {
+    ...(await import("../src/db/library-queries")),
+    ...(await import("../src/db/shared-queries")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 

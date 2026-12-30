@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUserId } from "@/lib/auth";
-import { listRuns, trackSummary } from "@/db/queries";
+import { listRuns, trackSummary } from "@/db/comics-queries";
 import QueueButton from "@/components/QueueButton";
 import { yearSpan } from "@/lib/format";
 

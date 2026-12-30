@@ -4,9 +4,10 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { closedUntil, quarterOf, type Opens } from "@/lib/plan-open";
 import {
-  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, readingSettings, unplannedInHand,
-  type OverageBook, type PeriodCapacity, type PlanDecision, type QuarterPace,
-} from "@/db/queries";
+  planDecision, planOverage, planRail, planYears, quarterOverage, quarterPace, readingPlanCount, unplannedInHand, type OverageBook,
+  type PeriodCapacity, type PlanDecision, type QuarterPace,
+} from "@/db/plan-queries";
+import { readingSettings } from "@/db/shared-queries";
 import { evenOut, firstQuarterOf } from "@/lib/plan-rail";
 import { isPlanYear, isQuarter, isYear } from "@/lib/quarter";
 import {

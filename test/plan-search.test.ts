@@ -17,14 +17,14 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries");
 let route: typeof import("../src/app/api/plan/search/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-pick-queries");
   route = await import("../src/app/api/plan/search/route");
   appSql = (await import("../src/db")).sql;
 });

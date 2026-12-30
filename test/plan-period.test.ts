@@ -27,7 +27,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let w: typeof import("../src/db/book-add-writes")
   & typeof import("../src/db/plan-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-queries");
 let books: typeof import("../src/app/api/books/route");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
@@ -39,7 +39,7 @@ beforeAll(async () => {
     ...(await import("../src/db/book-add-writes")),
     ...(await import("../src/db/plan-writes")),
   };
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-queries");
   books = await import("../src/app/api/books/route");
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;

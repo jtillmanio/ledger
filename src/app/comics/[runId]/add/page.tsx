@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import AddIssues from "@/components/AddIssues";
-import { addContext, knownSeries, runChoices, volumeRules } from "@/db/queries";
+import { knownSeries } from "@/db/book-add-queries";
+import { addContext, runChoices, volumeRules } from "@/db/comics-queries";
 import { requireUserId } from "@/lib/auth";
 import { noteParam, queryParam } from "@/lib/inbox";
 

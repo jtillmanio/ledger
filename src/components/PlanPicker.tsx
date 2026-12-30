@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import BookPlace from "@/components/BookPlace";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { PeriodCapacity, PlanBook } from "@/db/queries";
+import type { PeriodCapacity, PlanBook } from "@/db/plan-queries";
 import type { PlanBudget } from "@/db/plan-writes";
 import { formatWords, quarterName, subParts } from "@/lib/format";
 import { readPlan, sendMove, undoMove } from "@/lib/plan-client";

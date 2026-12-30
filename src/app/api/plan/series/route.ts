@@ -5,7 +5,8 @@ import { today } from "@/lib/finish-date";
 import { restYear, splitProblem } from "@/lib/finish-series";
 import { closedUntil } from "@/lib/plan-open";
 import { isQuarter } from "@/lib/quarter";
-import { readingSettings, seriesFinish, seriesToFinish } from "@/db/queries";
+import { seriesFinish, seriesToFinish } from "@/db/plan-recipe-queries";
+import { readingSettings } from "@/db/shared-queries";
 import { ClosedQuarter, placeMany, PlacedSince } from "@/db/plan-writes";
 
 export const runtime = "nodejs";

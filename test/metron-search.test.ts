@@ -257,7 +257,7 @@ describe("Metron's labels are staged through the parser (AC-3)", () => {
     const answer = await find("thor 337");
     expect(answer.metron.map((r) => [r.label, r.unparseable])).toEqual([["Thor (1966) #337.BU", true]]);
 
-    const ctx = await (await import("../src/db/queries")).addContext("thor");
+    const ctx = await (await import("../src/db/comics-queries")).addContext("thor");
     const lines = parseBulk(answer.metron[0].label, { knownSeries: [{ title: "Thor", years: [1966] }], runLabels: [] });
     const review = buildReview(lines, {
       knownSeries: [{ title: "Thor", years: [1966] }], placements: ctx!.placements,

@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { type FinishBook, finishOffer, moveLine, outOfOrder, restYear, splitSeries, waitsForMore } from "../src/lib/finish-series";
-import type { SeriesFinish } from "../src/db/queries";
+import type { SeriesFinish } from "../src/db/plan-recipe-queries";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -20,7 +20,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 let sql: ReturnType<typeof testSql>;
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-queries");
 let route: typeof import("../src/app/api/plan/series/route");
 let draft: typeof import("../src/app/api/plan/draft/route");
 let appSql: { end: () => Promise<void> };
@@ -30,7 +30,7 @@ beforeAll(async () => {
   sql = testSql();
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = url;
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-queries");
   route = await import("../src/app/api/plan/series/route");
   draft = await import("../src/app/api/plan/draft/route");
   appSql = (await import("../src/db")).sql;

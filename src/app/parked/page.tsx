@@ -7,7 +7,7 @@ import ParkedRow from "@/components/ParkedRow";
 import ParkedTitleRow from "@/components/ParkedTitleRow";
 import { RowCover, bookInitials } from "@/components/Cover";
 import { bookHref } from "@/components/StatusBookRow";
-import { parkedBooks, parkedReview } from "@/db/queries";
+import { parkedBooks, parkedReview } from "@/db/shared-queries";
 import { parkedTitles, type ParkedTitle } from "@/db/watch-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";

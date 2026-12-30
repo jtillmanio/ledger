@@ -21,7 +21,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let review: typeof import("../src/app/api/parked/review/route");
 let settings: typeof import("../src/app/api/settings/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/shared-queries");
 let appSql: { end: () => Promise<void> };
 
 /** Noon UTC on 2027-03-15 is the 15th in Eastern too: a fixed today. */
@@ -35,7 +35,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   review = await import("../src/app/api/parked/review/route");
   settings = await import("../src/app/api/settings/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/shared-queries");
   appSql = (await import("../src/db")).sql;
 });
 

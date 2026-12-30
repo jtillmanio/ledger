@@ -8,7 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { type DraftBook, draftQuarter, fillPlaces, settle, surprise, swapPick, whyItFits } from "../src/lib/plan-draft";
 import { fillRecipe, meetsSlot, type RecipeSlot } from "../src/lib/plan-recipe";
-import type { QuarterDraft, QuarterSurprise } from "../src/db/queries";
+import type { QuarterDraft, QuarterSurprise } from "../src/db/plan-recipe-queries";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";

@@ -9,7 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FinishSeries from "../src/components/FinishSeries";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { UndoProvider } from "../src/components/Undo";
-import type { PlanSuggestion, SeriesFinish } from "../src/db/queries";
+import type { PlanSuggestion } from "../src/db/plan-pick-queries";
+import type { SeriesFinish } from "../src/db/plan-recipe-queries";
 import { type FinishBook, finishTotal, isLeft, outOfOrder, restYear, splitSeries } from "../src/lib/finish-series";
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };

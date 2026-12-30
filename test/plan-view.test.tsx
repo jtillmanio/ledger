@@ -10,7 +10,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { UndoProvider } from "../src/components/Undo";
-import type { PeriodCapacity, PlanSuggestion, SuggestionReason } from "../src/db/queries";
+import type { PlanSuggestion, SuggestionReason } from "../src/db/plan-pick-queries";
+import type { PeriodCapacity } from "../src/db/plan-queries";
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));

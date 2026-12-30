@@ -13,14 +13,18 @@ vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("..
 vi.mock("@/lib/auth", async (orig) => ({ ...(await orig<typeof import("../src/lib/auth")>()), apiUserId: async () => USER }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/shared-queries");
 let book: typeof import("../src/app/api/progress/book/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/shared-queries")),
+  };
   book = await import("../src/app/api/progress/book/route");
   appSql = (await import("../src/db")).sql;
 });

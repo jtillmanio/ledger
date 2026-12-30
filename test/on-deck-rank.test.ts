@@ -28,7 +28,10 @@ let w: typeof import("../src/db/book-add-undo")
   & typeof import("../src/db/book-status-writes")
   & typeof import("../src/db/plan-quarter-writes")
   & typeof import("../src/db/plan-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/book-status-queries")
+  & typeof import("../src/db/library-queries")
+  & typeof import("../src/db/plan-pick-queries");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
 
@@ -42,7 +45,12 @@ beforeAll(async () => {
     ...(await import("../src/db/plan-quarter-writes")),
     ...(await import("../src/db/plan-writes")),
   };
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/book-status-queries")),
+    ...(await import("../src/db/library-queries")),
+    ...(await import("../src/db/plan-pick-queries")),
+  };
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;
 });

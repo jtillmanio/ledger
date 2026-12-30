@@ -5,7 +5,8 @@ import ChipMenu, { type ButtonChoice } from "@/components/ChipMenu";
 import Menu, { type MenuItem } from "@/components/Menu";
 import Stepper from "@/components/Stepper";
 import { useUndo } from "@/components/Undo";
-import type { PlanFilterChoices, RecipeFillBook } from "@/db/queries";
+import type { PlanFilterChoices } from "@/db/plan-pick-queries";
+import type { RecipeFillBook } from "@/db/plan-recipe-queries";
 import { PLAN_LENGTH_WORDS, PLAN_LENGTHS, type PlanFilters, type PlanLength } from "@/lib/plan-filters";
 import {
   type FilledSlot, RECIPE_KIND_WORDS, RECIPE_MAX_BOOKS, type RecipeKind, type RecipeSlot, sameRecipe, slotFilters, slotWord,

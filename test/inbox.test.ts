@@ -29,7 +29,8 @@ const sql = testSql();
 let inboxApi: typeof import("../src/app/api/inbox/route");
 let booksApi: typeof import("../src/app/api/books/route");
 let issuesApi: typeof import("../src/app/api/runs/[runId]/issues/route");
-let queries: typeof import("../src/db/queries");
+let queries: typeof import("../src/db/comics-queries")
+  & typeof import("../src/db/shared-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -38,7 +39,10 @@ beforeAll(async () => {
   inboxApi = await import("../src/app/api/inbox/route");
   booksApi = await import("../src/app/api/books/route");
   issuesApi = await import("../src/app/api/runs/[runId]/issues/route");
-  queries = await import("../src/db/queries");
+  queries = {
+    ...(await import("../src/db/comics-queries")),
+    ...(await import("../src/db/shared-queries")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 

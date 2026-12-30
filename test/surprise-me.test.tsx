@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { nothingFits } from "../src/components/SurpriseMe";
 import { UndoProvider } from "../src/components/Undo";
-import type { PeriodCapacity, PlanSuggestion, QuarterSurprise, SurpriseBook } from "../src/db/queries";
+import type { PlanSuggestion } from "../src/db/plan-pick-queries";
+import type { PeriodCapacity } from "../src/db/plan-queries";
+import type { QuarterSurprise, SurpriseBook } from "../src/db/plan-recipe-queries";
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));

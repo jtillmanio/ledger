@@ -26,14 +26,18 @@ vi.mock("@/lib/hardcover", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/comics-queries")
+  & typeof import("../src/db/library-queries");
 let w: typeof import("../src/db/comics-writes");
 let UndoProvider: typeof import("../src/components/Undo").UndoProvider;
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/comics-queries")),
+    ...(await import("../src/db/library-queries")),
+  };
   w = await import("../src/db/comics-writes");
   UndoProvider = (await import("../src/components/Undo")).UndoProvider;
   appSql = (await import("../src/db")).sql;

@@ -16,9 +16,8 @@ import { acceptYear, takeBackAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
 import SurpriseMe, { useSurprise } from "@/components/SurpriseMe";
 import { useUndo } from "@/components/Undo";
-import type {
-  PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
-} from "@/db/queries";
+import type { PlanEverything, PlanSearchHit, PlanSuggestion, SuggestionReason } from "@/db/plan-pick-queries";
+import type { PeriodCapacity, QuarterClose } from "@/db/plan-queries";
 import type { AddedEntry } from "@/db/book-add-writes";
 import { undoAdd } from "@/lib/book-add";
 import { placeTag, quarterName, subParts } from "@/lib/format";

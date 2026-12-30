@@ -5,7 +5,8 @@ import { today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
 import { isQuarter } from "@/lib/quarter";
-import { quarterSurprise, readingSettings } from "@/db/queries";
+import { quarterSurprise } from "@/db/plan-recipe-queries";
+import { readingSettings } from "@/db/shared-queries";
 import { ClosedQuarter } from "@/db/plan-writes";
 
 export const runtime = "nodejs";

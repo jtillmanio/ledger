@@ -16,7 +16,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 
 const sql = testSql();
 let route: typeof import("../src/app/api/books/name/route");
-let queries: typeof import("../src/db/queries");
+let queries: typeof import("../src/db/book-detail-queries")
+  & typeof import("../src/db/collection-queries");
 let keep: typeof import("../src/app/api/books/name/keep/route");
 let calibre: typeof import("../src/db/calibre-sync");
 let appSql: { end: () => Promise<void> };
@@ -26,7 +27,10 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/books/name/route");
   keep = await import("../src/app/api/books/name/keep/route");
-  queries = await import("../src/db/queries");
+  queries = {
+    ...(await import("../src/db/book-detail-queries")),
+    ...(await import("../src/db/collection-queries")),
+  };
   calibre = await import("../src/db/calibre-sync");
   appSql = (await import("../src/db")).sql;
 });

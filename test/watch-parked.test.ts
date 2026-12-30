@@ -25,7 +25,7 @@ let status: typeof import("../src/app/api/watch/status/route");
 let parked: typeof import("../src/app/api/parked/watch/route");
 let w: typeof import("../src/db/watch-queries");
 let ww: typeof import("../src/db/watch-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/shared-queries");
 let writes: typeof import("../src/db/settings-writes");
 let appSql: { end: () => Promise<void> };
 
@@ -36,7 +36,7 @@ beforeAll(async () => {
   parked = await import("../src/app/api/parked/watch/route");
   w = await import("../src/db/watch-queries");
   ww = await import("../src/db/watch-writes");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/shared-queries");
   writes = await import("../src/db/settings-writes");
   appSql = (await import("../src/db")).sql;
 });

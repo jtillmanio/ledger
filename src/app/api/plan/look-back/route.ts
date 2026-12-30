@@ -3,7 +3,8 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { isQuarter } from "@/lib/quarter";
 import { periodCapacity } from "@/lib/settings";
-import { quarterClose, quarterLookBack, readingSettings, type QuarterLookBack } from "@/db/queries";
+import { quarterClose, quarterLookBack, type QuarterLookBack } from "@/db/plan-queries";
+import { readingSettings } from "@/db/shared-queries";
 
 export const runtime = "nodejs";
 

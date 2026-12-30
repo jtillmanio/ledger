@@ -2,7 +2,7 @@
 // the URL's `?tab=` and `?medium=`, a link keeps the other, a row opens its page only where one exists, and the
 // rows nest one tree from `parentKind`/`parentId` (a child doesn't always sort directly beneath its parent).
 import { describe, expect, it } from "vitest";
-import type { ProgressRow } from "../src/db/queries";
+import type { ProgressRow } from "../src/db/progress-queries";
 import {
   byMedium, finishedLabel, kindLabel, MEDIUMS, nestRows, parseMedium, parseProgressTab, progressHref, rowHref,
 } from "../src/lib/progress";

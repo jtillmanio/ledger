@@ -11,7 +11,7 @@ import SeriesDetailError from "../src/app/books/series/[id]/error";
 import SeriesDetailLoading from "../src/app/books/series/[id]/loading";
 import SeriesBooks, { seriesAddHref, seriesEntries } from "../src/components/SeriesBooks";
 import { UndoProvider } from "../src/components/Undo";
-import type { SeriesBook, SeriesPageData } from "../src/db/queries";
+import type { SeriesBook, SeriesPageData } from "../src/db/grouping-queries";
 
 const book = (id: string, position: number | null, over: Partial<SeriesBook> = {}): SeriesBook => ({
   id, title: `Title ${id}`, position, coverUrl: null, status: null, level: null, period: null,

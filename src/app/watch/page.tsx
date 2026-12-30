@@ -11,7 +11,7 @@ import CheckNewSeasons from "@/components/CheckNewSeasons";
 import {
   seasonsCheck, watchNow, watchPaused, watchPosition, watchTracksAny, watchUpNext, watchYearSoFar, type WatchNowRow,
 } from "@/db/watch-queries";
-import { parkedReview } from "@/db/queries";
+import { parkedReview } from "@/db/shared-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";

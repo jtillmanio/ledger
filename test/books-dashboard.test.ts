@@ -20,14 +20,24 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/book-status-queries")
+  & typeof import("../src/db/follow-queries")
+  & typeof import("../src/db/plan-queries")
+  & typeof import("../src/db/shared-queries");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/book-status-queries")),
+    ...(await import("../src/db/follow-queries")),
+    ...(await import("../src/db/plan-queries")),
+    ...(await import("../src/db/shared-queries")),
+  };
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;
 });
@@ -413,7 +423,7 @@ describe("the dashboard's copy (§15: sentences, not tallies; never a date to fi
     expect(now.evenings(null, pace)).toBeNull();
   });
 
-  const last = (over: Partial<import("../src/db/queries").LastFinish> = {}) => ({
+  const last = (over: Partial<import("../src/db/book-dashboard-queries").LastFinish> = {}) => ({
     id: "p", title: "Piranesi", author: null, pages: 245, cover_url: null, finished_on: "2026-11-01",
     finished_on_precision: "exact" as const, days_taken: 9, listened: false, ...over,
   });
@@ -848,7 +858,7 @@ describe("Place links on the dashboard (task 5.9b, TASK-140, AC-2, AC-3, AC-4)",
     const { default: BetweenBooks } = await import("../src/components/BetweenBooks");
     await sql`UPDATE book_status SET status = 'read', finished_on = '2026-11-10', finished_on_precision = 'exact' WHERE book_id = 'hand'`;
     const keep = await q.keepGoing(USER, "2026-Q3", 3);
-    const draw1 = async (list: import("../src/db/queries").KeepGoing[]) =>
+    const draw1 = async (list: import("../src/db/book-dashboard-queries").KeepGoing[]) =>
       (await draw((c) => c(BetweenBooks, { last: null, offer: null, quarter: "Q4", today: "2026-11-20", keep: list })))
         .querySelector(".keep-why")!;
     const why = await draw1(keep);
@@ -881,12 +891,12 @@ describe("Or keep going, top down (task 5.42, TASK-250)", () => {
     }
   }
   const followSeries = (id: string) => sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, ${id}, 'reading')`;
-  const keepWhy = async (keep: import("../src/db/queries").KeepGoing[]) => {
+  const keepWhy = async (keep: import("../src/db/book-dashboard-queries").KeepGoing[]) => {
     const { default: BetweenBooks } = await import("../src/components/BetweenBooks");
     const doc = await draw((c) => c(BetweenBooks, { last: null, offer: null, quarter: "Q4", today: "2026-11-20", keep }));
     return [...doc.querySelectorAll(".keep-why")];
   };
-  const shape = (rows: import("../src/db/queries").KeepGoing[]) =>
+  const shape = (rows: import("../src/db/book-dashboard-queries").KeepGoing[]) =>
     rows.map((r) => [r.id, r.path.map((p) => `${p.kind}:${p.id}:${p.name}`), `${r.read} of ${r.total}`]);
 
   it("a universe and a series in it, both Reading and both next on X: X once, Cosmere › The Stormlight Archive, the series' count; a series in no universe reads its own name (AC-1)", async () => {

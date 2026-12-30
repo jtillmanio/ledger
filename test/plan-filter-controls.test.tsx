@@ -11,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { lengthLine } from "../src/components/PlanFilters";
 import { UndoProvider } from "../src/components/Undo";
-import type { PeriodCapacity, PlanFilterChoices, PlanSearchHit, PlanSuggestion, SuggestionReason } from "../src/db/queries";
+import type { PlanFilterChoices, PlanSearchHit, PlanSuggestion, SuggestionReason } from "../src/db/plan-pick-queries";
+import type { PeriodCapacity } from "../src/db/plan-queries";
 import {
   NO_PLAN_FILTERS, planFilterCount, planFilterQuery, planFilterSentence, planFilterWords, type PlanFilters,
 } from "../src/lib/plan-filters";

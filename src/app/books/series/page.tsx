@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import SeriesList from "@/components/SeriesList";
-import { parseSeriesShow, seriesCounts, seriesList, startedSeriesCount } from "@/db/queries";
+import { startedSeriesCount } from "@/db/follow-queries";
+import { parseSeriesShow, seriesCounts, seriesList } from "@/db/grouping-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { parseListSort } from "@/lib/list-sort";

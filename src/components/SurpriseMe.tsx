@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import BookPlace from "@/components/BookPlace";
 import { bookInitials } from "@/components/Cover";
 import CoverImage from "@/components/CoverImage";
-import type { QuarterSurprise, SurpriseBook } from "@/db/queries";
+import type { QuarterSurprise, SurpriseBook } from "@/db/plan-recipe-queries";
 import { subParts } from "@/lib/format";
 import { fitsRoom } from "@/lib/plan-draft";
 import type { PlanFilterKey } from "@/lib/plan-filters";

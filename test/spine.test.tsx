@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 const USER = "test-user";
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/comics-queries");
 let RunSpine: typeof import("../src/components/IssueRow").default;
 let UndoProvider: typeof import("../src/components/Undo").UndoProvider;
 let appSql: { end: () => Promise<void> };
@@ -22,7 +22,7 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/comics-queries");
   RunSpine = (await import("../src/components/IssueRow")).default;
   UndoProvider = (await import("../src/components/Undo")).UndoProvider;
   appSql = (await import("../src/db")).sql;

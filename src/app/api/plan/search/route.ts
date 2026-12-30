@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { isYearOrQuarter } from "@/lib/quarter";
-import { planSearch } from "@/db/queries";
+import { planSearch } from "@/db/plan-pick-queries";
 
 export const runtime = "nodejs";
 

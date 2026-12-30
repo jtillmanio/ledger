@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import ProgressRows, { ProgressEmpty } from "../src/components/ProgressRows";
-import type { ProgressRow } from "../src/db/queries";
+import type { ProgressRow } from "../src/db/progress-queries";
 
 const row = (over: Partial<ProgressRow> & Pick<ProgressRow, "kind" | "id">): ProgressRow => ({
   medium: "books", name: over.id, read: 1, total: 4, next: null, parentKind: null, parentId: null,

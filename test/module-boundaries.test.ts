@@ -22,13 +22,10 @@ const MEDIUM: [RegExp, string][] = [
   [/^(?:watch-.+|franchise-.+|title-shelf-.+)$/, "watch"],
 ];
 
-/**
- * No medium's: any module may import these. Each names the media it may import from in turn. `queries` only re-exports
- * the parts 6.80 split it into, until that task's last part deletes it.
- */
+/** No medium's: any module may import these. Each names the media it may import from in turn. */
 const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], "write-base": [], "inbox-writes": [], "settings-writes": [],
-  queries: ["books", "comics"], "query-parts": [],
+  "query-parts": [],
   "shared-queries": ["books"], "progress-queries": ["books"],
 };
 
@@ -256,10 +253,10 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
 
   it("anything src/db takes from a component, a type too (the roadmap's Check says any import)", () => {
     const card = { "src/components/Card.tsx": "export type Props = object; export const size = 1;" };
-    expect(breaks({ ...db, ...card, "src/db/queries.ts": 'import { size } from "@/components/Card";' }).dbToComponent)
-      .toEqual(["src/db/queries.ts imports size from src/components/Card.tsx"]);
-    expect(breaks({ ...db, ...card, "src/db/queries.ts": 'import type { Props } from "@/components/Card";' }).dbToComponent)
-      .toEqual(["src/db/queries.ts imports Props from src/components/Card.tsx"]);
+    expect(breaks({ ...db, ...card, "src/db/shared-queries.ts": 'import { size } from "@/components/Card";' }).dbToComponent)
+      .toEqual(["src/db/shared-queries.ts imports size from src/components/Card.tsx"]);
+    expect(breaks({ ...db, ...card, "src/db/shared-queries.ts": 'import type { Props } from "@/components/Card";' }).dbToComponent)
+      .toEqual(["src/db/shared-queries.ts imports Props from src/components/Card.tsx"]);
   });
 
   it("a circle of value imports in src/db, once, by every file on it", () => {
@@ -325,19 +322,18 @@ describe("each break is reported with the file and what it imports (AC-2)", () =
   });
 
   it("a shared module that takes a value from a medium's, and not one watch module from another", () => {
-    expect(breaks({ ...db, "src/db/queries.ts": 'import { rate } from "./watch-writes";' })).toEqual({
-      ...NONE, acrossMedia: ["src/db/queries.ts imports rate from src/db/watch-writes.ts"],
+    expect(breaks({ ...db, "src/db/shared-queries.ts": 'import { rate } from "./watch-writes";' })).toEqual({
+      ...NONE, acrossMedia: ["src/db/shared-queries.ts imports rate from src/db/watch-writes.ts"],
     });
     expect(breaks({ ...db, "src/db/franchise-writes.ts": 'import { rate } from "./watch-writes";' })).toEqual(NONE);
   });
 
-  it("not queries.ts re-exporting a part split off it, for books or comics (6.80), but one for watch", () => {
+  it("a shared module may take a value from a medium `SHARED` names for it, and not from another", () => {
     const part = (name: string) => breaks({
-      ...db, [`src/db/${name}.ts`]: "export const part = 1;", "src/db/queries.ts": `export const save = 1; export { part } from "./${name}";`,
+      ...db, [`src/db/${name}.ts`]: "export const part = 1;", "src/db/shared-queries.ts": `export const save = 1; export { part } from "./${name}";`,
     });
     expect(part("book-read-writes")).toEqual(NONE);
-    expect(part("comics-writes")).toEqual(NONE);
-    expect(part("watch-other").acrossMedia).toEqual(["src/db/queries.ts imports part from src/db/watch-other.ts"]);
+    expect(part("watch-other").acrossMedia).toEqual(["src/db/shared-queries.ts imports part from src/db/watch-other.ts"]);
   });
 
   it("a name on a list that no file needs any more (AC-3), and not one that is needed", () => {

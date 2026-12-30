@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import UniversesList from "@/components/UniversesList";
-import { parseSeriesShow, universeCounts, universesList } from "@/db/queries";
+import { parseSeriesShow, universeCounts, universesList } from "@/db/grouping-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseListSort } from "@/lib/list-sort";
 

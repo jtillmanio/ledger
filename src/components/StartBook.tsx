@@ -1,7 +1,7 @@
 "use client";
 
 import { useBookVerb } from "@/components/ThumbBar";
-import type { KeepGoing } from "@/db/queries";
+import type { KeepGoing } from "@/db/book-dashboard-queries";
 
 /**
  * **Start** on an *Or keep going* row (task 2.2d): the book to Reading through `saveBookStatus`,

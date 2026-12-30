@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import GroupingBooks from "@/components/GroupingBooks";
-import { authorPage } from "@/db/queries";
+import { authorPage } from "@/db/grouping-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseBookListSort } from "@/lib/library-sort";
 

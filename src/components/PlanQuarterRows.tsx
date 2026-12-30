@@ -7,7 +7,7 @@ import BookPlace from "@/components/BookPlace";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
 import { bookHref } from "@/components/StatusBookRow";
-import type { PeriodCapacity, PlanRow, QuarterPace, UnplannedBook } from "@/db/queries";
+import type { PeriodCapacity, PlanRow, QuarterPace, UnplannedBook } from "@/db/plan-queries";
 import { quarterName, subParts } from "@/lib/format";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import { genreHue, kWords, quarterGroups } from "@/lib/plan-rail";

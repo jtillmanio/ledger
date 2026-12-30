@@ -4,7 +4,7 @@ import { FollowName } from "@/components/BookPlace";
 import { said } from "@/components/BooksNow";
 import { ArtCover } from "@/components/Cover";
 import StartBook from "@/components/StartBook";
-import type { KeepGoing, LastFinish, PlannedShelfBook } from "@/db/queries";
+import type { KeepGoing, LastFinish, PlannedShelfBook } from "@/db/book-dashboard-queries";
 import { daysBetween } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";

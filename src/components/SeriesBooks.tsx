@@ -5,7 +5,8 @@ import FinishSeriesButton from "@/components/FinishSeriesButton";
 import { FollowControl } from "@/components/FollowOptions";
 import { bookHref } from "@/components/StatusBookRow";
 import { fillShare } from "@/components/WhereItSits";
-import type { Grouping, SeriesBook, SeriesPageData } from "@/db/queries";
+import type { Grouping } from "@/db/follow-queries";
+import type { SeriesBook, SeriesPageData } from "@/db/grouping-queries";
 import { handHref } from "@/lib/book-add";
 import { bookDates, placeTag, positionText } from "@/lib/format";
 

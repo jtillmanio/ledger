@@ -8,8 +8,9 @@ import { PlanSheetButton, PlanSheetHost } from "@/components/PlanSheet";
 import YearDecision from "@/components/YearDecision";
 import { carryOnRender, carrySkipped } from "@/db/carry";
 import {
-  planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, readingSettings, unplannedInHand,
-} from "@/db/queries";
+  planAcceptance, planCapacity, planRail, planReminder, planRows, quarterClose, quarterPace, unplannedInHand,
+} from "@/db/plan-queries";
+import { readingSettings } from "@/db/shared-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { lookBackPeriods } from "@/lib/look-back";

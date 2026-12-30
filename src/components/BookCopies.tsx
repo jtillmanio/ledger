@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Menu from "@/components/Menu";
 import OwnedToggles, { COPIES_ID, CopyRefused, OWNED_COPY, sendCopies, undoCopy, type OwnedCopy } from "@/components/OwnedToggles";
 import { useUndo } from "@/components/Undo";
-import type { OwnedBookCopy as Copy } from "@/db/queries";
+import type { OwnedBookCopy as Copy } from "@/db/book-detail-queries";
 import type { CopyChange } from "@/db/book-copy-writes";
 
 const FORMATS = ["physical", "audio"] as const;

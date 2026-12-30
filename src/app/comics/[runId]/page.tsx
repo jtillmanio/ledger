@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUserId } from "@/lib/auth";
-import { runDetail } from "@/db/queries";
+import { runDetail } from "@/db/comics-queries";
 import RunSpine from "@/components/IssueRow";
 import QueueButton from "@/components/QueueButton";
 import { yearSpan } from "@/lib/format";

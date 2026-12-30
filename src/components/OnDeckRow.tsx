@@ -7,7 +7,7 @@ import BookPlace from "@/components/BookPlace";
 import { ArtCover } from "@/components/Cover";
 import { bookHref } from "@/components/StatusBookRow";
 import { useUndo } from "@/components/Undo";
-import type { PlannedShelfBook } from "@/db/queries";
+import type { PlannedShelfBook } from "@/db/book-dashboard-queries";
 import { bookSub, subParts } from "@/lib/format";
 import { sendMove, undoMove } from "@/lib/plan-client";
 

@@ -6,7 +6,7 @@ import { acceptYear, RebalanceBody, undoAccept } from "@/components/RebalanceShe
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import type { Rebalance } from "@/app/api/plan/rebalance/route";
-import type { PeriodCapacity, UnplacedBook } from "@/db/queries";
+import type { PeriodCapacity, UnplacedBook } from "@/db/plan-queries";
 import { acceptedDay } from "@/lib/format";
 import { readPlan, sendMove, undoMove } from "@/lib/plan-client";
 import { opensLabel, refusal, type Opens } from "@/lib/plan-open";

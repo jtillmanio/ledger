@@ -8,7 +8,7 @@ import { ResCheck } from "@/components/ChoiceBar";
 import Cover, { Pending } from "@/components/Cover";
 import NameFields, { type Name } from "@/components/NameFields";
 import ReleaseDate, { dateFieldId, focusDate, ReleaseLine } from "@/components/ReleaseDate";
-import type { LibraryHit } from "@/db/queries";
+import type { LibraryHit } from "@/db/book-add-queries";
 import type { Whole } from "@/components/WholeList";
 import { addTo, type Target } from "@/lib/book-add";
 import {

@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { inboxCount } from "@/db/queries";
+import { inboxCount } from "@/db/shared-queries";
 import { currentUserId } from "@/lib/auth";
 
 // The rail and the sidebar both draw the count; one query per request serves both.

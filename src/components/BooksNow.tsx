@@ -3,7 +3,7 @@ import { FollowName } from "@/components/BookPlace";
 import BookStatus from "@/components/BookStatus";
 import { ArtCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
-import type { InHandBook, NextIn } from "@/db/queries";
+import type { InHandBook, NextIn } from "@/db/book-dashboard-queries";
 import { daysBetween } from "@/lib/finish-date";
 import { dayWhen } from "@/lib/format";
 import { bookHref } from "@/components/StatusBookRow";

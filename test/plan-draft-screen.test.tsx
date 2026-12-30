@@ -8,7 +8,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { UndoProvider } from "../src/components/Undo";
-import type { DraftPickRow, PeriodCapacity, PlanSuggestion, QuarterDraft, QuarterSwap } from "../src/db/queries";
+import type { PlanSuggestion } from "../src/db/plan-pick-queries";
+import type { PeriodCapacity } from "../src/db/plan-queries";
+import type { DraftPickRow, QuarterDraft, QuarterSwap } from "../src/db/plan-recipe-queries";
 import type { RecipeSlot } from "../src/lib/plan-recipe";
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };

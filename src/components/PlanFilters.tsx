@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatWords } from "@/lib/format";
 import ChipMenu, { type ButtonChoice } from "@/components/ChipMenu";
-import type { PlanFilterChoices } from "@/db/queries";
+import type { PlanFilterChoices } from "@/db/plan-pick-queries";
 import {
   type PlanFilterKey, type PlanFilters as PlanFilterSet, PLAN_LENGTH_WORDS, PLAN_LENGTHS, PLAN_OWN_WORDS, PLAN_SERIES_WORDS,
   planFilterCount, planFilterQuery, planFilterWords, hasPlanFilters, NO_PLAN_FILTERS,

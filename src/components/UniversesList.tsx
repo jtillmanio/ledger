@@ -4,7 +4,7 @@ import { universeHref } from "@/components/BookPlace";
 import ListSort from "@/components/ListSort";
 import EmptySlate from "@/components/EmptySlate";
 import { fillShare } from "@/components/WhereItSits";
-import type { SeriesShow, UniverseSummary } from "@/db/queries";
+import type { SeriesShow, UniverseSummary } from "@/db/grouping-queries";
 import { middle } from "@/lib/follow-offer";
 import { listHref, type Dir, type ListSort as ListSortName } from "@/lib/list-sort";
 

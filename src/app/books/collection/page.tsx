@@ -1,5 +1,5 @@
 import CollectionBody from "@/components/Collection";
-import { collection } from "@/db/queries";
+import { collection } from "@/db/collection-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseCollection } from "@/lib/collection";
 import { today } from "@/lib/finish-date";

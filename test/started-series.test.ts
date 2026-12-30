@@ -17,7 +17,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/follow-queries");
 let route: typeof import("../src/app/api/books/started/route");
 let appSql: { end: () => Promise<void> };
 
@@ -27,7 +27,7 @@ beforeAll(async () => {
   vi.setSystemTime(new Date(`${DAY}T17:00:00Z`));
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/follow-queries");
   route = await import("../src/app/api/books/started/route");
   appSql = (await import("../src/db")).sql;
 });

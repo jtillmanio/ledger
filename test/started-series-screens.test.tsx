@@ -11,7 +11,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StartedSeriesReview from "../src/components/StartedSeries";
 import { UndoProvider } from "../src/components/Undo";
-import type { StartedSeries } from "../src/db/queries";
+import type { StartedSeries } from "../src/db/follow-queries";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

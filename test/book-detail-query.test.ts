@@ -11,14 +11,14 @@ import { testSql, truncateAll } from "./db";
 const USER = "test-user";
 const sql = testSql();
 let w: typeof import("../src/db/book-status-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-detail-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   w = await import("../src/db/book-status-writes");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/book-detail-queries");
   appSql = (await import("../src/db")).sql;
 });
 

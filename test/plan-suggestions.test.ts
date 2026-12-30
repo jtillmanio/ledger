@@ -25,14 +25,14 @@ const OLD_REASONS = REASONS.filter((r) => !["catch_up", "owned_unread", "waiting
 const FOLLOWED = ["next_in_series", "next_on_shelf", "from_author"];
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries");
 let w: typeof import("../src/db/book-add-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-pick-queries");
   w = await import("../src/db/book-add-writes");
   appSql = (await import("../src/db")).sql;
 });

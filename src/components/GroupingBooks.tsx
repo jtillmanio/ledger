@@ -6,7 +6,8 @@ import { FollowControl } from "@/components/FollowOptions";
 import { BookRowItem, positionText, seriesAddHref } from "@/components/SeriesBooks";
 import { Bar, LoadingMain } from "@/components/Skeleton";
 import { fillShare } from "@/components/WhereItSits";
-import type { Grouping, GroupingBook, GroupingPageData } from "@/db/queries";
+import type { Grouping } from "@/db/follow-queries";
+import type { GroupingBook, GroupingPageData } from "@/db/grouping-queries";
 import { bookPlace } from "@/lib/format";
 import type { BookListOrder } from "@/lib/library-sort";
 

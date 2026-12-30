@@ -8,7 +8,7 @@ import { FollowOptions, useFollowChange, useReread } from "@/components/FollowOp
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { ChipText } from "@/components/ToastOffer";
 import type { FollowChip } from "@/components/Undo";
-import type { FollowPassCount, Grouping } from "@/db/queries";
+import type { FollowPassCount, Grouping } from "@/db/follow-queries";
 import type { FollowState } from "@/db/follow-writes";
 
 /**

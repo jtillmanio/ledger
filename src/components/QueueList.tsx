@@ -5,7 +5,7 @@ import { ArtCover } from "@/components/Cover";
 import QueueBadge from "@/components/QueueBadge";
 import { queueCall } from "@/components/QueueButton";
 import ReorderList from "@/components/ReorderList";
-import type { QueueRow } from "@/db/queries";
+import type { QueueRow } from "@/db/comics-queries";
 
 /**
  * The reorderable Up next queue (task 1.10; mockup `queue`): the comics half of

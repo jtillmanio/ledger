@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import GroupingBooks, { universeOrder } from "@/components/GroupingBooks";
-import { universePage } from "@/db/queries";
+import { universePage } from "@/db/grouping-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

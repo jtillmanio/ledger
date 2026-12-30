@@ -20,7 +20,7 @@ const sql = testSql();
 let writes: typeof import("../src/db/book-add-writes")
   & typeof import("../src/db/book-name-writes")
   & typeof import("../src/db/plan-writes");
-let queries: typeof import("../src/db/queries");
+let queries: typeof import("../src/db/collection-queries");
 let calibre: typeof import("../src/db/calibre-sync");
 let appSql: { end: () => Promise<void> };
 
@@ -32,7 +32,7 @@ beforeAll(async () => {
     ...(await import("../src/db/book-name-writes")),
     ...(await import("../src/db/plan-writes")),
   };
-  queries = await import("../src/db/queries");
+  queries = await import("../src/db/collection-queries");
   calibre = await import("../src/db/calibre-sync");
   appSql = (await import("../src/db")).sql;
 });

@@ -7,7 +7,7 @@ import { useBlockPopover } from "@/components/BlockPopover";
 import { useRailDrag } from "@/components/RailDrag";
 import RailLegend from "@/components/RailLegend";
 import { bookHref } from "@/components/StatusBookRow";
-import type { PeriodCapacity } from "@/db/queries";
+import type { PeriodCapacity } from "@/db/plan-queries";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
   COLUMN_WORDS, MIN_HIT, PHONE_COLUMN, STRIP_LENGTH, genreHue, kWords, labelFit, layoutColumn, layoutLane, railName,

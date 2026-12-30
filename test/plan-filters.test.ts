@@ -23,7 +23,7 @@ vi.mock("@/lib/finish-date", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries");
 let suggestionsRoute: typeof import("../src/app/api/plan/suggestions/route");
 let searchRoute: typeof import("../src/app/api/plan/search/route");
 let filtersRoute: typeof import("../src/app/api/plan/filters/route");
@@ -32,7 +32,7 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-pick-queries");
   suggestionsRoute = await import("../src/app/api/plan/suggestions/route");
   searchRoute = await import("../src/app/api/plan/search/route");
   filtersRoute = await import("../src/app/api/plan/filters/route");

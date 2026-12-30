@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let position: typeof import("../src/app/api/progress/book/position/route");
 let progress: typeof import("../src/app/api/progress/book/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-status-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -26,7 +26,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   position = await import("../src/app/api/progress/book/position/route");
   progress = await import("../src/app/api/progress/book/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/book-status-queries");
   appSql = (await import("../src/db")).sql;
 });
 
