@@ -30,6 +30,7 @@ The one page of everything you're in the middle of and everything you've complet
 - Decisions: D-108, D-109, D-177 (MR-D23). Design: E9; mockup `progress`.
 - *From the architecture review (D-282):* best after 6.82, which gives each medium its own piece of `progressRows`; music's rows are then a piece in music's module. It doesn't have to wait: if this comes first, add to the statement as it is.
 - *From TASK-362 (6.74, PR #647):* music's chip is its `ON_PROGRESS` entry (`src/lib/progress.ts`), which TASK-231 sets to `false`; the nav's Progress link reads the same record. Turn it on together with music's `WAITING` and `EMPTY` entries in `src/components/ProgressRows.tsx`: `test/media-lookups.test.ts` fails while either is still `null`. The type check doesn't cover the SQL in `progressRows`, so music's rows there need their own test. When adding music's waiting words, also pin the books' line for exactly one missing book (`waitingLabel(1, "books")`), which no test does.
+- *From TASK-387 (6.82, PR #734):* the pattern for music's rows is there: a `src/db/music-progress-queries.ts` whose function returns a `ProgressPiece` (its comment in `src/db/progress-queries.ts` gives the 15 columns in order), as `watchProgress()` does in `src/db/watch-progress-queries.ts`. `progressRows` then only puts it in, and `ACROSS_MEDIA` in `test/module-boundaries.test.ts` gains that one import.
 - *Settled in the lanes PR, so don't ask again:* the rows are the two named above: *In the middle of* and *Completed*, as described.
 
 ## Acceptance criteria

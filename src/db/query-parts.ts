@@ -16,7 +16,7 @@ export type WithTotal<T> = T & { total: number };
 export const likeText = (text: string) => text.trim().replace(/[\\%_]/g, "\\$&");
 
 /** A piece of a query, for another to hold. */
-export type SqlPart =ReturnType<typeof sql<Row[]>>;
+export type SqlPart = ReturnType<typeof sql<Row[]>>;
 
 /** Whether book `b` is under `genre`, a whole path at any level and in any case (D-98). IN, so the view is read once. */
 const inGenre = (genre: string) => sql`b.id IN (SELECT l.book_id FROM book_genre_levels l

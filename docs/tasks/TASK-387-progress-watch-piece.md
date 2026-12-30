@@ -59,6 +59,11 @@ rows before and after, in every sort order and both directions; and
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
+- Comics and books: the shape of a piece, the recording that is already there, and what the boundary test needs → `docs/tasks/TASK-388-progress-books-comics-pieces.md` § Context
+- Artists on `/progress`: a piece in music's own module → `docs/tasks/TASK-244-music-on-progress.md` § Context
+- Music's count of parked albums: a piece, as watch's count of titles is → `docs/tasks/TASK-234-music-parked.md` § Context
+- The recording has no franchise with no day at all (the one named *undated* takes its film's status day) → not tracked: the SQL is the same text as before, and the note in TASK-388 says so
+
 ## Plan
 
 _Planned by the `split` lane on 2026-12-30 against `main` at `3ab028b5`, and checked by an agent that did not write it (one change: `SqlPart` in `test/db-split.test.ts`)._
@@ -103,7 +108,7 @@ _Planned by the `split` lane on 2026-12-30 against `main` at `3ab028b5`, and che
 
 ### Risks
 
-- **PR #729 (TASK-385) is open and deletes `queries.ts`.** Whichever merges second conflicts in `queries.ts`, the three routes' import line and perhaps `test/db-split.test.ts` and `test/module-boundaries.test.ts`. Each is plain to resolve: the file stays deleted, and `trackedTitles` comes from `@/db/watch-queries`.
+- **PR #729 (TASK-385) deletes `queries.ts`.** It merged before this branch was pushed, so the edit to `src/db/queries.ts` in step 5 and *Files* fell away: the file stays deleted, and the three routes take `trackedTitles` from `@/db/watch-queries`.
 - **A piece is sent only inside a statement.** A `sql` piece awaited by itself would be a query of its own; the budget test would count it.
 
 **Open questions:** none.

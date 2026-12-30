@@ -57,7 +57,9 @@ export type ProgressRows = { middle: ProgressRow[]; onHold: ProgressRow[]; waiti
 /**
  * One medium's piece of `progressRows`' statement, written in the medium's own module (6.82, D-282). `parts` are its
  * named parts, `a AS (…), b AS (…)`, with no WITH and no comma at the end, every name its own; `rows` are the SELECTs
- * that list its rows, with `listed`'s columns in `listed`'s order. Neither is sent: the page is one query.
+ * that list its rows. Neither is sent: the page is one query. The union matches columns by their place, so each SELECT
+ * gives `listed`'s in its order: section, medium, kind, id, name, read, total, next, parent_kind, parent_id, last_on,
+ * subseries, waiting, missing, rereading.
  */
 export type ProgressPiece = { parts: SqlPart; rows: SqlPart };
 
