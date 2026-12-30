@@ -7,11 +7,14 @@ name: Preview
 #   green, with a link     its own preview, or an earlier commit's that serves
 #                          the same app (a close-out push)
 #   green, without a link  the pull request changes nothing the app is built from
-#   yellow                 building, or waiting for room in the daily limit: the
-#                          schedule asks Vercel again
+#   yellow                 building, or waiting for room in the daily limit: this
+#                          asks Vercel again by itself
 #   red                    the build failed, or this workflow did
 #
-# It starts when a pull request's CI does. On workflow_run, schedule and dispatch
+# It starts when a pull request's CI does. Whenever any CI run ends, and each half
+# hour while a lane runs (scripts/lane.mjs starts it), it takes up every pull
+# request that still waits. The timer below is only a net: GitHub ran one set to
+# every 15 minutes four times in a day (2026-12-29). On workflow_run, schedule and dispatch
 # GitHub uses this file and the scripts from main, never a pull request's,
 # because this holds a Vercel token: its files are compared through git and never
 # run here. Vercel builds them, as it always did. A fork's pull request gets
@@ -19,7 +22,7 @@ name: Preview
 on:
   workflow_run:
     workflows: [CI]
-    types: [requested]
+    types: [requested, completed]
   schedule:
     - cron: "13,43 * * * *"
   workflow_dispatch:
@@ -41,16 +44,17 @@ on:
 permissions: {}
 
 # A newer push stops the older one's wait. Vercel finishes that build, and the
-# newer run links to it when it serves the same app.
+# newer run links to it when it serves the same app. The runs for those that wait
+# go one at a time: two at once could ask Vercel twice for one head.
 concurrency:
-  group: preview-${{ github.event_name }}-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch || github.event.pull_request.number || inputs.pr || 'waiting' }}
-  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+  group: ${{ (github.event_name == 'schedule' || github.event.action == 'completed' || (github.event_name == 'workflow_dispatch' && !inputs.pr)) && 'preview-waiting' || format('preview-{0}-{1}-{2}', github.event_name, github.event.workflow_run.head_repository.id, github.event.workflow_run.head_branch || github.event.pull_request.number || inputs.pr) }}
+  cancel-in-progress: ${{ !(github.event_name == 'schedule' || github.event.action == 'completed' || (github.event_name == 'workflow_dispatch' && !inputs.pr)) }}
 
 jobs:
   preview:
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-      (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'pull_request' &&
+      (github.event_name != 'workflow_run' || github.event.action == 'completed' || (github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -67,7 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number || inputs.pr }}
+          PR_NUMBER: ${{ github.event.action == 'requested' && github.event.workflow_run.pull_requests[0].number || inputs.pr }}
         run: node scripts/preview-deploy.mjs
 
   try:

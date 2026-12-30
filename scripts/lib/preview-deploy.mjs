@@ -23,6 +23,22 @@ const STARTING = 5 * 60_000;
  */
 export const needsAnotherRun = (status, now, touched) => (!status && now - Date.parse(touched) > STARTING) || waitsForRoom(status) || (status?.state === "pending" && now - Date.parse(status.at) > ABANDONED);
 
+const ASK_AGAIN = 30 * 60_000;
+/**
+ * A running lane starts the run for every head that waits, each half hour: GitHub's
+ * own timer can be hours late. `state.previews` is when it last did. A start that
+ * fails is tried again on the next check-in.
+ */
+export function startPreviews(state, now, start) {
+  if (now - (state.previews ?? 0) < ASK_AGAIN) return;
+  try {
+    start();
+    state.previews = now;
+  } catch {
+    // The lane goes on: the next check-in asks.
+  }
+}
+
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {
   return httpStatus === 429 || /^api-deployments-/.test(error?.code ?? "")
@@ -46,17 +62,18 @@ export function plan({ head, earlier }, { statusOf, changed, own }) {
   const now = statusOf(head);
   if (now?.state === "success") return { do: "done", why: `${short(head)} has its preview` };
   if (now?.state === "pending" && now.url) return { do: "follow", from: head, url: now.url, why: `${short(head)} is building` };
+  // Before the earlier commits: after a rebase they differ from the head by what main changed too.
+  const files = own();
+  if (files && !needsBuild(files)) return { do: "none", why: "the pull request changes nothing the app is built from" };
   for (const sha of earlier) {
     const status = statusOf(sha);
     // A failed build is asked for again, and one Vercel had no room for never started.
     if (!(status?.state === "success" || (status?.state === "pending" && status.url))) continue;
-    const files = changed(sha);
-    if (!files) return { do: "deploy", why: `git can't say what changed since ${short(sha)}` };
-    if (needsBuild(files)) return { do: "deploy", why: `the app changed since ${short(sha)}` };
+    const since = changed(sha);
+    if (!since) return { do: "deploy", why: `git can't say what changed since ${short(sha)}` };
+    if (needsBuild(since)) return { do: "deploy", why: `the app changed since ${short(sha)}` };
     return { do: status.state === "success" ? "carry" : "follow", from: sha, url: status.url, why: `nothing the app is built from changed since ${short(sha)}` };
   }
-  const files = own();
-  if (files && !needsBuild(files)) return { do: "none", why: "the pull request changes nothing the app is built from" };
   return { do: "deploy", why: "the pull request changes the app, and has no preview yet" };
 }
 
@@ -92,7 +109,7 @@ export async function preview(pull, io) {
     const made = (await (replaced ? look(io) : io.find())) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
-      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
+      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again by itself when there may be room" });
     }
     io.post({ state: "pending", url: made.url, description: "Building" });
     const end = await io.finish(made.url);

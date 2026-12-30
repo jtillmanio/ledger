@@ -16,6 +16,7 @@ export type Io = Questions & {
 export const PREVIEW_CONTEXT: string;
 export function waitsForRoom(status: PreviewStatus | null): boolean;
 export function needsAnotherRun(status: (PreviewStatus & { at: string }) | null, now: number, touched: string): boolean;
+export function startPreviews(state: { previews?: number }, now: number, start: () => void): void;
 export function isDailyLimit(httpStatus: number, error: { code?: string; message?: string } | null | undefined): boolean;
 export function plan(pull: Pull, io: Questions): { do: string; why: string; url?: string | null; from?: string };
 export function preview(pull: Pull, io: Io): Promise<void>;

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { isDailyLimit, needsAnotherRun, plan, preview, waitsForRoom } from "../scripts/lib/preview-deploy.mjs";
+import { isDailyLimit, needsAnotherRun, plan, preview, startPreviews, waitsForRoom } from "../scripts/lib/preview-deploy.mjs";
 
 const [HEAD, B, A] = ["c".repeat(40), "b".repeat(40), "a".repeat(40)];
 const DOCS = ["docs/STATUS.md", "scripts/lane.mjs"];
@@ -36,6 +36,7 @@ describe("plan: what a head needs", () => {
   it.each<[string, Parameters<typeof world>[0], string]>([
     ["a first push that changes the app", {}, "deploy"],
     ["a pull request of docs and tooling only", { own: DOCS }, "none"],
+    ["one of tooling only, rebased on a main whose app changed", { own: DOCS, statuses: { [B]: green(null) }, diffs: { [B]: APP } }, "none"],
     ["a pull request git can't list", { own: null }, "deploy"],
     ["a close-out after a build", { statuses: { [B]: green("https://b") }, diffs: { [B]: DOCS } }, "carry"],
     ["a fix after a build", { statuses: { [B]: green("https://b") }, diffs: { [B]: APP } }, "deploy"],
@@ -166,6 +167,15 @@ it("the schedule takes up a head that waits for room, one no run got to, and one
   expect(needsAnotherRun(null, now, "2026-12-29T21:56:00Z")).toBe(false);
 });
 
+it("a running lane asks each half hour, and again a minute later when that failed", () => {
+  const state: { previews?: number } = {};
+  const asked: number[] = [];
+  const minute = (n: number, start = () => void asked.push(n)) => startPreviews(state, Date.parse("2026-12-29T22:00:00Z") + n * 60_000, start);
+  minute(0, () => { throw new Error("no network"); });
+  for (const n of [1, 2, 30, 31, 32, 61]) minute(n);
+  expect(asked).toEqual([1, 31, 61]);
+});
+
 it("knows Vercel's daily limit from a fault", () => {
   expect(isDailyLimit(402, { code: "api-deployments-free-per-day", message: "Resource is limited - try again in 24 hours" })).toBe(true);
   expect(isDailyLimit(429, { code: "rate_limited" })).toBe(true);
@@ -190,10 +200,17 @@ describe("the workflow", () => {
 
   it("starts with each pull request's CI, on an event GitHub allows a public repository", () => {
     const on = yml.slice(yml.indexOf("\non:\n"), yml.indexOf("\npermissions:"));
-    expect(on).toMatch(/\n {2}workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[requested\]\n/);
+    expect(on).toMatch(/\n {2}workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[requested, completed\]\n/);
     expect(on).not.toContain("pull_request_target:");
     expect(readFileSync(".github/workflows/ci.yml", "utf8")).toMatch(/^name: CI\r?\n/);
-    expect(job).toContain("github.event.workflow_run.pull_requests[0].number || inputs.pr");
+    expect(job).toContain("github.event.action == 'requested' && github.event.workflow_run.pull_requests[0].number || inputs.pr");
+  });
+
+  it("takes up those that wait whenever a CI run ends, one run at a time and never cut off", () => {
+    expect(job).toContain("github.event_name != 'workflow_run' || github.event.action == 'completed' ||");
+    const sweep = "(github.event_name == 'schedule' || github.event.action == 'completed' || (github.event_name == 'workflow_dispatch' && !inputs.pr))";
+    expect(yml).toContain(`group: \${{ ${sweep} && 'preview-waiting' || format(`);
+    expect(yml).toContain(`cancel-in-progress: \${{ !${sweep} }}`);
   });
 
   it("may write statuses and nothing else", () => {

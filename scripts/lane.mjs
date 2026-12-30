@@ -20,6 +20,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { LANES_LABEL, startDigest } from "./lib/lane-issues.mjs";
+import { startPreviews } from "./lib/preview-deploy.mjs";
 import { OUTCOME_SCHEMA, accountDir, ending, laneList, laneRules, newWatch, observe, overdue, ownerApprovesPlan, parseArgs, pickTask, readLaneTasks, sessionEnv, sessionSettings } from "./lib/lane.mjs";
 import { makeLane, newState } from "./lib/lane-runner.mjs";
 import { git, laneWorktree } from "./lib/lane-worktree.mjs";
@@ -200,8 +201,10 @@ async function start({ lane, account: accountName, one }) {
   Object.assign(state, { account: account.name, pid: process.pid, started: Date.now(), finishedBefore: state.finished.length, skipped: [] });
   save(state);
   const startIssues = (inputs) => api(`repos/${repo}/actions/workflows/lane-issues.yml/dispatches`, { method: "POST", body: { ref: "main", ...(inputs ? { inputs } : {}) } });
+  const askVercel = () => api(`repos/${repo}/actions/workflows/preview.yml/dispatches`, { method: "POST", body: { ref: "main" } });
   const beat = setInterval(() => {
     startDigest(state, Date.now(), startIssues);
+    startPreviews(state, Date.now(), askVercel);
     save(state);
   }, MINUTE);
   const findLanes = () => pages(`repos/${repo}/issues?labels=${LANES_LABEL}&state=open&sort=created&direction=asc`).find((i) => !i.pull_request)?.number;

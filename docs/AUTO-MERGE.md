@@ -227,8 +227,9 @@ lane goes on after the reset, in the same session if it can be resumed, else in
 a new one that works from the task file and the commits.
 
 **So is Vercel's limit of 100 deployments a day.** `Preview` then stays yellow and
-says so, and its workflow asks Vercel again every half hour (D-290). The lane
-starts no session for it.
+says so. Its workflow asks Vercel again whenever a CI run ends, and a running lane
+starts it each half hour, since GitHub's own timer can be hours late (D-290). The
+lane starts no session for it.
 
 ## Asking the owner
 
