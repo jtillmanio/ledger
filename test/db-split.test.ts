@@ -240,6 +240,23 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/book-top-queries.ts": {
       exported: ["TopBookYears", "topBookYears", "TopRead", "topBooksYear", "rankSorterRead"],
     },
+    "src/db/book-dashboard-queries.ts": {
+      exported: [
+        "InHandBook", "Level", "NextIn", "booksInHand", "ShelfBook", "PlannedShelfBook", "quarterShelf", "onDeck", "LastFinish",
+        "lastFinish", "YearSoFar", "yearSoFar", "KeepLevel", "KeepGoing", "keepGoing",
+      ],
+      own: ["REASON_ORDER"],
+    },
+    "src/db/book-add-queries.ts": {
+      exported: [
+        "knownSeries", "CatalogHit", "catalogSearch", "takenIds", "LibraryHit", "librarySearch", "LibraryMatch", "authorSpelling",
+        "libraryMatches", "bookMatches",
+      ],
+      own: ["BookMatchRow"],
+    },
+    "src/db/progress-queries.ts": {
+      exported: ["ProgressKind", "ProgressNext", "ProgressRow", "ProgressRows", "progressRows", "trackedTitles"],
+    },
   },
 };
 
@@ -279,6 +296,13 @@ describe.each(parts)("$module, moved out of $old", ({ old, module, exported, sha
   it("is re-exported by the old file for the names it exported before, and no others", () => {
     expect(reExported(`src/db/${old}.ts`, module).sort()).toEqual([...exported].sort());
   });
+});
+
+it.each(Object.keys(MOVED).filter((old) => !GONE.includes(old)))("src/db/%s.ts holds nothing but named re-exports", (old) => {
+  const all = statements(`src/db/${old}.ts`);
+  expect(all).not.toHaveLength(0);
+  const other = all.filter((s) => !(ts.isExportDeclaration(s) && s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)));
+  expect(other.map((s) => declared(s).join(", ") || s.getText())).toEqual([]);
 });
 
 it.each(GONE)("src/db has no %s module again", (name) => {

@@ -11,7 +11,7 @@ const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/componen
 
 /** Imports from one medium's module into another's, or from a shared one into a medium's, by name. Only take away. */
 const ACROSS_MEDIA = [
-  "src/db/queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82
+  "src/db/progress-queries.ts imports nextSeasonSql from src/db/watch-queries.ts", // 6.82
 ];
 
 /** The medium a src/db module belongs to, by its file name. Franchises and title shelves are watch's own. */
@@ -23,13 +23,13 @@ const MEDIUM: [RegExp, string][] = [
 ];
 
 /**
- * No medium's: any module may import these. Each names the media it may import from in turn. `queries` holds books,
- * comics and what every medium shares; while 6.80 splits it, it re-exports the parts.
+ * No medium's: any module may import these. Each names the media it may import from in turn. `queries` only re-exports
+ * the parts 6.80 split it into, until that task's last part deletes it.
  */
 const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], "write-base": [], "inbox-writes": [], "settings-writes": [],
   queries: ["books", "comics"], "query-parts": [],
-  "shared-queries": ["books"],
+  "shared-queries": ["books"], "progress-queries": ["books"],
 };
 
 /** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */
