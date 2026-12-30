@@ -1,4 +1,4 @@
-import { endedQuarterInHand } from "@/db/queries";
+import { endedQuarterInHand } from "@/db/plan-queries";
 import { carryEndedQuarter, type QuarterCarry } from "@/db/plan-quarter-writes";
 
 /**

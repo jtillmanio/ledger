@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { libraryMatches, wordsPerPage, type LibraryMatch } from "@/db/queries";
+import { libraryMatches, type LibraryMatch } from "@/db/book-add-queries";
+import { wordsPerPage } from "@/db/shared-queries";
 import { listHardcover, type HardcoverBook, type ListKind } from "@/lib/hardcover";
 import { isRowId } from "@/lib/row-id";
 

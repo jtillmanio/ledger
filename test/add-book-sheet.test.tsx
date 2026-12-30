@@ -21,7 +21,7 @@ import AddBooks from "../src/components/AddBooks";
 import AddBooksButton from "../src/components/AddBooksButton";
 import IssueSearch from "../src/components/IssueSearch";
 import { UndoProvider } from "../src/components/Undo";
-import type { LibraryHit, LibraryMatch } from "../src/db/queries";
+import type { LibraryHit, LibraryMatch } from "../src/db/book-add-queries";
 import type { Target } from "../src/lib/book-add";
 import { coverSrc } from "../src/lib/covers";
 import { easternYear } from "../src/lib/settings";

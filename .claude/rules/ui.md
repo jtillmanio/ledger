@@ -127,4 +127,5 @@ first. A desktop layout that a phone layout degrades into is the wrong answer.
   persists. An indicator you cannot dismiss by choosing is one people stop
   reading.
 - Server components by default. Client components only where there is state.
-  A query a screen needs goes in `src/db/queries.ts` (`.claude/rules/schema.md`).
+  A query a screen needs goes in the `src/db/*-queries.ts` module of its subject
+  (`.claude/rules/schema.md`).

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import EmptySlate from "@/components/EmptySlate";
 import { FollowControl } from "@/components/FollowOptions";
 import ShelfBooks, { ShelfDescription, ShelfHeading } from "@/components/ShelfBooks";
-import { shelfDetail, type Grouping } from "@/db/queries";
+import type { Grouping } from "@/db/follow-queries";
+import { shelfDetail } from "@/db/shelf-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

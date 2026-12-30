@@ -28,7 +28,7 @@ A book you're waiting for says when it comes out, and Add never offers what it w
 - **Coming out is a book with no status and a release date ahead** (5.7, D-162); a date that has passed is another case. The plan says what the sheet shows then, from the list's own rule, not a new one.
 - Pressing *To read* on such a book still works as it does today. An `unlisted` book (5.42) isn't the same as one with no status: keep its own words.
 - The words for a place already exist: `placeTag` in `src/lib/format.ts`. Use them in Add.
-- TASK-322 changes `BookDetail.tsx` and `queries.ts`, TASK-372 the two Add files.
+- TASK-322 changes `BookDetail.tsx` and `book-detail-queries.ts`, TASK-372 the two Add files.
 - Rules: `.claude/rules/schema.md` (release dates), `.claude/rules/ui.md`; design `design/mockups.html` § `releases`, `bookdetail`.
 
 ## Acceptance criteria
@@ -52,7 +52,7 @@ out* for it.
 
 ## Files likely touched
 
-- `src/db/queries.ts` (`bookFacts`) or the module it moved to, `src/components/BookDetail.tsx`, `src/components/BookStatus.tsx` if it presses *To read*
+- `src/db/book-detail-queries.ts` (`bookFacts`), `src/components/BookDetail.tsx`, `src/components/BookStatus.tsx` if it presses *To read*
 - `src/components/BookSearch.tsx`, `src/components/AddBooks.tsx`
 
 ## Verification

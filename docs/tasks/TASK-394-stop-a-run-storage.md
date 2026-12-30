@@ -27,7 +27,7 @@ The app can remember that you gave up on a run, when and why, without touching w
 - **Stop and ask at plan time:** the new table, as 5.69 proposes it. The migration only adds, so it needs no `drizzle/down` file, but the table goes into `src/db/export-tables.ts` in the same PR (Hard rule 7) and carries no `user_id` (Hard rule 3).
 - **What to copy:** `book_status.parked_on` for the Eastern day (D-67); the queue's rule that closing up the order and its Undo are one transaction (1.10); `withNote` in `src/components/useBookWrite.ts` with `DELETE /api/progress/book`, whose one Undo takes back a status and its note.
 - **Every way an issue gets marked starts the run again:** one tick, a range, a batch, *Mark through…*, and adopting prior reads. They share few functions, so the plan lists them. Unmarking changes nothing here.
-- **Which reads leave a stopped run out:** `inFlightRuns`, `inProgressRuns`, `upNext`, `nextUnread` with no run named, `lastTouchedRun`, and *In the middle of* on `/progress` (`src/db/queries.ts`). `doneRuns` keeps finished runs only; the stopped ones are a read of their own.
+- **Which reads leave a stopped run out:** `inFlightRuns`, `inProgressRuns`, `upNext`, `nextUnread` with no run named, `lastTouchedRun` (`src/db/comics-queries.ts`), and *In the middle of* on `/progress` (`src/db/progress-queries.ts`). `doneRuns` keeps finished runs only; the stopped ones are a read of their own.
 - **The comics load empties what hangs from a run.** `etl/load-comics.ps1` and `.sh` name each table they clear, on purpose, so the new one joins the list; until the comics cutover (1.28) a load clears what was stopped. The full load clears it through `CASCADE`.
 - TASK-376, TASK-382 and TASK-386 (Ready) move the comics writes, reads and mark into modules of their own. Built after them, this goes in those modules.
 - *From TASK-386 (6.81, PR #728):* the one tick is `markIssue(userId, placementId, restore?)` in `src/db/comics-writes.ts`, for a mark and for an undo that puts a read back; `unmarkIssue` is the untick. Its check that the placement is live runs before its transaction, not in it. A route under `src/app/api/progress` may import neither `@/db` nor the schema (`test/module-boundaries.test.ts`), so starting the run again goes inside `markIssue`.
@@ -60,7 +60,7 @@ export test passes with the new table.
 ## Files likely touched
 
 - `src/db/schema.ts`, `drizzle/` (generated), `src/db/export-tables.ts`
-- the comics writes and reads in `src/db/` (`comics-writes.ts`, and `queries.ts` or its module after 6.80)
+- the comics writes and reads in `src/db/` (`comics-writes.ts`, `comics-queries.ts`)
 - a route under `src/app/api/runs/`, and the issue, range and batch mark routes under `src/app/api/progress/`
 - `etl/load-comics.ps1`, `etl/load-comics.sh`
 - `docs/03-data-model.md`

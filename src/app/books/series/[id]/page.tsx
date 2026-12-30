@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import SeriesBooks from "@/components/SeriesBooks";
-import { readingSettings, seriesPage, seriesToFinish } from "@/db/queries";
+import { seriesPage } from "@/db/grouping-queries";
+import { seriesToFinish } from "@/db/plan-recipe-queries";
+import { readingSettings } from "@/db/shared-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { finishOffer } from "@/lib/finish-series";

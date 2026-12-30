@@ -45,12 +45,16 @@ vi.mock("@/components/PlanSheet", async (orig) => {
 
 const USER = "test-user";
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries")
+  & typeof import("../src/db/plan-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/plan-pick-queries")),
+    ...(await import("../src/db/plan-queries")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 

@@ -16,9 +16,8 @@ vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 
 /** `parked` is listCounts' Parked count (task 5.15): a test sets it, and puts it back. */
 const queries = vi.hoisted(() => ({ listBooks: vi.fn(async () => [] as unknown[]), parked: 2 }));
-vi.mock("@/db/queries", () => ({
+vi.mock("@/db/library-queries", () => ({
   listBooks: queries.listBooks,
-  TO_READ_LEVELS: ["quarter", "year", "on_deck", "someday"],
   OWNED_FILTERS: ["physical", "audio", "ebook", "none"],
   // The genres of the listed books (task 4.5): not the old hard-coded ten.
   listCounts: async () => ({
@@ -26,7 +25,10 @@ vi.mock("@/db/queries", () => ({
     parked: queries.parked,
     genres: [{ genre: "Fantasy", books: 9 }, { genre: "Young Adult", books: 4 }, { genre: "Sci-Fi", books: 1 }],
   }),
-  inboxCount: async () => 0,
+}));
+vi.mock("@/db/shared-queries", () => ({ inboxCount: async () => 0 }));
+vi.mock("@/db/book-status-queries", () => ({
+  TO_READ_LEVELS: ["quarter", "year", "on_deck", "someday"],
   booksInFlight: async () => [],
   booksUpNext: async () => ({ planned: [], someday: 12 }),
   booksDone: async () => [],

@@ -50,7 +50,7 @@ describe("every test file is in exactly one project", () => {
     ['import { requireTestUrl } from "../scripts/lib/testdb.mjs";', true],
     ["process.env.TEST_DATABASE_URL", true],
     ["// only mentions testSql", true],
-    ['import type { InboxNote } from "../src/db/queries";', false],
+    ['import type { InboxNote } from "../src/db/shared-queries";', false],
     ["process.env.DATABASE_URL", false],
   ])("usesDatabase(%j) is %s", (text, expected) => {
     expect(usesDatabase(text)).toBe(expected);

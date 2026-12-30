@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import BookDetail from "@/components/BookDetail";
-import { bookDetail } from "@/db/queries";
+import { bookDetail } from "@/db/book-detail-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

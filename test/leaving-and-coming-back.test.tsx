@@ -12,7 +12,7 @@ import RouteSheet from "../src/components/RouteSheet";
 import ShowCovers from "../src/components/ShowCovers";
 import StartOn from "../src/components/StartOn";
 import { UndoProvider } from "../src/components/Undo";
-import type { CollectionSeries } from "../src/db/queries";
+import type { CollectionSeries } from "../src/db/collection-queries";
 
 const router = { push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn(), replace: vi.fn(), back: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/books" }));

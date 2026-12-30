@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/comics-queries");
 let route: Record<string, (req: Request) => Promise<Response>>;
 let RunSpine: typeof import("../src/components/IssueRow").default;
 let UndoProvider: typeof import("../src/components/Undo").UndoProvider;
@@ -31,7 +31,7 @@ let hold: number;
 
 beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/comics-queries");
   route = await import("../src/app/api/progress/issue/route") as never;
   RunSpine = (await import("../src/components/IssueRow")).default;
   UndoProvider = (await import("../src/components/Undo")).UndoProvider;

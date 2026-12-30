@@ -862,7 +862,7 @@ describe("Coming out (task 5.7, TASK-100)", () => {
   /** The page's Eastern day, pinned: next month is December. */
   const TODAY = "2026-11-17";
   const releaseRows = () => sql`SELECT book_id, release_date FROM releases ORDER BY book_id`;
-  const wanted = async () => (await import("../src/db/queries")).wantedReleases(USER, TODAY);
+  const wanted = async () => (await import("../src/db/shared-queries")).wantedReleases(USER, TODAY);
   const comingOut = (date: string | null, source = "hand") => ({ kind: "release", date, ...(date !== null && { source }) });
   const sources = async () => (await sql`SELECT release_date, source, was_date, moved_on FROM releases`).map((r) => ({ ...r }));
 
@@ -1059,7 +1059,7 @@ describe("metadata pending wherever the row appears (AC-4)", () => {
     await sql`INSERT INTO issues (id, label, metron_id) VALUES ('thor-1966-337', 'Thor (1966) #337', 14525),
                                                          ('thor-1966-338', 'Thor (1966) #338', NULL)`;
     await sql`INSERT INTO run_issues (run_id, sequence, issue_id) VALUES ('thor', 1, 'thor-1966-337'), ('thor', 2, 'thor-1966-338')`;
-    const { runDetail } = await import("../src/db/queries");
+    const { runDetail } = await import("../src/db/comics-queries");
     const RunSpine = (await import("../src/components/IssueRow")).default;
     const { UndoProvider } = await import("../src/components/Undo");
     const detail = (await runDetail(USER, "thor"))!;

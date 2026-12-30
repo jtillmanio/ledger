@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import ShelfList from "@/components/ShelfList";
-import { shelfList } from "@/db/queries";
+import { shelfList } from "@/db/shelf-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseListSort } from "@/lib/list-sort";
 

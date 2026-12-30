@@ -2,7 +2,7 @@ import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import CollectionList from "@/components/CollectionList";
 import EmptySlate from "@/components/EmptySlate";
-import type { Collection } from "@/db/queries";
+import type { Collection } from "@/db/collection-queries";
 import type { CopyState } from "@/db/book-copy-writes";
 import { collectionHref, type CollectionFormat } from "@/lib/collection";
 

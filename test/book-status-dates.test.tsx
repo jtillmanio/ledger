@@ -21,7 +21,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => 
 type Handler = (req: Request) => Promise<Response>;
 const sql = testSql();
 let routes: Record<string, Record<string, Handler>>;
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/book-status-queries");
 let ListenNext: typeof import("../src/components/ListenNext").default;
 let BooksNow: typeof import("../src/components/BooksNow").default;
 let BookStatus: typeof import("../src/components/BookStatus").default;
@@ -36,7 +37,10 @@ beforeAll(async () => {
     "/api/progress/book/read": await import("../src/app/api/progress/book/read/route") as never,
     "/api/listen-queue": await import("../src/app/api/listen-queue/route") as never,
   };
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/book-status-queries")),
+  };
   ListenNext = (await import("../src/components/ListenNext")).default;
   BooksNow = (await import("../src/components/BooksNow")).default;
   BookStatus = (await import("../src/components/BookStatus")).default;

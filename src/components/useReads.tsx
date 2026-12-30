@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Audiobook } from "@/components/WhichCopy";
-import type { BookRead } from "@/db/queries";
+import type { BookRead } from "@/db/book-detail-queries";
 
 type Loaded = { reads: BookRead[]; copies: Audiobook[] };
 const NONE: readonly Audiobook[] = [];

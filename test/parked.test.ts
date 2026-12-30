@@ -28,7 +28,11 @@ let queue: typeof import("../src/app/api/listen-queue/route");
 let books: typeof import("../src/app/api/books/route");
 let bulk: typeof import("../src/app/api/books/bulk/route");
 let planRoute: typeof import("../src/app/api/plan/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-add-queries")
+  & typeof import("../src/db/book-status-queries")
+  & typeof import("../src/db/library-queries")
+  & typeof import("../src/db/plan-pick-queries")
+  & typeof import("../src/db/plan-queries");
 let parked: typeof import("../src/lib/parked");
 let today: () => string;
 let appSql: { end: () => Promise<void> };
@@ -41,7 +45,13 @@ beforeAll(async () => {
   books = await import("../src/app/api/books/route");
   bulk = await import("../src/app/api/books/bulk/route");
   planRoute = await import("../src/app/api/plan/route");
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-add-queries")),
+    ...(await import("../src/db/book-status-queries")),
+    ...(await import("../src/db/library-queries")),
+    ...(await import("../src/db/plan-pick-queries")),
+    ...(await import("../src/db/plan-queries")),
+  };
   parked = await import("../src/lib/parked");
   const finish = await import("../src/lib/finish-date");
   today = () => finish.today(new Date());

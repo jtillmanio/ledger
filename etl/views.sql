@@ -720,7 +720,7 @@ $$;
 -- words left in the quarter p_today is in and its year, in planned_words and
 -- books as a planned book does (never read_books), and gives that year its
 -- rows when nothing is planned in it.
--- A function, so a test or a caller names the day (src/db/queries.ts passes
+-- A function, so a test or a caller names the day (src/db/plan-queries.ts passes
 -- the Eastern day it renders for); plan_capacity, below, reads it at today.
 -- SQL and STABLE, so the planner inlines it and a read for one year still
 -- filters by that year before it aggregates.
@@ -776,7 +776,7 @@ $$;
 
 -- plan_capacity_on at the Eastern day (1.16, D-67), for a reader that names
 -- none (an ad hoc read, the browser specs); the app's readers pass the day
--- (src/db/queries.ts, plan-writes.ts, plan-quarter-writes.ts), so a test can fix it. A function body
+-- (src/db/plan-queries.ts, plan-writes.ts, plan-quarter-writes.ts), so a test can fix it. A function body
 -- is a string: it records no pg_depend on what it reads, so a migration that
 -- drops views by pg_depend won't find these two, and a change to their
 -- columns is a DROP FUNCTION ... CASCADE first.
@@ -1034,7 +1034,7 @@ GROUP BY s.user_id, s.id, s.name, f.state;
 
 -- The books that aren't out on p_today (code audit DBQ-1, DBQ-6; D-280), so a finish
 -- doesn't put one On deck (deckNext, src/db/follow-writes.ts), *Or keep going* doesn't
--- offer one (keepGoing, src/db/queries.ts) and the started-series review waits:
+-- offer one (keepGoing, src/db/book-dashboard-queries.ts) and the started-series review waits:
 -- a release still to come, Hardcover's year alone once that year is over
 -- (isReleased, src/lib/release-date.ts: dates compare as text, never cast), or on
 -- Coming out with no date. A book on your list with an undated release counts as
@@ -1256,7 +1256,7 @@ WHERE c.read > 0
 $$;
 
 -- What the planning reads count as placed, and what still waits: the series rule
--- plan_sheet, below, and the draft (draftPool, src/db/queries.ts; task 5.61) share.
+-- plan_sheet, below, and the draft (draftPool, src/db/plan-recipe-queries.ts; task 5.61) share.
 -- plan_placed lists the books placed for the target (task 5.51, D-227 (5)): On
 -- deck, or planned in a period at or before it, periods ordered by (year,
 -- quarter), a bare year after its own quarters (as 5): so for 2027-Q2 a book in
@@ -1296,11 +1296,11 @@ $$;
 -- D-104, D-108). A function, not a view: the target, the room it has left and
 -- today are its arguments. p_target is '2027-Q2' or '2027'; p_room is the
 -- target's capacity less its planned words (plan_capacity, read by the caller,
--- src/db/queries.ts planSuggestions, so the capacity formula stays in one
+-- src/db/plan-pick-queries.ts planSuggestions, so the capacity formula stays in one
 -- place); p_today is the Eastern day. STABLE and SQL, so it cannot write:
 -- nothing is stored or cached (hard rule 2). One row per book, in its first
 -- group, in this order (rank 1… within each; the sheet shows waiting_longest
--- after owned_unread, src/db/queries.ts SUGGESTION_REASONS):
+-- after owned_unread, src/db/plan-pick-queries.ts SUGGESTION_REASONS):
 --   catch_up        (task 5.59, TASK-297, D-253) for each series with a new book,
 --                   one with no status whose releases date (text, never cast) is
 --                   after p_today and before the target's end plus six months,
@@ -1414,7 +1414,7 @@ $$;
 -- *Everything that matches*, which the sheet lists once a filter is on, and
 -- with the groups it is every book a filter can leave, so the counts read it
 -- too. Its detail is NULL and its rank says nothing: planEverything
--- (src/db/queries.ts) puts it in series order. The filters are the caller's: a
+-- (src/db/plan-pick-queries.ts) puts it in series order. The filters are the caller's: a
 -- book's group never depends on them.
 DROP FUNCTION IF EXISTS plan_sheet(text, text, bigint, date, boolean) CASCADE;
 CREATE OR REPLACE FUNCTION plan_sheet(p_user text, p_target text, p_room bigint, p_today date, p_rest boolean)

@@ -2,7 +2,7 @@
  * The group lists' sorts (task 5.47, D-227 (2)): `/progress`, `/books/series`, `/books/universes` and
  * `/books/shelves` each get a *Sort* dropdown in the Library's pattern (2.2e, D-110), its own order first. The
  * names, each one's natural direction, the words for each direction, each list's choices and the URL they live
- * in. The order itself is SQL in the list's query (`listOrder` in `src/db/queries.ts`); nothing here touches a
+ * in. The order itself is SQL in the list's query (`listOrder` in `src/db/library-queries.ts`); nothing here touches a
  * row, and nothing is stored (hard rule 2): the URL is the only memory. The lists of books sort through
  * `src/lib/library-sort.ts` (task 5.48).
  *

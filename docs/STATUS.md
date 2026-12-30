@@ -59,7 +59,7 @@ built in lanes (*What's next*).
 | M18 Comic surfaces | 0 / 8 | 5.69 ready; the rest not started, 5.6 → 5.10 pulled ahead of 1.28 |
 | M19 Find and look back | 0 / 6 | Not started |
 | M20 Devices and input | 0 / 6 | Not started |
-| M21 Hardening and the last pass | 45 / 99 | 6.80, the split of `queries.ts`, under way; most of the rest ready |
+| M21 Hardening and the last pass | 45 / 99 | The split of `src/db` (6.79, 6.80) finished; most of the rest ready |
 | M22 AI-assisted curation | 0 / 8 | Not started |
 | M23 Watchlist: search, seasons, franchises | 5 / 6 | 8.4b, no task file |
 | M24 Watch, every day | 5 / 9 | 8.6b, 8.12, 8.13 ready; 8.11, no task file |
@@ -81,7 +81,7 @@ The milestones add up to 385: 6.28 is in the roadmap but in no milestone.
 | 3 — Editing | 5 / 19 | 3.4, 3.4b, 3.4c, 3.5, 3.5b done; 3.1–3.3 before 1.28 |
 | 4 — Enrichment | 11 / 17 | Open: 4.1, 4.2b, 4.7–4.10 |
 | 5 — Remaining surfaces | 67 / 86 | Open for books: 5.7d, 5.20, 5.31, 5.35b, 5.52, 5.54b, 5.57b, 5.57c, 5.65–5.67; for comics: 5.2, 5.4, 5.6, 5.8, 5.10, 5.13, 5.16, 5.69 (5.6 and 5.10 before 1.28) |
-| 6 — Polish | 46 / 113 | 6.80 under way; the rest as M19–M21 |
+| 6 — Polish | 46 / 113 | The split of `src/db` (6.79, 6.80) finished; the rest as M19–M21 |
 | 7 — AI-assisted curation | 0 / 8 | Not started |
 | 8 — Watchlist (film/TV) | 10 / 15 | Open: 8.4b, 8.6b, 8.11–8.13 |
 | 9 — Music | 3 / 10 | Open: 9.3 (under way) to 9.9 |
@@ -97,9 +97,9 @@ a script on the owner's PC plans, builds and checks one task after another, and
 GitHub merges a PR when the merge gate allows it. A merge reaches the live app
 only through Release, which migrates the live database.
 
-**Under way:** the `split` lane, which takes `queries.ts` apart (6.80, two of
-its five tasks merged). It comes before every lane that changes `src/db/`.
-**After it:** `shell` and `send`, then `books`, `calibre`, `comics` and
+**Finished:** the split of `src/db` (6.79, 6.80), the `split` lane's work, which
+came before every lane that changes `src/db/`.
+**Next:** `shell` and `send`, then `books`, `calibre`, `comics` and
 `watch`, with `music` beside them (`docs/AUTO-MERGE.md` § The lanes).
 106 tasks are Ready.
 
@@ -144,8 +144,7 @@ bring the built screens and the navigation in line with it (D-177, D-178).
   `etl/check_role_outliers.py`, `etl/rebuild.ps1`/`.sh`, `etl/load.ps1`/`.sh`,
   the comics-only `etl/load-comics.ps1`/`.sh` (1.29), and `etl/views.sql`
 - `src/db/schema.ts` (73 tables, migrations through `0061_release_source`),
-  the reads in `src/db/*-queries.ts` (and what 6.80 hasn't moved yet in
-  `src/db/queries.ts`), the writes in `src/db/*-writes.ts`,
+  the reads in `src/db/*-queries.ts`, the writes in `src/db/*-writes.ts`,
   `src/db/calibre-sync.ts`, `src/db/backfill.ts`
 - Pages, comics: `/comics`, `/comics/runs`, `/comics/status`,
   `/comics/[runId]`, `/comics/[runId]/add`, `/comics/[runId]/issue/[issueId]`

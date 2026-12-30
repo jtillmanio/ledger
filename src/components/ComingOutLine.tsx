@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { WantedRelease } from "@/db/queries";
+import type { WantedRelease } from "@/db/shared-queries";
 
 /** What the line counts: wanted books out now, and those due later this month. */
 export type ComingOutCounts = { out: number; month: number };

@@ -18,7 +18,7 @@ const LOOKUP_FILES = [
 /** Not a file on disk: what the types must take once MEDIA has the new medium. */
 const PROBE_FILE = "src/lib/media-lookups-probe.ts";
 const PROBE = `
-import type { ProgressRow } from "@/db/queries";
+import type { ProgressRow } from "@/db/progress-queries";
 import type { MediumChip } from "@/lib/progress";
 export const row: ProgressRow["medium"] = "zines";
 export const chip: MediumChip = "zines";

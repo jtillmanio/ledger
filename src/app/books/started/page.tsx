@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import StartedSeriesReview from "@/components/StartedSeries";
-import { startedSeries } from "@/db/queries";
+import { startedSeries } from "@/db/follow-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 

@@ -12,10 +12,9 @@ import QuarterCloseLine from "@/components/QuarterCloseLine";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import QuarterStrip from "@/components/QuarterStrip";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
-import {
-  booksInHand, inboxCount, keepGoing, lastCalibreSync, lastFinish, onDeck, parkedReview, planAcceptance, planCapacity, planReminder, quarterBlocks,
-  quarterClose, quarterPace, quarterShelf, readingSettings, unplannedInHand, wantedReleases, yearSoFar,
-} from "@/db/queries";
+import { booksInHand, keepGoing, lastFinish, onDeck, quarterShelf, yearSoFar } from "@/db/book-dashboard-queries";
+import { planAcceptance, planCapacity, planReminder, quarterBlocks, quarterClose, quarterPace, unplannedInHand } from "@/db/plan-queries";
+import { inboxCount, lastCalibreSync, parkedReview, readingSettings, wantedReleases } from "@/db/shared-queries";
 import { carryOnRender, carrySkipped } from "@/db/carry";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";

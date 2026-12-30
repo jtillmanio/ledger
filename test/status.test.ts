@@ -23,7 +23,9 @@ const sql = testSql();
 let w: typeof import("../src/db/book-status-writes")
   & typeof import("../src/db/listen-writes")
   & typeof import("../src/db/plan-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-status-queries")
+  & typeof import("../src/db/comics-queries")
+  & typeof import("../src/db/library-queries");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
 
@@ -35,7 +37,11 @@ beforeAll(async () => {
     ...(await import("../src/db/listen-writes")),
     ...(await import("../src/db/plan-writes")),
   };
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-status-queries")),
+    ...(await import("../src/db/comics-queries")),
+    ...(await import("../src/db/library-queries")),
+  };
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;
 });

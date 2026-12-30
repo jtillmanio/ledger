@@ -4,7 +4,7 @@ import ListSort from "@/components/ListSort";
 import OnHold from "@/components/OnHold";
 import ProgressRows, { ProgressEmpty } from "@/components/ProgressRows";
 import Tablist from "@/components/Tablist";
-import { progressRows } from "@/db/queries";
+import { progressRows } from "@/db/progress-queries";
 import { requireUserId } from "@/lib/auth";
 import { parseListSort } from "@/lib/list-sort";
 import {

@@ -8,7 +8,7 @@ import FinishDate, {
 import { Headphones } from "@/components/nav/Icons";
 import { useUndo } from "@/components/Undo";
 import WhichCopy, { asksWhich, copyWords, stillYours, type Audiobook } from "@/components/WhichCopy";
-import type { BookRead } from "@/db/queries";
+import type { BookRead } from "@/db/book-detail-queries";
 import { startAfterFinish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
 import { undoError } from "@/lib/undo-refusal";

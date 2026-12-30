@@ -8,7 +8,7 @@ import Menu from "@/components/Menu";
 import { useMadeShelfFocus } from "@/components/NewShelf";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
 import { useUndo } from "@/components/Undo";
-import type { ShelfRow } from "@/db/queries";
+import type { ShelfRow } from "@/db/shelf-queries";
 import { MAX_FIELD } from "@/lib/book-parse";
 import { undoError } from "@/lib/undo-refusal";
 

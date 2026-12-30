@@ -22,7 +22,7 @@ planned_at_commit:
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 5.65 (M17). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
-- **One place:** `draftPool` (`src/db/queries.ts`; roadmap 6.80 may have moved it) answers the draft, a swap and *Surprise me*. It never looks at `releases`.
+- **One place:** `draftPool` (`src/db/plan-recipe-queries.ts`) answers the draft, a swap and *Surprise me*. It never looks at `releases`.
 - `books_not_out(user, day)` in `etl/views.sql` is the rule for *not out*, with a year alone and an undated release settled (D-280). Asked with the quarter's last day, it is this rule: proposed, so nothing is written twice.
 - By that rule a book Hardcover dates only *2027* is left out of all four quarters of 2027. **Say so at the plan gate.**
 - The sheet's lists and its search come from `plan_sheet` and don't change; neither does placing by hand.
@@ -50,7 +50,7 @@ the sheet's search, and *Put in Q1* on its row places it.
 
 ## Files likely touched
 
-- `src/db/queries.ts` (`draftPool`)
+- `src/db/plan-recipe-queries.ts` (`draftPool`)
 - `test/plan-draft.test.ts` or the draft's own database test
 
 ## Verification

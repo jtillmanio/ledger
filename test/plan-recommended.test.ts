@@ -3,7 +3,7 @@
 // authors you've read lately and On deck (groups 1–5), each book once, the source you touched most recently first: a
 // follow's or an author's latest read, an On deck row's date added (reading_plan.added_at), compared by its Eastern day
 // (D-67), a NULL date last, ties in the headings' order, then each group's own. A book from several sources carries the
-// most recent one's reason and line. Derived on every call (hard rule 2). planSuggestionViews (src/db/queries.ts)
+// most recent one's reason and line. Derived on every call (hard rule 2). planSuggestionViews (src/db/plan-pick-queries.ts)
 // answers both views from that one call; the by-reason rows are planSuggestions', unchanged.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
@@ -26,7 +26,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries");
 let suggestionsRoute: typeof import("../src/app/api/plan/suggestions/route");
 let settingsRoute: typeof import("../src/app/api/settings/route");
 let appSql: { end: () => Promise<void> };
@@ -34,7 +34,7 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-pick-queries");
   suggestionsRoute = await import("../src/app/api/plan/suggestions/route");
   settingsRoute = await import("../src/app/api/settings/route");
   appSql = (await import("../src/db")).sql;

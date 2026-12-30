@@ -23,7 +23,7 @@ A book Hardcover knows only the year of reads as that year on every screen, and 
 
 - Roadmap: `docs/05-roadmap.md` § 5.57c (M17). Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **The rule's homes:** `isYearAlone`, `isReleased` and `releaseShort` in `src/lib/release-date.ts`, with `YEAR_ALONE` for SQL. In the views, `books_not_out` (`etl/views.sql`) already reads a year alone as not out until that year is over (D-280).
-- **What still reads it as a day**, checked on `main` at `43e31874`: the Collection (`src/db/queries.ts`, the row's `release_date`, drawn by `CollectionList.tsx` with `releaseDay`); `seriesToFinish` (`src/db/queries.ts`); and `plan_suggestions` in `etl/views.sql`, in three places: *Coming out*'s group 9, `new_book` for *Catch up*, and `catch_up`'s own check that the earlier book is out.
+- **What still reads it as a day**, checked on `main` at `43e31874`: the Collection (`src/db/collection-queries.ts`, the row's `release_date`, drawn by `CollectionList.tsx` with `releaseDay`); `seriesToFinish` (`src/db/plan-recipe-queries.ts`); and `plan_suggestions` in `etl/views.sql`, in three places: *Coming out*'s group 9, `new_book` for *Catch up*, and `catch_up`'s own check that the earlier book is out.
 - The Collection's row needs the date's source as well as the date, or it can't tell Hardcover's 1 January from yours.
 - **For the plan gate:** does a year-alone book leave the *Coming out* and *Catch up* reasons altogether, or show there with the year (*Out 2027*)? The Check asks only that no reason calls it out or says *1 Jan*. Proposed: it leaves both, since it has no day to plan by.
 - The function changes with `CREATE OR REPLACE`, no column. Roadmap 6.80 may have moved the queries. Design: `design/mockups.html` § `releases` for how a year alone reads. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`.
@@ -49,7 +49,7 @@ date typed reads as it does now.
 
 ## Files likely touched
 
-- `src/db/queries.ts` (the Collection's rows, `seriesToFinish`)
+- `src/db/collection-queries.ts` (the Collection's rows), `src/db/plan-recipe-queries.ts` (`seriesToFinish`)
 - `etl/views.sql` (`plan_suggestions`)
 - `src/components/CollectionList.tsx`
 

@@ -5,7 +5,7 @@ import { destinationShapes, MAX_PICKED, parseDestination, text } from "@/lib/boo
 import { parsePicked } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
-import { bookMatches } from "@/db/queries";
+import { bookMatches } from "@/db/book-add-queries";
 import { addBooks, addPicked, AmbiguousSeries, parseBookItem } from "@/db/book-add-writes";
 import { ClosedQuarter } from "@/db/plan-writes";
 

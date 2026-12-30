@@ -137,7 +137,7 @@ describe("what cleanup works on", () => {
   });
 
   it("leaves src/db alone until every task of the split lane is Done", () => {
-    const body = issueBody({ repo: REPO, findings: [finding("export", "q", ["src/db/queries.ts"]), finding("file", "src/db/old.ts"), ...ONE] });
+    const body = issueBody({ repo: REPO, findings: [finding("export", "q", ["src/db/plan-queries.ts"]), finding("file", "src/db/old.ts"), ...ONE] });
     expect(cleanupWork(body, { dbFree: false }).take.map((e) => e.name)).toEqual(["alpha"]);
     expect(cleanupWork(body, { dbFree: true }).take).toHaveLength(3);
     expect(splitDone([inLane("split", "Done"), inLane("split", "Review")])).toBe(false);
@@ -191,8 +191,8 @@ describe("what a job's PR may not do", () => {
   });
 
   it("cleanup stays out of src/db until the split is done, and out of the database always", () => {
-    expect(cleanup([file("src/db/queries.ts")], { dbFree: false })).toHaveLength(1);
-    expect(cleanup([file("src/db/queries.ts")])).toEqual([]);
+    expect(cleanup([file("src/db/plan-queries.ts")], { dbFree: false })).toHaveLength(1);
+    expect(cleanup([file("src/db/plan-queries.ts")])).toEqual([]);
     for (const name of ["src/db/schema.ts", "etl/views.sql", "drizzle/0100_x.sql"]) expect(cleanup([file(name)], { answered: true })).toHaveLength(1);
   });
 

@@ -5,7 +5,7 @@ import QueueButton from "@/components/QueueButton";
 import QueueList from "@/components/QueueList";
 import StatusTabs from "@/components/StatusTabs";
 import { requireUserId } from "@/lib/auth";
-import { doneRuns, inFlightRuns, readyNotQueued, upNext } from "@/db/queries";
+import { doneRuns, inFlightRuns, readyNotQueued, upNext } from "@/db/comics-queries";
 import { readWhen, runSpan, yearSpan } from "@/lib/format";
 import { parseTab, QUEUE_HREF } from "@/lib/status-tabs";
 

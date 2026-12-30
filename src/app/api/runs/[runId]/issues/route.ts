@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { normalizeLine } from "@/lib/bulk-parse";
-import { addContext, catalogMatches, metronFacts, takenIds } from "@/db/queries";
+import { takenIds } from "@/db/book-add-queries";
+import { addContext, catalogMatches, metronFacts } from "@/db/comics-queries";
 import {
   addVolumeRules, insertIssuesIntoRun, isInsertUndo, MAX_LABEL, MAX_LABELS, undoInsert, type MetronFacts,
 } from "@/db/comics-writes";

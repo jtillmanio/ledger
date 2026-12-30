@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import AddBooks from "@/components/AddBooks";
-import { shelfFor } from "@/db/queries";
+import { shelfFor } from "@/db/shelf-queries";
 import { requireUserId } from "@/lib/auth";
 import { noteParam, queryParam } from "@/lib/inbox";
 import { handParam, type Target } from "@/lib/book-add";

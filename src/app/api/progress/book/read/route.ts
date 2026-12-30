@@ -5,7 +5,7 @@ import {
 } from "@/db/book-read-writes";
 import { isBookRedate } from "@/db/book-status-writes";
 import { RefusedStatus } from "@/db/write-base";
-import { bookAudiobooks, bookReads } from "@/db/queries";
+import { bookAudiobooks, bookReads } from "@/db/book-detail-queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";

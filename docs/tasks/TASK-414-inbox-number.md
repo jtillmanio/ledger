@@ -27,7 +27,7 @@ The number beside *Inbox* tells you whether there is anything to do there.
   - SA-58: the line at the foot of that page names comics and books only. Add Watch in the same words as books. A music note (9.2) needs its own if TASK-231 is Done.
 - **The cost comes first.** The navigation is drawn on every page. The plan measures the combined read on the test database and against `docs/02-architecture.md` § 7. **If it is too dear, the owner's second choice is no number at 0**: then the Check's first clause changes, with the owner's word.
 - One function gives both numbers, so they can't drift again. The dashboards' chip keeps `inboxCount` (roadmap 1.8's rule: notes only).
-- The count streams inside `<Suspense>` and a failed read draws nothing: keep both. Roadmap 6.43 is about it arriving late; TASK-263 adds a row that must be counted; TASK-385 deletes `queries.ts` once its code has moved.
+- The count streams inside `<Suspense>` and a failed read draws nothing: keep both. Roadmap 6.43 is about it arriving late; TASK-263 adds a row that must be counted. The navigation's count is `inboxCount` (`src/db/shared-queries.ts`).
 
 ## Acceptance criteria
 
@@ -51,7 +51,7 @@ resolving a watch note does.
 ## Files likely touched
 
 - `src/components/nav/InboxCount.tsx`, `src/app/inbox/page.tsx`
-- `src/db/queries.ts`, or the module TASK-385 moved it to
+- `src/db/shared-queries.ts` (`inboxCount`)
 
 ## Verification
 

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LookBackAnswer } from "../src/app/api/plan/look-back/route";
 import { PlanSheetHost, type PlanFigures } from "../src/components/PlanSheet";
 import { UndoProvider } from "../src/components/Undo";
-import type { PeriodCapacity } from "../src/db/queries";
+import type { PeriodCapacity } from "../src/db/plan-queries";
 import { foldedIn, listed, lookBackPeriods, LOOK_BACK_COOKIE, paceLine, writeFolded } from "../src/lib/look-back";
 
 const router = { push: vi.fn(), refresh: vi.fn(), replace: vi.fn() };

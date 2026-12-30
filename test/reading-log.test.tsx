@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const sql = testSql();
 type Handlers = Record<string, (req: Request) => Promise<Response>>;
 let routes: Record<string, Handlers>;
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-top-queries");
 let BookStatus: typeof import("../src/components/BookStatus").default;
 let RunSpine: typeof import("../src/components/IssueRow").default;
 let UndoProvider: typeof import("../src/components/Undo").UndoProvider;
@@ -40,7 +40,7 @@ beforeAll(async () => {
     "/api/progress/book/read": (await import("../src/app/api/progress/book/read/route")) as unknown as Handlers,
     "/api/progress/issue": (await import("../src/app/api/progress/issue/route")) as unknown as Handlers,
   };
-  q = await import("../src/db/queries");
+  q = await import("../src/db/book-top-queries");
   BookStatus = (await import("../src/components/BookStatus")).default;
   RunSpine = (await import("../src/components/IssueRow")).default;
   UndoProvider = (await import("../src/components/Undo")).UndoProvider;

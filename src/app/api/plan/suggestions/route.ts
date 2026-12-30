@@ -3,7 +3,8 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { parsePlanFilters, PLAN_TEXT_MAX } from "@/lib/plan-filters";
 import { isYearOrQuarter } from "@/lib/quarter";
-import { FOLLOW_REF, planEverything, planNext, planSuggestionViews, readingSettings } from "@/db/queries";
+import { FOLLOW_REF, planEverything, planNext, planSuggestionViews } from "@/db/plan-pick-queries";
+import { readingSettings } from "@/db/shared-queries";
 
 export const runtime = "nodejs";
 

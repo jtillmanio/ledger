@@ -14,13 +14,19 @@ import { markRead, testSql, truncateAll } from "./db";
 
 const USER = "test-user";
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/grouping-queries")
+  & typeof import("../src/db/progress-queries")
+  & typeof import("../src/db/shelf-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/grouping-queries")),
+    ...(await import("../src/db/progress-queries")),
+    ...(await import("../src/db/shelf-queries")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 
@@ -149,7 +155,7 @@ describe("progressRows sorts each section, and a parent's rows among themselves 
     // Cosmere, unfollowed, holds Stormlight (read 1 May) and Elantris (read 1 Apr), both followed Reading.
     await group("Stormlight", 3, ["2026-05-01"], { follow: "reading", universe: "cosmere" });
     await group("Elantris", 2, ["2026-04-01"], { follow: "reading", universe: "cosmere" });
-    const kids = (rows: import("../src/db/queries").ProgressRow[]) =>
+    const kids = (rows: import("../src/db/progress-queries").ProgressRow[]) =>
       nestRows(rows).map((n: ProgressNode) => [n.row.name, n.children.map((c) => c.row.name)]);
     expect(kids((await q.progressRows(USER)).middle)).toEqual([["cosmere", ["Stormlight", "Elantris"]]]);
     expect(kids((await q.progressRows(USER, "name", "asc")).middle)).toEqual([["cosmere", ["Elantris", "Stormlight"]]]);

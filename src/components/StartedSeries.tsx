@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import BookPlace from "@/components/BookPlace";
 import EmptySlate from "@/components/EmptySlate";
 import { useUndo } from "@/components/Undo";
-import type { StartedGroup, StartedSeries } from "@/db/queries";
+import type { StartedGroup, StartedSeries } from "@/db/follow-queries";
 import type { StartedReview } from "@/db/follow-writes";
 import type { PlacePart } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";

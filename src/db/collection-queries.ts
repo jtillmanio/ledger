@@ -1,4 +1,4 @@
-// The Collection: the books you own by series, and where a source's title or author differs from yours (6.80, D-282).
+// The Collection: the books you own or want, by series and in none, and where a source's names differ (6.80, D-282).
 import { sql } from "./index";
 import type { CopyState, OwnedFormat } from "./book-copy-writes";
 import type { OwnedBookCopy } from "./book-detail-queries";

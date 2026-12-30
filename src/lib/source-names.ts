@@ -1,4 +1,4 @@
-import type { NameDifference } from "@/db/queries";
+import type { NameDifference } from "@/db/collection-queries";
 
 /**
  * What Calibre or Hardcover calls a book whose title or author you typed (task 5.56, TASK-290, D-251): one line a book

@@ -3,7 +3,7 @@ import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { parseRecipe } from "@/lib/plan-recipe";
 import { isQuarter } from "@/lib/quarter";
-import { planRecipe, recipeFill, recipeGenreNames } from "@/db/queries";
+import { planRecipe, recipeFill, recipeGenreNames } from "@/db/plan-recipe-queries";
 import { RecipeChanged, saveRecipe, UnknownGenre } from "@/db/plan-quarter-writes";
 
 export const runtime = "nodejs";

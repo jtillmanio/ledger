@@ -1,7 +1,7 @@
 ---
 id: TASK-385
 title: 6.80 `queries.ts` is split by subject (5 of 5) — importers use the modules, and the old file goes
-status: Ready
+status: Done
 depends_on: [TASK-384]
 size: M
 model: sonnet
@@ -45,12 +45,12 @@ Each screen and route names the module it depends on, and the old file is gone.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the end state. *6.79's* is that entry's Check, for this file):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the end state. *6.79's* is that entry's Check, for this file):
 6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
 a stand-in replace the module the screen now reads.
-- [ ] AC-2: `git grep` for `queries.ts` and for an import of the old module finds nothing in `src`, `test`, `scripts`, `.claude` or an open task; the PR lists each remaining mention and why it is history.
-- [ ] AC-3: `test/db-split.test.ts` fails if `src/db/queries.ts` exists again.
-- [ ] AC-4: The five tests with a stand-in for `@/db/queries` replace the module their screen reads, and each still fails when its screen's data is wrong (the PR shows one).
+- [x] AC-2: `git grep` for `queries.ts` and for an import of the old module finds nothing in `src`, `test`, `scripts`, `.claude` or an open task; the PR lists each remaining mention and why it is history.
+- [x] AC-3: `test/db-split.test.ts` fails if `src/db/queries.ts` exists again.
+- [x] AC-4: The five tests with a stand-in for `@/db/queries` replace the module their screen reads, and each still fails when its screen's data is wrong (the PR shows one).
 
 ## Out of scope
 
@@ -71,6 +71,8 @@ a stand-in replace the module the screen now reads.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+None. The open tasks that named the old file are corrected in PR #729.
 
 ## Plan
 
@@ -247,13 +249,18 @@ No browser spec changes, so none runs locally. ui-verifier doesn't apply: nothin
 
 _Filled by /implement-task. One line per round._
 
+- Verify R1 PASS on `40b3dd28` (tsc, lint, `test:no-e2e`: 285 files, 7,205 tests, 20 skipped; Python 446).
+- AC-3 and AC-4 breaks: 23 runs, each failed as it should, each file put back.
+- Spec R1 APPROVE | Schema R1 APPROVE, no findings | Audit R1 PASS | ui-verifier: not applicable.
+- AC-1's browser suite runs only in CI, on PR #729.
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

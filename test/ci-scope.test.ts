@@ -120,7 +120,7 @@ describe("greenFullRunToReuse: when a push can lean on an earlier full run", () 
   });
 
   it("runs the full gate when code changed since that run, on the branch or on main", () => {
-    expect(greenFullRunToReuse(runs, world({ changedSince: () => ["docs/STATUS.md", "src/db/queries.ts"] }))).toBeNull();
+    expect(greenFullRunToReuse(runs, world({ changedSince: () => ["docs/STATUS.md", "src/db/plan-queries.ts"] }))).toBeNull();
   });
 
   it("does not fall back to an older full run when the newest one cannot be reused", () => {
@@ -351,7 +351,7 @@ describe("prAreas: the paths a PR changed select the areas its browser suite run
 
   it("anything shared selects every area, and says which shared root chose it", () => {
     const shared: [string, string][] = [
-      ["src/db/queries.ts", "src/db/"],
+      ["src/db/plan-queries.ts", "src/db/"],
       ["etl/views.sql", "etl/views.sql"],
       ["src/lib/plan-rail.ts", "src/lib/"],
       ["src/components/ThumbBar.tsx", "a shared component"],
@@ -425,9 +425,9 @@ describe("prAreas: the paths a PR changed select the areas its browser suite run
     expect(text).toContain("**comics**");
     expect(text).toContain("the critical set at the core projects");
     expect(text).toContain("src/app/comics/runs/page.tsx (a comics route)");
-    const all = describeAreas(prAreas(["src/db/queries.ts"], SPECS)).join("\n");
+    const all = describeAreas(prAreas(["src/db/plan-queries.ts"], SPECS)).join("\n");
     expect(all).toContain("**every area**");
-    expect(all).toContain("src/db/queries.ts (src/db/)");
+    expect(all).toContain("src/db/plan-queries.ts (src/db/)");
   });
 });
 
@@ -494,7 +494,7 @@ describe("a medium-only PR's plan, on the real spec files", () => {
   });
 
   it("every area is no filter: every project runs every spec file", () => {
-    expect(areaPlan(SPECS, prAreas(["src/db/queries.ts"], SPECS).areas)).toBeNull();
+    expect(areaPlan(SPECS, prAreas(["src/db/plan-queries.ts"], SPECS).areas)).toBeNull();
   });
 });
 

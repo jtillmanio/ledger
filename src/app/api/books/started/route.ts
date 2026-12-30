@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
-import { startedSeries } from "@/db/queries";
+import { startedSeries } from "@/db/follow-queries";
 import {
   deckStartedSeries, isStartedReview, skipStartedSeries, STARTED_DECISIONS, undoStartedSeries,
   type StartedDecision, type StartedReview,

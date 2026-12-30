@@ -1,4 +1,4 @@
-// The books status screen's tabs: In flight, Up next, what to listen to next and Done (6.80, D-282).
+// The books status screen's three tabs: In flight, Up next (with its Listen next group) and Done (6.80, D-282).
 import { sql } from "./index";
 import { latestRead } from "./query-parts";
 import { bookListOrder, STILL_TO_READ } from "./library-queries";

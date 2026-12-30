@@ -11,13 +11,13 @@ const USER = "test-user";
 /** The quarter whose top to-read book is *Between books*' offer. */
 const PERIOD = "2026-Q4";
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/book-dashboard-queries");
   appSql = (await import("../src/db")).sql;
 });
 

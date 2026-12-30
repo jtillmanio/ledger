@@ -27,7 +27,9 @@ const PINNED = "2026-06-15";
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-pick-queries")
+  & typeof import("../src/db/plan-queries")
+  & typeof import("../src/db/shared-queries");
 let w: typeof import("../src/db/plan-writes")
   & typeof import("../src/db/settings-writes");
 let planRoute: typeof import("../src/app/api/plan/route");
@@ -36,7 +38,11 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/plan-pick-queries")),
+    ...(await import("../src/db/plan-queries")),
+    ...(await import("../src/db/shared-queries")),
+  };
   w = {
     ...(await import("../src/db/plan-writes")),
     ...(await import("../src/db/settings-writes")),

@@ -19,7 +19,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-add-queries")
+  & typeof import("../src/db/comics-queries");
 let search: typeof import("../src/app/api/metron/search/route");
 let issues: Record<string, (req: Request, ctx: { params: Promise<{ runId: string }> }) => Promise<Response>>;
 let AddIssues: typeof import("../src/components/AddIssues").default;
@@ -32,7 +33,10 @@ let asked: string[];
 beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   process.env.METRON_API_TOKEN = "test-token";
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-add-queries")),
+    ...(await import("../src/db/comics-queries")),
+  };
   search = await import("../src/app/api/metron/search/route");
   issues = await import("../src/app/api/runs/[runId]/issues/route") as never;
   AddIssues = (await import("../src/components/AddIssues")).default;

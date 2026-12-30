@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import BookDetail from "@/components/BookDetail";
-import { bookDetail } from "@/db/queries";
+import { bookDetail } from "@/db/book-detail-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";

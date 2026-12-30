@@ -15,7 +15,7 @@ const ENDED = [...ENDED_STATUSES];
 
 /*
  * The watch dashboard's reads (task 8.7, TASK-195; F-53; D-40, D-65, D-179, D-213, FP-D12, MR-Q7). Raw SQL
- * over show_progress and the watch tables, as src/db/queries.ts is for the other media; beside
+ * over show_progress and the watch tables, as the other `*-queries.ts` modules are for theirs; beside
  * watch-writes.ts. Nothing here carries a user_id (D-91), and soft-deleted titles are in nothing (hard rule
  * 4: show_progress filters them, the film halves say so).
  *

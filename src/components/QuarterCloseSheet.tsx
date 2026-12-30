@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import CloseRows from "@/components/CloseRows";
 import Sheet, { useSheetClose } from "@/components/Sheet";
-import type { QuarterClose } from "@/db/queries";
+import type { QuarterClose } from "@/db/plan-queries";
 import { quarterName } from "@/lib/format";
 
 /**

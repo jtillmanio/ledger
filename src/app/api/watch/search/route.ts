@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { trackedTitles } from "@/db/queries";
+import { trackedTitles } from "@/db/progress-queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { outsideFailure } from "@/lib/outside";

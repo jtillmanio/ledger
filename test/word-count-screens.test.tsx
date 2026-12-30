@@ -13,12 +13,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 
 const queries = vi.hoisted(() => ({ books: [] as unknown[], planned: [] as unknown[] }));
-vi.mock("@/db/queries", () => ({
+vi.mock("@/db/library-queries", () => ({
   listBooks: async () => queries.books,
-  TO_READ_LEVELS: ["quarter", "year", "on_deck", "someday"],
   OWNED_FILTERS: ["physical", "audio", "ebook", "none"],
   listCounts: async () => ({ unlisted: 0, parked: 0, genres: [] }),
-  inboxCount: async () => 0,
+}));
+vi.mock("@/db/shared-queries", () => ({ inboxCount: async () => 0 }));
+vi.mock("@/db/book-status-queries", () => ({
+  TO_READ_LEVELS: ["quarter", "year", "on_deck", "someday"],
   booksInFlight: async () => [],
   booksUpNext: async () => ({ planned: queries.planned, someday: 0 }),
   booksDone: async () => [],

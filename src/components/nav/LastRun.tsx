@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { liveRun } from "@/db/queries";
+import { liveRun } from "@/db/comics-queries";
 import { currentUserId } from "@/lib/auth";
 import { LAST_RUN_COOKIE, parseLastRun } from "@/lib/last-run";
 import { RememberRun } from "./ShellFrame";

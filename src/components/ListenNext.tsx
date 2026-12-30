@@ -5,7 +5,7 @@ import BookStatus from "@/components/BookStatus";
 import { ArtCover } from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import ReorderList from "@/components/ReorderList";
-import type { ListenNextBook } from "@/db/queries";
+import type { ListenNextBook } from "@/db/book-status-queries";
 import { bookSub, listenGlyph, subParts, wordsK } from "@/lib/format";
 import { listenCall } from "@/lib/listen-queue";
 import { LISTEN_NEXT } from "@/lib/status-tabs";

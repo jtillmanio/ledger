@@ -2,7 +2,7 @@ import Link from "next/link";
 import ListSort from "@/components/ListSort";
 import EmptySlate from "@/components/EmptySlate";
 import NewShelf from "@/components/NewShelf";
-import type { ShelfSummary } from "@/db/queries";
+import type { ShelfSummary } from "@/db/shelf-queries";
 import type { Dir, ListSort as ListSortName } from "@/lib/list-sort";
 
 export const SHELVES_LEDE = "Sets of books you read in your own order";

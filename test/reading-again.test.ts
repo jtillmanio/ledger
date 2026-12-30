@@ -15,7 +15,7 @@ const sql = testSql();
 let status: typeof import("../src/app/api/progress/book/route");
 let plan: typeof import("../src/app/api/plan/route");
 let carry: typeof import("../src/db/carry");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/plan-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -24,7 +24,7 @@ beforeAll(async () => {
   status = await import("../src/app/api/progress/book/route");
   plan = await import("../src/app/api/plan/route");
   carry = await import("../src/db/carry");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/plan-queries");
   appSql = (await import("../src/db")).sql;
 });
 

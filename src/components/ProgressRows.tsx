@@ -3,7 +3,7 @@ import EmptySlate from "@/components/EmptySlate";
 import { Icon } from "@/components/nav/Icons";
 import type { IconName } from "@/components/nav/items";
 import { fillShare } from "@/components/WhereItSits";
-import type { ProgressRow } from "@/db/queries";
+import type { ProgressRow } from "@/db/progress-queries";
 import type { Medium } from "@/lib/last-medium";
 import {
   finishedLabel, kindLabel, nestRows, rowHref, type MediumChip, type ProgressNode, type ProgressTab,

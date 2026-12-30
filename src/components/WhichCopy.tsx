@@ -1,4 +1,4 @@
-import type { OwnedBookCopy } from "@/db/queries";
+import type { OwnedBookCopy } from "@/db/book-detail-queries";
 
 /** One of your audiobook copies, as a listen names it. */
 export type Audiobook = OwnedBookCopy;

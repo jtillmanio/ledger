@@ -153,7 +153,11 @@ describe("Top books (AC-2)", () => {
 
 describe("the queries carry the ids the links need (AC-2)", () => {
   it("returns author_id, series_id and universe_id on every list this task draws, null for a standalone's series and universe", async () => {
-    const q = await import("../src/db/queries");
+    const q = {
+      ...(await import("../src/db/book-status-queries")),
+      ...(await import("../src/db/book-top-queries")),
+      ...(await import("../src/db/shared-queries")),
+    };
     const ids = (r: { author_id: string | null; series_id: string | null; universe_id: string | null }) =>
       [r.author_id, r.series_id, r.universe_id];
     const pick = <T extends { title: string }>(rows: T[], title: string) => rows.find((r) => r.title === title)!;

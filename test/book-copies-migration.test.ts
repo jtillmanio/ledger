@@ -20,7 +20,7 @@ vi.mock("../src/db/index", () => ({
   }),
 }));
 
-const { listBooks } = await import("../src/db/queries");
+const { listBooks } = await import("../src/db/library-queries");
 
 const sql = testSql();
 const USER = "test-user";

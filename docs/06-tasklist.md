@@ -744,7 +744,7 @@ with the task that first reads it.
 | ✅ | 6.77 → TASK-367, TASK-368, TASK-369 | Every route reads its body the same way | M | _From the architecture review (AR-7, D-282); Check proposed_ | — |
 |  | 6.78 → TASK-370, TASK-371, TASK-372, TASK-373 | The browser sends a write one way | M | _From the architecture review (AR-7, D-282); Check proposed_ | — |
 | ✅ | 6.79 → TASK-374, TASK-375, TASK-376, TASK-377, TASK-378, TASK-379, TASK-380 | `writes.ts` is split by subject | L | _From the architecture review (AR-2, D-282); before 6.18; Check proposed_ | 6.73 |
-|  | 6.80 → TASK-381, TASK-382, TASK-383, TASK-384, TASK-385 | `queries.ts` is split by subject | L | _From the architecture review (AR-3, D-282); before 6.18; Check proposed_ | 6.73 |
+| ✅ | 6.80 → TASK-381, TASK-382, TASK-383, TASK-384, TASK-385 | `queries.ts` is split by subject | L | _From the architecture review (AR-3, D-282); before 6.18; Check proposed_ | 6.73 |
 | ✅ | 6.81 → TASK-386 | The comics mark is written in `src/db` | S | _From the architecture review (AR-8, D-282); Check proposed_ | 6.79 |
 |  | 6.82 → TASK-387, TASK-388 | Each medium owns its part of `/progress` | M | _From the architecture review (AR-6, D-282); best before TASK-244; Check proposed_ | 6.80 |
 |  | 6.83 → TASK-441 | What the split's tests found is cleared up | S | _From 6.79 (TASK-374, PR #657); Check proposed_ | 6.79, 6.80 |

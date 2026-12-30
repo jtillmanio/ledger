@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import type { IssuePlacement } from "@/db/queries";
+import type { IssuePlacement } from "@/db/comics-queries";
 import { markPlacement } from "@/lib/mark";
 
 /**

@@ -1,7 +1,7 @@
 import { requireUserId } from "@/lib/auth";
-import {
-  inboxCount, listBooks, listCounts, OWNED_FILTERS, TO_READ_LEVELS, type BookRow, type ToReadLevel,
-} from "@/db/queries";
+import { TO_READ_LEVELS, type ToReadLevel } from "@/db/book-status-queries";
+import { listBooks, listCounts, OWNED_FILTERS, type BookRow } from "@/db/library-queries";
+import { inboxCount } from "@/db/shared-queries";
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import BookListSearch from "@/components/BookListSearch";

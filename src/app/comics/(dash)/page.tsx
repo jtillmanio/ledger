@@ -4,7 +4,8 @@ import QueueButton from "@/components/QueueButton";
 import QueueShelf from "@/components/QueueShelf";
 import { requireUserId } from "@/lib/auth";
 import { QUEUE_HREF } from "@/lib/status-tabs";
-import { catalogTotals, inboxCount, inProgressRuns, nextUnread, readyNotQueued, readyToRead, upNext } from "@/db/queries";
+import { catalogTotals, inProgressRuns, nextUnread, readyNotQueued, readyToRead, upNext } from "@/db/comics-queries";
+import { inboxCount } from "@/db/shared-queries";
 
 export const dynamic = "force-dynamic";
 

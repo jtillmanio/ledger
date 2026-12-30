@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sheet from "@/components/Sheet";
 import { keepQuarterNow, QuarterRebalanceBody, undoKeepQuarterNow } from "@/components/RebalanceSheet";
-import type { QuarterPace } from "@/db/queries";
+import type { QuarterPace } from "@/db/plan-queries";
 import { quarterName } from "@/lib/format";
 import { paceText } from "@/lib/plan-rail";
 

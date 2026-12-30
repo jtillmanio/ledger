@@ -1,5 +1,5 @@
 import PlanRail from "@/components/PlanRail";
-import type { PeriodCapacity, QuarterBlock, UnplannedBook } from "@/db/queries";
+import type { PeriodCapacity, QuarterBlock, UnplannedBook } from "@/db/plan-queries";
 import { quarterName } from "@/lib/format";
 import { handBlocks, kWords } from "@/lib/plan-rail";
 

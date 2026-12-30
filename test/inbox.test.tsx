@@ -14,7 +14,7 @@ import AddBooks from "../src/components/AddBooks";
 import AddIssues, { type AddContext } from "../src/components/AddIssues";
 import Capture from "../src/components/Capture";
 import { UndoProvider } from "../src/components/Undo";
-import type { InboxNote } from "../src/db/queries";
+import type { InboxNote } from "../src/db/shared-queries";
 import type { SearchResult } from "../src/lib/issue-search";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -23,22 +23,24 @@ vi.mock("@/lib/auth", () => ({ requireUserId: async () => "test-user" }));
 
 let notes: InboxNote[] = [];
 let lastRun: string | null = "waid-ff";
-vi.mock("@/db/queries", () => ({
+vi.mock("@/db/comics-queries", () => ({ lastTouchedRun: async () => lastRun }));
+vi.mock("@/db/shared-queries", () => ({
   unresolvedNotes: async () => notes,
-  lastTouchedRun: async () => lastRun,
   // Nothing parked, so the review isn't due and draws no row (task 5.15, TASK-111; test/inbox.test.ts has the row).
   parkedReview: async () => ({ cadence: "quarterly", reviewedOn: null, parked: 0, due: false }),
+}));
+vi.mock("@/db/plan-queries", () => ({
   // Nothing due to plan either, so no *Plan Q1 2027* row (task 5.34, TASK-212; test/plan-reminder.test.ts has the row).
   planReminder: async () => null,
   // No quarter has ended with books left, nothing is in hand to carry, so no *Close Q4 2026* row and no carry
   // (task 5.35, TASK-214; test/quarter-close-screens.test.ts has the row).
   quarterClose: async () => ({ quarter: "2026-Q4", into: "2027-Q1", due: false, decide: [], carried: [] }),
   endedQuarterInHand: async () => false,
-  // No series waits for its one review, so no *Series you've started* row (task 5.37, TASK-218; test/inbox.test.ts has it).
-  startedSeriesCount: async () => 0,
-  // No source calls a book otherwise, so no *Book names* row (task 5.56, TASK-290; test/calibre-page.test.tsx has the row).
-  bookNameDifferences: async () => [],
 }));
+// No series waits for its one review, so no *Series you've started* row (task 5.37, TASK-218; test/inbox.test.ts has it).
+vi.mock("@/db/follow-queries", () => ({ startedSeriesCount: async () => 0 }));
+// No source calls a book otherwise, so no *Book names* row (task 5.56, TASK-290; test/calibre-page.test.tsx has the row).
+vi.mock("@/db/collection-queries", () => ({ bookNameDifferences: async () => [] }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

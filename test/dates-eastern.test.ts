@@ -23,7 +23,7 @@ let book: typeof import("../src/app/api/progress/book/route");
 let issue: typeof import("../src/app/api/progress/issue/route");
 let range: typeof import("../src/app/api/progress/range/route");
 let exp: typeof import("../src/app/api/export/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/comics-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -33,7 +33,7 @@ beforeAll(async () => {
   issue = await import("../src/app/api/progress/issue/route");
   range = await import("../src/app/api/progress/range/route");
   exp = await import("../src/app/api/export/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/comics-queries");
   appSql = (await import("../src/db")).sql;
 });
 

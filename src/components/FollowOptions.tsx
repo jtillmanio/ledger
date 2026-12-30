@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
-import type { FollowPassCount, Grouping } from "@/db/queries";
+import type { FollowPassCount, Grouping } from "@/db/follow-queries";
 import type { FollowKind, FollowState } from "@/db/follow-writes";
 import { followEntry, middle, notFollowing, postFollow, postReread } from "@/lib/follow-offer";
 

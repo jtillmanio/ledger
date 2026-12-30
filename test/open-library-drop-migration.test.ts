@@ -24,13 +24,21 @@ const USER = "test-user";
 const UP = readFileSync("drizzle/0035_drop_open_library.sql", "utf8");
 const DOWN = readFileSync("drizzle/down/0035_drop_open_library.sql", "utf8");
 
-let queries: typeof import("../src/db/queries");
+let queries: typeof import("../src/db/book-add-queries")
+  & typeof import("../src/db/book-detail-queries")
+  & typeof import("../src/db/book-top-queries")
+  & typeof import("../src/db/library-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  queries = await import("../src/db/queries");
+  queries = {
+    ...(await import("../src/db/book-add-queries")),
+    ...(await import("../src/db/book-detail-queries")),
+    ...(await import("../src/db/book-top-queries")),
+    ...(await import("../src/db/library-queries")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 

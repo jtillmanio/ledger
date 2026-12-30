@@ -24,7 +24,12 @@ const sql = testSql();
 let w: typeof import("../src/db/book-add-undo")
   & typeof import("../src/db/book-add-writes")
   & typeof import("../src/db/book-shelf-writes");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/book-detail-queries")
+  & typeof import("../src/db/follow-queries")
+  & typeof import("../src/db/plan-pick-queries")
+  & typeof import("../src/db/progress-queries")
+  & typeof import("../src/db/shelf-queries");
 let list: typeof import("../src/app/api/shelves/route");
 let one: typeof import("../src/app/api/shelves/[id]/route");
 let appSql: { end: () => Promise<void> };
@@ -37,7 +42,14 @@ beforeAll(async () => {
     ...(await import("../src/db/book-add-writes")),
     ...(await import("../src/db/book-shelf-writes")),
   };
-  q = await import("../src/db/queries");
+  q = {
+    ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/book-detail-queries")),
+    ...(await import("../src/db/follow-queries")),
+    ...(await import("../src/db/plan-pick-queries")),
+    ...(await import("../src/db/progress-queries")),
+    ...(await import("../src/db/shelf-queries")),
+  };
   list = await import("../src/app/api/shelves/route");
   one = await import("../src/app/api/shelves/[id]/route");
   appSql = (await import("../src/db")).sql;

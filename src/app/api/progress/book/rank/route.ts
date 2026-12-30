@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { rankSorterRead, type TopRead } from "@/db/queries";
+import { rankSorterRead, type TopRead } from "@/db/book-top-queries";
 import { isRankChange, rankRead, undoRank, type RankTarget } from "@/db/book-read-writes";
 import { RefusedStatus } from "@/db/write-base";
 import { bad, jsonBody } from "@/lib/api-body";

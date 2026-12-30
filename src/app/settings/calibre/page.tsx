@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { bookNameDifferences, calibreReports, calibreRuns, createdBookAuthors, notInCalibre, waitingDecisions, type CalibreRun } from "@/db/queries";
+import { bookNameDifferences } from "@/db/collection-queries";
+import { calibreReports, calibreRuns, createdBookAuthors, notInCalibre, waitingDecisions, type CalibreRun } from "@/db/shared-queries";
 import type { SyncReport } from "@/db/calibre-sync";
 import CalibreDecide from "@/components/CalibreDecide";
 import NamedDifferently from "@/components/NamedDifferently";

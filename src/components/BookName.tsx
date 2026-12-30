@@ -8,7 +8,7 @@ import { SheetHeading } from "@/components/RouteSheet";
 import { NameGone, NameRefused, sendName } from "@/components/sendName";
 import SourceNameLine from "@/components/SourceNameLine";
 import { useUndo } from "@/components/Undo";
-import type { SourceName } from "@/db/queries";
+import type { SourceName } from "@/db/book-detail-queries";
 import { subParts } from "@/lib/format";
 import { lineKey, SOURCES, sourceLines, type SourceLine } from "@/lib/source-names";
 

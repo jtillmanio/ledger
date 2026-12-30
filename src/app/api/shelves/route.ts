@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { bookShelves } from "@/db/queries";
+import { bookShelves } from "@/db/shelf-queries";
 import { createShelf } from "@/db/book-shelf-writes";
 import { shelfName } from "@/db/write-base";
 

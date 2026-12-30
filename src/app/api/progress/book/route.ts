@@ -3,7 +3,7 @@ import {
   WRITABLE_STATUSES, isBookStatusChange, isNoteChangeOf, saveBookStatus, undoBookStatus,
 } from "@/db/book-status-writes";
 import { IN_PROGRESS, RefusedStatus } from "@/db/write-base";
-import { finishOffer } from "@/db/queries";
+import { finishOffer } from "@/db/follow-queries";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
-import type { SeriesFinish } from "@/db/queries";
+import type { SeriesFinish } from "@/db/plan-recipe-queries";
 import { type FinishBook, type FinishTotal, finishTotal, moveLine, outOfOrder, type Split } from "@/lib/finish-series";
 import { positionText, quarterName } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";

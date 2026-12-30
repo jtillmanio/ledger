@@ -4,7 +4,7 @@ import ListSort from "@/components/ListSort";
 import { seriesHref } from "@/components/BookPlace";
 import EmptySlate from "@/components/EmptySlate";
 import { fillShare } from "@/components/WhereItSits";
-import type { SeriesShow, SeriesSummary } from "@/db/queries";
+import type { SeriesShow, SeriesSummary } from "@/db/grouping-queries";
 import { STARTED_HREF } from "@/lib/inbox";
 import { listHref, type Dir, type ListSort as ListSortName } from "@/lib/list-sort";
 

@@ -1,4 +1,4 @@
-import { healthCheck } from "@/db/queries";
+import { healthCheck } from "@/db/shared-queries";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

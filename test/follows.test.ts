@@ -21,8 +21,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 
 // The real queries, with finishOffer wrapped so one test can make it fail.
 const offerFails = { next: false };
-vi.mock("@/db/queries", async (importOriginal) => {
-  const real = await importOriginal<typeof import("../src/db/queries")>();
+vi.mock("@/db/follow-queries", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/db/follow-queries")>();
   return {
     ...real,
     finishOffer: async (...args: Parameters<typeof real.finishOffer>) => {
@@ -38,7 +38,7 @@ vi.mock("@/db/queries", async (importOriginal) => {
 const sql = testSql();
 let follows: typeof import("../src/app/api/follows/route");
 let book: typeof import("../src/app/api/progress/book/route");
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/follow-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -46,7 +46,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   follows = await import("../src/app/api/follows/route");
   book = await import("../src/app/api/progress/book/route");
-  q = await import("../src/db/queries");
+  q = await import("../src/db/follow-queries");
   appSql = (await import("../src/db")).sql;
 });
 

@@ -167,7 +167,7 @@ title and author another live book has is refused, naming it (D-61), and so is
 the book's own author spelled another way: an author is one slug, and a name
 write never renames one (TASK-289). Whether
 a name differs is derived, never stored (`bookNameDifferences`,
-`src/db/queries.ts`: a marked field, case aside, `hidden` rows left out).
+`src/db/collection-queries.ts`: a marked field, case aside, `hidden` rows left out).
 Calibre's columns stay D-133's: your title is never written into Calibre.
 
 ## Calibre owns a book's groupings and its id; its page count is Hardcover's first
@@ -340,7 +340,7 @@ reread (5.26's `reread` row, task 5.39, D-218), ranked with the rest and
 counting against nothing; `to_read_level` never has it, so a reader that
 lists On deck reads `listed_level` (its rows plus that reread, flagged). The dashboard's
 *Up next* and Status' list a reread planned in a quarter or a year too, in its place (task
-5.32, `STILL_TO_READ` in `src/db/queries.ts`). **A move off Read takes the reread row out**
+5.32, `STILL_TO_READ` in `src/db/library-queries.ts`). **A move off Read takes the reread row out**
 (`saveBookStatus`, D-274): To read or DNF from any period, *Read again* from On deck alone
 (in a quarter or a year it stays, 5.26); the period closes up and the undo puts it back. Quarters and On deck are ordered:
 `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
@@ -461,7 +461,7 @@ added name), *Got it* on a named copy deletes it (its undo puts it back with
 its id), `wantCopy` refuses one, and an undo that would leave one refuses;
 a *named* wanted copy stays wanted. `removeCopy` and the undos act on both
 states, `renameCopy` on `own` alone. The Collection page reads both through
-`collection` (`src/db/queries.ts`), its totals the live books, never
+`collection` (`src/db/collection-queries.ts`), its totals the live books, never
 `total_books`.
 Written in `src/db/book-copy-writes.ts` under the book's lock, so a soft-deleted book
 takes no writes: `addCopy`, `renameCopy` and `removeCopy`, each answering a

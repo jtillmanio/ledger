@@ -1,7 +1,7 @@
 // The /progress page's pure parts (task 5.12, 2 of 2; D-109, D-119): the tab and the medium chip, both in the
 // URL; a row's page where one exists; the nesting; the finish's month. Nothing here reads the database: the rows
 // are `progressRows` (TASK-104).
-import type { ProgressRow } from "@/db/queries";
+import type { ProgressRow } from "@/db/progress-queries";
 import { franchiseHref } from "@/lib/franchises";
 import type { Medium } from "@/lib/last-medium";
 import { listHref, type Dir, type ListSort } from "@/lib/list-sort";

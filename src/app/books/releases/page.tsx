@@ -8,7 +8,7 @@ import HardcoverDate from "@/components/HardcoverDate";
 import BookPlace from "@/components/BookPlace";
 import { RowCover, bookInitials } from "@/components/Cover";
 import { bookHref } from "@/components/StatusBookRow";
-import { wantedReleases, type WantedRelease } from "@/db/queries";
+import { wantedReleases, type WantedRelease } from "@/db/shared-queries";
 import { requireUserId } from "@/lib/auth";
 import { today } from "@/lib/finish-date";
 import { bookSub, releaseMonth, subParts } from "@/lib/format";

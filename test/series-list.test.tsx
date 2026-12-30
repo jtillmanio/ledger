@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import SeriesList from "../src/components/SeriesList";
 import SeriesError from "../src/app/books/series/error";
 import Loading from "../src/app/books/series/loading";
-import type { SeriesShow, SeriesSummary } from "../src/db/queries";
+import type { SeriesShow, SeriesSummary } from "../src/db/grouping-queries";
 
 // `counts` default to the rows given, as a page whose cut is every series would pass them (task 5.9c); the
 // Universes tab's count (task 5.11b) is 2 unless a test says otherwise.

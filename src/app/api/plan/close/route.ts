@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isPlanEnd } from "@/lib/quarter";
-import { quarterClose } from "@/db/queries";
+import { quarterClose } from "@/db/plan-queries";
 import { CLOSE_DECISIONS, decideLeftover, undoClose, type CloseDecision } from "@/db/plan-quarter-writes";
 import { ClosedQuarter, parsePlanMove, type PlanMove } from "@/db/plan-writes";
 

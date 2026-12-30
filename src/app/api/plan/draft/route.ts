@@ -5,7 +5,8 @@ import { today } from "@/lib/finish-date";
 import { parsePlanFilters } from "@/lib/plan-filters";
 import { closedUntil } from "@/lib/plan-open";
 import { isQuarter } from "@/lib/quarter";
-import { quarterDraft, quarterSwap, readingSettings } from "@/db/queries";
+import { quarterDraft, quarterSwap } from "@/db/plan-recipe-queries";
+import { readingSettings } from "@/db/shared-queries";
 import {
   ClosedQuarter, isBookIds, MAX_BOOKS, parsePlacedMany, parsePlaces, placeMany, PlacedSince, undoPlaceMany,
 } from "@/db/plan-writes";

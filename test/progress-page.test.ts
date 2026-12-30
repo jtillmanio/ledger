@@ -28,13 +28,13 @@ vi.mock("@/db/index", async (importOriginal) => {
 });
 
 const sql = testSql();
-let q: typeof import("../src/db/queries");
+let q: typeof import("../src/db/progress-queries");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  q = await import("../src/db/queries");
+  q = await import("../src/db/progress-queries");
   appSql = (await import("../src/db")).sql;
 });
 
@@ -121,7 +121,7 @@ async function run(id: string, total: number, read: number, o: { at?: (string | 
 
 const key = (r: { kind: string; id: string }) => `${r.kind}:${r.id}`;
 const keys = (rows: { kind: string; id: string }[]) => rows.map(key).sort();
-const find = (rows: import("../src/db/queries").ProgressRow[], kind: string, id: string) =>
+const find = (rows: import("../src/db/progress-queries").ProgressRow[], kind: string, id: string) =>
   rows.find((r) => r.kind === kind && r.id === id);
 
 describe("In the middle of: books through a Reading follow, comics part-read (AC-1, AC-2)", () => {
@@ -339,7 +339,7 @@ describe("the outermost holder of a Reading follow is the row (task 5.41, D-224;
   /** Mark book `id` To read, as the Check's fixtures have their unread books. */
   const toRead = (id: string) => sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
   /** The tree a list draws, as `kind:id` with its children: what the page nests. */
-  const tree = (rows: import("../src/db/queries").ProgressRow[]) => {
+  const tree = (rows: import("../src/db/progress-queries").ProgressRow[]) => {
     const walk = (n: ProgressNode): unknown => ({ [key(n.row)]: n.children.map(walk) });
     return nestRows(rows).map(walk);
   };

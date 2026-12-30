@@ -5,7 +5,7 @@ import { ArtCover } from "@/components/Cover";
 import QueueBadge from "@/components/QueueBadge";
 import { useShelfPager } from "@/components/useShelfPager";
 import { QUEUE_HREF } from "@/lib/status-tabs";
-import type { QueueRow } from "@/db/queries";
+import type { QueueRow } from "@/db/comics-queries";
 
 /**
  * The comics dashboard's slot 2 (task 1.10; D-40, FP-D2, FP-D18; STYLE_GUIDE

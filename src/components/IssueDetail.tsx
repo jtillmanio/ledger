@@ -3,7 +3,7 @@ import CoverImage from "@/components/CoverImage";
 import { IssueRecord, MoreCredits } from "@/components/IssueRecord";
 import { SheetHeading } from "@/components/RouteSheet";
 import { Bar } from "@/components/Skeleton";
-import type { IssueCredit, IssueDetail as Issue } from "@/db/queries";
+import type { IssueCredit, IssueDetail as Issue } from "@/db/comics-queries";
 import { readWhen } from "@/lib/format";
 
 type Role = IssueCredit["role"];
