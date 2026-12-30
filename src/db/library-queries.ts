@@ -2,7 +2,7 @@
 import { sql } from "./index";
 import type { OwnedFormat } from "./book-copy-writes";
 import { type WithTotal, likeText, latestRead } from "./query-parts";
-import type { ToReadLevel } from "./queries";
+import type { ToReadLevel } from "./book-status-queries";
 import type { Precision } from "@/lib/format";
 import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
 import type { ListSort } from "@/lib/list-sort";

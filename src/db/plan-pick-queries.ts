@@ -4,7 +4,7 @@ import {
   likeText, ownedAs, inLength, inSeries, plannedIn, bookWords, wordsEstimated, filterTests, meets, sheetPool,
 } from "./query-parts";
 import { planPeriod } from "./plan-queries";
-import type { ToReadLevel } from "./queries";
+import type { ToReadLevel } from "./book-status-queries";
 import type { PlanFilters, PlanLength, PlanOwned, PlanSeries } from "@/lib/plan-filters";
 import { isYearOrQuarter } from "@/lib/quarter";
 

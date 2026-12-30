@@ -204,6 +204,12 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["recipeBooks", "PoolBook", "DraftAsk", "draftPool", "draftStart", "ownLine", "pickRow", "fillBook"],
     },
+    "src/db/book-status-queries.ts": {
+      exported: [
+        "TO_READ_LEVELS", "ToReadLevel", "StatusBook", "FlyingBook", "booksInFlight", "PlannedBook", "booksUpNext", "ListenNextBook",
+        "booksListenNext", "DoneBook", "booksDone",
+      ],
+    },
   },
 };
 

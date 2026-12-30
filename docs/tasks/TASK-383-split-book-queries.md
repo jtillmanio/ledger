@@ -1,7 +1,7 @@
 ---
 id: TASK-383
 title: 6.80 `queries.ts` is split by subject (3 of 5) — status, a book, the Collection, follows, groupings, shelves and Top books
-status: Ready
+status: In progress
 depends_on: [TASK-382]
 size: M
 model: sonnet
