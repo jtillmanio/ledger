@@ -1,7 +1,7 @@
 ---
 id: TASK-384
 title: 6.80 `queries.ts` is split by subject (4 of 5) — the books dashboard, matching before an add, and `/progress`
-status: Ready
+status: In progress
 depends_on: [TASK-383]
 size: M
 model: sonnet

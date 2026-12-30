@@ -240,6 +240,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/book-top-queries.ts": {
       exported: ["TopBookYears", "topBookYears", "TopRead", "topBooksYear", "rankSorterRead"],
     },
+    "src/db/book-dashboard-queries.ts": {
+      exported: [
+        "InHandBook", "Level", "NextIn", "booksInHand", "ShelfBook", "PlannedShelfBook", "quarterShelf", "onDeck", "LastFinish",
+        "lastFinish", "YearSoFar", "yearSoFar", "KeepLevel", "KeepGoing", "keepGoing",
+      ],
+      own: ["REASON_ORDER"],
+    },
   },
 };
 
