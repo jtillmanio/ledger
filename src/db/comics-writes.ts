@@ -1,4 +1,4 @@
-// The comics writes: issue dates, the range mark, a run's issues and the Up next queue (6.79, D-282).
+// The comics writes: an issue's mark and its date, the range mark, a run's issues and the Up next queue (6.79, D-282).
 import { and, between, eq, gt, inArray, isNull, like, or, sql } from "drizzle-orm";
 import { db, issueProgress, issues, runIssues, runQueue, runs, sql as pg, volumeRules } from "./index";
 import type { Tx } from "./write-base";
@@ -6,8 +6,75 @@ import type { Finish } from "@/lib/finish-date";
 import { freeIdNumbered, issueSlug } from "@/lib/issue-slug";
 import { isRowId } from "@/lib/row-id";
 
-/** A read placement's date as it stood before a re-date: what its undo puts back. */
+/** A placement's read as it stood before a write: what its undo puts back (task 1.2). */
 export type IssuePrior = { completedAt: string | null; precision: string };
+
+const PRECISIONS = ["exact", "approximate", "none"];
+// Postgres's own timestamptz text ("2026-03-14 00:00:00.123456+00"), or ISO.
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+
+/** A date and its precision that the table's CHECK accepts: NULL exactly with `none`. */
+export function isIssuePrior(p: unknown): p is IssuePrior {
+  if (typeof p !== "object" || p === null) return false;
+  const { completedAt, precision } = p as Record<string, unknown>;
+  if (typeof precision !== "string" || !PRECISIONS.includes(precision)) return false;
+  if (precision === "none") return completedAt === null;
+  return typeof completedAt === "string" && TIMESTAMP.test(completedAt);
+}
+
+const progressOf = (userId: string, placementId: number) =>
+  and(eq(issueProgress.userId, userId), eq(issueProgress.placementId, placementId));
+
+/** The row as `IssuePrior`. The date travels as Postgres text, not a JS Date, so not even its microseconds change. */
+const asPrior = { completedAt: sql<string | null>`${issueProgress.completedAt}::text`,
+  precision: issueProgress.completedAtPrecision };
+
+/**
+ * Mark one placement read. Read state belongs to the placement, not the issue
+ * (data model 2.14): this writes one row for one run, and the same issue in any
+ * other run is untouched. Nothing propagates. One already read here keeps its
+ * date; `restore`, an undo's, puts back that exact date and precision instead of
+ * a fresh now() / exact.
+ *
+ * Answers `prior`, the row as it was before this write, or null when there was
+ * none; and null alone, writing nothing, for a placement the app doesn't show.
+ */
+export async function markIssue(
+  userId: string, placementId: number, restore?: IssuePrior,
+): Promise<{ prior: IssuePrior | null } | null> {
+  // Only a placement the app still shows can be marked: not one removed from
+  // its run, nor one whose issue or run is deleted (task 0.4).
+  const [live] = await db
+    .select({ id: runIssues.id })
+    .from(runIssues)
+    .innerJoin(issues, and(eq(issues.id, runIssues.issueId), isNull(issues.deletedAt)))
+    .innerJoin(runs, and(eq(runs.id, runIssues.runId), isNull(runs.deletedAt)))
+    .where(and(eq(runIssues.id, placementId), isNull(runIssues.deletedAt)));
+  if (!live) return null;
+
+  // One transaction, so the `prior` an undo will put back is the row this
+  // write replaced, not one read before another request got in between.
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select(asPrior).from(issueProgress).where(progressOf(userId, placementId)).for("update");
+    if (restore) {
+      const values = {
+        completedAt: sql`${restore.completedAt}::timestamptz`,
+        completedAtPrecision: restore.precision,
+      };
+      await tx.insert(issueProgress).values({ userId, placementId, ...values })
+        .onConflictDoUpdate({ target: [issueProgress.userId, issueProgress.placementId], set: values });
+    } else {
+      await tx.insert(issueProgress).values({ userId, placementId }).onConflictDoNothing();
+    }
+    return { prior: before ?? null };
+  });
+}
+
+/** Mark one placement unread. Answers the row it took, or null when there was none. */
+export async function unmarkIssue(userId: string, placementId: number): Promise<IssuePrior | null> {
+  const [prior] = await db.delete(issueProgress).where(progressOf(userId, placementId)).returning(asPrior);
+  return prior ?? null;
+}
 
 /**
  * *Change date…* on a spine row (task 1.5, owner 2026-10-09): re-date one
@@ -15,7 +82,7 @@ export type IssuePrior = { completedAt: string | null; precision: string };
  * the range mark's (task 1.16, D-67); Today is now(). Only this placement's row is
  * written; the same issue in another run keeps its own date (data model 2.14).
  * Answers the row as it was, or null when the placement isn't read here, or
- * it, its issue or its run has been removed. The date travels as Postgres text, as the issue route's does.
+ * it, its issue or its run has been removed.
  */
 export async function redateIssue(
   userId: string, placementId: number, finish: Finish, { today = false } = {},
@@ -23,11 +90,11 @@ export async function redateIssue(
   const at = today ? sql`now()`
     : finish.on === null ? null : sql`${finish.on}::date::timestamp AT TIME ZONE 'America/New_York'`;
   return db.transaction(async (tx) => {
-    const mine = and(eq(issueProgress.userId, userId), eq(issueProgress.placementId, placementId));
+    const mine = progressOf(userId, placementId);
     const [before] = await tx
-      .select({ completedAt: sql<string | null>`${issueProgress.completedAt}::text`, precision: issueProgress.completedAtPrecision })
+      .select(asPrior)
       .from(issueProgress)
-      // Only a placement the app still shows, as the mark's POST checks (task 0.4).
+      // Only a placement the app still shows, as `markIssue` checks (task 0.4).
       .innerJoin(runIssues, and(eq(runIssues.id, issueProgress.placementId), isNull(runIssues.deletedAt)))
       .innerJoin(issues, and(eq(issues.id, runIssues.issueId), isNull(issues.deletedAt)))
       .innerJoin(runs, and(eq(runs.id, runIssues.runId), isNull(runs.deletedAt)))
