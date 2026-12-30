@@ -1,12 +1,13 @@
 // The decisions behind a release, as pure functions: which files need a Vercel
 // build, which migrations the live database is missing, what may be promoted.
-// scripts/release.mjs and scripts/vercel-ignore.mjs feed them the real inputs;
-// test/release.test.ts feeds them fixtures.
+// scripts/release.mjs feeds them the real inputs; test/release.test.ts feeds
+// them fixtures.
 
 /**
- * Paths that never change what Vercel builds. A commit touching only these gets
- * no deployment: the nightly backup, docs, design notes, the tests and their
- * runners' configs, CI and Claude config. A test-only push (a CI fix round) is
+ * Paths that never change what Vercel builds. For a change to only these, nothing
+ * asks Vercel for a deployment (preview.yml, Release; it makes none by itself,
+ * D-292): the nightly backup, docs, design notes, the tests and their runners'
+ * configs, CI and Claude config. A test-only push (a CI fix round) is
  * the common case: each preview build costs a Neon branch and a Lighthouse run
  * of every route against Vercel's Active CPU allowance, for an app that did not
  * change. etl/ is not here: etl/views.sql ships with a release. Of scripts/,
@@ -23,83 +24,6 @@ const NO_BUILD = [
 /** True when any of these changed files affects the deployed app. */
 export function needsBuild(files) {
   return files.some((f) => !NO_BUILD.some((re) => re.test(f)));
-}
-
-/**
- * The Ignored Build Step's answer for the files changed since the branch's last
- * successful deployment (VERCEL_GIT_PREVIOUS_SHA). Nothing changed means the
- * commit being redeployed is the one that deployment built, so build it again:
- * that is how a changed environment variable reaches a preview. A redeploy of a
- * commit whose own build was skipped compares with an older deployment instead,
- * and a docs-only diff skips it again; the way to force that build is the
- * Redeploy dialog's "Use project's Ignore Build Step" box, unticked
- * (START-HERE 10e). needsBuild([]) stays false, because Release reads an empty
- * list as nothing unreleased.
- */
-export function deploymentNeedsBuild(files) {
-  return files.length === 0 || needsBuild(files);
-}
-
-/**
- * The repository's public URL from Vercel's system variables, or undefined
- * outside a GitHub-connected Vercel build (or with any of them missing).
- */
-export function vercelRepoUrl(env) {
-  const { VERCEL_GIT_PROVIDER: provider, VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: slug } = env;
-  return provider === "github" && owner && slug ? `https://github.com/${owner}/${slug}.git` : undefined;
-}
-
-/**
- * The Ignored Build Step, start to finish: `{ build, why }`. It compares with
- * the branch's last successful deployment (not the commit being redeployed),
- * or, on a branch's first push (Vercel gives no previous SHA), with main's tip,
- * so a docs-only branch skips from its first commit. Against main the diff is
- * tree to tree: a branch behind a main that changed app code builds, which is
- * the safe side. `git(args)` runs git and answers `{ status, stdout, stderr }`.
- * When it cannot tell, it builds.
- *
- * Main comes from `origin`, and when that fails, from `repoUrl`, the
- * repository's own URL (scripts/vercel-ignore.mjs builds it from Vercel's
- * VERCEL_GIT_* variables). Until this fallback, `origin` failed in every
- * Vercel clone, so every branch's first push built, docs-only ones included,
- * and each got a Neon branch it never needed. When both fail, `why` carries
- * git's own last line for each, so the build log says why.
- */
-export function ignoredBuildStep(previousSha, git, { repoUrl } = {}) {
-  let base = previousSha;
-  const label = previousSha ? previousSha.slice(0, 7) : "main";
-  if (!base) {
-    // Vercel's clone is shallow and holds only this branch.
-    const failures = [];
-    for (const remote of repoUrl ? ["origin", repoUrl] : ["origin"]) {
-      const r = git(["fetch", "--no-tags", "--depth=1", remote, "main"]);
-      if (r.status === 0) {
-        base = "FETCH_HEAD";
-        break;
-      }
-      const said = String(r.stderr ?? "").trim().split(/\r?\n/).filter(Boolean).at(-1);
-      failures.push(`${remote}: ${said || `git exited ${r.status}`}`);
-    }
-    if (!base) {
-      return {
-        build: true,
-        why: `no previous deployment, and main could not be fetched to compare with (${failures.join("; ")})`,
-      };
-    }
-  }
-  // Without renames: a route moved out of src/ into docs/ is listed at both paths, so it builds.
-  const diff = git(["diff", "--name-only", "--no-renames", base, "HEAD"]);
-  if (diff.status !== 0) return { build: true, why: `${label} is not in the clone, so nothing to compare with` };
-  const files = diff.stdout.split("\n").filter(Boolean);
-  if (deploymentNeedsBuild(files)) {
-    return {
-      build: true,
-      why: files.length
-        ? `${files.length} file(s) changed since ${label}`
-        : `nothing changed since ${label}, so this is a redeploy`,
-    };
-  }
-  return { build: false, why: `only backups, docs, design, tests, tooling, CI or Claude config changed since ${label}` };
 }
 
 /**
@@ -183,45 +107,24 @@ export function refProblem(ref, dryRun) {
 }
 
 /**
- * The commit whose CI `check` vouches for releasing target: main's tip when
- * everything main changed after target is a file Vercel skips (tests, docs, CI
- * config), because the tip's CI ran on the same app with the newest tests;
- * otherwise target itself. Without this, a test-only fix to a red main could
- * never be released: Vercel builds nothing for it, so the newest build stays
- * the red commit and Release kept reading that commit's red run.
- */
-export function ciCommit({ target, tip, unreleasedFiles }) {
-  if (!target) return null;
-  return tip && !needsBuild(unreleasedFiles) ? tip : target.sha;
-}
-
-/**
  * Every reason not to release, or an empty list.
  *   live:             the repo variable LEDGER_LIVE is "true" (cutover done)
- *   target:           { sha, url } of the newest ready production deployment, or null
- *   ci:               { status, conclusion } of CI's `check` job on ciSha, or null
- *   ciSha:            the commit ci is from (ciCommit); target.sha when omitted
- *   unreleasedFiles:  app files changed on main after target.sha
+ *   target:           { sha } of the build to release (chooseBuild)
+ *   tip:              main's newest commit. Its CI is the one judged: it ran on the
+ *                     same app as the build, with the newest tests, so a test-only
+ *                     fix to a red main can be released though it gets no build
+ *   ci:               { status, conclusion } of CI's `check` job on tip, or null.
+ *                     That job starts when the others end, so null is a CI that
+ *                     still runs, or one that never started
  *   pending, unknown: from pendingMigrations
  */
-export function releaseProblems({ live, target, ci, ciSha, unreleasedFiles, pending, unknown }) {
-  if (!target) {
-    return ["No ready production deployment of a main commit was found. Check Vercel's Deployments tab."];
-  }
+export function releaseProblems({ live, target, tip, ci, pending, unknown }) {
   const problems = [];
   const sha = target.sha.slice(0, 7);
-  const on = !ciSha || ciSha === target.sha
+  const on = tip === target.sha
     ? sha
-    : `${ciSha.slice(0, 7)} (main's tip; only tests, docs or config changed since ${sha}, whose build is released)`;
-  if (needsBuild(unreleasedFiles)) {
-    problems.push(
-      `main has app changes after ${sha} with no ready deployment yet ` +
-        `(${unreleasedFiles.filter((f) => needsBuild([f])).slice(0, 5).join(", ")}). ` +
-        "Wait for Vercel to finish building, or fix the failed build, then run Release again.",
-    );
-  }
-  if (!ci) problems.push(`CI has not run on ${on}.`);
-  else if (ci.status !== "completed") problems.push(`CI is still running on ${on}. Run Release again when it is green.`);
+    : `${tip.slice(0, 7)} (main's tip; only tests, docs or config changed since ${sha}, whose build is released)`;
+  if (ci?.status !== "completed") problems.push(`CI has not finished on ${on}. Run Release again when it is green.`);
   else if (ci.conclusion !== "success") problems.push(`CI ${ci.conclusion} on ${on}. Nothing that failed CI is released.`);
   if (unknown.length) {
     problems.push(

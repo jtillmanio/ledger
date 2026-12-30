@@ -14,7 +14,7 @@ import postgres from "postgres";
 import { isDailyLimit } from "./lib/preview-deploy.mjs";
 import { autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live } from "./lib/release-build.mjs";
 import {
-  alreadyProduction, ciCommit, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
+  alreadyProduction, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
 } from "./lib/release.mjs";
 
 const env = process.env;
@@ -74,10 +74,7 @@ async function plan() {
   const target = chooseBuild(await deployments(), {
     tip, onMain: (sha) => git("merge-base", "--is-ancestor", sha, "origin/main") !== null, changed: changedSince,
   });
-  const unreleasedFiles = changedSince(target.sha) ?? [];
-  // A test-only fix after a red build needs no build of its own: its CI vouches for the same app.
-  const ciSha = ciCommit({ target, tip, unreleasedFiles });
-  const ci = await ciOn(ciSha);
+  const ci = await ciOn(tip);
   const journal = JSON.parse(git("show", `${target.sha}:drizzle/meta/_journal.json`)).entries;
   const { pending, unknown } = pendingMigrations(journal, await appliedMigrations());
   const { body: project } = await vercel(`v9/projects/${PROJECT}`);
@@ -85,7 +82,7 @@ async function plan() {
     refProblem(env.GITHUB_REF, env.DRY_RUN === "true"),
     autoAssignProblem(project),
     buildOnlyProblem({ buildOnly: BUILD_ONLY, pending }),
-    ...releaseProblems({ live: cutover, target, ci, ciSha, unreleasedFiles, pending, unknown }),
+    ...releaseProblems({ live: cutover, target, tip, ci, pending, unknown }),
   ].filter(Boolean);
 
   const notice = dryRunNotice({ dryRun: env.DRY_RUN === "true", target, problems });
@@ -93,8 +90,8 @@ async function plan() {
     `### Release ${env.DRY_RUN === "true" ? "(dry run: nothing changes)" : BUILD_ONLY ? "(build only: nothing goes live)" : ""}`,
     "",
     `- Build: \`${target.sha.slice(0, 7)}\` ${target.url && !BUILD_ONLY ? target.url : "(Vercel is asked for a new one)"}`,
-    `- CI on it: ${ci ? (ci.conclusion ?? ci.status) : "no run"}` +
-      (ciSha !== target.sha ? ` (on main's tip \`${ciSha.slice(0, 7)}\`: only tests, docs or config since the build)` : ""),
+    `- CI on it: ${ci ? (ci.conclusion ?? ci.status) : "not finished"}` +
+      (tip !== target.sha ? ` (on main's tip \`${tip.slice(0, 7)}\`: only tests, docs or config since the build)` : ""),
     `- Cutover done (LEDGER_LIVE): ${cutover ? "yes" : "no"}`,
     `- Migrations to apply: ${pending.length ? pending.join(", ") : "none"}`,
     `- Steps: ${BUILD_ONLY ? "build" : `${target.url ? "" : "build → "}${pending.length ? "snapshot → migrate → " : ""}views → promote`}`,

@@ -11,9 +11,9 @@ name: Release
 #                is "true" when there is something to migrate, and a real
 #                release was started from main
 #   2. build     asks Vercel for the production build when there is none, and
-#                waits. Before anything touches the live database, so a build
-#                that fails or finds no room in Vercel's daily limit changes
-#                nothing (D-292)
+#                waits: Vercel builds nothing on main by itself. Before
+#                anything touches the live database, so a build that fails or
+#                finds no room in Vercel's daily limit changes nothing (D-292)
 #   3. snapshot  Neon branch of the live database, only when migrating
 #   4. migrate   drizzle-kit migrate, from that commit's drizzle/
 #   5. views     etl/views.sql, from that commit

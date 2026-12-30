@@ -324,7 +324,7 @@ to be changed in both.
 | Nightly backup red at `pg_dump` | GitHub `DATABASE_URL` | Check it matches production's current string |
 | Lighthouse can't sign in | GitHub `APP_PASSCODE` ≠ Vercel's Preview passcode | Make them match; redeploy the preview |
 | Claude's PR review fails on auth | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`, replace the secret |
-| *Add issues* search fails in production | Metron credentials missing in Vercel | Add them to Production, redeploy |
+| *Add issues* search fails in production | Metron credentials missing in Vercel | Add them to Production, then build it again (START-HERE 10e) |
 | Every cover is its placeholder, Show covers on | None: wsrv.nl is down or refusing | Check `https://wsrv.nl/?url=<a cover URL>&w=56` in a browser; [§ wsrv.nl](#wsrvnl) |
 | `npm run enrich` gets 401 | Metron credentials in `.env` | Check the login at metron.cloud |
 

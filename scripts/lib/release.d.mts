@@ -1,11 +1,4 @@
 export function needsBuild(files: string[]): boolean;
-export function deploymentNeedsBuild(files: string[]): boolean;
-export function vercelRepoUrl(env: Record<string, string | undefined>): string | undefined;
-export function ignoredBuildStep(
-  previousSha: string | undefined,
-  git: (args: string[]) => { status: number | null; stdout: string; stderr?: string },
-  options?: { repoUrl?: string },
-): { build: boolean; why: string };
 export function pendingMigrations(
   entries: { tag: string; when: number }[],
   appliedCreatedAt: (string | number)[],
@@ -22,17 +15,11 @@ export function dryRunNotice(input: {
 }): string | null;
 export function directUrl(url: string): string;
 export function refProblem(ref: string | undefined, dryRun: boolean): string | null;
-export function ciCommit(input: {
-  target: { sha: string } | null;
-  tip: string | null;
-  unreleasedFiles: string[];
-}): string | null;
 export function releaseProblems(input: {
   live: boolean;
-  target: { sha: string; url: string } | null;
+  target: { sha: string };
+  tip: string;
   ci: { status: string; conclusion: string | null } | null;
-  ciSha?: string | null;
-  unreleasedFiles: string[];
   pending: string[];
   unknown: number[];
 }): string[];

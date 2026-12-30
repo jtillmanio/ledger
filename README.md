@@ -113,5 +113,4 @@ macOS, Linux, or WSL: `py` → `python3`, and `npm run rebuild` → `bash etl/re
    or a full load off production.
 2. **Do not cut over from Sheets before Phase 1 finishes.** Bulk entry has to
    exist, or adding a run is slower than the spreadsheet.
-3. **Never let a deploy auto-migrate.** Vercel builds on every push, and there
-   is no undo.
+3. **Never let a deploy auto-migrate.** There is no undo.

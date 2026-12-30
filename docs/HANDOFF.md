@@ -101,7 +101,7 @@ book between years is a cut-and-paste across sheets.
 | **Postgres on Neon free tier** | Recursive CTEs, `FILTER`, array aggregation all load-bearing. Permanent free tier, ~0.5 GB against ~14k rows |
 | **`postgres.js` with `prepare: false`** | Required for Neon's transaction-mode pooler |
 | **Drizzle ORM, migrations in git** | `drizzle-kit generate` produces reviewable SQL |
-| **Vercel Hobby** | Free, non-commercial personal use. Git push deploys |
+| **Vercel Hobby** | Free, non-commercial personal use. A push deploys nothing: Release and `preview.yml` ask for each build (D-292) |
 | **HMAC-signed cookie, one shared passcode** | 40 lines. `currentUserId()` is the only seam; swapping in a real provider later changes nothing downstream |
 | **Plain CSS with custom properties** | No build step, no utility-class churn |
 | **Catalog and progress in separate tables** | Every progress table keyed `(user_id, entity_id)` from day one. Adding a second reader is an `INSERT`, not a migration |
@@ -524,7 +524,6 @@ needed.
 2. **Do not cut over from Sheets before Phase 1 finishes.** Bulk entry has to
    exist, or adding a run is slower than the spreadsheet and the migration was
    wasted effort.
-3. **Never let a deploy auto-migrate.** Vercel builds on every push, and there
-   is no undo. Migrations reach the live database only through the Release
+3. **Never let a deploy auto-migrate.** There is no undo. Migrations reach the live database only through the Release
    workflow, started by hand after a merge (START-HERE Step 13). A preview
    build migrates its own throwaway Neon branch, never live (10f).
