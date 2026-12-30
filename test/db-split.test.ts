@@ -215,6 +215,10 @@ const MOVED: Record<string, Record<string, Moved>> = {
         "CollectionBook", "CollectionSeries", "Collection", "COLLECTION_PAGE", "NameDifference", "bookNameDifferences", "collection",
       ],
     },
+    "src/db/book-detail-queries.ts": {
+      exported: ["BookRead", "bookReads", "bookAudiobooks", "HistoryRead", "BookDetail", "SourceName", "OwnedBookCopy", "bookDetail"],
+      own: ["bookFacts"],
+    },
   },
 };
 
