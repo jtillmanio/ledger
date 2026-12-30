@@ -25,7 +25,8 @@ function onlyDropsNothing(f: ts.SignatureDeclaration): boolean {
  * something unread and says it is such a type: `v is T` or a `T` built from it. Of an `unknown`, a type that only
  * holds one counts too (`{ kind: "move"; move: ShelfMove }`). Of a request's body (a record), or a callback's parameter
  * with no type written, only the type itself does: a route's own parse of its body may name one in a shape of its own.
- * A check that says true or false and names no type isn't seen.
+ * A check that says true or false and names no type isn't seen, nor one with no return type written, nor one inline in
+ * a handler.
  */
 function checksOfDbTypes(file: string, text: string): string[] {
   const source = parse(file, text);
@@ -203,6 +204,8 @@ const NAME = { title: "Dune", authorId: "frank-herbert", titleByHand: false, aut
 const ORDER = { before: ["a", "b"], after: ["b", "a"] };
 const TAKEN_OFF = { note: "why", before: ["a", "b"], after: ["b"] };
 
+/** This many ids, each another. */
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `id-${i}`);
 const at = (prefix: string, paths: string[]) => paths.map((p) => `${prefix}.${p}`);
 const under = (prefix: string, values: [string, Json][]) => values.map(([p, v]): [string, Json] => [`${prefix}.${p}`, v]);
 
@@ -251,7 +254,9 @@ const UNDOS: Record<string, Undo> = {
   },
   "a park": {
     ...STATUS, token: PARKED, may: ["unplanned"],
-    also: [["bookId", LONG]], never: [["status", "unlisted"], ["unplanned.0.period", "2026-03"], ["prior.status", "parked"]],
+    also: [["bookId", LONG]], never: [["status", "unlisted"], ["unplanned.0.period", "2026-03"], ["prior.status", "parked"],
+      // Only a finish that logged a read follows anything.
+      ["follows", FINISHED.follows]],
   },
   "a parked book let go": { ...STATUS, token: LET_GO, may: ["unplanned"], never: [["prior.status", "to_read"], ["prior.parkedOn", "June"], ["prior", null]] },
   "a DNF's reason, beside its status": {
@@ -350,7 +355,8 @@ const UNDOS: Record<string, Undo> = {
     },
     may: ["destination", "statused", "promoted", "unparked", "got", "dates", "restored", "newShelf", "note"],
     never: [["", { created: [], added: [] }], ["destination.kind", "new_shelf"], ["destination.shelfId", ""], ["created.0", ""], ["added.0", LONG], ["added", Array(501).fill("b")],
-      ["unparked.0.bookId", ""], ["unparked.0.parkedOn", "June"], ["got.0.bookId", LONG], ["dates.0.date", null], ["dates.0.source", "calibre"],
+      ["unparked.0.bookId", ""], ["unparked.0.parkedOn", "June"], ["got.0.bookId", LONG],
+      ["got", ids(501).map((bookId) => ({ bookId, unlisted: false }))], ["dates.0.date", null], ["dates.0.source", "calibre"],
       ["restored.0.date", null], ["restored.0.source", "calibre"], ["restored.0.wasDate", null], ["restored.0.movedOn", "June"],
       ["note.id", 0], ["note.bookId", ""]],
     refused: "destination, and created, added and (if any) statused and promoted: lists of book ids; "
@@ -363,7 +369,7 @@ const UNDOS: Record<string, Undo> = {
     route: "DELETE plan/draft", key: "undo", passes: REMOVED, refused: "undo is what POST answered",
     token: { moves: [MOVE], statused: ["b"], promoted: ["c"], unparked: [{ bookId: "d", parkedOn: DAY }], readBefore: ["c"] },
     may: at("moves.0", MOVE_MAY),
-    never: [...under("moves.0", MOVE_NEVER), ["moves", []], ["statused", ["b", "b"]], ["promoted.0", ""], ["readBefore.0", "x".repeat(201)],
+    never: [...under("moves.0", MOVE_NEVER), ["moves", []], ["moves", ids(201).map((bookId) => ({ ...MOVE, bookId }))], ["statused", ids(201)], ["statused", ["b", "b"]], ["promoted.0", ""], ["readBefore.0", "x".repeat(201)],
       ["unparked.0.bookId", ""], ["unparked.0.parkedOn", "June"]],
   },
   "a stretch year": { ...REBALANCED, token: { kind: "accept", year: 2026 }, never: [["kind", "eaten"], ["year", 99], ["year", 2026.5]] },
@@ -374,9 +380,10 @@ const UNDOS: Record<string, Undo> = {
   "a year evened out": {
     ...REBALANCED, token: { kind: "even", layout: { year: 2026, rows: [{ bookId: "b", period: "2026-Q1", ordinal: 1 }] } },
     never: [["layout.year", 99], ["layout.rows.0.bookId", ""], ["layout.rows.0.bookId", "x".repeat(201)], ["layout.rows.0.period", "2026-Q5"],
-      ["layout.rows.0.period", "x-Q1"], ["layout.rows.0.ordinal", 0]],
+      ["layout.rows.0.period", "x-Q1"], ["layout.rows.0.ordinal", 0],
+      ["layout.rows", ids(501).map((bookId, i) => ({ bookId, period: "2026-Q1", ordinal: i + 1 }))]],
   },
-  "a book moved on a shelf": { ...SHELF, token: { shelfId: "x", bookId: "a", ...ORDER }, never: [["shelfId", "y"], ["bookId", ""], ["bookId", LONG], ["before", []], ["after.0", ""]] },
+  "a book moved on a shelf": { ...SHELF, token: { shelfId: "x", bookId: "a", ...ORDER }, never: [["shelfId", "y"], ["bookId", ""], ["bookId", LONG], ["before", []], ["before", ids(5001)], ["after.0", ""]] },
   "a shelf's note": { ...SHELF, token: { shelfId: "x", bookId: "a", prior: null, note: "why" }, never: [["shelfId", "y"], ["prior", ""], ["note", "x".repeat(10_001)]] },
   // Without its note it is a move by its fields, and a move's undo finds no shelf either.
   "a book taken off a shelf": {
@@ -401,7 +408,8 @@ const UNDOS: Record<string, Undo> = {
   "issues inserted in a run": {
     route: "DELETE runs/[runId]/issues", whole: true, token: { after: 1, created: [1], restored: [{ id: 2, sequence: 3 }], revived: ["x-men-1"] },
     passes: [409, "The run has changed since."], refused: "after, created, restored and revived are the insert's own answer", may: ["revived"],
-    never: [["", { after: 1, created: [], restored: [] }], ["after", -1], ["after", 0.5], ["created.0", 0], ["created", Array(1000).fill(1)], ["restored.0.id", 0], ["restored.0.sequence", 0], ["revived.0", ""], ["revived.0", LONG]],
+    never: [["", { after: 1, created: [], restored: [] }], ["after", -1], ["after", 0.5], ["created.0", 0], ["created", Array(1000).fill(1)], ["restored.0.id", 0], ["restored.0.sequence", 0], ["revived.0", ""], ["revived.0", LONG],
+      ["revived", ids(1001)]],
     also: [["after", 0], ["created", Array(999).fill(1)]],
   },
   "the note those issues came from": {

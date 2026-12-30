@@ -243,4 +243,9 @@ describe("the route's 400s", () => {
     expect(await undo({ moves: [] })).toBe(400);
     expect(await inPeriod(Q1)).toEqual(["1:there"]);
   });
+
+  it("a reread that is neither yes nor no", async () => {
+    expect((await send("POST", { period: Q1, books: [{ id: "a", reread: "yes" }] })).status).toBe(400);
+    expect(await inPeriod(Q1)).toEqual(["1:there"]);
+  });
 });
