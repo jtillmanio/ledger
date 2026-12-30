@@ -168,6 +168,42 @@ const MOVED: Record<string, Record<string, Moved>> = {
         "createdBookAuthors", "waitingDecisions", "notInCalibre",
       ],
     },
+    "src/db/comics-queries.ts": {
+      exported: [
+        "RunRow", "listRuns", "readyToRead", "QueueRow", "upNext", "readyNotQueued", "inProgressRuns", "InFlightRun", "inFlightRuns",
+        "DoneRun", "doneRuns", "nextUnread", "runDetail", "IssuePlacement", "IssueCredit", "IssueDetail", "issueDetail", "catalogTotals",
+        "trackSummary", "volumeRules", "addContext", "AddContext", "catalogMatches", "metronFacts", "liveRun", "lastTouchedRun",
+        "runChoices", "volumeMapCounts",
+      ],
+      own: ["runHeader", "runSpine", "runPrereqs", "isDate"],
+    },
+    "src/db/plan-queries.ts": {
+      exported: [
+        "planReminder", "CloseBook", "QuarterClose", "quarterClose", "endedQuarterInHand", "QuarterLookBack", "quarterLookBack",
+        "PeriodCapacity", "planCapacity", "YearCapacity", "planYears", "PlanDecision", "planDecision", "YearAcceptance", "planAcceptance",
+        "OverageBook", "planOverage", "QuarterPace", "quarterPace", "readingPlanCount", "quarterOverage", "PlanBook", "planBook",
+        "QuarterBlock", "quarterBlocks", "planRail", "UnplannedBook", "unplannedInHand", "PlanRow", "planRows", "UnplacedBook",
+        "unplacedBooks",
+      ],
+      shared: ["TOP_GENRES", "planPeriod"],
+      own: ["capacityRows", "emptyYear"],
+    },
+    "src/db/plan-pick-queries.ts": {
+      exported: [
+        "SUGGESTION_REASONS", "SuggestionReason", "PlanSuggestion", "planSuggestions", "SuggestionViews", "planSuggestionViews",
+        "FOLLOW_REF", "planNext", "PlanSearchHit", "planSearch", "PlanEverything", "planEverything", "PlanFilterChoices",
+        "planFilterChoices",
+      ],
+      shared: ["planRoom"],
+      own: ["SuggestionRow", "suggestionRows"],
+    },
+    "src/db/plan-recipe-queries.ts": {
+      exported: [
+        "planRecipe", "recipeGenreNames", "RecipeFillBook", "recipeFill", "DraftPickRow", "QuarterDraft", "QuarterSwap", "quarterDraft",
+        "quarterSwap", "SurpriseBook", "QuarterSurprise", "quarterSurprise", "seriesToFinish", "SeriesFinish", "seriesFinish",
+      ],
+      own: ["recipeBooks", "PoolBook", "DraftAsk", "draftPool", "draftStart", "ownLine", "pickRow", "fillBook"],
+    },
   },
 };
 

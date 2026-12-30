@@ -30,6 +30,8 @@ Seven kinds of books read each have a module of their own.
 - A part over eight files is so because each subject gets a file; the lines are moves.
 - Seven modules, about 1,360 lines, one commit each. The Collection comes before a book's own page, and follows before groupings, since the later one uses the earlier.
 - *From TASK-381 (6.80, PR #709):* `library-queries.ts` takes the type `ToReadLevel` from `./queries`. Point it at `book-status-queries.ts` when that exists; the type-check won't ask for it, since `queries.ts` will still re-export the name.
+- *From TASK-382 (6.80, PR #715):* `plan-queries.ts` and `plan-pick-queries.ts` take the type `ToReadLevel` from `./queries` too. Point all three at `book-status-queries.ts` together.
+- *From TASK-382 (6.80, PR #715):* the scripts are in that PR's body, with a `FREE` that is used and `found !== 1`. `TO_READ_LEVELS` sits under both the `Raw SQL against the views…` comment and the `books` heading, so `STAY` has to name both when it moves.
 
 ## Acceptance criteria
 
