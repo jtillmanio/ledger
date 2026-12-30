@@ -1,7 +1,7 @@
 ---
 id: TASK-369
 title: 6.77 Every route reads its body the same way (3 of 3) — each undo's check sits beside its type
-status: In progress
+status: Done
 depends_on: [TASK-368, TASK-380]
 size: M
 model: opus
@@ -31,12 +31,12 @@ What an Undo sends back is checked beside the type it checks, so changing one wi
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; TASK-367 and TASK-368 proved it for every route; this part must keep it passing):
+- [x] AC-1 (roadmap **Check:**, verbatim; TASK-367 and TASK-368 proved it for every route; this part must keep it passing):
 `npm test`: a test fails when a route under `src/app/api` defines its own `bad`
 or body reader, and every route test passes with its expected answers
 unchanged.
-- [ ] AC-2: A test fails when a file under `src/app/api` defines a check for a type that `src/db` exports.
-- [ ] AC-3: Given an undo with a field missing, of the wrong kind, or unknown, each route named above answers the status and message it answers today, and writes nothing.
+- [x] AC-2: A test fails when a file under `src/app/api` defines a check for a type that `src/db` exports.
+- [x] AC-3: Given an undo with a field missing, of the wrong kind, or unknown, each route named above answers the status and message it answers today, and writes nothing.
 
 ## Out of scope
 
@@ -57,6 +57,10 @@ unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `src/db/book-add-writes.ts` is 55 KB with this, so it wants a `largeFiles` line in `.claude/kit.json` → not tracked: `docs/tasks/TASK-385-delete-queries-file.md` § Context already says any module over about 50 KB joins that list
+- `progress/issue`'s `validPrior` stays in its route, on a type of the route's own → not tracked: already in `docs/tasks/TASK-386-comics-mark-write.md` § Context, and the source test here fails if that type moves to `src/db` without its check
+- The source test sees a check whose return type is written, not one that says only yes or no, nor one inline in a handler → not tracked: none is known to be left, and a check like that is found by the grep in this task's Context
 
 ## Plan
 
@@ -136,6 +140,9 @@ _Filled by /implement-task. One line per round._
 - Verify R1 PASS (7,207 vitest, 446 ETL). PR #720 opened.
 - Spec R1 CHANGES (every AC PASS and every move equivalent; `U2-draft-route-drop` was open on a function the diff touches) → its test added; the table now compares each table's rows, not their number.
 - Schema R1 APPROVE (one minor: an insert and its undo had each their own caps) → one pair, in `comics-writes.ts`.
+- Verify R2 PASS on that (7,208 vitest, 446 ETL).
+- Audit R1 PASS: 29 breaks made on purpose, 21 caught; most of the rest were size limits → cases added for them and for a reread that isn't yes or no (tests only; both files pass).
+- Spec R2 APPROVE (R1's finding closed; the close-out's follow-ups and ticks) | UI n/a | Drift R1 merge as-is.
 
 ## Blocked
 
@@ -143,7 +150,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (the test for `U2-draft-route-drop`)
