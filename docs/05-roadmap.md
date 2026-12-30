@@ -9036,7 +9036,7 @@ it is converted.
     except as history, 6.73's test finds no circular import, and every suite is
     green with no expected value changed.
 
-- ☐ 6.80 **`queries.ts` is split by subject** · L. From the architecture
+- ☑ 6.80 **`queries.ts` is split by subject** · L. From the architecture
   review (AR-3, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   17 modules, the same way as 6.79; the two may take turns, one PR open at a time.
   Reads only. Nothing on screen changes. After 6.73, and after 6.79's first two PRs,
