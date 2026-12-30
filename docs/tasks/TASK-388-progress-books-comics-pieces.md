@@ -1,7 +1,7 @@
 ---
 id: TASK-388
 title: 6.82 Each medium owns its part of `/progress` (2 of 2) — comics and books
-status: Ready
+status: In progress
 depends_on: [TASK-387]
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: false
 lane: split
 merge: 2
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: ac5b5a66
 ---
 
 # TASK-388 — 6.82 Each medium owns its part of `/progress` (2 of 2) — comics and books
@@ -61,7 +61,52 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Planned by the `split` lane on 2026-12-30 against `main` at `ac5b5a66`, and checked by an agent that did not write it (two changes: how `parkedReview` is read, and the note to TASK-394)._
+
+### Steps
+
+1. **The capture is on `main` already** (TASK-387): `test/fixtures/progress-recorded.json` with the last block of `test/progress-page.test.ts`, and the block "as it was before each medium gave its own count" in `test/parked-review.test.ts`. Both hold books and comics, pass on the old code (run 2026-12-30: 185 tests in four files) and don't change.
+2. **The boundary tests first** (`test/module-boundaries.test.ts`), seen to fail:
+   - `ACROSS_MEDIA` gains `src/db/progress-queries.ts imports comicsProgress from src/db/comics-queries.ts`. `"books"` stays on `SHARED` for both modules, which take `listOrder` and `bookListOrder` from `library-queries.ts`.
+   - A new test: `progress-queries.ts` names no table of `schema.ts` and no view of `etl/views.sql`, and the function `parkedReview` reads none but `reading_settings`: there only a name after `FROM` or `JOIN` counts, since `books` is also a field of its answer. The names are read from those two files, so a new table is covered without a list. The code is read without its comments.
+3. **`src/db/book-progress-queries.ts`** (new): `bookProgress(userId): ProgressPiece`, the text of the named parts from `members` to `pass_next` and the books `SELECT` of `listed`, moved as they are, in one piece. The books part of `progressRows`' doc comment moves with it.
+4. **`src/db/comics-queries.ts`**: `comicsProgress(userId): ProgressPiece`, the text of `run_rows` and `track_rows` and their two `SELECT`s, moved as they are, with the comics part of the comment.
+5. **`src/db/progress-queries.ts`**: `progressRows` puts the three pieces in, in today's order (books, comics, watch), and keeps the one sort and the final `SELECT`. Books stay first: the first `SELECT` of a union names its columns and settles their types, and `ProgressPiece`'s comment says so.
+6. **`src/db/library-queries.ts`**: `parkedBookCount(userId)`, the count of live Parked books, which `parkedReview` (`src/db/shared-queries.ts`) puts where the count was. `shared-queries.ts` imports from that module already. `book-status-queries.ts`, the nearer home, would close a circle: it imports `plan-queries.ts`, which imports `shared-queries.ts`. `listCounts`, in the same module, held a second copy of this count, word for word: it takes the piece too (found while building).
+7. `/verify`: `npx tsc --noEmit`, `npm run lint`, `npm run test:no-e2e`.
+
+### Files
+
+- `src/db/book-progress-queries.ts` (new): the books piece
+- `src/db/progress-queries.ts`, `src/db/shared-queries.ts`: take the pieces
+- `src/db/comics-queries.ts`: `comicsProgress`
+- `src/db/library-queries.ts`: `parkedBookCount` (not in the task's list; step 6 says why)
+- `test/module-boundaries.test.ts` (not in the list; the task's Context names it)
+- `test/progress-page.test.ts`, `test/parked-review.test.ts`: change only if the audit finds a gap, and then only by adding tests
+
+**Level** 2: `src/db/**`, `test/**`, `docs/**`. **Size check:** six code files. No schema, view or migration, no screen, no stored date or meaning changes.
+
+### Test strategy
+
+| AC | Proof |
+|---|---|
+| AC-1 | `test/progress-page.test.ts` "the page with no sort named: …" and "by %s, %s: each list in its recorded order, …" (every sort, both directions); `test/parked-review.test.ts` "%s, reviewed %i days ago: two live books and three live titles, …". They pass on both sides by design. That they can fail is shown by breaks in the moved SQL, each seen to fail and put back. "Imports nothing from watch but its pieces": `test/module-boundaries.test.ts` "hold: …" and "the shared modules name no watch table or view: …" |
+| AC-2 | `test/module-boundaries.test.ts`: the new test, which fails on the old code |
+| AC-3 | `test/query-budget.test.ts` `/progress` (1 query, 1 wave) and `/parked` (3), unchanged; "one statement, a read, …" in `test/progress-page.test.ts` |
+
+**Test-audit findings:** none on a function this changes. U3-parked-title is `parkedBooks`' order, which this doesn't touch.
+
+### Follow-ups
+
+- TASK-424 changes the next book in `progressRows`: that SQL is now in `src/db/book-progress-queries.ts` → `docs/tasks/TASK-424-one-next-book.md` § Context
+- TASK-394 names `progress-queries.ts` for *In the middle of*: its comics SQL is now `comicsProgress` in `src/db/comics-queries.ts` → `docs/tasks/TASK-394-*.md` § Context
+- TASK-244: a piece goes after the books one, which names the columns → `docs/tasks/TASK-244-music-on-progress.md` § Context
+
+### Risks
+
+- A piece is sent only inside a statement. Awaited by itself it would be a query of its own, which the budget test counts.
+
+**Open questions:** none.
 
 ## Review log
 

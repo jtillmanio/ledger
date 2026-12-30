@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { code } from "./db-source";
+import { code, declared, parse } from "./db-source";
 
 /** Server components that read the database themselves: the only ones that may. */
 const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/components/nav/LastRun.tsx"];
@@ -15,6 +15,7 @@ const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/componen
  * is a medium's piece of a statement that lists every medium: its own module writes it, the shared one puts it in (6.82).
  */
 const ACROSS_MEDIA = [
+  "src/db/progress-queries.ts imports comicsProgress from src/db/comics-queries.ts",
   "src/db/progress-queries.ts imports watchProgress from src/db/watch-progress-queries.ts",
   "src/db/shared-queries.ts imports parkedTitleCount from src/db/watch-queries.ts",
 ];
@@ -220,6 +221,24 @@ describe("the boundaries in src/ (AC-1)", () => {
     expect(WATCH_TABLES.filter((name) => !source["src/db/schema.ts"].includes(`pgTable("${name}"`))).toEqual([]);
     expect(WATCH_VIEWS.filter((name) => !new RegExp(`CREATE (?:OR REPLACE )?VIEW ${name}\\b`).test(views))).toEqual([]);
     expect(named(source["src/db/watch-queries.ts"])).toEqual(expect.arrayContaining(["titles", "season_status", "show_progress"]));
+  });
+
+  it("/progress names no table or view, and the parked review reads only your settings: every medium gives its piece (6.82)", () => {
+    const tables = [...source["src/db/schema.ts"].matchAll(/pgTable\(\s*"(\w+)"/g)].map((m) => m[1]);
+    const views = [...readFileSync("etl/views.sql", "utf8").matchAll(/^CREATE (?:OR REPLACE )?(?:VIEW|FUNCTION) (\w+)/gm)].map((m) => m[1]);
+    const all = [...new Set([...tables, ...views])];
+    const named = (text: string) => all.filter((name) => new RegExp(`\\b${name}\\b`).test(code(text)));
+    expect(named(source["src/db/progress-queries.ts"])).toEqual([]);
+
+    const file = "src/db/shared-queries.ts";
+    const review = parse(file, source[file]).statements.find((s) => declared(s).includes("parkedReview"));
+    // `books` is a field of its answer too, so only what follows FROM or JOIN is a table.
+    const read = (text: string) => all.filter((name) => new RegExp(`\\b(?:FROM|JOIN) ${name}\\b`).test(code(text)));
+    expect(read(review?.getText() ?? "")).toEqual(["reading_settings"]);
+
+    // The names are found where each medium reads them.
+    expect(named(source["src/db/book-progress-queries.ts"])).toEqual(expect.arrayContaining(["books", "book_status", "series_progress", "follow_next"]));
+    expect(named(source["src/db/comics-queries.ts"])).toEqual(expect.arrayContaining(["issue_progress", "run_progress", "track_progress"]));
   });
 
   it("the build refuses a client file that reaches the database: src/db/index.ts is server-only", () => {

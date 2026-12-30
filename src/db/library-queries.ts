@@ -260,6 +260,12 @@ export function listOrder(sort: ListSort, dir: Dir, c: GroupCols): string {
  */
 export const STILL_TO_READ = "(st.status = 'to_read' OR (st.status = 'read' AND pp.reread))";
 
+/** How many live books are Parked, as a piece of `listCounts`' statement and of `parkedReview`'s (6.82): `parkedBooks`' own rule. */
+export const parkedBookCount = (userId: string) => sql`(SELECT COUNT(*)::int
+       FROM book_status st
+       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
+       WHERE st.user_id = ${userId} AND st.status = 'parked')`;
+
 /** A Library genre chip (task 4.5): a top-level genre and how many listed books are under it. */
 export type GenreChip = { genre: string; books: number };
 
@@ -280,10 +286,7 @@ export async function listCounts(userId: string): Promise<{ unlisted: number; pa
        FROM book_status st
        JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
        WHERE st.user_id = ${userId} AND st.status = 'unlisted') AS unlisted,
-      (SELECT COUNT(*)::int
-       FROM book_status st
-       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'parked') AS parked,
+      ${parkedBookCount(userId)} AS parked,
       (SELECT COALESCE(json_agg(json_build_object('genre', c.genre, 'books', c.books)
                                 ORDER BY c.books DESC, lower(c.genre COLLATE "default"), c.genre), '[]'::json)
        FROM (SELECT min(l.genre) AS genre, COUNT(DISTINCT l.book_id)::int AS books
