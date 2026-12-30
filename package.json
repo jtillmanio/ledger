@@ -48,6 +48,7 @@
     "test:no-e2e": "npm run test:tokens && npm run check:migrations && npm run test:db:reset && npm test && npm run test:views && npm run test:etl",
     "verify:docs": "node scripts/verify-docs.mjs",
     "drift": "node scripts/branch-drift.mjs",
+    "release:dry-run": "node scripts/release-dry-run.mjs",
     "lane": "node scripts/lane.mjs",
     "upkeep": "node scripts/upkeep.mjs",
     "mockups:index": "node scripts/mockups-index.mjs",
@@ -74,6 +75,7 @@
     "happy-dom": "^21.0.4",
     "knip": "6.59.0",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

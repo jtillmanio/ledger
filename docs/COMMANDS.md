@@ -30,6 +30,8 @@ npm run drift               # before merging a PR that is behind main: "merge as
                             # (exit 1) with why: a conflict, a file both changed, a migration on each side, a
                             # dependency bump or shared code on main. `-- <PR number>` checks that PR without
                             # checking it out; `-- --base <ref> --no-fetch` works offline
+npm run release:dry-run     # a dry run of Release on the branch checked out and pushed, for a change to Release: it
+                            # reads the live database and changes nothing live. Refuses main (START-HERE Step 13)
 node scripts/merge-gate.mjs # what the merge gate says of every open PR (docs/AUTO-MERGE.md), changing nothing;
                             # add a number for one PR
 npm run lane                # every lane, its tasks and what each waits for. `-- <lane>` runs one until it is done

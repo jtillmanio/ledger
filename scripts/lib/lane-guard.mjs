@@ -343,6 +343,7 @@ function judge(words, workflowOf) {
   }
   if (name === "npm" && args.some((a) => /^(run|run-script)$/.test(a)) && args.includes("lane")) return "a lane session doesn't start lanes";
   if (RUNTIMES.has(name) && args.some((a) => /(^|[\\/])lane\.mjs$/i.test(a))) return "a lane session doesn't start lanes";
+  if ((name === "npm" && args.includes("release:dry-run")) || (RUNTIMES.has(name) && args.some((a) => /(^|[\\/])release-dry-run\.mjs$/i.test(a)))) return "a lane session doesn't start Release, a dry run included: say in the PR that the owner does";
   return NAMES_GH.test(w.join(" ")) ? PLAIN : null;
 }
 const PIPED = "a shell that reads its commands from a pipe or a file can't be checked: write them out";
