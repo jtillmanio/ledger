@@ -1,12 +1,13 @@
 # Ledger
 
-A private tracker for three media types.
+A private tracker for four media types.
 
 | | |
 |---|---|
 | **Comics** | 10,138 issues placed 10,761 times across 258 runs (2026-09-23 extract), with a prerequisite graph 21 levels deep and creator credits from Metron |
 | **Books** | 1,478 titles with per-year planning, word-count capacity budgeting, and series completion |
 | **Film & TV** | TMDB-backed watchlist — franchises, shows, seasons. Starts empty |
+| **Music** | Albums by the artists you follow, from MusicBrainz. Just started (Phase 9) |
 
 Replaces two Google Sheets that outgrew being spreadsheets: the comics workbook
 was a three-table relational schema simulated with `COUNTIFS`, and its
@@ -76,9 +77,9 @@ etl/
   rebuild.ps1      drop, migrate, extract, load, verify — until cutover (+ rebuild.sh)
 
 src/
-  db/schema.ts     23 tables; catalog shared, progress keyed by user
+  db/schema.ts     every table; catalog and progress apart, one user (D-91)
   db/queries.ts    every read the UI performs
-  app/             dashboard, runs, run detail with check-off, books, login
+  app/             the pages and API: comics, books, watch, music, shared screens
 
 .claude/           /verify skill, schema-reviewer subagent
 .github/workflows/ CI and nightly pg_dump backup
@@ -106,9 +107,10 @@ macOS, Linux, or WSL: `py` → `python3`, and `npm run rebuild` → `bash etl/re
 
 ## Three things not to get wrong
 
-1. **Task 1.5 (`read_events`) must land before real reading data accumulates.**
-   A second read currently overwrites the first, and that history cannot be
-   reconstructed.
+1. **The app is the record for books** since the books cutover (1.26,
+   2026-12-02); `Comics.xlsx` is still the record for comics, until 1.28. Never
+   set `LEDGER_LIVE` back to `false` in `.env.live`: it is what keeps a rebuild
+   or a full load off production.
 2. **Do not cut over from Sheets before Phase 1 finishes.** Bulk entry has to
    exist, or adding a run is slower than the spreadsheet.
 3. **Never let a deploy auto-migrate.** Vercel builds on every push, and there

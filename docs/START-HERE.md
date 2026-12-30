@@ -1015,7 +1015,7 @@ git history only (the `backups/` folder was emptied on 2026-10-20):
 Backups live apart from the code (D-66): losing the repo or the Cloudflare
 account loses one copy, and `GET /api/export` is a third.
 
-The workflow keeps 30 days and runs at 08:00 UTC (04:00 Eastern). Your second
+The workflow keeps the newest 90 dumps and runs at 08:00 UTC (04:00 Eastern). Your second
 exit ramp is `GET /api/export`, which returns every table as JSON on demand.
 
 **Check the export once, too** (D-17). Signed in on the desktop, open
@@ -1223,12 +1223,13 @@ npm run test:views        # etl/test_views.sql, including the run_ancestors bran
 `npm run test:db:reset` **drops everything in the test database**, which is the
 point. Option A (the Neon branch) is throwaway: delete and re-create it any time.
 
-**Every session, before you open a PR:** `npm run test:all` — it rebuilds the test
-database, then runs vitest, the SQL assertions and the Python tests, then builds
-the app and runs the browser suite's core projects on that build, which is what
-CI runs. `npm run test:no-e2e` is the same without the build and browser suite,
-for a re-run after a small fix (D-97). To ask Claude to run it: *"run `npm run test:all` and report failures"*;
-Claude Code can call any of these scripts, and none of them needs `psql`. If
+**Every session, before you open a PR:** `/verify` in Claude Code. It runs the
+typecheck, lint and `npm run test:no-e2e` (which rebuilds the test database, then
+runs vitest, the SQL assertions and the Python tests), then the browser specs the
+branch changed. A branch that changes only docs runs `npm run verify:docs`
+instead (D-145). The whole browser suite runs only in CI, on the PR (D-141);
+`npm run test:all` adds a build and that suite's core projects, by hand, and no
+gate needs it. Claude Code can call any of these scripts, and none of them needs `psql`. If
 `npm test` says `TEST_DATABASE_URL is not set`, that is the guard working — set the
 variable, do not work around it.
 
@@ -1257,12 +1258,15 @@ four databases:
    ```
    DATABASE_URL="<production's pooled string>"
    OWNER_ID="justin"
-   LEDGER_LIVE=false
+   LEDGER_LIVE=true
    ```
 
-   It is gitignored (`.env*`), and Next.js never reads it. Exactly two commands
-   use it: `npm run rebuild -- -EnvFile .env.live`, which refuses once Step 14 is
-   done, and Step 14's final load. Bash twins: `ENV_FILE=.env.live bash etl/rebuild.sh`.
+   It is gitignored (`.env*`), and Next.js never reads it. `LEDGER_LIVE` was
+   `false` until Step 14 and stays `true` since (2026-12-02): with it,
+   `npm run rebuild` and the full load refuse production, so never set it back.
+   One command still uses the file, until Step 14b:
+   `npm run load:comics -- -EnvFile .env.live` (bash:
+   `ENV_FILE=.env.live bash etl/load-comics.sh`).
 
 ## Step 11 — Sittings 1–2: Phase 0
 
@@ -1699,11 +1703,11 @@ of your stated priorities, build 2.6 early in Phase 2.
 
 ## Optional: metadata enrichment
 
-After cutover, covers and page counts:
-
-```powershell
-py etl/enrich_books.py                 # (task 4.2 — not built yet) Open Library: no key, send a real User-Agent
-```
+Books need nothing by hand. *Add books* brings a book's cover and page count from
+Hardcover, and every `npm run calibre:sync`, the nightly one too, asks the app to
+fill the books Hardcover hasn't matched yet (task 4.2). `npm run enrich:books`
+writes only the sidecar CSV the full load reads, and that load refuses
+production since Step 14, so nothing it finds reaches the live app.
 
 Comics cover dates, cover URLs, story titles and credits were backfilled in
 Step 8c. Issues you add in the app after cutover need task 4.1, which writes to
