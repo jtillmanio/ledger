@@ -1,7 +1,7 @@
 ---
 id: TASK-387
 title: 6.82 Each medium owns its part of `/progress` (1 of 2) — watch and franchises
-status: In progress
+status: Done
 depends_on: [TASK-384]
 size: M
 model: opus
@@ -33,12 +33,12 @@ What `/progress` and the parked review show for films and shows is decided in wa
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves it for watch and franchises; TASK-388 for comics and books):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves it for watch and franchises; TASK-388 for comics and books):
 `npm test`: over the test fixtures, `/progress` and the parked review give the same
 rows before and after, in every sort order and both directions; and
 `src/db`'s shared modules import nothing from watch but its pieces.
-- [ ] AC-2: `progress-queries.ts` and `shared-queries.ts` name no watch table, and TASK-364's test lists only the pieces they import.
-- [ ] AC-3: `/progress` and the parked review make the same number of queries as before.
+- [x] AC-2: `progress-queries.ts` and `shared-queries.ts` name no watch table, and TASK-364's test lists only the pieces they import.
+- [x] AC-3: `/progress` and the parked review make the same number of queries as before.
 
 ## Out of scope
 
@@ -62,7 +62,6 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - Comics and books: the shape of a piece, the recording that is already there, and what the boundary test needs → `docs/tasks/TASK-388-progress-books-comics-pieces.md` § Context
 - Artists on `/progress`: a piece in music's own module → `docs/tasks/TASK-244-music-on-progress.md` § Context
 - Music's count of parked albums: a piece, as watch's count of titles is → `docs/tasks/TASK-234-music-parked.md` § Context
-- The recording has no franchise with no day at all (the one named *undated* takes its film's status day) → not tracked: the SQL is the same text as before, and the note in TASK-388 says so
 
 ## Plan
 
@@ -115,7 +114,7 @@ _Planned by the `split` lane on 2026-12-30 against `main` at `3ab028b5`, and che
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Rebased on #729 first | Verify R1 PASS | Spec R1 CHANGES (two text gaps: the columns a piece gives, the plan's line on #729) → fixed | Schema R1 APPROVE (since then only a comment and a space changed in `src/db`) | Verify R2 PASS | Audit R1 PASS (32 breaks, 27 caught; of the five missed, three now have a test of their own, one changes no row, and one only orders two titles of one place in a franchise by case) → four tests added (the fourth: a franchise with no day), each seen to fail on its own break | Spec R2 APPROVE
 
 ## Blocked
 
@@ -123,7 +122,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`queries.ts` was already deleted by #729)
