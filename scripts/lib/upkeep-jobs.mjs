@@ -175,10 +175,11 @@ export function upkeepJobs(io) {
     }
   }
 
+  /** How a run ended. The owner can still merge the PR of one the lane let go, so that is looked up. */
   function endOf(run) {
-    if (run.ended || !run.pr) return run.ended ?? null;
+    if (!run.pr || ["merged", "nothing", "closed"].includes(run.ended)) return run.ended ?? null;
     const pr = io.api(`${at}/pulls/${run.pr}`);
-    return pr.merged ? "merged" : pr.state === "closed" ? "closed" : null;
+    return pr.merged ? "merged" : pr.state === "closed" ? "closed" : (run.ended ?? null);
   }
 
   /** The Upkeep issue's text, as only the workflow wrote it: `{ body }`, or `{ why }` it can't be used. No comment is ever read. */

@@ -87,6 +87,12 @@ describe("when a job starts", () => {
     const left = [ran("docs", 40, { pr: 11 })];
     expect(why(world({ runs: left, prs: [{ number: 11, ref: "docs/upkeep-check-x", state: "closed", merged: true }] }), "docs")).toBeNull();
     expect(why(world({ runs: left, prs: [{ number: 11, ref: "docs/upkeep-check-x", state: "closed" }] }), "docs")).toMatch(/by hand/);
+    // The lane let it go, and the owner merged its PR after that.
+    for (const ended of ["switched-off", "skipped"]) {
+      const late = world({ runs: [ran("docs", 40, { pr: 11, ended })], prs: [{ number: 11, ref: "docs/upkeep-check-x", state: "closed", merged: true }] });
+      expect(why(late, "docs")).toBeNull();
+      expect(late.jobs.look("docs")[0]!.since).toBe("sha-40");
+    }
   });
 
   it("not while its last PR is open, even by hand; the other job's PR and a fork's don't count", () => {
