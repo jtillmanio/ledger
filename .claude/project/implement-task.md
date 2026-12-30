@@ -100,7 +100,7 @@
     log: `Drift R1 update first (behind 6; both changed src/lib/plan.ts) →
     rebased | short check PASS | CI R3 PASS`.
   - **No `CI` run on a pushed head means the PR conflicts with `main`**:
-    GitHub starts none (Vercel and *Preview link* still run). Check with
+    GitHub starts none (Vercel and *Preview* still run). Check with
     `gh pr view <n> --json mergeable`, and rebase then rather than wait for
     close-out.
   - **Before rebasing**, `git status --porcelain` must show nothing but

@@ -46,6 +46,7 @@ export type Io = {
   enter(held: Held): void;
   branch(): string | null;
   rebase(held: Held): boolean;
+  retry(held: Held, ref: string): boolean;
   leave(branch: string, sha: string): void;
   judge(pr: number): { merge: boolean; reasons: Reason[] };
   runOnce(held: Held, run: { prompt: string; model: string; resume: boolean; onTick(watch: Watch): void }): Promise<Ending>;

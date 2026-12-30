@@ -13,7 +13,7 @@
 // does not run this script for that one redeploy (START-HERE 10e).
 //
 // A skipped PR head keeps a link to its preview through
-// .github/workflows/preview-link.yml (carriedPreview, the same rule).
+// .github/workflows/preview.yml (scripts/lib/preview-deploy.mjs, the same rule).
 //
 // A branch's first push has no previous deployment, so it compares with main's
 // tip instead, fetched from `origin` or, when Vercel's clone can't reach that,

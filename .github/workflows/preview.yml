@@ -1,0 +1,88 @@
+name: Preview
+
+# Asks Vercel for a pull request's preview only when the app changed (D-290;
+# the code: scripts/preview-deploy.mjs). Vercel's free plan makes 100
+# deployments a day, and one its ignore step cancels counts too. Every head gets
+# a `Preview` status:
+#   green, with a link     its own preview, or an earlier commit's that serves
+#                          the same app (a close-out push)
+#   green, without a link  the pull request changes nothing the app is built from
+#   yellow                 building, or waiting for room in the daily limit: the
+#                          schedule asks Vercel again
+#   red                    the build failed, or this workflow did
+#
+# On pull_request_target, schedule and dispatch GitHub uses this file and the
+# scripts from main, never a pull request's, because this holds a Vercel token:
+# its files are compared through git and never run here. Vercel builds them, as
+# it always did. A fork's pull request gets nothing.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit, or whose run was cut off"
+        required: false
+        type: string
+  # A pull request that changes this tries its own version: it says what it
+  # would do, posts nothing and has no token.
+  pull_request:
+    paths:
+      - .github/workflows/preview.yml
+      - scripts/preview-deploy.mjs
+      - scripts/lib/preview-deploy.mjs
+      - scripts/lib/release.mjs
+      - scripts/lib/gh.mjs
+
+permissions: {}
+
+# A newer push stops the older one's wait. Vercel finishes that build, and the
+# newer run links to it when it serves the same app.
+concurrency:
+  group: preview-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr || 'waiting' }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+jobs:
+  preview:
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 2
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: Ask for the preview if the app changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/preview-deploy.mjs
+
+  try:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 2
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Say what this version would do, changing nothing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/preview-deploy.mjs --dry-run

@@ -64,7 +64,7 @@ to be changed in both.
 | `LEDGER_LIVE_DB_HOST` | Production's host, so a preview refuses to build against it (not secret) | — | — | — | Preview only | The host part of production's `DATABASE_URL` |
 | `NEON_API_KEY` | Release's snapshots; deleting PR branches; `npm run db:refresh` (development from production) | ✓ (optional, for `db:refresh`) | — | Secret | — | Neon → Account settings → API keys (`ledger-release`) |
 | `NEON_PROJECT_ID` | Which Neon project (not secret) | ✓ (optional, for `db:refresh`) | — | Variable | — | Neon → project → Settings → General |
-| `VERCEL_TOKEN` | Release promotes a build | — | — | Secret | — | Vercel → Account Settings → Tokens (`ledger-release`, team-scoped) |
+| `VERCEL_TOKEN` | Release promotes a build; `preview.yml` asks for a PR's preview | — | — | Secret | — | Vercel → Account Settings → Tokens (`ledger-release`, team-scoped) |
 | `VERCEL_SCOPE` | The Vercel team name (not secret) | — | — | Variable: `justin-tillman` | — | Your `vercel.com/<team>/ledger` URL |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | Gets automation past Vercel's login wall | ✓ (for `scripts/perf`, `scripts/release.mjs` run locally, and `npm run calibre:sync` against production) | — | Secret | — | Vercel → project → Deployment Protection → Protection Bypass for Automation |
 | `PRODUCTION_URL` | Where Release and the backup ask `/api/health` (not secret) | — | — | Variable | — | Vercel project → Domains |
@@ -91,7 +91,7 @@ to be changed in both.
   it to push and open PRs.
 - **In Actions:** the secrets and variables in the token table. Workflows:
   `ci.yml` (no secrets), `lighthouse.yml`, `release.yml`, `backup.yml`,
-  `neon-preview-cleanup.yml`, `preview-link.yml` (no secrets),
+  `neon-preview-cleanup.yml`, `preview.yml`,
   `claude.yml`, `claude-pr-review.yml`, `merge-gate.yml`,
   `lane-issues.yml`.
 - **The merge app:** a GitHub App on your account, installed on this repo only,
@@ -138,11 +138,12 @@ to be changed in both.
   | `HARDCOVER_API_TOKEN` | ✓ | optional | — |
 
 - **Two tokens, both in GitHub:** `VERCEL_TOKEN` (an account token, scoped to
-  the team; Release uses it to promote) and `VERCEL_AUTOMATION_BYPASS_SECRET`
+  the team; Release uses it to promote, and `preview.yml` to ask for previews) and `VERCEL_AUTOMATION_BYPASS_SECRET`
   (the project's bypass for its own login wall; Release, Lighthouse and the
   backup use it, and `npm run calibre:sync` from your `.env` once it points at
   production).
-- **If `VERCEL_TOKEN` lapses:** Release's *Promote* step fails with 401 or 403.
+- **If `VERCEL_TOKEN` lapses:** Release's *Promote* step fails with 401 or 403,
+  and every PR's *Preview* check goes red.
   Make a new one (Step 10e.2) and replace the secret. Vercel asks for an expiry
   when you create a token; note it in the password manager.
 - **Setup:** START-HERE Steps 10b, 10e, 10f.

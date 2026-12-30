@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { prStep } from "../scripts/lib/lane.mjs";
 import {
   PATCH_ID, REVIEW_STEP, UNREVIEWED_LIMIT, changedSince, checks, criteria, currentChecks, describe as inWords,
-  filesLevel, mainConclusion, newestReview, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, verdict, viewsBeyond,
+  filesLevel, mainConclusion, newestReview, notAdditive, pathLevel, readTasks, reviewRan, sqlStatements, statusCheck, verdict, viewsBeyond,
   type GateInput, type TaskChange,
 } from "../scripts/lib/merge-gate.mjs";
 
@@ -302,6 +302,7 @@ describe("the verdict", () => {
     ["a red check", { checks: [...good().checks, { name: "e2e full 1/10", state: "failure" }] }, "wait: failed: e2e full 1/10"],
     ["a timed-out check", { checks: [...good().checks, { name: "x", state: "timed_out" }] }, "wait: failed: x"],
     ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait: still running: x"],
+    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Vercel", state: "limited" }] }, "wait: Vercel has reached its daily limit of deployments"],
     ["code after the review", { review: { state: "stale" } }, "wait: the code changed after Claude's review; add `review:again`"],
     ["no review", { review: { state: "none" } }, "wait: Claude's review hasn't run"],
     ["an open thread", { openThreads: 1 }, "wait: 1 review thread is open"],
@@ -322,6 +323,7 @@ describe("the verdict", () => {
     ["no check", { checks: [] }, "stuck"],
     ["a red check", { checks: [...good().checks, { name: "x", state: "failure" }] }, "fix"],
     ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait"],
+    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Vercel", state: "limited" }] }, "retry"],
     ["a running review", { review: { state: "running" } }, "wait"],
     ["code after the review", { review: { state: "stale" } }, "review"],
     ["a failed review", { review: { state: "failed" } }, "review"],
@@ -332,6 +334,14 @@ describe("the verdict", () => {
     ["the limit", { unreviewed: UNREVIEWED_LIMIT }, "unreviewed"],
   ])("the lane script acts on its reasons: %s", (_, over, step) => {
     expect(prStep({ ...verdict(good(over)), since: 0, reviews: { count: 0, at: 0 }, now: 3_600_000 }).do).toBe(step);
+  });
+
+  it("tells Vercel's daily limit from a build that failed", () => {
+    const status = (context: string, state: string, description: string | null) => statusCheck({ context, state, description });
+    expect(status("Vercel", "failure", "Deployment rate limited — retry in 24 hours.")).toEqual({ name: "Vercel", state: "limited" });
+    expect(status("Vercel", "failure", "Deployment has failed")).toEqual({ name: "Vercel", state: "failure" });
+    expect(status("Vercel", "success", null)).toEqual({ name: "Vercel", state: "success" });
+    expect(status("Other", "failure", "rate limited")).toEqual({ name: "Other", state: "failure" });
   });
 
   it("its own check never holds it up, and the words fit a check run's title", () => {

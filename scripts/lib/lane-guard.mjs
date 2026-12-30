@@ -221,7 +221,7 @@ function prComment(args) {
 }
 
 /** A PR's own checks. The others release, back up production, delete a preview's database or act as the App, from any branch. */
-const CHECKS = /^(\.github\/workflows\/)?(ci|lighthouse|claude-pr-review|preview-link)\.yml(@|$)/;
+const CHECKS = /^(\.github\/workflows\/)?(ci|lighthouse|claude-pr-review|preview)\.yml(@|$)/;
 
 /** A run that is run again does what it did the first time: a Release run releases. */
 function runRerun(args, workflowOf) {
