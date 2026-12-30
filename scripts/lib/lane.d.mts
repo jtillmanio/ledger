@@ -10,6 +10,8 @@ export type LaneTask = {
   planStatus: string;
   dependsOn: string[];
   branch: string;
+  /** An upkeep job's own prompt. */
+  prompt?: string;
 };
 export type Reason = { kind: "owner" | "wait"; code: string; text: string };
 export type Watch = {
@@ -48,9 +50,9 @@ export function brief(text: string): string;
 export function pausing(watch: Watch): boolean;
 export function laneRules(lane: string): string;
 export function planPrompt(task: LaneTask): string;
-export function workPrompt(task: Pick<LaneTask, "id">): string;
+export function workPrompt(task: Pick<LaneTask, "id" | "prompt">): string;
 export function resumePrompt(task: Pick<LaneTask, "id">, why: string): string;
-export function takeoverPrompt(task: Pick<LaneTask, "id">): string;
+export function takeoverPrompt(task: Pick<LaneTask, "id" | "prompt">): string;
 export function answerPrompt(task: Pick<LaneTask, "id">, issue: number, text: string): string;
 export function fixPrompt(task: Pick<LaneTask, "id">, pr: number, reasons: Reason[], branch: string): string;
 export function newWatch(now: number): Watch;
@@ -64,4 +66,4 @@ export function stopAsked(comments: Comment[], owner: string, lane: string, sinc
 export function sessionSettings(user: Settings, guard: string): Settings & { hooks: { PreToolUse: { matcher: string; hooks: Record<string, unknown>[] }[] }; permissions: { deny: string[] } };
 export function sessionEnv(env: Record<string, string | undefined>, options: { configDir: string | null; bash: string | null }): Record<string, string | undefined>;
 export function accountDir(name: string, dirs: string[]): string | null;
-export function parseArgs(argv: string[]): { lane: string | null; account: string; dryRun: boolean; one: boolean };
+export function parseArgs(argv: string[]): { lane: string | null; account: string; dryRun: boolean; one: boolean; job: string | null };

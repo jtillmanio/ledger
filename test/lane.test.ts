@@ -279,8 +279,12 @@ describe("how a session is started", () => {
     expect(() => accountDir("2", [...dirs, ".claude-Old-2"])).toThrow(/fits/);
   });
   it("reads its options, and refuses what it doesn't know", () => {
-    expect(parseArgs([])).toEqual({ lane: null, account: "", dryRun: false, one: false });
-    expect(parseArgs(["music", "--account", "2", "--one"])).toEqual({ lane: "music", account: "2", dryRun: false, one: true });
+    expect(parseArgs([])).toEqual({ lane: null, account: "", dryRun: false, one: false, job: null });
+    expect(parseArgs(["music", "--account", "2", "--one"])).toEqual({ lane: "music", account: "2", dryRun: false, one: true, job: null });
+    expect(parseArgs(["music", "--job", "docs"])).toMatchObject({ lane: "music", job: "docs" });
+    expect(parseArgs(["--job", "cleanup", "--dry-run"])).toMatchObject({ lane: null, job: "cleanup", dryRun: true });
+    expect(() => parseArgs(["--job", "speed"])).toThrow(/cleanup or docs/);
+    expect(() => parseArgs(["--job"])).toThrow();
     expect(() => parseArgs(["music", "books"])).toThrow();
     expect(() => parseArgs(["--fast"])).toThrow();
     expect(() => parseArgs(["../x"])).toThrow();

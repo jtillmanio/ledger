@@ -79,14 +79,22 @@ export function laneWorktree(state, { root, say, save, copy = [], commands = [] 
     return true;
   }
 
-  /** After a merge: lets go of the merged branch. `sha` is what merged; a branch that holds anything else stays. */
+  /** After a merge: lets go of the merged branch. `sha` is what merged; a branch that holds anything main and `sha` don't stays. */
   function leave(branch, sha) {
     if (dirty()) return say(`${branch} still has uncommitted changes in ${wt}`);
     git(wt, "switch", "--quiet", "--detach", "origin/main");
     if (!exists(branch)) return;
-    if (git(wt, "rev-parse", branch) === sha) git(wt, "branch", "--quiet", "-D", branch);
+    if (git(wt, "rev-parse", branch) === sha || onMain(branch)) git(wt, "branch", "--quiet", "-D", branch);
     else say(`${branch} holds commits that didn't merge, so it stays`);
   }
 
-  return { wt, enter, branch, rebase, leave };
+  /** Commits what an upkeep job that was let go left on its branch, `on`: it is kept, and the next task finds the worktree clean. A task's work is never touched. */
+  function setAside(on) {
+    if (!existsSync(wt) || branch() !== on || !dirty()) return;
+    git(wt, "add", "--all");
+    git(wt, "commit", "--quiet", "-m", "wip: what an upkeep job left when it was let go");
+    say(`Uncommitted work is kept in a commit on ${on}`);
+  }
+
+  return { wt, enter, branch, rebase, leave, setAside };
 }

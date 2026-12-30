@@ -12,10 +12,14 @@
 //   asking    a question in `ask` waits for the owner
 // `on` is the branch its session works on: the task's own, or the one the
 // session made for a plan's or a drawing's PR.
+//
+// An upkeep job (`upkeep`, docs/UPKEEP.md) is held like a task whose PR only the
+// owner merges. It starts between two tasks, and it alone may end in "nothing".
 import { randomUUID } from "node:crypto";
 import { ASK_LABEL, leaks, markerOf, section, statusBody, ZONE } from "./lane-issues.mjs";
 import { MAX_FIXES, answerPrompt, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
 import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
+import { UPKEEP_LANE } from "./upkeep-jobs.mjs";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -30,7 +34,7 @@ export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [],
 const when = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(ms));
 const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}`;
 const spentNote = (ms) => (ms < MINUTE ? "" : `, ${ms < HOUR ? "" : `${Math.floor(ms / HOUR)}h `}${Math.floor((ms % HOUR) / MINUTE)}m on this task`);
-const working = (held) => (held.job === "plan" ? "Planning" : "Building");
+const working = (held) => (held.job === "plan" ? "Planning" : held.upkeep ? "Working" : "Building");
 /** What a round of fixes is about: a failed check first. */
 const fixing = (reasons) => (reasons.some((r) => r.code === "red") ? "Fixing CI" : reasons.some((r) => r.code === "threads") ? "Fixing the review's findings" : "Bringing the PR up to date");
 const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
@@ -40,15 +44,18 @@ const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
  * finishes its task accepts the task too, so the checks left to the owner come
  * first. A plan's or a drawing's PR finishes none.
  */
-function mergeText(held, pr, reasons) {
+function mergeText(held, pr, reasons, deleted = []) {
   const accepts = !reasons.some((r) => r.code === "no-task");
   const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*(?:\d+\.|-)\s*$/gm, "");
+  const waits = held.upkeep && section(body, "Tests to delete");
   const byHand = accepts && (section(body, "Manual verification (owner)") || section(body, "Manual verification"));
   return [
     held.why || held.summary,
     `**#${held.pr} is ready, and only you can merge it:**`,
     bullets(reasons),
     ...(byHand ? ["**Check by hand before you merge:**", byHand] : []),
+    ...(deleted.length ? ["**It deletes tests in:**", deleted.map((f) => `- \`${f}\``).join("\n")] : []),
+    ...(waits ? ["**Tests it would also delete, if you name them in a reply:**", waits] : []),
     `1. Merge #${held.pr}${accepts ? ". That also accepts the task, so it is Done, and the lane goes on" : ", and the lane goes on"}\n2. Reply with what to change`,
   ].join("\n\n");
 }
@@ -58,7 +65,7 @@ const startOver = (held) => (held.job === "plan" ? planPrompt(held) : takeoverPr
 /** Whether a held task waits for the owner, so that the lane may take another one. */
 const isParked = (held) => held.phase === "asking" || (held.phase === "pr" && Boolean(held.ask?.issue));
 
-export function makeLane(state, io, { lanesIssue, one = false } = {}) {
+export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}) {
   const { api, pages, say, sleep, now } = io;
   const save = () => io.save(state);
   const owner = io.repo.split("/")[0];
@@ -67,6 +74,8 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
   const stamp = () => now().toString(36);
   let shown = { id: null, status: "", latest: "", at: 0 };
   let posted = { key: "", at: 0 };
+  /** The upkeep job the owner asked for, until it has started. One this lane already holds is that one. */
+  let asked = Object.values(state.tasks).some((h) => h.upkeep === job) ? null : job;
 
   // ---- Reaching the owner ----------------------------------------------------
 
@@ -115,6 +124,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
 
   /** How far the lane is, for its comment. */
   function progress(held) {
+    if (state.lane === UPKEEP_LANE) return "";
     const others = Object.values(state.tasks).filter((h) => h.id !== held?.id);
     return laneProgress({
       tasks: io.tasksOnMain(),
@@ -249,6 +259,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     say(`${held.id}: ${out.outcome}. ${out.summary}`);
     held.summary = out.summary;
     step(held, out.summary);
+    if (held.upkeep && out.outcome === "nothing") return finishJob(held, "nothing");
     if (out.outcome === "planned") Object.assign(held, { planned: true, phase: "todo" });
     else if (out.outcome === "pr" || out.outcome === "owner-pr") {
       let pr = null;
@@ -258,9 +269,47 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         if (!/HTTP 404/.test(e.message)) throw e;
       }
       if (pr?.head.repo?.full_name !== io.repo) question(held, `The session says its work is in #${out.pr}, which is no PR of this repo.\n\n1. Look again (recommended)\n2. Close this issue without a reply to skip the task`, "is stuck");
-      else Object.assign(held, { pr: out.pr, why: out.question, phase: "pr", head: null });
+      else {
+        Object.assign(held, { pr: out.pr, why: out.question, phase: "pr", head: null });
+        if (held.upkeep) io.jobs.opened(held.upkeep, out.pr);
+      }
     } else question(held, out.question || out.summary, out.outcome === "blocked" ? "is blocked" : "has a question");
     save();
+  }
+
+  // ---- An upkeep job ---------------------------------------------------------
+
+  /** Lets go of a job, and of its branch when `sha` is all of it or it holds nothing. `how` goes in the record. */
+  function finishJob(held, how, sha = null) {
+    io.jobs.ended(held.upkeep, how);
+    say(`${held.title}: ${how}`);
+    io.setAside(held.on ?? held.branch);
+    if (how === "nothing" || how === "closed") io.leave(held.on ?? held.branch, sha);
+    release(held, false);
+  }
+
+  /** A session's private note stays on the PC. The issue says only that there is one. */
+  async function passOnNote(held) {
+    const file = held.upkeep ? io.privateNote(held) : null;
+    if (!file) return;
+    say(`A private note for you: ${file}`);
+    await tell(`note.${held.id}.${stamp()}`, "Upkeep left a note for you on the PC", "It isn't shown here, because this page is public. The lane's window says which file it is in.");
+  }
+
+  /** The job to start now, or null. Trouble finding out never holds up the lane's tasks. */
+  function nextJob() {
+    try {
+      if (!asked) return one || state.lane === UPKEEP_LANE ? null : io.jobs.due();
+      const [found] = io.jobs.look(asked);
+      if (!found.why) return found;
+      say(`The upkeep job ${asked} doesn't start: ${found.why}`);
+      asked = null;
+    } catch (e) {
+      // What the owner asked for is tried again; what is only due waits for the next gap.
+      if (asked) throw e;
+      say(`Couldn't look for upkeep jobs: ${e.message}`);
+    }
+    return null;
   }
 
   // ---- A held task -----------------------------------------------------------
@@ -282,13 +331,17 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     const share = sharesSession({ ...held, model: held.taskModel }, state.last);
     if (share) Object.assign(held, { session: state.last.session, begun: true });
     held.chain = share ? state.last.count + 1 : 1;
-    settle(held, await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: "Building" }));
+    const out = await session(held, { prompt: workPrompt(held), model: held.taskModel, fresh: !share, doing: working(held) });
+    await passOnNote(held);
+    settle(held, out);
   }
 
   /** Sends a task's own session back to work, on the model and the branch it left. */
   async function goOn(held, prompt, doing) {
     io.enter(held);
-    settle(held, await session(held, { prompt, model: held.model ?? held.taskModel, fresh: false, doing }));
+    const out = await session(held, { prompt, model: held.model ?? held.taskModel, fresh: false, doing });
+    await passOnNote(held);
+    settle(held, out);
   }
 
   /** The owner's answer on a held task's issue: its text, "skip" when they closed it without one, or null. */
@@ -305,11 +358,12 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     if (!said) return false;
     if (said === "skip") {
       say(`#${issue} was closed without a reply: ${held.id} is skipped`);
-      release(held, true);
+      if (held.upkeep) finishJob(held, "skipped");
+      else release(held, true);
       return true;
     }
     // The prompt is saved with the task, so an answer is never lost between closing the issue and starting the session.
-    Object.assign(held, { phase: "working", ask: null, fixes: 0, paused: answerPrompt(held, issue, said.text) });
+    Object.assign(held, { phase: "working", ask: null, fixes: 0, paused: answerPrompt(held, issue, said.text), ...(held.upkeep && { answered: true }) });
     step(held, `You answered in #${issue}.`);
     save();
     close(issue);
@@ -332,6 +386,12 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     io.leave(head.ref, head.sha);
     if (held.ask?.issue) close(held.ask.issue);
     held.ask = null;
+    if (held.upkeep) {
+      say(`#${held.pr} merged`);
+      state.finished.push({ id: held.id, pr: held.pr, at: new Date(now()).toISOString() });
+      io.jobs.ended(held.upkeep, "merged");
+      return release(held, false);
+    }
     const task = io.tasksOnMain().find((t) => t.id === held.id);
     say(`#${held.pr} merged; ${held.id} is ${task?.status ?? "gone"} on main`);
     if (task && !["Done", "Review"].includes(task.status)) {
@@ -372,6 +432,11 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     }
     if (await answered(held)) return true;
     if (pr.state === "closed") {
+      if (held.upkeep) {
+        if (held.ask?.issue) close(held.ask.issue);
+        finishJob(held, "closed", pr.head.sha);
+        return true;
+      }
       question(held, `#${held.pr} was closed without merging.\n\n1. Say what to change, and the task goes on\n2. Close this issue without a reply to skip the task`, "lost its PR");
       return true;
     }
@@ -380,6 +445,8 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       save();
     }
     const verdict = io.judge(held.pr);
+    const ofJob = held.upkeep ? io.jobs.check(held, held.pr) : null;
+    if (ofJob) verdict.reasons = [...verdict.reasons, ...ofJob.problems.map((text) => ({ kind: "wait", code: "job", text }))];
     const next = prStep({ ...verdict, since: held.since, reviews: held.reviews, now: now() });
     switch (next.do) {
       case "wait":
@@ -404,7 +471,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
         held.ask ??= {
           key: `${state.lane}.${held.id}.pr${held.pr}.${stamp()}`,
           title: `${held.title}: merge #${held.pr}`,
-          text: mergeText(held, pr, next.reasons),
+          text: mergeText(held, pr, next.reasons, ofJob?.tests),
           issue: null,
         };
         save();
@@ -480,19 +547,34 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
     // The task in hand first, and the parked ones only without one: they share a worktree.
     const all = Object.values(state.tasks);
     const inHand = all.filter((h) => !isParked(h));
+    // With UPKEEP off a job gets no new session. What it did stays: its branch, and its PR.
+    const off = all.filter((h) => h.upkeep);
+    if (off.length && !io.jobs.on()) {
+      for (const held of off) finishJob(held, "switched-off");
+      return "again";
+    }
     for (const held of inHand.length ? inHand : all) if (await look(held)) return "again";
     if (inHand.length) return "wait";
     if (one && state.finished.length > state.finishedBefore) return "one task was asked for";
+    // One job at a time, one that waits for the owner included.
+    const upkeep = all.some((h) => h.upkeep) ? null : nextJob();
 
     const tasks = io.tasksOnMain();
     // One level 4 task at a time over all lanes, this one's parked tasks included.
     const level4Busy = all.some((h) => h.merge === "4") || io.level4Busy();
-    const next = pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), level4Busy);
-    if (next) {
+    const next = upkeep ? null : pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), level4Busy);
+    if (upkeep || next) {
       const why = await heldUp();
       if (why) {
         checkIn(null, why.startsWith("main") ? "Waiting for main to be green" : "Waiting for you", `No task starts: ${why}.`);
         return "wait";
+      }
+      if (upkeep) {
+        const held = io.jobs.start(upkeep, state.lane);
+        state.tasks[held.id] = held;
+        asked = null;
+        save();
+        return "again";
       }
       const { model, ...rest } = next;
       state.tasks[next.id] = { ...rest, taskModel: model, phase: "todo", fixes: 0, reviews: { count: 0, at: 0 } };
@@ -503,6 +585,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
       checkIn(null, "Waiting for you", `Your answer is needed in ${all.map((h) => `#${h.ask.issue} (${h.id})`).join(", ")}.`);
       return "wait";
     }
+    if (state.lane === UPKEEP_LANE) return "no upkeep job is left to do";
     const left = laneList(tasks, state.lane);
     const why = (t) => (state.skipped.includes(t.id) ? "was skipped" : t.waitsFor.length ? `waits for ${t.waitsFor.join(", ")}` : t.status === "Ready" ? "waits for another lane's level 4 task" : `is ${t.status}`);
     return left.length ? `nothing left can start: ${left.map((t) => `${t.id} ${why(t)}`).join("; ")}` : "every task in it is done";
@@ -521,7 +604,7 @@ export function makeLane(state, io, { lanesIssue, one = false } = {}) {
           continue;
         }
         checkIn(null, "Ended", `Why: ${result}.`, "stopped");
-        if (!/^(the owner|one task)/.test(result)) await tell(`ended.${state.lane}.${stamp()}`, `Lane ${state.lane} has ended`, `Why: ${result}.\n\nMerged by it so far: ${state.finished.map((f) => `#${f.pr}`).join(", ") || "nothing"}.`);
+        if (!/^(the owner|one task|no upkeep job)/.test(result)) await tell(`ended.${state.lane}.${stamp()}`, `Lane ${state.lane} has ended`, `Why: ${result}.\n\nMerged by it so far: ${state.finished.map((f) => `#${f.pr}`).join(", ") || "nothing"}.`);
         return result;
       } catch (e) {
         failures++;

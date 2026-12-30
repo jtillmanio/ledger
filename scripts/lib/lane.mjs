@@ -3,6 +3,7 @@
 // events; test/lane.test.ts feeds it fixtures.
 import { markerOf } from "./lane-issues.mjs";
 import { frontMatter } from "./merge-gate.mjs";
+import { JOBS } from "./upkeep-jobs.mjs";
 
 const MINUTE = 60_000;
 /** Chained tasks that may share one session before a new one starts. */
@@ -97,11 +98,11 @@ export function brief(text) {
 // ---- What a session is told -------------------------------------------------
 
 /** `waiting` isn't an end. A session has to give an outcome each time it pauses, also while its own check runs. */
-export const OUTCOMES = ["planned", "pr", "owner-pr", "question", "blocked", "waiting"];
+export const OUTCOMES = ["planned", "pr", "owner-pr", "question", "blocked", "waiting", "nothing"];
 export const OUTCOME_SCHEMA = {
   type: "object",
   properties: {
-    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on. waiting: a command or subagent you started still runs, and you go on when it reports." },
+    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on. waiting: a command or subagent you started still runs, and you go on when it reports. nothing: only for an upkeep job, when nothing is worth a PR." },
     pr: { type: ["integer", "null"], description: "The PR's number, for pr and owner-pr" },
     summary: { type: "string", description: "One sentence for the owner's phone: what was done or what is needed" },
     question: { type: ["string", "null"], description: "For question, blocked and owner-pr, in Markdown: what is blocked and what it holds up, one question, numbered options, your recommendation, links. It is public: no secret, no personal detail" },
@@ -134,7 +135,8 @@ export function planPrompt(task) {
   return `Write the plan for ${task.id} and no code. Follow .claude/skills/implement-task/SKILL.md, Phase 0 (leave \`status\` as it is) and Phase 1 steps 1 to 3, with .claude/project/implement-task.md. The plan must stand on its own: another session, on another model, builds from it without your notes. ${gate}`;
 }
 
-export const workPrompt = (task) => `/implement-task ${task.id} --unattended`;
+/** An upkeep job has no task file, so it brings its own prompt (upkeep-jobs.mjs). */
+export const workPrompt = (task) => task.prompt ?? `/implement-task ${task.id} --unattended`;
 
 /** What a session that stopped half-way is told. */
 export const resumePrompt = (task, why) => `You stopped before you finished ${task.id}: ${why}. Look at \`git status\`, the branch's commits and the task file, and go on from there. End with the structured output.`;
@@ -207,7 +209,8 @@ export const backoff = (crashes) => [MINUTE, 5 * MINUTE, 15 * MINUTE][crashes - 
 
 // ---- A pull request ----------------------------------------------------------
 
-const FIX = new Set(["red", "threads", "drift", "draft"]);
+/** `job`: an upkeep job's PR does something that job may not (upkeep-jobs.mjs). */
+const FIX = new Set(["red", "threads", "drift", "draft", "job"]);
 /** What a clean rebase can't settle: these need a session. */
 const HARD_DRIFT = /conflict|migration/i;
 /** How long GitHub may take to start the checks of a push, or a review. */
@@ -313,12 +316,16 @@ export function accountDir(name, dirs) {
 }
 
 export function parseArgs(argv) {
-  const opts = { lane: null, account: "", dryRun: false, one: false };
+  const opts = { lane: null, account: "", dryRun: false, one: false, job: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--account") opts.account = argv[++i] ?? "";
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--one") opts.one = true;
+    else if (a === "--job") {
+      opts.job = argv[++i] ?? "";
+      if (!Object.hasOwn(JOBS, opts.job)) throw new Error(`"${opts.job}" is no upkeep job: ${Object.keys(JOBS).join(" or ")}`);
+    }
     else if (a.startsWith("-")) throw new Error(`unknown option ${a}`);
     else if (opts.lane) throw new Error(`one lane at a time: ${opts.lane} or ${a}`);
     else opts.lane = a;

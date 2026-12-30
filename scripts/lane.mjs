@@ -5,6 +5,8 @@
 //   npm run lane -- music --account 2    on the second subscription (the home folder's .claude-*2)
 //   npm run lane -- music --one          stops after one task
 //   npm run lane -- music --dry-run      says what it would start, and starts nothing
+//   npm run lane -- --job docs           does one upkeep job (docs or cleanup: docs/UPKEEP.md), with no lane running
+//   npm run lane -- music --job docs     the lane does that job first, then its tasks; --dry-run says what it would do
 //
 // It waits by asking GitHub, so waiting for CI, a review, a merge or the owner
 // uses no Claude tokens; a session runs only while there is work for one. What
@@ -13,7 +15,7 @@
 // gate does. Issues are opened through lane-issues.yml, so that GitHub notifies
 // the owner; the lane's comment on the Lanes issue is written with `gh`.
 import { spawn } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -24,6 +26,7 @@ import { startPreviews } from "./lib/preview-deploy.mjs";
 import { OUTCOME_SCHEMA, accountDir, ending, laneList, laneRules, newWatch, observe, overdue, ownerApprovesPlan, parseArgs, pickTask, readLaneTasks, sessionEnv, sessionSettings } from "./lib/lane.mjs";
 import { makeLane, newState } from "./lib/lane-runner.mjs";
 import { git, laneWorktree } from "./lib/lane-worktree.mjs";
+import { PRIVATE_NOTE, UPKEEP_LANE, describeJobs, upkeepJobs } from "./lib/upkeep-jobs.mjs";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -36,6 +39,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 // The main checkout, wherever this runs from: the lanes' state and worktrees are there.
 const root = resolve(git(here, "worktree", "list", "--porcelain").split(/\r?\n/)[0].slice("worktree ".length));
 const stateDir = join(root, ".claude", "state", "lanes");
+/** The upkeep jobs' record: when each ran, whichever lane it ran in. */
+const upkeepPath = join(root, ".claude", "state", "upkeep.json");
 
 // ---- Tasks and state ---------------------------------------------------------
 
@@ -62,8 +67,11 @@ const statePath = (lane) => join(stateDir, `${lane}.json`);
 const load = (lane) => (existsSync(statePath(lane)) ? readJson(statePath(lane)) : null);
 function save(state) {
   state.beat = Date.now();
-  const path = statePath(state.lane);
-  writeFileSync(`${path}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
+  writeJson(statePath(state.lane), state);
+}
+/** In one step, so that a stop in the middle leaves the old file. */
+function writeJson(path, value) {
+  writeFileSync(`${path}.tmp`, `${JSON.stringify(value, null, 2)}\n`);
   renameSync(`${path}.tmp`, path);
 }
 const otherLanes = (lane) => (existsSync(stateDir) ? readdirSync(stateDir) : []).filter((f) => /^[a-z0-9-]+\.json$/.test(f) && f !== `${lane}.json`).map((f) => load(f.slice(0, -5)));
@@ -155,7 +163,28 @@ function sessions(state, account, wt) {
     });
 }
 
+/** The upkeep jobs for a lane. Without `write` it can only look. */
+const upkeep = (lane, repo, write = () => { throw new Error("a dry run writes nothing"); }) =>
+  upkeepJobs({
+    repo, api, pages, tasksOnMain, write,
+    now: Date.now,
+    read: () => (existsSync(upkeepPath) ? readJson(upkeepPath) : null),
+    mainSha: () => git(root, "rev-parse", "origin/main"),
+    // Without a lane it is only a list, which every lane's next gap goes by.
+    otherLane: () => (lane ? (otherLanes(lane).find(alive)?.lane ?? null) : null),
+  });
+
 // ---- Commands ----------------------------------------------------------------
+
+function showUpkeep(lane, job) {
+  try {
+    const jobs = upkeep(lane, repoName());
+    console.log(["\nUpkeep jobs", ...describeJobs(jobs.look(job), { held: jobs.held, full: Boolean(job) })].join("\n"));
+  } catch (e) {
+    console.log(`\nUpkeep jobs: couldn't look: ${e.message}`);
+    if (job) process.exitCode = 1;
+  }
+}
 
 function show(lane) {
   const tasks = tasksOnMain();
@@ -181,7 +210,7 @@ function signIn(name) {
   return account;
 }
 
-async function start({ lane, account: accountName, one }) {
+async function start({ lane, account: accountName, one, job }) {
   const repo = repoName();
   const mode = api(`repos/${repo}/actions/variables/AUTO_MERGE`).value;
   if (mode !== "on") throw new Error(`AUTO_MERGE is ${mode}. A lane runs only while it is on, and only the owner changes it (docs/AUTO-MERGE.md)`);
@@ -190,8 +219,8 @@ async function start({ lane, account: accountName, one }) {
   const state = load(lane) ?? newState(lane);
   if (alive(state)) throw new Error(`the lane ${lane} already runs (process ${state.pid})`);
   const account = signIn(accountName);
-  const rival = otherLanes(lane).find((s) => alive(s) && s.account === account.name);
-  if (rival) throw new Error(`the lane ${rival.lane} already runs on this account: start this one with --account`);
+  const rival = otherLanes(lane).find((s) => alive(s) && (s.account === account.name || [lane, s.lane].includes(UPKEEP_LANE)));
+  if (rival) throw new Error(`the lane ${rival.lane} already runs${[lane, rival.lane].includes(UPKEEP_LANE) ? ", and upkeep never runs beside another lane" : " on this account: start this one with --account"}`);
   if (state.account && state.account !== account.name) {
     // A session goes on only on the account that holds it: new ones take over.
     state.last = null;
@@ -229,6 +258,16 @@ async function start({ lane, account: accountName, one }) {
       branch: tree.branch,
       rebase: tree.rebase,
       leave: tree.leave,
+      setAside: tree.setAside,
+      jobs: upkeep(lane, repo, (record) => writeJson(upkeepPath, record)),
+      privateNote: (held) => {
+        const left = join(tree.wt, PRIVATE_NOTE);
+        if (!existsSync(left)) return null;
+        const file = join(stateDir, `note-${held.id}-${Date.now()}.md`);
+        writeFileSync(file, readFileSync(left));
+        rmSync(left);
+        return file;
+      },
       runOnce: sessions(state, account, tree.wt),
       level4Busy: () => otherLanes(lane).some((s) => Object.values(s?.tasks ?? {}).some((t) => t.merge === "4")),
       keep: (key, text) => {
@@ -243,7 +282,7 @@ async function start({ lane, account: accountName, one }) {
         return JSON.parse(r.stdout)[0];
       },
     },
-    { lanesIssue, one },
+    { lanesIssue, one, job },
   );
 
   const end = () => {
@@ -264,10 +303,11 @@ async function start({ lane, account: accountName, one }) {
 
 try {
   const opts = parseArgs(process.argv.slice(2));
-  if (!opts.lane || opts.dryRun) {
+  if (opts.dryRun || (!opts.lane && !opts.job)) {
     fetchMain();
-    show(opts.lane);
-  } else await start(opts);
+    if (opts.lane || !opts.job) show(opts.lane);
+    showUpkeep(opts.lane ?? (opts.job && UPKEEP_LANE), opts.job);
+  } else await start({ ...opts, lane: opts.lane ?? UPKEEP_LANE });
 } catch (e) {
   console.error(`lane: ${e.message}`);
   process.exitCode = 1;

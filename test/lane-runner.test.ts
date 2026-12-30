@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { ASK_LABEL, askBody, laneStatuses, type Comment } from "../scripts/lib/lane-issues.mjs";
 import { MAX_FIXES, laneProgress, newWatch, type Ending, type LaneTask, type Reason, type Watch } from "../scripts/lib/lane.mjs";
 import { makeLane, newState, type Held, type Io, type State } from "../scripts/lib/lane-runner.mjs";
+import { issueBody, TITLE } from "../scripts/lib/upkeep-issue.mjs";
+import { JOBS, UPKEEP_LANE, upkeepJobs, type PrFile, type Record as JobRecord } from "../scripts/lib/upkeep-jobs.mjs";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -24,7 +26,7 @@ const ownerOnly: Reason = { kind: "owner", code: "owner", text: "package.json: d
 const said = (outcome: string, pr: number | null = null, question: string | null = null): Ending => ({ kind: "done", outcome: { outcome, pr, summary: `${outcome} summary`, question } });
 
 /** Everything outside the lane. `sessions` are what each started session comes to, in order. */
-function world(tasks: LaneTask[], sessions: Say[]) {
+function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
   let clock = START;
   let ids = 100;
   const later: { at: number; do: () => void }[] = [];
@@ -46,6 +48,13 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     canRebase: true,
     rebased: 0,
     down: 0,
+    /** Upkeep: the switch, the record on the PC, the Upkeep issue's text, each PR's files and the private note a session left. */
+    upkeep: "off",
+    record: null as JobRecord | null,
+    upkeepText: null as string | null,
+    files: new Map<number, PrFile[]>(),
+    note_: null as string | null,
+    setAside: [] as string[],
     /** The gate's answer for a PR: its reasons, one list per look; the last one stays. */
     gate: new Map<number, Reason[][]>(),
     onAsk: (() => {}) as (issue: Issue) => void,
@@ -75,6 +84,8 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     const sent = body as Record<string, string> & { labels: string[] };
     let m: RegExpMatchArray | null;
     if (at === "actions/variables/AUTO_MERGE") return { value: w.mode };
+    if (at === "actions/variables/UPKEEP") return { value: w.upkeep };
+    if (path === "graphql") return { data: { repository: { issue: { body: w.upkeepText, lastEditedAt: null, editor: null } } } };
     if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ id: 1, event: "push", head_repository: { full_name: REPO }, status: "completed", conclusion: w.main }] : [] };
     if ((m = at.match(/^pulls\/(\d+)$/))) {
       const pr = w.prs.get(Number(m[1]));
@@ -99,7 +110,7 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     throw new Error(`the pretend GitHub doesn't know ${method} ${at}`);
   };
 
-  const state = newState("music");
+  const state = newState(lane);
   Object.assign(state, { started: START, finishedBefore: 0 });
   const saved: string[] = [];
   const io: Io = {
@@ -111,6 +122,10 @@ function world(tasks: LaneTask[], sessions: Say[]) {
       if (m) return structuredClone(issue(m[1]!).comments);
       if (at === `issues?labels=${ASK_LABEL}&state=all`) return structuredClone(w.asks());
       if (at === "issues?state=closed&labels=unreviewed") return Array.from({ length: w.unreviewed }, () => ({ pull_request: { merged_at: "x" } }));
+      if (at === "pulls?state=open") return [...w.prs.values()].filter((p) => p.state === "open");
+      if (at.startsWith("issues?state=open&creator=")) return w.upkeepText === null ? [] : [{ number: 700, title: TITLE, body: w.upkeepText, state: "open" }];
+      const files = at.match(/^pulls\/(\d+)\/files$/);
+      if (files) return w.files.get(Number(files[1])) ?? [];
       throw new Error(`the pretend GitHub doesn't know ${at}`);
     },
     say: (t) => void w.said.push(t),
@@ -139,13 +154,20 @@ function world(tasks: LaneTask[], sessions: Say[]) {
     fetch: () => {},
     tasksOnMain: () => structuredClone(w.tasks),
     level4Busy: () => w.level4,
+    setAside: (branch) => void w.setAside.push(branch),
+    privateNote: () => {
+      const file = w.note_;
+      w.note_ = null;
+      return file;
+    },
+    jobs: null!,
     enter: (held) => {
       w.on = held.on ?? held.branch;
       w.entered.push(w.on);
     },
     branch: () => w.on,
     leave: (branch, sha) => {
-      expect(sha).toBe([...w.prs.values()].find((p) => p.head.ref === branch)!.head.sha);
+      if (sha !== null) expect(sha).toBe([...w.prs.values()].find((p) => p.head.ref === branch)!.head.sha);
       w.left.push(branch);
     },
     rebase(held) {
@@ -174,8 +196,9 @@ function world(tasks: LaneTask[], sessions: Say[]) {
       return typeof next === "function" ? next(run, held) : next;
     },
   };
-  const lane = (s: State = state, one = false) => makeLane(s, io, { lanesIssue: LANES, one });
-  return Object.assign(w, { state, io, lane, saved, go: (one = false) => lane(state, one).go() });
+  io.jobs = upkeepJobs({ repo: REPO, api, pages: io.pages, now: () => clock, read: () => w.record, write: (r) => void (w.record = r), tasksOnMain: io.tasksOnMain, mainSha: () => "main-sha", otherLane: () => null });
+  const start = (s: State = state, one = false, job: string | null = null) => makeLane(s, io, { lanesIssue: LANES, one, job });
+  return Object.assign(w, { state, io, lane: start, saved, go: (one = false, job: string | null = null) => start(state, one, job).go() });
 }
 type World = ReturnType<typeof world>;
 
@@ -789,5 +812,187 @@ describe("when something breaks", () => {
     await w.go();
     expect(w.runs[0]).toMatchObject({ session: "old", resume: true });
     expect(w.runs[0]!.prompt).toContain("the lane script was restarted");
+  });
+});
+
+describe("an upkeep job (docs/UPKEEP.md)", () => {
+  const DAY = 24 * HOUR;
+  const old = (job: string, days: number, over: object = { ended: "merged" }) => ({ job, at: START - days * DAY, sha: `sha-${days}`, lane: "music", ...over });
+  const body = (...names: string[]) => issueBody({ repo: REPO, findings: names.map((name) => ({ kind: "export", name, where: ["src/lib/a.ts"], note: "" })) });
+  /** The gate never passes a PR that finishes no task. The owner merges it when asked. */
+  const noTask: Reason = { kind: "owner", code: "no-task", text: "it finishes no task" };
+  const mergesWhenAsked = (w: World) => (w.onAsk = (i) => {
+    const pr = Number(i.title.match(/merge #(\d+)/)?.[1]);
+    if (pr) w.in(HOUR, () => w.merge(pr));
+  });
+
+  it("starts between two tasks when it is due, and the owner is asked to merge what comes of it", async () => {
+    const w: World = world([task(1), task(2)], [opens(() => w, 11, []), opens(() => w, 12, [noTask]), opens(() => w, 13, [])]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 20)] } });
+    // It comes due while the first task runs, and waits for that one to merge.
+    w.record!.runs[0]!.at = START - 30 * DAY + MIN;
+    mergesWhenAsked(w);
+    expect(await w.go()).toBe("every task in it is done");
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "upkeep-docs", "TASK-2"]);
+    expect(w.runs[1]).toMatchObject({ model: "opus", resume: false });
+    expect(w.runs[1]!.prompt).toContain("docs/STATUS.md");
+    expect(w.entered[1]).toMatch(/^docs\/upkeep-check-2026-12-28$/);
+    expect(w.asks().map((i) => i.title)).toContain("Upkeep: docs check: merge #12");
+    expect(w.record!.runs.at(-1)).toMatchObject({ job: "docs", sha: "main-sha", lane: "music", pr: 12, ended: "merged" });
+  });
+
+  it("the lane goes on with its tasks while a job's PR waits for the owner, and starts no second one", async () => {
+    const w: World = world([task(1), task(2)], [opens(() => w, 11, [noTask]), opens(() => w, 12, []), opens(() => w, 13, [])]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    w.onAsk = (i) => i.title.includes("merge #11") && w.in(5 * DAY, () => w.merge(11));
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["upkeep-docs", "TASK-1", "TASK-2"]);
+  });
+
+  it("does nothing by itself while UPKEEP is off, before the owner's first run, or with --one", async () => {
+    for (const [upkeep, runs, one] of [["off", [old("docs", 40)], false], ["on", [], false], ["on", [old("docs", 40)], true]] as const) {
+      const w: World = world([task(1)], [opens(() => w, 11)]);
+      Object.assign(w, { upkeep, record: { runs: [...runs] } });
+      await w.go(one);
+      expect(w.runs.map((r) => r.id)).toEqual(["TASK-1"]);
+      expect(w.record!.runs).toEqual(runs);
+    }
+  });
+
+  it("started by hand, it goes first and needs no earlier run; alone, the lane ends after it", async () => {
+    const w: World = world([task(1)], [said("nothing"), opens(() => w, 11)]);
+    w.upkeep = "on";
+    await w.go(false, "docs");
+    expect(w.runs.map((r) => r.id)).toEqual(["upkeep-docs", "TASK-1"]);
+
+    const alone: World = world([task(1)], [said("nothing")], UPKEEP_LANE);
+    alone.upkeep = "on";
+    expect(await alone.go(false, "docs")).toBe("no upkeep job is left to do");
+    expect(alone.runs).toHaveLength(1);
+    expect(alone.asks()).toEqual([]);
+  });
+
+  it("one that finds nothing opens no PR and no issue, and lets go of its branch", async () => {
+    const w: World = world([], [said("nothing")]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    await w.go();
+    expect(w.left).toEqual(["docs/upkeep-check-2026-12-28"]);
+    expect(w.record!.runs.at(-1)).toMatchObject({ job: "docs", ended: "nothing" });
+    expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+    expect(w.state.tasks).toEqual({});
+  });
+
+  it("a task can't end in nothing", async () => {
+    const w: World = world([task(1)], [said("nothing")]);
+    w.onAsk = (i) => void (i.state = "closed");
+    await w.go();
+    expect(w.asks()[0]!.title).toContain("has a question");
+  });
+
+  it("cleanup gets the entries of the issue's text, and one without work starts no session", async () => {
+    const w: World = world([], [opens(() => w, 11, [noTask])]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("cleanup", 15)] }, upkeepText: body("alpha") });
+    mergesWhenAsked(w);
+    await w.go();
+    expect(w.runs[0]!.prompt).toContain("- `alpha` (export), in `src/lib/a.ts`");
+
+    const idle: World = world([], []);
+    Object.assign(idle, { upkeep: "on", record: { runs: [old("cleanup", 15)] } });
+    await idle.go();
+    expect(idle.runs).toEqual([]);
+    expect(idle.record!.runs).toHaveLength(1);
+  });
+
+  it("a PR that deletes a test goes back; after the owner's reply it may, and the issue says which tests go", async () => {
+    const gone: PrFile = { filename: "test/a.test.ts", status: "removed", deletions: 9, patch: "@@\n-it(\"x\", () => {});" };
+    const w: World = world([], [
+      (_, held) => {
+        w.pr(11, held);
+        w.prs.get(11)!.body = "**Tests to delete**\n\n- `test/a.test.ts`: covers alpha alone\n\n**Follow-ups**\n\nNone";
+        w.gate.set(11, [[noTask]]);
+        w.files.set(11, [gone]);
+        return said("pr", 11);
+      },
+      () => (w.files.set(11, []), said("pr", 11)),
+      () => (w.files.set(11, [gone]), said("pr", 11)),
+    ]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("cleanup", 15)] }, upkeepText: body("alpha") });
+    w.onAsk = (i) => {
+      if (!i.title.includes("merge #11")) return;
+      if (w.asks().filter((a) => a.title === i.title).length === 1) w.in(HOUR, () => w.comment(i, "delete test/a.test.ts"));
+      else w.in(HOUR, () => w.merge(11));
+    };
+    await w.go();
+    expect(w.runs).toHaveLength(3);
+    expect(w.runs[1]!.prompt).toContain("`test/a.test.ts`: it deletes a test");
+    const [first, second] = w.asks().filter((a) => a.title.includes("merge #11"));
+    expect(first!.body).toContain("covers alpha alone");
+    expect(first!.body).not.toContain("It deletes tests in");
+    expect(second!.body).toMatch(/It deletes tests in:\*\*\s+- `test\/a\.test\.ts`/);
+  });
+
+  it("closing its PR is a no: nobody asks why, and the lane goes on", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11, [noTask]), opens(() => w, 12, [])]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    w.onAsk = (i) => i.title.includes("merge #11") && w.in(HOUR, () => void (w.prs.get(11)!.state = "closed"));
+    await w.go();
+    expect(w.record!.runs.at(-1)).toMatchObject({ pr: 11, ended: "closed" });
+    expect(w.asks().filter((i) => /lost its PR/.test(i.title))).toEqual([]);
+    expect(w.asks().find((i) => i.title.includes("merge #11"))!.state).toBe("closed");
+  });
+
+  it("UPKEEP turned off lets go of a job in hand, keeps its work and starts no session", async () => {
+    const w: World = world([], [(run, held) => (w.pr(11, held), w.gate.set(11, [[wait("red")]]), (w.upkeep = "off"), said("pr", 11))]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    await w.go();
+    expect(w.runs).toHaveLength(1);
+    expect(w.record!.runs.at(-1)).toMatchObject({ pr: 11, ended: "switched-off" });
+    expect(w.prs.get(11)!.state).toBe("open");
+    expect(w.left).toEqual([]);
+    expect(w.setAside).toEqual(["docs/upkeep-check-2026-12-28"]);
+  });
+
+  it("starts nothing while main is red or too many merged PRs wait for a look", async () => {
+    for (const over of [{ main: "failure" }, { unreviewed: 8 }]) {
+      const w: World = world([], []);
+      Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } }, over);
+      expect(await w.lane().turn()).toBe("wait");
+      expect(w.record!.runs).toHaveLength(1);
+    }
+  });
+
+  it("closing its question without a reply drops the job, and it may come again when it is due", async () => {
+    const w: World = world([], [said("question", undefined)]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    w.onAsk = (i) => void (i.state = "closed");
+    await w.go();
+    expect(w.record!.runs.at(-1)).toMatchObject({ job: "docs", ended: "skipped" });
+    expect(w.state.skipped).toEqual([]);
+  });
+
+  it("a private note stays on the PC, and the public issue says only that there is one", async () => {
+    const w: World = world([], [() => ((w.note_ = "C:/state/note.md"), said("nothing"))]);
+    Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+    await w.go();
+    const issue = w.asks().find((i) => i.title.includes("note"))!;
+    expect(issue.body).not.toMatch(/note\.md|secur/i);
+    expect(w.said.join("\n")).toContain("C:/state/note.md");
+  });
+
+  it("trouble with upkeep never stops the lane's tasks", async () => {
+    const w: World = world([task(1)], [opens(() => w, 11)]);
+    w.io.jobs.due = () => { throw new Error("HTTP 502"); };
+    expect(await w.go()).toBe("every task in it is done");
+  });
+
+  it("a lane that was stopped goes on with its job, and starts it once though it is asked for again", async () => {
+    const w: World = world([], [said("nothing")], UPKEEP_LANE);
+    w.upkeep = "on";
+    const [found] = w.io.jobs.look("docs");
+    w.state.tasks["upkeep-docs"] = w.io.jobs.start(found!, UPKEEP_LANE);
+    await w.go(false, "docs");
+    expect(w.runs).toHaveLength(1);
+    expect(w.record!.runs).toHaveLength(1);
+    expect(w.entered[0]!.startsWith(JOBS.docs.prefix)).toBe(true);
   });
 });

@@ -5,9 +5,9 @@
 // A finding is { kind, name, where, note }. It is known by kind and name, never
 // by its file: moving a function to another file is not news.
 import ts from "typescript";
+import { keyOf } from "./upkeep-issue.mjs";
 
 const word = (name) => new RegExp(`(?<![\\w-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`);
-export const keyOf = (f) => `${f.kind} ${f.name}`;
 
 // ── Unused code and packages: knip's two runs ──────────────────────────────
 

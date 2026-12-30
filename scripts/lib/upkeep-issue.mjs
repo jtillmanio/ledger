@@ -3,9 +3,10 @@
 // GitHub's API, test/upkeep.test.ts a fake one.
 import { createHash } from "node:crypto";
 import { leaks, marker, markerOf, quiet } from "./lane-issues.mjs";
-import { keyOf } from "./upkeep-findings.mjs";
 
 export const TITLE = "Upkeep";
+/** What a finding is known by (upkeep-findings.mjs). It lives here because the lane script loads this file, and that one loads typescript. */
+export const keyOf = (f) => `${f.kind} ${f.name}`;
 const SECTIONS = [
   ["CI got slower", ["slowdown"]],
   ["Unused code", ["file", "export", "type", "script"]],
@@ -50,6 +51,19 @@ export function issueBody({ repo, findings }) {
     `**To clear an entry,** fix it, or accept it in [\`scripts/upkeep-baseline.json\`](${file("scripts/upkeep-baseline.json")}) with a reason. Close this issue to put it away until something new turns up.`,
     marker("upkeep", findings.map(id).join(" ") || "none"),
   ].join("\n\n"));
+}
+
+/** The kind of an entry whose line doesn't name one, by its heading. */
+const KIND_OF = { "Unused code": "file", "Unused pages and routes": "route", "Environment variables": "environment variable" };
+/** The entries an issue's text holds, `line` read back: the cleanup job's work (upkeep-jobs.mjs). A slowdown isn't one. */
+export function entriesOf(body) {
+  let kind = "";
+  return body.replaceAll("\r\n", "\n").replaceAll("\u200b", "").split("\n").flatMap((l) => {
+    const title = l.match(/^### (.+)$/)?.[1];
+    if (title) kind = KIND_OF[title] ?? "";
+    const m = l.match(/^- `([^`]+)`(?: \(([^)]+)\))?(?:, in ((?:`[^`]+`(?: and )?)+))?(?:: (.*))?$/);
+    return m && (m[2] ?? kind) ? [{ kind: m[2] ?? kind, name: m[1], where: [...(m[3] ?? "").matchAll(/`([^`]+)`/g)].map((w) => w[1]), note: m[4] ?? "" }] : [];
+  });
 }
 
 /** The workflow's own issue among those it opened, the oldest first. */

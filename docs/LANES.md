@@ -20,11 +20,19 @@ don't need a Claude chat.
 | Start a lane, or carry on with one that stopped | `npm run lane -- split` |
 | The same, on your second subscription | `npm run lane -- split --account 2` |
 | Do one task and stop | `npm run lane -- split --one` |
+| See what an upkeep job would do | `npm run lane -- --job docs --dry-run`, or `--job cleanup` |
+| Do one upkeep job, with no lane running | `npm run lane -- --job docs` |
+| Do one first, then the lane's tasks | `npm run lane -- split --job docs` |
 | See which merged branches and worktrees can go | `npm run prune:merged` |
 | Delete them | `npm run prune:merged -- --apply` |
 
 Each lane needs its own terminal window, and each subscription runs one lane at a
 time. Leave the window open and the PC on, plugged in and online.
+
+**Upkeep jobs** ([UPKEEP.md](UPKEEP.md)) tidy up unused code every two weeks and check
+the docs every 30 days. You start each one by hand the first time. Once that has gone
+well, a running lane starts it when it is due, between two tasks, and asks you to merge
+its PR.
 
 ## Following along
 
@@ -58,6 +66,7 @@ Look at the merged PRs before you run **Release**. Nothing is live until you do.
 | Stop at once | Press Ctrl+C in its window |
 | Keep one PR from merging itself | Add the label `hold` to it |
 | Turn off all self-merging | On GitHub: Settings → Secrets and variables → Actions → Variables, set `AUTO_MERGE` to `off`. Lanes stop too |
+| Turn off upkeep, and keep the lanes | In the same place, set `UPKEEP` to `off`. That stops Dependabot's own merges and the weekly check too |
 
 Stopping loses no work. The same command carries on from there.
 
