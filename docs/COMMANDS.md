@@ -36,8 +36,9 @@ node scripts/merge-gate.mjs # what the merge gate says of every open PR (docs/AU
                             # add a number for one PR
 npm run lane                # every lane, its tasks and what each waits for. `-- <lane>` runs one until it is done
                             # (only while AUTO_MERGE is `on`; `--account 2`, `--one`, `--dry-run`): docs/AUTO-MERGE.md
-                            # § The lane script. The owner's guide: docs/LANES.md. `-- --job docs` or `-- --job cleanup`
-                            # does one upkeep job with no lane running; `--dry-run` shows it (docs/UPKEEP.md § Claude jobs)
+                            # § The lane script. The owner's guide: docs/LANES.md. `-- --job <name>` does one upkeep
+                            # job with no lane running (cleanup, docs, debt, speed, lanes, app or architecture);
+                            # `--dry-run` shows it (docs/UPKEEP.md § Claude jobs)
 node scripts/lane-issues.mjs watch
                             # which lanes have gone quiet, and what the next digest would say, posting nothing
 node scripts/claude-review.mjs prompt <PR number> --report
@@ -76,6 +77,9 @@ gh run download <run> -n lighthouse-metrics -D <dir>  # a measured run's numbers
 node scripts/perf/report.mjs ceilings <dir>/metrics.json  # each ceiling: the measurement + 25%, at least + one PR's
                             # growth limit, bytes up to 100; prints measured → ceiling per id. `--write` puts them
                             # in scripts/perf/budget.json; raising a ceiling needs a decision (D-n, D-142)
+npm run perf:queries        # how long each page's queries take, on made-up data at the library's size: fills the TEST
+                            # database and empties it again, about a minute. `-- --explain /books` adds that page's
+                            # query plans (docs/UPKEEP.md § App speed)
 npm run perf:server         # every books route's server time against DEVELOPMENT (.env), cold and warm, by query
                             # wave; starts its own next dev on :3150 (stop npm run dev first), waits 6 min idle
                             # before each cold load (~100 min in all), appends the run to docs/perf/books-server-timing.md.

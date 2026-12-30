@@ -10,9 +10,11 @@
     "scripts/perf/*.mjs!",
     "scripts/lib/e2e-steps.mjs!", // Playwright loads it by path (ci.yml)
     "vitest.config.ts!",
+    "vitest.perf.config.ts!",
     "playwright.config.ts!",
     "drizzle.config.ts!",
     "test/**/*.test.{ts,tsx}",
+    "test/*.perf.ts",
     "test/global-setup.ts",
     "test/e2e/*.{ts,mts}",
     "test/fixtures/*.mjs"

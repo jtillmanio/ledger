@@ -54,6 +54,7 @@
     "mockups:index": "node scripts/mockups-index.mjs",
     "prune:merged": "node scripts/prune-merged.mjs",
     "perf:server": "node scripts/perf/server-timing.mjs",
+    "perf:queries": "node scripts/perf-queries.mjs",
     "test:all": "npm run test:no-e2e && npm run test:e2e:build"
   },
   "dependencies": {

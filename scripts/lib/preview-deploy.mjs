@@ -64,11 +64,13 @@ export function isDailyLimit(httpStatus, error) {
  *   statusOf(sha)   that commit's newest `Preview` status as `{ state, url }`, or null
  *   changed(sha)    the paths that differ between that commit and the head, or null if git can't say
  *   own()           the paths the pull request changes, or null
+ *   build           the owner asked for this one, though the app didn't change (docs/UPKEEP.md § App speed)
  */
-export function plan({ head, earlier }, { statusOf, changed, own }) {
+export function plan({ head, earlier, build = false }, { statusOf, changed, own }) {
   const now = statusOf(head);
-  if (now?.state === "success") return { do: "done", why: `${short(head)} has its preview` };
+  if (now?.state === "success" && !(build && !now.url)) return { do: "done", why: `${short(head)} has its preview` };
   if (now?.state === "pending" && now.url) return { do: "follow", from: head, url: now.url, why: `${short(head)} is building` };
+  if (build) return { do: "deploy", why: "it was asked for by hand" };
   // Before the earlier commits: after a rebase they differ from the head by what main changed too.
   const files = own();
   if (files && !needsBuild(files)) return { do: "none", why: "the pull request changes nothing the app is built from" };

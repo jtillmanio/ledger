@@ -31,6 +31,11 @@ on:
         description: "The pull request to ask for. Blank: every one that waits for Vercel's daily limit, has no status yet, or whose run was cut off"
         required: false
         type: string
+      build:
+        description: "With pr: build one though the app didn't change, to measure its pages (docs/UPKEEP.md, App speed). It counts as one of the day's deployments"
+        required: false
+        type: boolean
+        default: false
   # A pull request that changes this tries its own version: it says what it
   # would do, posts nothing and has no token.
   pull_request:
@@ -72,6 +77,7 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_SCOPE: ${{ vars.VERCEL_SCOPE }}
           PR_NUMBER: ${{ github.event.action == 'requested' && github.event.workflow_run.pull_requests[0].number || inputs.pr }}
+          BUILD: ${{ inputs.build }}
         run: node scripts/preview-deploy.mjs
 
   try:

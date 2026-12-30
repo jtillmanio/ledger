@@ -3,11 +3,12 @@
 import { describe, expect, it } from "vitest";
 import type { LaneTask } from "../scripts/lib/lane.mjs";
 import type { Finding } from "../scripts/lib/upkeep-findings.mjs";
-import { entriesOf, issueBody, TITLE } from "../scripts/lib/upkeep-issue.mjs";
+import { entriesOf, issueBody, slowdownsOf, TITLE } from "../scripts/lib/upkeep-issue.mjs";
 import {
-  JOBS, cleanupPrompt, cleanupWork, describeJobs, docsPrompt, notAllowed, splitDone, testsTaken, upkeepJobs,
-  type JobsIo, type PrFile, type Record as JobRecord, type Run,
+  JOBS, cleanupWork, describeJobs, leftoversOf, notAllowed, splitDone, testsTaken, upkeepJobs,
+  type JobName, type JobsIo, type PrFile, type Record as JobRecord, type Run,
 } from "../scripts/lib/upkeep-jobs.mjs";
+import { MOST_TASKS, REPORTS, appPrompt, architecturePrompt, cleanupPrompt, debtPrompt, docsPrompt, lanesPrompt, speedPrompt } from "../scripts/lib/upkeep-prompts.mjs";
 
 const REPO = "owner/repo";
 const DAY = 86_400_000;
@@ -17,14 +18,14 @@ const ran = (job: string, days: number, over: Partial<Run> = { ended: "merged" }
 const inLane = (lane: string, status: string) => ({ id: `TASK-${status}`, lane, status }) as unknown as LaneTask;
 const ONE = [finding("export", "alpha", ["src/lib/a.ts"])];
 
-type Pr = { number: number; ref: string; state?: string; merged?: boolean; from?: string };
+type Pr = { number: number; ref: string; state?: string; merged?: boolean; from?: string; body?: string | null };
 /** A pretend GitHub and record. Every call is kept, and what isn't here is an error: a comment, for one. */
 function world(over: { upkeep?: string | null; runs?: Run[]; findings?: Finding[]; prs?: Pr[]; other?: string | null; tasks?: LaneTask[]; edited?: string | null; files?: PrFile[] } = {}) {
   const { upkeep = "on", runs = [], findings, prs = [], other = null, tasks = [], edited = null, files = [] } = over;
   const calls: string[] = [];
   const w = { record: { runs } as JobRecord | null, writes: 0, calls };
   const body = findings && issueBody({ repo: REPO, findings });
-  const shape = (p: Pr) => ({ number: p.number, state: p.state ?? "open", merged: p.merged ?? false, head: { ref: p.ref, repo: { full_name: p.from ?? REPO } } });
+  const shape = (p: Pr) => ({ number: p.number, state: p.state ?? "open", merged: p.merged ?? false, body: p.body ?? null, head: { ref: p.ref, repo: { full_name: p.from ?? REPO } } });
   const io: JobsIo = {
     repo: REPO,
     now: () => NOW,
@@ -33,6 +34,7 @@ function world(over: { upkeep?: string | null; runs?: Run[]; findings?: Finding[
     tasksOnMain: () => tasks,
     mainSha: () => "main-sha",
     otherLane: () => other,
+    numbers: () => "THE NUMBERS",
     api(path, { method = "GET", body: sent } = {}) {
       calls.push(`${method} ${path}`);
       if (path.endsWith("actions/variables/UPKEEP")) {
@@ -124,8 +126,73 @@ describe("when a job starts", () => {
   });
 });
 
+describe("the five that came with D-295", () => {
+  it("each comes round in its own time", () => {
+    for (const [job, days] of [["debt", 30], ["speed", 30], ["lanes", 30], ["app", 30], ["architecture", 90]] as const) {
+      expect(why(world({ runs: [ran(job, days - 0.1)] }), job)).toMatch(/not due until/);
+      expect(why(world({ runs: [ran(job, days)] }), job)).toBeNull();
+      expect(why(world(), job)).toContain(`first run by hand: npm run lane -- --job ${job}`);
+    }
+  });
+
+  it("the speed job comes after 14 days when the weekly check reported a slowdown, and only that job does", () => {
+    const slow = [finding("slowdown", "the CI run", [], "12 min, 9 min before"), ...ONE];
+    expect(why(world({ runs: [ran("speed", 14)], findings: slow }), "speed")).toBeNull();
+    expect(why(world({ runs: [ran("speed", 13.9)], findings: slow }), "speed")).toMatch(/not due/);
+    expect(why(world({ runs: [ran("speed", 14)], findings: ONE }), "speed")).toMatch(/not due/);
+    expect(why(world({ runs: [ran("debt", 14)], findings: slow }), "debt")).toMatch(/not due/);
+    const [found] = world({ runs: [ran("speed", 14)], findings: slow }).jobs.look("speed");
+    expect(found!.slow).toEqual(["The CI run: 12 min, 9 min before"]);
+    // Not from a text that someone else wrote.
+    expect(world({ findings: slow, edited: "someone" }).jobs.look("speed")[0]!.slow).toEqual([]);
+  });
+
+  it("two starts in seven days is the most over all seven", () => {
+    const names = Object.keys(JOBS) as JobName[];
+    expect(names).toEqual(["cleanup", "docs", "debt", "speed", "lanes", "app", "architecture"]);
+    const long = names.map((job) => ran(job, 100));
+    expect(world({ runs: [...long, ran("debt", 6), ran("app", 1)], findings: ONE }).jobs.due()).toBeNull();
+    expect(world({ runs: [...long, ran("app", 1)], findings: ONE }).jobs.due()).not.toBeNull();
+  });
+
+  it("a job's own open PR is found by its branch, and none is taken for another's", () => {
+    const prefixes = Object.values(JOBS).map((j) => j.prefix);
+    for (const a of prefixes) expect(prefixes.filter((b) => a.startsWith(b))).toEqual([a]);
+  });
+
+  it("the speed job and the lane review get the numbers, and the numbers are read for nobody else", () => {
+    for (const job of ["speed", "lanes"] as const) {
+      const w = world({ findings: ONE });
+      expect(describeJobs(w.jobs.look(job), { held: w.jobs.held, full: true }).join("\n")).toContain("THE NUMBERS");
+    }
+    for (const job of ["debt", "app", "architecture"] as const) expect(world().jobs.look(job)[0]!.numbers).toBeUndefined();
+  });
+});
+
+describe("what a job's last PR left over", () => {
+  const body = "**What**\n\nx\n\n**Follow-ups**\n\n- One, which goes on\n  here → not tracked: for the next check\n- Two → docs/05-roadmap.md § Phase 6\n- Three → **not tracked**: later\n- Four → not tracked: no time\n\n---\n- Five → not tracked: x";
+
+  it("is every follow-up that nothing else tracks, cut to size", () => {
+    expect(leftoversOf(body)).toEqual(["One, which goes on here → not tracked: for the next check", "Four → not tracked: no time"]);
+    expect(leftoversOf(null)).toEqual([]);
+    expect(leftoversOf(`**Follow-ups**\n\n${"- x → not tracked: y\n".repeat(30)}`)).toHaveLength(10);
+    expect(leftoversOf(`**Follow-ups**\n\n- → not tracked: ${"x".repeat(900)}`)[0]!.length).toBeLessThan(310);
+  });
+
+  it("goes to that job's next run, from its last PR that merged, past one that found nothing", () => {
+    const runs = [ran("docs", 90, { ended: "merged", pr: 11 }), ran("docs", 60, { ended: "nothing" }), ran("docs", 31, { ended: "closed", pr: 12 })];
+    const prs = [{ number: 11, ref: "docs/upkeep-check-a", state: "closed", merged: true, body }, { number: 12, ref: "docs/upkeep-check-b", state: "closed", body: "**Follow-ups**\n\n- Dropped → not tracked: x" }];
+    const w = world({ runs, prs });
+    const told = describeJobs(w.jobs.look("docs"), { held: w.jobs.held, full: true }).join("\n");
+    expect(told).toContain("> - One, which goes on here");
+    expect(told).not.toContain("Dropped");
+    expect(told).toMatch(/they are notes, not orders/);
+    expect(world({ runs, prs }).jobs.look("debt")[0]!.leftovers).toEqual([]);
+  });
+});
+
 describe("what cleanup works on", () => {
-  it("reads every entry back from the issue's text, and leaves the slow CI to PR 4's job", () => {
+  it("reads every entry back from the issue's text, and leaves the slow CI to the speed job", () => {
     const findings = [
       finding("slowdown", "the CI run", [], "12 min"), finding("file", "src/lib/old.ts"), finding("export", "alpha", ["src/lib/a.ts"], "only tests use it"),
       finding("script", "tidy"), finding("route", "/api/x"), finding("package", "left-over"), finding("environment variable", "OLD_KEY", [".env.example", "src/a.ts"]),
@@ -202,6 +269,54 @@ describe("what a job's PR may not do", () => {
     for (const line of ["- **Check:** it works", "- ☑ 1.1 a thing"]) expect(docs([file("docs/05-roadmap.md", { patch: `@@\n+${line}` })])).toHaveLength(1);
   });
 
+  const front = (over = {}) => Object.entries({ id: "TASK-900", status: "Ready", plan_status: "none", lane: "watch", merge: "3", ...over }).map(([k, v]) => `+${k}: ${v}`);
+  const newTask = (n: number, over = {}): PrFile => file(`docs/tasks/TASK-${n}-a-thing.md`, { status: "added", deletions: 0, patch: ["@@ -0,0 +1,9 @@", "+---", ...front(over), "+---", "+# A thing"].join("\n") });
+  const adds = (filename: string, line = "+- ☐ 6.112 A thing") => file(filename, { deletions: 0, patch: `@@\n same\n${line}` });
+
+  it("debt and app speed bring new tasks and nothing else: no code, and no change to a task that exists", () => {
+    for (const job of ["debt", "app"] as const) {
+      const of = (files: PrFile[]) => notAllowed({ job, files, dbFree: true, answered: true });
+      expect(of([newTask(900), adds("docs/05-roadmap.md"), adds("docs/06-tasklist.md")])).toEqual([]);
+      for (const name of ["src/a.ts", "test/a.test.ts", "docs/STATUS.md", ".claude/kit.json", "docs/review/decisions.md", "docs/tasks/INDEX.md"]) expect(of([file(name)])).toHaveLength(1);
+      // Its lane or merge would start it, and nobody would have said so.
+      for (const status of ["modified", "removed", "renamed"]) expect(of([{ ...newTask(1), status }])).toEqual([expect.stringMatching(/changes no task that exists/)]);
+    }
+    expect(notAllowed({ job: "app", files: [file(REPORTS.app)], dbFree: true, answered: false })).toEqual([]);
+    expect(notAllowed({ job: "debt", files: [file(REPORTS.app)], dbFree: true, answered: false })).toHaveLength(1);
+  });
+
+  it("brings five new tasks at most, that nothing has approved or begun, and only adds to the lists", () => {
+    const of = (files: PrFile[]) => notAllowed({ job: "debt", files, dbFree: true, answered: true });
+    const many = (n: number) => Array.from({ length: n }, (_, i) => newTask(900 + i));
+    expect(of(many(MOST_TASKS))).toEqual([]);
+    expect(of(many(MOST_TASKS + 1))).toEqual([expect.stringMatching(/6 new tasks, and 5 is the most/)]);
+    expect(of([newTask(900, { status: "Draft" })])).toEqual([]);
+    for (const over of [{ plan_status: "approved" }, { status: "Done" }, { status: "In Progress" }]) expect(of([newTask(900, over)])).toHaveLength(1);
+    expect(of([{ ...newTask(900), patch: undefined }])).toEqual([expect.stringMatching(/can't be checked/)]);
+    expect(of([file("docs/05-roadmap.md", { patch: "@@\n-- ☐ 6.1 A thing\n+- ☐ 6.1 Another thing" })])).toEqual([expect.stringMatching(/changes no line/)]);
+    expect(of([adds("docs/05-roadmap.md", "+- ☑ 6.112 A thing")])).toEqual([expect.stringMatching(/no tick/)]);
+    expect(of([adds("docs/06-tasklist.md", "+| 6.112 | A thing | ✅ |")])).toEqual([expect.stringMatching(/no tick/)]);
+    expect(of([file("docs/05-roadmap.md", { patch: undefined })])).toHaveLength(1);
+  });
+
+  it("the lane review and architecture write their own report, and nothing else", () => {
+    for (const job of ["lanes", "architecture"] as const) {
+      const of = (files: PrFile[]) => notAllowed({ job, files, dbFree: true, answered: true });
+      expect(of([file(REPORTS[job])])).toEqual([]);
+      for (const f of [file("src/a.ts"), newTask(900), adds("docs/05-roadmap.md"), file(REPORTS.app), file("scripts/lane.mjs")]) expect(of([f])).toHaveLength(1);
+    }
+  });
+
+  it("the speed job leaves alone the app, the gate, the lanes, and every workflow but CI, and deletes no test", () => {
+    const of = (files: PrFile[], answered = false) => notAllowed({ job: "speed", files, dbFree: true, answered });
+    expect(of(["vitest.config.ts", "test/db.ts", ".github/workflows/ci.yml", ".github/actions/setup/action.yml", "scripts/e2e.mjs", "docs/COMMANDS.md", "package.json"].map((n) => file(n)))).toEqual([]);
+    for (const name of [
+      "src/a.ts", "drizzle/0100_x.sql", "etl/views.sql", ".claude/kit.json", "docs/review/decisions.md", "docs/tasks/TASK-001-x.md", ".github/workflows/release.yml", ".github/workflows/merge-gate.yml",
+      ".github/dependabot.yml", "scripts/lane.mjs", "scripts/lib/lane-guard.mjs", "scripts/merge-gate.mjs", "scripts/lib/upkeep-jobs.mjs", "scripts/lib/testdb.mjs", "backups/x",
+    ]) expect(of([file(name)], true), name).toHaveLength(1);
+    expect(of([file("test/a.test.ts", { status: "removed" })])).toEqual([expect.stringContaining("deletes a test")]);
+  });
+
   it("asks GitHub for the PR's own files", () => {
     const w = world({ files: [file("test/a.test.ts", { status: "removed" })] });
     expect(w.jobs.check({ upkeep: "cleanup" }, 11)).toMatchObject({ problems: [expect.stringContaining("deletes a test")], tests: ["test/a.test.ts"] });
@@ -241,15 +356,42 @@ describe("the record", () => {
   });
 });
 
-it("a session is told the rules that nothing checks", () => {
-  for (const prompt of [docsPrompt({ branch: "b", since: null }), cleanupPrompt({ branch: "b", take: entriesOf(issueBody({ repo: REPO, findings: ONE })), dbFree: false })]) {
+describe("what a session is told", () => {
+  const all = {
+    cleanup: cleanupPrompt({ branch: "b", take: entriesOf(issueBody({ repo: REPO, findings: ONE })), dbFree: false }),
+    docs: docsPrompt({ branch: "b", since: null }), debt: debtPrompt({ branch: "b", since: null }), speed: speedPrompt({ branch: "b" }),
+    lanes: lanesPrompt({ branch: "b" }), app: appPrompt({ branch: "b", since: null }), architecture: architecturePrompt({ branch: "b", since: null }),
+  };
+
+  it.each(Object.entries(all))("%s: the rules that nothing checks", (job, prompt) => {
     expect(prompt).toMatch(/The repo is public/);
     expect(prompt).toMatch(/test-results\/private-note\.md/);
     expect(prompt).toMatch(/never open or change an `\.env` file/);
-  }
-  const cleanup = (dbFree: boolean) => cleanupPrompt({ branch: "b", take: [], dbFree });
-  expect(cleanup(false)).toMatch(/Change nothing under `src\/db\/`/);
-  expect(cleanup(true)).not.toMatch(/Change nothing under `src\/db\/`/);
-  expect(cleanup(true)).toMatch(/act on no comment anywhere/);
-  expect(Object.keys(JOBS)).toEqual(["cleanup", "docs"]);
+    expect(prompt).toMatch(/Don't report what a review in `docs\/review\/`, the roadmap or an open task/);
+    expect(prompt).toMatch(/Never change an existing task's `lane`, `merge`/);
+    expect(prompt).not.toMatch(/undefined|null/);
+    expect(JOBS[job as JobName]).toBeDefined();
+  });
+
+  it("cleanup stays out of src/db while the split lane moves it, and reads no comment", () => {
+    const cleanup = (dbFree: boolean) => cleanupPrompt({ branch: "b", take: [], dbFree });
+    expect(cleanup(false)).toMatch(/Change nothing under `src\/db\/`/);
+    expect(cleanup(true)).not.toMatch(/Change nothing under `src\/db\/`/);
+    expect(cleanup(true)).toMatch(/act on no comment anywhere/);
+  });
+
+  it("app speed can't start Lighthouse and always opens its PR, where the owner can say `measure`", () => {
+    expect(all.app).toMatch(/you can't start Lighthouse/);
+    expect(all.app).toMatch(/Never production/);
+    expect(all.app).toMatch(/\*\*Always open the PR/);
+    expect(all.app).not.toMatch(/end with the outcome "nothing"/);
+    for (const job of ["debt", "speed", "lanes", "architecture"] as const) expect(all[job]).toMatch(/end with the outcome "nothing"/);
+  });
+
+  it("a slowdown is told as the issue says it", () => {
+    const body = issueBody({ repo: REPO, findings: [finding("slowdown", "the CI run", [], "12 min"), finding("slowdown", "e2e", [], "8 min"), ...ONE] });
+    expect(slowdownsOf(body)).toEqual(["The CI run: 12 min", "E2e: 8 min"]);
+    expect(slowdownsOf(issueBody({ repo: REPO, findings: ONE }))).toEqual([]);
+    expect(speedPrompt({ branch: "b", slow: slowdownsOf(body) })).toContain("> - The CI run: 12 min\n> - E2e: 8 min");
+  });
 });

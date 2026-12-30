@@ -11,6 +11,7 @@ export function keyOf(finding: { kind: string; name: string }): string;
 export function unusedLog(sorted: { fresh: Finding[]; known: Known[]; gone: string[] }): string[];
 export function issueBody(input: { repo: string; findings: Finding[] }): string;
 export function entriesOf(body: string): Entry[];
+export function slowdownsOf(body: string): string[];
 export function upkeepIssue(issues: Issue[]): Issue | null;
 export function plan(input: { issue: Issue | null; findings: Finding[]; owner: string; repo: string }): Step[];
 export function carryOut(steps: Step[], to: { issue: Issue | null; write: Write }): number | undefined;

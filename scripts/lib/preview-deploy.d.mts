@@ -1,5 +1,5 @@
 export type PreviewStatus = { state: string; url: string | null };
-export type Pull = { head: string; earlier: string[] };
+export type Pull = { head: string; earlier: string[]; build?: boolean };
 export type Questions = {
   statusOf(sha: string): PreviewStatus | null;
   changed(sha: string): string[] | null;

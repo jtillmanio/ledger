@@ -10,8 +10,8 @@ before writing code.
 |---|---|---|
 | 1 | This plan, and Dependabot's small updates merging themselves | Merged 2026-12-29 (#694) |
 | 2 | The weekly scripts and the **Upkeep** issue | Merged 2026-12-29 (#701); runs every Monday |
-| 3 | Claude jobs in the lane script: cleanup and docs | Built 2026-12-30. Each still needs its first run, which the owner starts |
-| 4 | The other five Claude jobs | Not started. Waits for PR 3's two to have each run well once |
+| 3 | Claude jobs in the lane script: cleanup and docs | Merged 2026-12-30 (#714). The docs check has run well once (#718). Cleanup waits for its first run, which the owner starts |
+| 4 | The other five Claude jobs | Built 2026-12-30. Each still needs its first run, which the owner starts |
 
 ## The switch
 
@@ -93,18 +93,22 @@ with a reason. Names count, not files, so moving a function is not news.
 
 ## Claude jobs
 
-Run by the lane script between two tasks (D-293). Cleanup and the docs check are
-built; the others are PR 4.
+Run by the lane script between two tasks (D-293, D-295). The first two are PR 3's,
+the others PR 4's. `--job` takes the name in the first column.
 
-| Job | When | What | PR |
-|---|---|---|---|
-| Cleanup | Every 2 weeks | What the scripts found, in one small PR | 3 |
-| Docs check | Every 30 days | Docs that no longer match the code, `docs/STATUS.md` first | 3 |
-| Technical debt and weak tests | Monthly | Only code changed since the last run, at most 5 new tasks | 4 |
-| Speed of CI and local development | Monthly, or after a reported slowdown | One PR, with times before and after. Actions can't measure the PC, so local times come from the lanes' logs. Start with CI's `tests` job: its median went from 3.0 to 7.5 minutes in the nine weeks to 2026-12-29 | 4 |
-| Lane review | Monthly | Where lanes got stuck, needed fix rounds or used the most tokens, with proposed changes | 4 |
-| App speed | Monthly | The slowest pages (the Lighthouse workflow, on a preview) and queries (on the test database). Never production | 4 |
-| Architecture | Every 3 months | Proposals only, no code | 4 |
+| Job | When | What its PR holds |
+|---|---|---|
+| `cleanup` | Every 14 days | What the scripts found, in one small PR |
+| `docs`: docs check | Every 30 days | Docs that no longer match the code, `docs/STATUS.md` first |
+| `debt`: technical debt and weak tests | Every 30 days | At most 5 new tasks, from the code that changed since its last good run |
+| `speed`: speed of CI and local development | Every 30 days, or from 14 when the weekly check reports a slowdown | One improvement, with times before and after. GitHub can't measure the PC, so local times come from the lanes' logs |
+| `lanes`: lane review | Every 30 days | A part in `docs/review/lane-review.md`: where lanes got stuck, what took rounds of fixes and what used the most, with at most 5 proposed changes |
+| `app`: app speed | Every 30 days | A part in `docs/review/app-speed.md` on the slowest queries and pages, and at most 5 new tasks |
+| `architecture` | Every 90 days | A part in `docs/review/architecture-review.md`: at most 5 proposals, no code and no tasks |
+
+Each looks first at what the reviews in `docs/review/`, the roadmap and the open tasks
+hold, and leaves that out. It also gets the follow-ups of its own last PR that ended
+`→ not tracked`, so nothing it noticed is lost.
 
 ### When one starts
 
@@ -114,7 +118,7 @@ overdue job when all of this holds. With no lane running, nothing starts.
 - `UPKEEP` and `AUTO_MERGE` are `on`, `main` is green and fewer than 8 merged PRs
   wait for the owner's look.
 - Its days are up since its last start, and fewer than two jobs started in the
-  last seven days.
+  last seven days, all seven counted together.
 - Its last PR isn't open any more.
 - No other lane is running, and the lane wasn't started with `--one`.
 - Cleanup has an entry it may take.
@@ -126,7 +130,7 @@ By hand, only the due date, the weekly cap and the first run don't count:
 ```powershell
 npm run lane -- --job docs              # one job alone, while no lane runs
 npm run lane -- split --job docs        # the lane does the job first, then its tasks
-npm run lane -- --job docs --dry-run    # whether it would start, and all its session would be told
+npm run lane -- --job docs --dry-run    # whether it would start, and all its session would be told; works beside a lane
 npm run lane                            # the lanes, and below them what each job waits for
 ```
 
@@ -134,26 +138,53 @@ A dry run fetches `main` and writes nothing else, on the PC or on GitHub.
 
 ### What happens then
 
-A job gets its own branch (`chore/upkeep-cleanup-<date>`, `docs/upkeep-check-<date>`)
+A job gets its own branch (`chore/upkeep-cleanup-<date>`, `docs/upkeep-debt-<date>`)
 and goes through a task's steps: CI, the review, rounds of fixes, questions in a
 `needs-you` issue. It ends in one of these ways:
 
 - **One PR, which the owner merges.** An issue asks for it. The lane goes on with its
-  tasks meanwhile. Closing the PR is a no, and nobody asks why.
+  tasks meanwhile. Closing the PR is a no, and nobody asks why. A reply there is a
+  change to make. A reply can't merge it: `1` or `merge` gets the link back.
 - **Nothing worth a PR.** No PR and no issue.
 - **`UPKEEP` turned off.** A session that is running finishes its turn. After that the
   job gets no other, and its branch and PR stay as they are.
 
-The lane script checks the PR's files itself. It sends a PR back when cleanup
-deletes a test the owner hasn't answered about, or touches `src/db` too early or the
-schema, the views or a migration at all, and when the docs check changes anything
-but docs, or a decision, a task, a **Check:** or a tick.
+The lane script checks the PR's files itself, and sends it back when it does what the
+job may not:
+
+| Job | Sent back when it |
+|---|---|
+| Cleanup | deletes a test the owner hasn't answered about, touches `src/db` too early, or the schema, the views or a migration at all |
+| Docs check | changes anything but docs, or a decision, a review, a task, a **Check:** or a tick |
+| Debt, app speed | does more than add tasks (for app speed, its report too), brings more than 5, or changes a line, a tick or a task that exists |
+| Speed | touches the app, the ETL, `.claude/`, or what decides or runs a merge, a lane, a preview, a backup or Release; or deletes a test the owner hasn't answered about |
+| Lane review, architecture | changes any file but its own report |
+
+A new task carries the `lane` and `merge` the job proposes. It counts from the owner's
+merge, and the PR's table shows both. Replying with a task's name leaves it out.
 
 When each job ran, and how it ended, is in `.claude/state/upkeep.json` on the PC.
 If that file is lost, each job needs a first run by hand again.
 
-**App speed needs the owner's go for each Lighthouse run** (D-158): every run
-uses the Vercel account's CPU allowance.
+The speed job's PR goes back to its session once, when CI has finished on it, to put
+the times after beside the times before.
+
+### App speed
+
+- **Queries** cost nothing outside the PC. `npm run perf:queries` fills the
+  worktree's own test database with made-up data at the library's size
+  (`test/library.ts`), times every query of each page (`test/pages.ts`) and empties it
+  again. That shows which query is slow and how it grows, not the exact time in
+  production. `-- --explain /books` adds a page's query plans.
+- **Pages** need the owner's go for each Lighthouse run (D-158): every run uses the
+  Vercel account's CPU allowance. The job's PR comes with the numbers of earlier runs.
+  Replying `measure` in its issue is the go for one run: the lane script has a preview
+  of that PR built (one of Vercel's 100 deployments a day), runs Lighthouse on it, and
+  has the session put the times in the report. Without room for a preview that day it
+  measures nothing and says so.
+- **Never production.** The lane gives Lighthouse only the address of the PR's own
+  preview, and the workflow refuses production's.
+- No session can start Lighthouse: the hook on its commands refuses it.
 
 ## Safety rules
 
@@ -170,8 +201,10 @@ uses the Vercel account's CPU allowance.
   lane moves nearly everything there.
 - Cleanup only removes. What is missing (a package, a command) and what
   `.env.example` names it leaves to the owner.
-- New tasks arrive in a PR the owner merges. A job never sets a task's `lane` or
-  `merge` any other way.
+- New tasks arrive in a PR the owner merges, at most 5 in each. A job never sets a
+  task's `lane` or `merge` any other way.
+- The numbers about the lanes hold task names, counts, times and shares, never what a
+  session said or ran, since they reach a public PR.
 - The repo is public. No secret or personal detail goes in an issue or PR. An
   unfixed security finding is never written up in public: tell the owner
   privately. A job's session writes it to a file that git ignores, the lane script
@@ -191,10 +224,10 @@ a worktree of its own (owner, 2026-12-29): a lane keeps the version it started w
 Start no real job while a lane runs. Stop the lane before the merge, then pull `main`
 and start it again.
 
-**PR 4: the other five Claude jobs.**
+**PR 4: the other five Claude jobs.** What each PR may hold, checked by the script;
+`npm run perf:queries`; `measure`; and the lanes' numbers, kept when their logs go.
 
 **Done, for each PR:** its tests would have failed before the change, CI is
 green, this file is up to date, and the owner has been told in plain English what
 now happens by itself, what they still do, and how to turn it off. Then stop: the
-owner merges, and starts the next one in a new session with "Continue
-docs/UPKEEP.md with PR 4".
+owner merges. PR 4 is the last one.

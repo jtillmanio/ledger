@@ -66,6 +66,12 @@ export function entriesOf(body) {
   });
 }
 
+/** The slowdowns an issue's text holds, as it says them: the speed job's work. */
+export function slowdownsOf(body) {
+  const [, part = ""] = body.replaceAll("\r\n", "\n").replaceAll("\u200b", "").split(/^### CI got slower$/m);
+  return part.split(/^### |^\*\*/m)[0].split("\n").filter((l) => l.startsWith("- ")).map((l) => l.slice(2));
+}
+
 /** The workflow's own issue among those it opened, the oldest first. */
 export const upkeepIssue = (issues) => issues.filter((i) => !i.pull_request && i.title === TITLE && markerOf(i.body, "upkeep") !== null).sort((a, b) => a.number - b.number)[0] ?? null;
 

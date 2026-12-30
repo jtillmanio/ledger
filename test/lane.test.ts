@@ -3,8 +3,8 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
-  CHAIN, HANG, LANE_DENY, LINGER, OUTCOMES, OUTCOME_SCHEMA, accountDir, backoff, brief, ending, fixPrompt, laneList, laneRules, newWatch, observe,
-  overdue, ownerApprovesPlan, parseArgs, pausing, pickTask, planPrompt, prStep, readLaneTasks, reply, sessionEnv, sessionSettings, sharesSession,
+  CHAIN, HANG, LANE_DENY, LINGER, OUTCOMES, OUTCOME_SCHEMA, accountDir, asksToMeasure, backoff, brief, ending, fixPrompt, laneList, laneRules, newWatch, observe,
+  overdue, ownerApprovesPlan, parseArgs, pausing, pickTask, picksMerge, planPrompt, prStep, readLaneTasks, replies, sessionEnv, sessionSettings, sharesSession,
   stopAsked, workPrompt, type LaneTask, type Reason,
 } from "../scripts/lib/lane.mjs";
 import { marker } from "../scripts/lib/lane-issues.mjs";
@@ -236,8 +236,16 @@ describe("the owner's words", () => {
   const since = Date.parse("2026-12-28T11:00:00Z");
 
   it("only the owner's comments are a reply", () => {
-    expect(reply([said("do 1", "stranger"), said(" 2 "), said("and tidy up")], OWNER)).toBe("2\n\nand tidy up");
-    expect(reply([said("do 1", "stranger"), said("  ")], OWNER)).toBeNull();
+    expect(replies([said("do 1", "stranger"), said(" 2 "), said("and tidy up")], OWNER)).toEqual(["2", "and tidy up"]);
+    expect(replies([said("do 1", "stranger"), said("  ")], OWNER)).toEqual([]);
+    // The lane writes with the owner's own `gh`.
+    expect(replies([said(`Merge it there.\n\n${marker("answer", "TASK-1")}`), said("1")], OWNER)).toEqual(["1"]);
+  });
+  it("a reply that only picks the merge, and one that asks for the page times", () => {
+    for (const text of ["1", " 1. ", "Option 1", "merge", "Merge it", "please merge #718", "Done!", "ok", "merged"]) expect(picksMerge(text), text).toBe(true);
+    for (const text of ["2", "10", "1 but leave out TASK-900", "merge the two tables", "don't merge", "1. Rename it", "ok, and drop the second task"]) expect(picksMerge(text), text).toBe(false);
+    for (const text of ["measure", "Measure it.", "3", "option 3", "measure again"]) expect(asksToMeasure(text), text).toBe(true);
+    for (const text of ["don't measure", "measure the shelves page by hand", "1", "30"]) expect(asksToMeasure(text), text).toBe(false);
   });
   it.each([["stop", true], ["Stop.", true], ["stop music", true], ["stop all", true], ["stop books", false], ["don't stop", false], ["stop the music please", false]])("%s: %s", (body, stops) => {
     expect(stopAsked([said(body)], OWNER, "music", since)).toBe(stops);
@@ -283,7 +291,8 @@ describe("how a session is started", () => {
     expect(parseArgs(["music", "--account", "2", "--one"])).toEqual({ lane: "music", account: "2", dryRun: false, one: true, job: null });
     expect(parseArgs(["music", "--job", "docs"])).toMatchObject({ lane: "music", job: "docs" });
     expect(parseArgs(["--job", "cleanup", "--dry-run"])).toMatchObject({ lane: null, job: "cleanup", dryRun: true });
-    expect(() => parseArgs(["--job", "speed"])).toThrow(/cleanup or docs/);
+    expect(parseArgs(["--job", "architecture"])).toMatchObject({ job: "architecture" });
+    expect(() => parseArgs(["--job", "tidy"])).toThrow(/cleanup, docs/);
     expect(() => parseArgs(["--job"])).toThrow();
     expect(() => parseArgs(["music", "books"])).toThrow();
     expect(() => parseArgs(["--fast"])).toThrow();

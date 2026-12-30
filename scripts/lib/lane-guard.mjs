@@ -220,19 +220,26 @@ function prComment(args) {
   return flags.map(([, v]) => text(v)).find(Boolean) ?? null;
 }
 
+/** Each Lighthouse run needs the owner's yes, and so does a preview of a PR that doesn't change the app: the lane script starts both (D-295). */
+const LIGHTHOUSE = /^(\.github\/workflows\/)?lighthouse\.yml(@|$)/;
+const NOT_LIGHTHOUSE = "each Lighthouse run needs the owner's yes, and a session never starts one (docs/UPKEEP.md)";
 /** A PR's own checks. The others release, back up production, delete a preview's database or act as the App, from any branch. */
-const CHECKS = /^(\.github\/workflows\/)?(ci|lighthouse|claude-pr-review|preview)\.yml(@|$)/;
+const CHECKS = /^(\.github\/workflows\/)?(ci|claude-pr-review|preview)\.yml(@|$)/;
 
 /** A run that is run again does what it did the first time: a Release run releases. */
 function runRerun(args, workflowOf) {
   const { flags, rest } = options(args, ["--job", "-j", ...REPO]);
   if (rest.length !== 1 || !/^\d+$/.test(rest[0]) || flags.some(([n]) => !["--failed", "--debug", "-d", ...REPO].includes(n))) return "name the run by its number, as in `gh run rerun 123 --failed`";
-  return CHECKS.test(workflowOf(rest[0]) ?? "") ? null : "a lane runs only a PR's own checks again (CI, Lighthouse, the review), and this isn't known to be one";
+  const workflow = workflowOf(rest[0]) ?? "";
+  if (LIGHTHOUSE.test(workflow)) return NOT_LIGHTHOUSE;
+  return CHECKS.test(workflow) ? null : "a lane runs only a PR's own checks again (CI, the preview, the review), and this isn't known to be one";
 }
 
 function workflowRun(args) {
-  const { rest } = options(args, ["--ref", "-r", "--field", "-F", "--raw-field", "-f", "--repo", "-R"]);
+  const { flags, rest } = options(args, ["--ref", "-r", "--field", "-F", "--raw-field", "-f", "--repo", "-R"]);
   if (!/^[\w.-]+\.ya?ml$/.test(rest[0] ?? "")) return "name the workflow by its file, as in `gh workflow run ci.yml --ref <branch>`";
+  if (LIGHTHOUSE.test(rest[0])) return NOT_LIGHTHOUSE;
+  if (rest[0] === "preview.yml" && flags.some(([n, v]) => !["--ref", "-r", ...REPO].includes(n) && !/^pr=\d+$/.test(v))) return "a lane asks for a preview only as `gh workflow run preview.yml -f pr=<number>`";
   return CHECKS.test(rest[0]) ? null : "a lane starts only a PR's own checks. If the task changed this workflow, say in the PR that the owner runs it on the branch before merging";
 }
 

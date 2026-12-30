@@ -175,7 +175,7 @@ export function ceilingWarnings(c) {
   return warnings;
 }
 
-const median = (values) => {
+export const median = (values) => {
   const v = [...values].sort((a, b) => a - b);
   const mid = Math.floor(v.length / 2);
   return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;

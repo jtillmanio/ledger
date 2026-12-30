@@ -16,10 +16,12 @@
 // An upkeep job (`upkeep`, docs/UPKEEP.md) is held like a task whose PR only the
 // owner merges. It starts between two tasks, and it alone may end in "nothing".
 import { randomUUID } from "node:crypto";
-import { ASK_LABEL, leaks, markerOf, section, statusBody, ZONE } from "./lane-issues.mjs";
-import { MAX_FIXES, answerPrompt, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, pickTask, planPrompt, prStep, reply, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
+import { ASK_LABEL, leaks, marker, markerOf, section, statusBody, ZONE } from "./lane-issues.mjs";
+import { MAX_FIXES, answerPrompt, asksToMeasure, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, picksMerge, pickTask, planPrompt, prStep, replies, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
 import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
 import { UPKEEP_LANE } from "./upkeep-jobs.mjs";
+import { measureStep } from "./upkeep-measure.mjs";
+import { measuredPrompt, timesPrompt } from "./upkeep-prompts.mjs";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -29,7 +31,7 @@ const CHECK_IN = 20 * MINUTE;
 /** A task's notes on the Lanes issue: the latest and five before it. */
 const STEPS = 6;
 
-export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [], told: {}, last: null, comment: null });
+export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [], past: [], told: {}, last: null, comment: null });
 
 const when = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(ms));
 const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}`;
@@ -37,6 +39,7 @@ const spentNote = (ms) => (ms < MINUTE ? "" : `, ${ms < HOUR ? "" : `${Math.floo
 const working = (held) => (held.job === "plan" ? "Planning" : held.upkeep ? "Working" : "Building");
 /** What a round of fixes is about: a failed check first. */
 const fixing = (reasons) => (reasons.some((r) => r.code === "red") ? "Fixing CI" : reasons.some((r) => r.code === "threads") ? "Fixing the review's findings" : "Bringing the PR up to date");
+const count = (held, what) => (held.tally = { ...held.tally, [what]: (held.tally?.[what] ?? 0) + 1 });
 const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
 
 /**
@@ -49,17 +52,22 @@ function mergeText(held, pr, reasons, deleted = []) {
   const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*(?:\d+\.|-)\s*$/gm, "");
   const waits = held.upkeep && section(body, "Tests to delete");
   const byHand = accepts && (section(body, "Manual verification (owner)") || section(body, "Manual verification"));
+  // Its page times can only come from a preview, and each run takes the owner's yes (D-158).
+  const measure = held.upkeep === "app" ? `\n3. Reply \`measure\`, and the lane has the pages of a preview of this PR measured (one Vercel deployment and one Lighthouse run, never production). The report then comes back here with the times` : "";
   return [
     held.why || held.summary,
+    ...(held.note ? [held.note] : []),
     `**#${held.pr} is ready, and only you can merge it:**`,
     bullets(reasons),
     ...(byHand ? ["**Check by hand before you merge:**", byHand] : []),
     ...(deleted.length ? ["**It deletes tests in:**", deleted.map((f) => `- \`${f}\``).join("\n")] : []),
     ...(waits ? ["**Tests it would also delete, if you name them in a reply:**", waits] : []),
-    `1. Merge #${held.pr}${accepts ? ". That also accepts the task, so it is Done, and the lane goes on" : ", and the lane goes on"}\n2. Reply with what to change`,
+    `1. Merge #${held.pr}${accepts ? ". That also accepts the task, so it is Done, and the lane goes on" : ", and the lane goes on"}\n2. Reply with what to change${measure}`,
   ].join("\n\n");
 }
 
+/** The tasks a lane remembers after letting them go, for the lane review: more than a month of them. */
+const PAST = 200;
 /** How a new session takes over a task that another one began. */
 const startOver = (held) => (held.job === "plan" ? planPrompt(held) : takeoverPrompt(held));
 /** Whether a held task waits for the owner, so that the lane may take another one. */
@@ -130,7 +138,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
       tasks: io.tasksOnMain(),
       lane: state.lane,
       inHand: Boolean(held),
-      parked: others.filter((h) => h.ask?.issue).map((h) => ({ id: h.id, issue: h.ask.issue, said: heard(h.ask.issue) })),
+      parked: others.filter((h) => h.ask?.issue).map((h) => ({ id: h.id, issue: h.ask.issue, said: heard(h) })),
       merged: new Set(state.finished.map((f) => f.id)),
       gone: new Set([...Object.keys(state.tasks), ...state.skipped, ...state.finished.map((f) => f.id)]),
     });
@@ -228,6 +236,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
         prompt = `${startOver(held)}\n\n${prompt}`;
       } else {
         held.crashes = (held.crashes ?? 0) + 1;
+        count(held, "crashes");
         const wait = backoff(held.crashes);
         say(`${end.why} (${held.crashes})`);
         if (wait === null) {
@@ -248,6 +257,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
 
   /** Parks a task on a question. `issue` stays empty until the issue exists, so failing to open it is tried again. */
   function question(held, text, what) {
+    count(held, "questions");
     if (held.ask?.issue) close(held.ask.issue);
     held.phase = "asking";
     held.ask = { key: `${state.lane}.${held.id}.${stamp()}`, title: `${held.title} ${what}`, text, issue: null };
@@ -318,11 +328,13 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
   /** Lets a task go: skipped by the owner, or finished. */
   function release(held, skipped) {
     delete state.tasks[held.id];
+    state.past = [...(state.past ?? []), { id: held.id, from: held.from ?? null, to: now(), pr: held.pr ?? null, spent: held.spent ?? 0, tally: held.tally ?? {} }].slice(-PAST);
     if (skipped) state.skipped.push(held.id);
     save();
   }
 
   async function begin(held) {
+    held.from ??= now();
     held.on = held.branch;
     io.enter(held);
     // Planning is Opus's work. An Opus task plans and builds in one session, unless the owner approves the plan between.
@@ -345,22 +357,46 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     settle(held, out);
   }
 
-  /** The owner's answer on a held task's issue: its text, "skip" when they closed it without one, or null. */
-  function heard(issue) {
-    const text = reply(pages(`${at}/issues/${issue}/comments`), owner);
-    if (text) return { text };
+  /**
+   * The owner's answer on a held task's issue: its text, "skip" when they closed
+   * it without one, or null. "merge": on a PR's issue they only picked the merge,
+   * which is theirs to do on GitHub.
+   */
+  function heard(held) {
+    const { issue } = held.ask;
+    const all = replies(pages(`${at}/issues/${issue}/comments`), owner);
+    const rest = held.phase === "pr" ? all.filter((text) => !picksMerge(text)) : all;
+    if (rest.length) return { text: rest.join("\n\n"), all: rest };
+    if (all.length) return "merge";
     return api(`${at}/issues/${issue}`).state === "closed" ? "skip" : null;
   }
 
   /** Acts on the owner's answer, when there is one. */
   async function answered(held) {
     const issue = held.ask?.issue;
-    const said = issue ? heard(issue) : null;
+    const said = issue ? heard(held) : null;
     if (!said) return false;
+    if (said === "merge") {
+      if (held.ask.told) return false;
+      const link = `https://github.com/${io.repo}/pull/${held.pr}`;
+      api(`${at}/issues/${issue}/comments`, { method: "POST", body: { body: `A reply can't merge it: merge it on the pull request, with **Squash and merge**: ${link}. The lane sees that by itself and closes this issue.\n\n${marker("answer", held.id)}` } });
+      held.ask.told = true;
+      save();
+      return false;
+    }
     if (said === "skip") {
       say(`#${issue} was closed without a reply: ${held.id} is skipped`);
       if (held.upkeep) finishJob(held, "skipped");
       else release(held, true);
+      return true;
+    }
+    if (held.upkeep === "app" && held.phase === "pr" && said.all.some(asksToMeasure)) {
+      // What else the owner wrote goes to the session afterwards.
+      const also = said.all.filter((text) => !asksToMeasure(text)).join("\n\n");
+      Object.assign(held, { ask: null, note: undefined, fixes: 0, measure: { at: now(), also: also && answerPrompt(held, issue, also) } });
+      step(held, `You asked in #${issue} to have the pages measured.`);
+      save();
+      close(issue);
       return true;
     }
     // The prompt is saved with the task, so an answer is never lost between closing the issue and starting the session.
@@ -410,6 +446,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
 
   async function fix(held, reasons, branch) {
     held.fixes = (held.fixes ?? 0) + 1;
+    count(held, ["red", "threads", "job"].find((code) => reasons.some((r) => r.code === code)) ?? "drift");
     if (held.fixes > MAX_FIXES) return question(held, `#${held.pr} still can't merge after ${MAX_FIXES} rounds of fixes:\n\n${bullets(reasons)}\n\n1. Keep trying\n2. Say what to do instead\n3. Close this issue without a reply to skip the task`, "is stuck");
     step(held, `#${held.pr} can't merge yet: ${reasons.map((r) => r.text).join("; ")}`);
     await goOn(held, fixPrompt(held, held.pr, reasons, branch), `${fixing(reasons)} (round ${held.fixes} of ${MAX_FIXES})`);
@@ -422,6 +459,21 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
   async function tooMany(why) {
     await tell(`unreviewed.${today()}`, "The lanes wait for your look", `${why}. Take the label \`unreviewed\` off the ones you've looked at, and the lanes go on.`);
     return "too many merged PRs wait for the owner's look";
+  }
+
+  /** The page times the owner asked for: true once there is something to do with them. */
+  function measuring(held, pr) {
+    const { wait, done, failed } = measureStep(held.measure, { repo: io.repo, api, pages, now, save }, { pr: held.pr, sha: pr.head.sha });
+    if (wait) {
+      checkIn(held, "Measuring the pages", `The pages of #${held.pr} wait for ${wait}.`);
+      return false;
+    }
+    const next = [done && measuredPrompt(held.pr, done), held.measure.also].filter(Boolean).join("\n\n");
+    held.measure = null;
+    if (failed) held.note = `**The page times weren't measured:** ${failed}.`;
+    if (next) Object.assign(held, { phase: "working", paused: next });
+    save();
+    return true;
   }
 
   /** Looks at a task's open PR once. */
@@ -440,6 +492,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
       question(held, `#${held.pr} was closed without merging.\n\n1. Say what to change, and the task goes on\n2. Close this issue without a reply to skip the task`, "lost its PR");
       return true;
     }
+    if (held.measure) return measuring(held, pr);
     if (held.head !== pr.head.sha) {
       Object.assign(held, { head: pr.head.sha, since: now(), reviews: { count: 0, at: 0 } });
       save();
@@ -467,6 +520,12 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
         return true;
       case "owner":
         if (held.ask?.issue) return false;
+        // CI has finished on it, so the speed job can say what it gained.
+        if (held.upkeep === "speed" && !held.timed) {
+          Object.assign(held, { timed: true, phase: "working", paused: timesPrompt(held.pr) });
+          save();
+          return true;
+        }
         // Saved before it is sent, so a failure on the way asks the same question again, not a second one.
         held.ask ??= {
           key: `${state.lane}.${held.id}.pr${held.pr}.${stamp()}`,

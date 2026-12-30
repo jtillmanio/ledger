@@ -5,7 +5,7 @@
 //   npm run lane -- music --account 2    on the second subscription (the home folder's .claude-*2)
 //   npm run lane -- music --one          stops after one task
 //   npm run lane -- music --dry-run      says what it would start, and starts nothing
-//   npm run lane -- --job docs           does one upkeep job (docs or cleanup: docs/UPKEEP.md), with no lane running
+//   npm run lane -- --job docs           does one upkeep job (docs/UPKEEP.md has all seven), with no lane running
 //   npm run lane -- music --job docs     the lane does that job first, then its tasks; --dry-run says what it would do
 //
 // It waits by asking GitHub, so waiting for CI, a review, a merge or the owner
@@ -24,9 +24,11 @@ import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { LANES_LABEL, startDigest } from "./lib/lane-issues.mjs";
 import { startPreviews } from "./lib/preview-deploy.mjs";
 import { OUTCOME_SCHEMA, accountDir, ending, laneList, laneRules, newWatch, observe, overdue, ownerApprovesPlan, parseArgs, pickTask, readLaneTasks, sessionEnv, sessionSettings } from "./lib/lane.mjs";
+import { laneDigest, laneNumbers, tidyLogs } from "./lib/lane-digest.mjs";
 import { makeLane, newState } from "./lib/lane-runner.mjs";
 import { git, laneWorktree } from "./lib/lane-worktree.mjs";
-import { PRIVATE_NOTE, UPKEEP_LANE, describeJobs, upkeepJobs } from "./lib/upkeep-jobs.mjs";
+import { UPKEEP_LANE, describeJobs, upkeepJobs } from "./lib/upkeep-jobs.mjs";
+import { PRIVATE_NOTE } from "./lib/upkeep-prompts.mjs";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -83,6 +85,15 @@ function alive(state) {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Keeps the numbers of a lane's logs, and deletes the logs a month later. Trouble with that never stops a lane. */
+function tidy(lane) {
+  try {
+    if (existsSync(join(stateDir, lane))) tidyLogs(join(stateDir, lane), Date.now());
+  } catch (e) {
+    say(`Couldn't tidy the logs of ${lane}: ${e.message}`);
   }
 }
 
@@ -157,8 +168,11 @@ function sessions(state, account, wt) {
       child.on("close", (code) => {
         clearInterval(timer);
         child = null;
-        log.end();
-        ok(ending(watch, code, stderr, Date.now()));
+        const end = ending(watch, code, stderr, Date.now());
+        log.end(() => {
+          tidy(state.lane);
+          ok(end);
+        });
       });
     });
 }
@@ -172,6 +186,7 @@ const upkeep = (lane, repo, write = () => { throw new Error("a dry run writes no
     mainSha: () => git(root, "rev-parse", "origin/main"),
     // Without a lane it is only a list, which every lane's next gap goes by.
     otherLane: () => (lane ? (otherLanes(lane).find(alive)?.lane ?? null) : null),
+    numbers: () => laneDigest(otherLanes("").filter((s) => s?.lane).map((s) => ({ lane: s.lane, numbers: laneNumbers(join(stateDir, s.lane)), past: s.past ?? [] })), Date.now()),
   });
 
 // ---- Commands ----------------------------------------------------------------
@@ -229,6 +244,7 @@ async function start({ lane, account: accountName, one, job }) {
   // A skipped task gets another chance when the lane is started again.
   Object.assign(state, { account: account.name, pid: process.pid, started: Date.now(), finishedBefore: state.finished.length, skipped: [] });
   save(state);
+  for (const name of [lane, ...otherLanes(lane).filter((s) => s?.lane && !alive(s)).map((s) => s.lane)]) tidy(name);
   const startIssues = (inputs) => api(`repos/${repo}/actions/workflows/lane-issues.yml/dispatches`, { method: "POST", body: { ref: "main", ...(inputs ? { inputs } : {}) } });
   const askVercel = () => api(`repos/${repo}/actions/workflows/preview.yml/dispatches`, { method: "POST", body: { ref: "main" } });
   const beat = setInterval(() => {

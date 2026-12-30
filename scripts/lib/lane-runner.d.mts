@@ -1,4 +1,5 @@
 import type { Jobs } from "./upkeep-jobs.mjs";
+import type { Measure } from "./upkeep-measure.mjs";
 import type { Ending, LaneTask, Reason, Watch } from "./lane.mjs";
 
 export type Held = Omit<LaneTask, "model"> & {
@@ -21,13 +22,26 @@ export type Held = Omit<LaneTask, "model"> & {
   /** The upkeep job this is, when it is no task. `answered`: the owner has replied about it. */
   upkeep?: string;
   answered?: boolean;
-  ask?: { key: string; title: string; text: string; issue: number | null } | null;
+  /** The app speed job's page times, while they are measured, and what came of it when they weren't. */
+  measure?: Measure | null;
+  note?: string;
+  /** The speed job has added its times after. */
+  timed?: boolean;
+  /** When it began, and what it took: rounds of fixes by cause, questions to the owner, sessions that failed. */
+  from?: number;
+  tally?: Record<string, number>;
+  /** `told`: the owner's "1" got its answer, that only GitHub's button merges. */
+  ask?: { key: string; title: string; text: string; issue: number | null; told?: boolean } | null;
 };
+/** One task, or one job, that a lane has let go. */
+export type Past = { id: string; from: number | null; to: number; pr: number | null; spent: number; tally: Record<string, number> };
 export type State = {
   lane: string;
   tasks: Record<string, Held>;
   skipped: string[];
   finished: { id: string; pr: number; at: string }[];
+  /** What each task it let go took, for the lane review (lane-digest.mjs). */
+  past?: Past[];
   told: Record<string, number>;
   last: { id: string; session: string; model: string; count: number } | null;
   comment: number | null;

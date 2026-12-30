@@ -20,8 +20,8 @@ don't need a Claude chat.
 | Start a lane, or carry on with one that stopped | `npm run lane -- split` |
 | The same, on your second subscription | `npm run lane -- split --account 2` |
 | Do one task and stop | `npm run lane -- split --one` |
-| See what an upkeep job would do | `npm run lane -- --job docs --dry-run`, or `--job cleanup` |
-| Do one upkeep job, with no lane running | `npm run lane -- --job docs` |
+| See what an upkeep job would do | `npm run lane -- --job docs --dry-run` |
+| Do one upkeep job, with no lane running | `npm run lane -- --job docs`, or another name from the list below |
 | Do one first, then the lane's tasks | `npm run lane -- split --job docs` |
 | See which merged branches and worktrees can go | `npm run prune:merged` |
 | Delete them | `npm run prune:merged -- --apply` |
@@ -29,10 +29,19 @@ don't need a Claude chat.
 Each lane needs its own terminal window, and each subscription runs one lane at a
 time. Leave the window open and the PC on, plugged in and online.
 
-**Upkeep jobs** ([UPKEEP.md](UPKEEP.md)) tidy up unused code every two weeks and check
-the docs every 30 days. You start each one by hand the first time. Once that has gone
-well, a running lane starts it when it is due, between two tasks, and asks you to merge
-its PR.
+**Upkeep jobs** ([UPKEEP.md](UPKEEP.md)) look after the code, CI and docs. You start
+each one by hand the first time. Once that has gone well, a running lane starts it when
+it is due, between two tasks, and asks you to merge its PR. At most two start in a week.
+
+| Name | What you get | How often |
+|---|---|---|
+| `cleanup` | Unused code removed | 14 days |
+| `docs` | Docs that match the code again | 30 days |
+| `debt` | At most 5 new tasks for messy code and weak tests | 30 days |
+| `speed` | One thing made faster in CI or on the PC, with times before and after | 30 days, sooner after a slowdown |
+| `lanes` | A report on where lanes lose time, with proposed changes | 30 days |
+| `app` | A report on the slowest queries and pages, and at most 5 new tasks | 30 days |
+| `architecture` | Proposals for the app's structure | 90 days |
 
 ## Following along
 
@@ -48,7 +57,9 @@ its PR.
 | When | Do this |
 |---|---|
 | An issue asks a question | Reply in that issue. The number of an option is enough |
-| An issue asks you to merge a PR | Do the checks it lists, look at the PR and merge it. That accepts the task too. No reply needed |
+| An issue asks you to merge a PR | Do the checks it lists, look at the PR and merge it. That accepts the task too. No reply needed: a reply can't merge it |
+| That PR brings new tasks | Merging it approves them, with the lane and merge level its table shows. Reply with a task's name to leave it out |
+| That PR is the `app` job's | Reply `measure` if you want the pages timed too. Each time uses one Vercel deployment and some of its CPU allowance |
 | That PR holds a plan | Merging it approves the plan, and the lane starts building |
 | You want something changed first | Reply in the issue, not on the PR: the lane reads only the issue |
 | You don't want the task done now | Close the issue without a reply. The task is skipped until the lane is next started |

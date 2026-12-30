@@ -56,4 +56,5 @@ export function greenRuns(listings: ListedRun[][], events: string[]): ListedRun[
 export function trendIssues(issues: { title: string; state: string; closed_at: string | null; pull_request?: object }[]): { open: boolean; since: string | null };
 export function renderTrendIssue(trend: Trend, runIds: number[], steps?: StepSite[]): string;
 export function min(ms: number): string;
+export function median(values: number[]): number;
 export function renderSummary(c: Comparison | AreaComparison, opts: { problems: string[]; warnings: string[]; accepted: boolean; baselineRun: string }): string;
