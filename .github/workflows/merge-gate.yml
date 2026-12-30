@@ -17,7 +17,7 @@ name: Merge gate
 # main's too: a PR's files are read as text through git and never run.
 on:
   workflow_run:
-    workflows: [CI, Claude PR review]
+    workflows: [CI, Claude PR review, Preview]
     types: [completed]
   schedule:
     - cron: "*/15 * * * *"
@@ -30,6 +30,7 @@ on:
       - scripts/merge-gate.mjs
       - scripts/lib/merge-gate.mjs
       - scripts/lib/dependency-gate.mjs
+      - scripts/lib/preview-deploy.mjs
       - scripts/lib/gh.mjs
 
 concurrency:

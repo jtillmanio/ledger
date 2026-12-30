@@ -7,6 +7,5 @@ export function laneWorktree(
   enter(task: { branch: string; on?: string | null }): void;
   branch(): string | null;
   rebase(task: { branch: string }): boolean;
-  retry(task: { branch: string }, ref: string): boolean;
   leave(branch: string, sha: string): void;
 };

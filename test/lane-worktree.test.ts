@@ -149,23 +149,6 @@ describe("a lane's worktree", { timeout: SLOW }, () => {
     expect(git(root, "ls-remote", "origin", other.branch).split("\t")[0]).toBe(owners);
   });
 
-  it("asks Vercel again with an empty commit, on the PR's own branch, and only when it holds just what was pushed", () => {
-    const { tree, at } = repo();
-    const on = "docs/plan-task-1";
-    tree.enter(task);
-    git(tree.wt, "switch", "--quiet", "-c", on);
-    const work = commit(tree.wt, { "b.txt": "b\n" }, "the plan");
-    git(tree.wt, "push", "--quiet", "origin", on);
-    tree.enter({ branch: "task/1.2-b" });
-    expect(tree.retry(task, on)).toBe(true);
-    expect([at("HEAD~1"), at("HEAD^{tree}")]).toEqual([work, at(`${work}^{tree}`)]);
-    expect(git(tree.wt, "ls-remote", "origin", on).split("\t")[0]).toBe(at("HEAD"));
-
-    const mine = commit(tree.wt, { "d.txt": "d\n" }, "not pushed");
-    expect(tree.retry(task, on)).toBe(false);
-    expect(at("HEAD")).toBe(mine);
-  });
-
   it("after a merge drops the merged branch, unless it holds something that didn't merge", () => {
     const { tree, at, said } = repo();
     tree.enter(task);

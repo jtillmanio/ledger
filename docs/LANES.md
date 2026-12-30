@@ -69,8 +69,9 @@ Stopping loses no work. The same command carries on from there.
 - **It says it waits for the usage limit.** Leave it. It carries on when the limit
   resets.
 - **It says it waits for Vercel's daily limit.** Leave it. Vercel allows 100
-  deployments a day, and nothing can merge until there is room again. The lane asks
-  again every hour. Until then, hold back pushes and merges that can wait.
+  deployments a day. A PR that changes the app can't merge until there is room again,
+  and its preview is asked for every half hour. One that changes only docs, tests or
+  tooling needs no room.
 - **It says it waits for `main` to be green.** CI failed on `main`. No lane starts a
   task until that is fixed: ask in a Claude chat.
 - **You merged a change to the lane script.** A running lane keeps the old version.

@@ -30,7 +30,7 @@ const good = (over: Partial<GateInput> = {}): GateInput => ({
   views: null,
   roadmap: null,
   tasks: [finished()],
-  checks: [{ name: "check", state: "success" }, { name: "Vercel", state: "success" }, { name: "e2e-watch", state: "skipped" }],
+  checks: [{ name: "check", state: "success" }, { name: "Preview", state: "success" }, { name: "e2e-watch", state: "skipped" }],
   review: { state: "covers" },
   openThreads: 0,
   drift: { update: false, reasons: [] },
@@ -298,11 +298,12 @@ describe("the verdict", () => {
     ["no files", { files: [] }, "owner: it changes no file the gate can see"],
     ["a changed Check", { roadmap: { before: "**Check:** a", after: "**Check:** b" } }, "owner: it changes a **Check:** in the roadmap"],
     ["a draft", { pr: { ...good().pr, draft: true } }, "wait: it is a draft"],
-    ["no check", { checks: [{ name: "Vercel", state: "success" }] }, "wait: `check` hasn't reported"],
+    ["no check", { checks: [{ name: "Preview", state: "success" }] }, "wait: `check` hasn't reported"],
+    ["no preview", { checks: [good().checks[0]!, { name: "Vercel", state: "success" }] }, "wait: `Preview` hasn't reported"],
     ["a red check", { checks: [...good().checks, { name: "e2e full 1/10", state: "failure" }] }, "wait: failed: e2e full 1/10"],
     ["a timed-out check", { checks: [...good().checks, { name: "x", state: "timed_out" }] }, "wait: failed: x"],
     ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait: still running: x"],
-    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Vercel", state: "limited" }] }, "wait: Vercel has reached its daily limit of deployments"],
+    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Preview", state: "limited" }] }, "wait: Vercel has reached its daily limit of deployments"],
     ["code after the review", { review: { state: "stale" } }, "wait: the code changed after Claude's review; add `review:again`"],
     ["no review", { review: { state: "none" } }, "wait: Claude's review hasn't run"],
     ["an open thread", { openThreads: 1 }, "wait: 1 review thread is open"],
@@ -323,7 +324,7 @@ describe("the verdict", () => {
     ["no check", { checks: [] }, "stuck"],
     ["a red check", { checks: [...good().checks, { name: "x", state: "failure" }] }, "fix"],
     ["a running check", { checks: [...good().checks, { name: "x", state: "pending" }] }, "wait"],
-    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Vercel", state: "limited" }] }, "retry"],
+    ["Vercel's daily limit", { checks: [good().checks[0]!, { name: "Preview", state: "limited" }] }, "wait"],
     ["a running review", { review: { state: "running" } }, "wait"],
     ["code after the review", { review: { state: "stale" } }, "review"],
     ["a failed review", { review: { state: "failed" } }, "review"],
@@ -336,12 +337,22 @@ describe("the verdict", () => {
     expect(prStep({ ...verdict(good(over)), since: 0, reviews: { count: 0, at: 0 }, now: 3_600_000 }).do).toBe(step);
   });
 
-  it("tells Vercel's daily limit from a build that failed", () => {
-    const status = (context: string, state: string, description: string | null) => statusCheck({ context, state, description });
-    expect(status("Vercel", "failure", "Deployment rate limited — retry in 24 hours.")).toEqual({ name: "Vercel", state: "limited" });
-    expect(status("Vercel", "failure", "Deployment has failed")).toEqual({ name: "Vercel", state: "failure" });
-    expect(status("Vercel", "success", null)).toEqual({ name: "Vercel", state: "success" });
-    expect(status("Other", "failure", "rate limited")).toEqual({ name: "Other", state: "failure" });
+  it("tells Vercel's daily limit from a preview that is building", () => {
+    const status = (context: string, state: string, target_url: string | null) => statusCheck({ context, state, target_url }).state;
+    expect(status("Preview", "pending", null)).toBe("limited");
+    expect(status("Preview", "pending", "https://a.vercel.app")).toBe("pending");
+    // The workflow failed. A pull request with nothing to preview is green, without a link.
+    expect(status("Preview", "error", null)).toBe("error");
+    expect(status("Preview", "success", null)).toBe("success");
+    expect(status("Other", "pending", null)).toBe("pending");
+  });
+
+  it("leaves Vercel's own status out: a refusal from before the switch is never cleared", () => {
+    const vercel = (state: string) => statusCheck({ context: "Vercel", state, target_url: "https://vercel.com" });
+    for (const state of ["failure", "pending", "error"]) expect(verdict(good({ checks: [...good().checks, vercel(state)] })).merge, state).toBe(true);
+    // And a green one is no stand-in for `Preview`.
+    const without = good().checks.filter((c) => c.name !== "Preview");
+    expect(verdict(good({ checks: [...without, vercel("success")] })).merge).toBe(false);
   });
 
   it("its own check never holds it up, and the words fit a check run's title", () => {
