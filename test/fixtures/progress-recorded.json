@@ -1,0 +1,85 @@
+{
+  "rows": [
+    {"list":"middle","medium":"watch","kind":"franchise","id":"film","name":"Franchise film","read":1,"total":5,"next":{"id":"movie-3","label":"To watch","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"franchise","id":"no-row","name":"Franchise twin","read":1,"total":2,"next":{"id":"movie-8","label":"No status row","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"franchise","id":"none-left","name":"Franchise twin","read":1,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"franchise","id":"undated","name":"Franchise undated","read":1,"total":2,"next":{"id":"tv-3","label":"Undated S2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-4","name":"Logged","read":1,"total":5,"next":{"id":"tv-4-s2","label":"season 2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"franchise","id":"order","name":"Franchise order","read":1,"total":2,"next":{"id":"tv-1","label":"Andor S3","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"franchise","id":"show","name":"Franchise show","read":1,"total":3,"next":{"id":"tv-2","label":"Plain S2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-1","name":"Andor","read":1,"total":4,"next":{"id":"tv-1-s3","label":"season 3","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"comics","kind":"run","id":"r3","name":"Run r3","read":3,"total":10,"next":{"id":"r3-4","label":"Run r3 (2020) #4","ordinal":4},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"comics","kind":"track","id":"t","name":"Track t","read":3,"total":10,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-13","name":"Plain","read":1,"total":3,"next":{"id":"tv-13-s2","label":"season 2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-2","name":"Plain","read":1,"total":3,"next":{"id":"tv-2-s2","label":"season 2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-12","name":"plain","read":1,"total":3,"next":{"id":"tv-12-s2","label":"season 2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"universe","id":"cos","name":"Cosmere","read":4,"total":7,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"series","id":"mist","name":"Series mist","read":2,"total":5,"next":{"id":"mist-3","label":"Book mist-3","ordinal":null},"parentKind":"universe","parentId":"cos","finishedMonth":null,"subseries":1,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"series","id":"way","name":"Series way","read":2,"total":2,"next":null,"parentKind":"universe","parentId":"cos","finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"shelf","id":"sh","name":"Shelf sh","read":1,"total":3,"next":{"id":"sh-2","label":"Book sh-2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"series","id":"again","name":"Series again","read":0,"total":3,"next":{"id":"again-1","label":"Book again-1","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":true},
+    {"list":"middle","medium":"comics","kind":"run","id":"undated","name":"Run undated","read":1,"total":3,"next":{"id":"undated-2","label":"Run undated (2020) #2","ordinal":2},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"books","kind":"author","id":"king","name":"Stephen King","read":2,"total":4,"next":{"id":"k-3","label":"Book k-3","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"middle","medium":"watch","kind":"show","id":"tv-3","name":"Undated","read":1,"total":2,"next":{"id":"tv-3-s2","label":"season 2","ordinal":null},"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"onHold","medium":"books","kind":"series","id":"hold","name":"Series hold","read":2,"total":6,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"waiting","medium":"watch","kind":"franchise","id":"wait","name":"Franchise wait","read":2,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":true,"missing":0,"rereading":false},
+    {"list":"waiting","medium":"watch","kind":"show","id":"tv-5","name":"Severance","read":2,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":true,"missing":0,"rereading":false},
+    {"list":"waiting","medium":"books","kind":"series","id":"wait","name":"Series wait","read":3,"total":5,"next":null,"parentKind":null,"parentId":null,"finishedMonth":null,"subseries":0,"waiting":true,"missing":2,"rereading":false},
+    {"list":"completed","medium":"watch","kind":"franchise","id":"done","name":"Franchise done","read":2,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2026-05","subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"completed","medium":"watch","kind":"show","id":"tv-6","name":"Fleabag","read":2,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2026-04","subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"completed","medium":"comics","kind":"run","id":"r10","name":"Run r10","read":4,"total":4,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2026-02","subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"completed","medium":"comics","kind":"track","id":"t2","name":"Track t2","read":4,"total":4,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2026-02","subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"completed","medium":"books","kind":"shelf","id":"sh-done","name":"Shelf sh-done","read":2,"total":2,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2026-01","subseries":0,"waiting":false,"missing":0,"rereading":false},
+    {"list":"completed","medium":"books","kind":"series","id":"done","name":"Series done","read":3,"total":3,"next":null,"parentKind":null,"parentId":null,"finishedMonth":"2025-03","subseries":0,"waiting":false,"missing":0,"rereading":false}
+  ],
+  "order": {
+    "recent asc": {
+      "middle": ["series:again","shelf:sh","universe:cos","series:mist","series:way","show:tv-13","show:tv-2","show:tv-12","run:r3","track:t","show:tv-1","franchise:order","franchise:show","show:tv-4","franchise:undated","franchise:no-row","franchise:none-left","franchise:film","run:undated","author:king","show:tv-3"],
+      "onHold": ["series:hold"],
+      "waiting": ["series:wait","show:tv-5","franchise:wait"],
+      "completed": ["series:done","shelf:sh-done","run:r10","track:t2","show:tv-6","franchise:done"]
+    },
+    "recent desc": {
+      "middle": ["franchise:film","franchise:no-row","franchise:none-left","franchise:undated","show:tv-4","franchise:order","franchise:show","show:tv-1","run:r3","track:t","show:tv-13","show:tv-2","show:tv-12","universe:cos","series:mist","series:way","shelf:sh","series:again","run:undated","author:king","show:tv-3"],
+      "onHold": ["series:hold"],
+      "waiting": ["franchise:wait","show:tv-5","series:wait"],
+      "completed": ["franchise:done","show:tv-6","run:r10","track:t2","shelf:sh-done","series:done"]
+    },
+    "name asc": {
+      "middle": ["show:tv-1","universe:cos","franchise:film","franchise:order","franchise:show","franchise:no-row","franchise:none-left","franchise:undated","show:tv-4","show:tv-13","show:tv-2","show:tv-12","run:r3","run:undated","series:again","series:mist","series:way","shelf:sh","author:king","track:t","show:tv-3"],
+      "onHold": ["series:hold"],
+      "waiting": ["franchise:wait","series:wait","show:tv-5"],
+      "completed": ["show:tv-6","franchise:done","run:r10","series:done","shelf:sh-done","track:t2"]
+    },
+    "name desc": {
+      "middle": ["show:tv-3","track:t","author:king","shelf:sh","series:way","series:mist","series:again","run:undated","run:r3","show:tv-12","show:tv-2","show:tv-13","show:tv-4","franchise:undated","franchise:none-left","franchise:no-row","franchise:show","franchise:order","franchise:film","universe:cos","show:tv-1"],
+      "onHold": ["series:hold"],
+      "waiting": ["show:tv-5","series:wait","franchise:wait"],
+      "completed": ["track:t2","shelf:sh-done","series:done","run:r10","franchise:done","show:tv-6"]
+    },
+    "most-read asc": {
+      "middle": ["series:again","franchise:film","show:tv-4","show:tv-1","run:r3","track:t","franchise:show","show:tv-13","show:tv-2","run:undated","shelf:sh","show:tv-12","series:mist","franchise:order","franchise:no-row","franchise:none-left","franchise:undated","author:king","show:tv-3","universe:cos","series:way"],
+      "onHold": ["series:hold"],
+      "waiting": ["series:wait","franchise:wait","show:tv-5"],
+      "completed": ["show:tv-6","franchise:done","run:r10","series:done","shelf:sh-done","track:t2"]
+    },
+    "most-read desc": {
+      "middle": ["series:way","universe:cos","franchise:order","franchise:no-row","franchise:none-left","franchise:undated","author:king","show:tv-3","series:mist","franchise:show","show:tv-13","show:tv-2","run:undated","shelf:sh","show:tv-12","run:r3","track:t","show:tv-1","franchise:film","show:tv-4","series:again"],
+      "onHold": ["series:hold"],
+      "waiting": ["franchise:wait","show:tv-5","series:wait"],
+      "completed": ["show:tv-6","franchise:done","run:r10","series:done","shelf:sh-done","track:t2"]
+    },
+    "fewest-left asc": {
+      "middle": ["series:way","franchise:order","franchise:no-row","franchise:none-left","franchise:undated","show:tv-3","franchise:show","show:tv-13","show:tv-2","run:undated","shelf:sh","author:king","show:tv-12","show:tv-1","universe:cos","series:again","series:mist","franchise:film","show:tv-4","run:r3","track:t"],
+      "onHold": ["series:hold"],
+      "waiting": ["franchise:wait","show:tv-5","series:wait"],
+      "completed": ["show:tv-6","franchise:done","run:r10","series:done","shelf:sh-done","track:t2"]
+    },
+    "fewest-left desc": {
+      "middle": ["run:r3","track:t","franchise:film","show:tv-4","show:tv-1","universe:cos","series:again","series:mist","franchise:show","show:tv-13","show:tv-2","run:undated","shelf:sh","author:king","show:tv-12","franchise:order","franchise:no-row","franchise:none-left","franchise:undated","show:tv-3","series:way"],
+      "onHold": ["series:hold"],
+      "waiting": ["series:wait","franchise:wait","show:tv-5"],
+      "completed": ["show:tv-6","franchise:done","run:r10","series:done","shelf:sh-done","track:t2"]
+    }
+  }
+}

@@ -8,21 +8,36 @@
 // the outermost holder of a Reading follow, pulled in whatever its own follow, everything it holds nested beneath
 // it whatever theirs, and the tree's section the most active of its members'. Since task 5.47 (TASK-258, D-227 (1))
 // a holder set Not following (a stored `off`) is not pulled in. TASK-105 draws the page.
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import { LIST_CHOICES } from "../src/lib/list-sort";
 import { nestRows, type ProgressNode } from "../src/lib/progress";
 import { markRead, testSql, truncateAll } from "./db";
 import { film, season, seedStarWars, show } from "./watch-fixtures";
 
 const USER = "test-user";
 
-// Every statement the app sends goes through this client: record its text, so AC-5 can see it reads only.
+// Every statement the app sends goes through this client: record its text, so AC-5 can see it reads only. A piece put
+// inside another query (6.82) is never sent, so it isn't in `sent`, as in test/query-budget.test.ts; `texts` has both.
 const sent: string[] = [];
+const texts: string[] = [];
 vi.mock("@/db/index", async (importOriginal) => {
   const real = await importOriginal<typeof import("../src/db/index")>();
   const recorded = (strings: TemplateStringsArray, ...values: unknown[]) => {
-    sent.push(strings.join("?"));
-    return real.sql(strings, ...(values as never[]));
+    const query = real.sql(strings, ...(values as never[])) as ReturnType<typeof real.sql> & { handle: () => Promise<void> };
+    const text = strings.join("?");
+    texts.push(text);
+    const send = query.handle.bind(query);
+    let once = false;
+    query.handle = () => {
+      if (!once) {
+        once = true;
+        sent.push(text);
+      }
+      return send();
+    };
+    return query;
   };
   return { ...real, sql: Object.assign(recorded, real.sql) };
 });
@@ -46,6 +61,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await truncateAll(sql);
   sent.length = 0;
+  texts.length = 0;
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
   await sql`INSERT INTO authors (id, name) VALUES ('anon', 'Anon'), ('king', 'Stephen King')`;
 });
@@ -552,7 +568,7 @@ describe("nothing is written, and every count is its view's (AC-5)", () => {
     sent.length = 0;
     const p = await q.progressRows(USER);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).not.toMatch(/\b(INSERT|UPDATE|DELETE|TRUNCATE|MERGE|ALTER|CREATE|DROP)\b/i);
+    expect(texts.join("\n")).not.toMatch(/\b(INSERT|UPDATE|DELETE|TRUNCATE|MERGE|ALTER|CREATE|DROP)\b/i);
     expect(await snapshot()).toEqual(before);
 
     const rows = [...p.middle, ...p.onHold, ...p.completed];
@@ -1046,5 +1062,123 @@ describe("Watch: franchises (task 8.8, TASK-199; E9)", () => {
     expect(await snapshot()).toEqual(before);
     // The books and comics rows are the same as without watch's.
     expect(keys(p.middle)).toEqual(["franchise:star-wars", "run:r3", "series:s", "show:tv-9013"]);
+  });
+});
+
+// Task 6.82 (TASK-387, TASK-388; D-282): each medium gives its own piece of the statement, and nothing on the page
+// changes. What the page read before that, over one row of every kind, is test/fixtures/progress-recorded.json: a row
+// for each thing listed, whole, and each list's order in every sort. The code moved after it was recorded, so a
+// difference is a fault in the move, not a recording to refresh.
+describe("every row as it was before each medium gave its own piece (6.82)", () => {
+  type Rows = Awaited<ReturnType<typeof q.progressRows>>;
+  type Recorded = { rows: ({ list: string } & Rows["middle"][number])[]; order: Record<string, Record<string, string[]>> };
+  const LISTS = ["middle", "onHold", "waiting", "completed"] as const;
+  const FILE = new URL("./fixtures/progress-recorded.json", import.meta.url);
+  const ORDERS = LIST_CHOICES.progress.flatMap((sort) => (["asc", "desc"] as const).map((dir) => [sort, dir] as const));
+
+  const whole = (p: Rows) => LISTS.flatMap((list) => p[list].map((row) => ({ list, ...row })));
+  const byKey = (rows: { kind: string; id: string }[]) => Object.fromEntries(rows.map((r) => [key(r), r]));
+
+  async function books() {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('cos', 'Cosmere')`;
+    await series("mist", 5, 2, { universe: "cos", subseries: "era", follow: "reading" });
+    await series("way", 2, 2, { universe: "cos", stated: 2 });
+    await series("hold", 5, 2, { follow: "tracking", stated: 6 });
+    await series("done", 3, 3, { stated: 3, readOn: ["2025-01-01", "2025-02-01", "2025-03-31"] });
+    await series("wait", 3, 3, { follow: "reading" });
+    await sql`UPDATE book_series SET hardcover_complete = true, hardcover_main_books = 5 WHERE id = 'wait'`;
+    await series("again", 3, 3, { follow: "reading", readOn: ["2024-01-01", "2024-02-01", "2024-03-01"] });
+    await sql`UPDATE series_follows SET reread_from = '2026-03-01' WHERE series_id = 'again'`;
+    await series("k", 4, 2, { author: "king", readOn: [null, null] });
+    await follow("author", "king", "reading");
+    await shelf("sh", 3, 1, "reading");
+    await shelf("sh-done", 2, 2);
+  }
+
+  async function comics() {
+    await run("r3", 10, 3, { track: "t" });
+    await run("r10", 4, 4, { track: "t2", at: ["2026-01-01T12:00:00Z", "2026-02-01T03:00:00Z"] });
+    await run("undated", 3, 1, { at: [null] });
+    await run("r0", 5, 0);
+  }
+
+  async function watch() {
+    // In the middle: a season under way past one not begun, the plain next (three of them, alike but for name and id),
+    // a watch with no day, and a last touch the log alone has.
+    await show(sql, "tv-1", 4, { name: "Andor" });
+    await season(sql, "tv-1", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-1", 3, "watching", { started: "2026-02-10" });
+    for (const [id, name] of [["tv-2", "Plain"], ["tv-12", "plain"], ["tv-13", "Plain"]]) {
+      await show(sql, id, 3, { name });
+      await season(sql, id, 1, "watched", { watched: "2026-01-20" });
+    }
+    await show(sql, "tv-3", 2, { name: "Undated" });
+    await season(sql, "tv-3", 1, "watched", { watched: null });
+    await show(sql, "tv-4", 5, { name: "Logged" });
+    await season(sql, "tv-4", 1, "watched", { watched: "2026-01-03" });
+    await sql`INSERT INTO watch_events (season_id, watched_on) VALUES ('tv-4-s1', '2026-03-03')`;
+    // Waiting, and completed.
+    await show(sql, "tv-5", 2, { name: "Severance", tmdbStatus: "Returning Series" });
+    await season(sql, "tv-5", 1, "watched", { watched: "2026-01-01" });
+    await season(sql, "tv-5", 2, "watched", { watched: "2026-02-15" });
+    await show(sql, "tv-6", 2, { name: "Fleabag" });
+    await season(sql, "tv-6", 1, "watched", { watched: "2026-03-01" });
+    await season(sql, "tv-6", 2, "watched", { watched: "2026-04-10" });
+    // On no tab: dropped, parked, not begun, with no season, removed; and every film.
+    await show(sql, "tv-7", 3, { name: "Dropped", dropped: true });
+    await season(sql, "tv-7", 1, "watched", { watched: "2026-01-01" });
+    await show(sql, "tv-8", 3, { name: "Parked" });
+    await season(sql, "tv-8", 1, "watched", { watched: "2026-06-06" });
+    await sql`INSERT INTO title_status (title_id, kind, status, parked_on) VALUES ('tv-8', 'tv', 'parked', '2026-06-07')`;
+    await show(sql, "tv-9", 3, { name: "Not begun" });
+    await show(sql, "tv-10", 0, { name: "No seasons" });
+    await show(sql, "tv-11", 2, { name: "Removed", deleted: true });
+    await season(sql, "tv-11", 1, "watched", { watched: "2026-07-07" });
+    await film(sql, "movie-1", { name: "Twice", status: "watched", watched: ["2026-02-01", "2026-05-01"] });
+    await film(sql, "movie-2", { name: "Dropped film", status: "dropped" });
+    await film(sql, "movie-3", { name: "To watch", status: "to_watch" });
+    await film(sql, "movie-4", { name: "Removed film", status: "watched", watched: ["2026-08-08"], deleted: true });
+    await film(sql, "movie-5", { name: "Aardvark", status: "to_watch" });
+    // Watched on a day only its status row has.
+    await film(sql, "movie-6", { name: "No log" });
+    await sql`INSERT INTO title_status (title_id, kind, status, watched_on) VALUES ('movie-6', 'movie', 'watched', '2026-02-20')`;
+    await film(sql, "movie-7", { name: "Once", status: "watched", watched: ["2026-03-20"] });
+    await film(sql, "movie-8", { name: "No status row" });
+
+    // The next: a film past a dropped one, a parked show and a removed film, a title with no place after it; a show
+    // with its season, plain and out of order; none, the rest being dropped; a film with no status row.
+    await franchise("film", ["movie-1", "movie-2", "tv-8", "movie-4", "movie-3", "movie-5"]);
+    await sql`UPDATE franchise_titles SET release_ordinal = NULL WHERE franchise_id = 'film' AND title_id = 'movie-5'`;
+    await franchise("show", ["movie-6", "tv-2", "movie-3"]);
+    await franchise("order", ["tv-1", "movie-6"]);
+    await franchise("none-left", ["movie-1", "movie-2"]);
+    await franchise("no-row", ["movie-8", "movie-1"]);
+    await sql`UPDATE franchises SET name = 'Franchise twin' WHERE id IN ('none-left', 'no-row')`;
+    await franchise("undated", ["tv-3", "movie-7"]);
+    await sql`UPDATE watch_events SET watched_on = NULL WHERE title_id = 'movie-7'`;
+    // Completed, waiting, and on no tab: one title, and none watched.
+    await franchise("done", ["movie-1", "movie-6"]);
+    await franchise("wait", ["movie-6", "tv-5"]);
+    await franchise("solo", ["movie-6"]);
+    await franchise("unwatched", ["movie-3", "tv-9"]);
+  }
+
+  beforeEach(async () => {
+    await books();
+    await comics();
+    await watch();
+  });
+
+  const recorded = () => JSON.parse(readFileSync(FILE, "utf8")) as Recorded;
+
+  it("the page with no sort named: each list's rows, whole and in order", async () => {
+    expect(whole(await q.progressRows(USER))).toEqual(recorded().rows);
+  });
+
+  it.each(ORDERS)("by %s, %s: each list in its recorded order, and the same rows", async (sort, dir) => {
+    const { rows, order } = recorded();
+    const p = await q.progressRows(USER, sort, dir);
+    expect(Object.fromEntries(LISTS.map((list) => [list, p[list].map(key)]))).toEqual(order[`${sort} ${dir}`]);
+    expect(byKey(whole(p))).toEqual(byKey(rows));
   });
 });
