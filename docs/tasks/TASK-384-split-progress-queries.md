@@ -188,6 +188,9 @@ Six code files, all in *Files likely touched*; no schema, no UI. No importer of 
 
 _Filled by /implement-task. One line per round._
 
+- Build: three modules, one commit each; 3, 3 and 7 tests failed before the moves. `compare.mjs 44c21adc`: 1,169 declarations before and after, 33 moved, 214 exported names, nothing lost or changed.
+- Verify R1 PASS (tsc, lint, `test:no-e2e` in parallel parts: 7,250 passed, 20 skipped; ETL 446 OK)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
