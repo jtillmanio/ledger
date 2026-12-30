@@ -1,7 +1,7 @@
 ---
 id: TASK-385
 title: 6.80 `queries.ts` is split by subject (5 of 5) — importers use the modules, and the old file goes
-status: Ready
+status: In progress
 depends_on: [TASK-384]
 size: M
 model: sonnet

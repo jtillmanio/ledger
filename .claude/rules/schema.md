@@ -299,7 +299,7 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   (R3-06): removing an issue from a run soft-deletes the placement, because a
   hard delete cascades to its `issue_progress` row and drops reading history.
 - **`postgres.js` needs `prepare: false`** — Neon runs a transaction-mode pooler.
-- Raw SQL in `src/db/queries.ts` for anything joining views; Drizzle builder for
+- Raw SQL in the `src/db/*-queries.ts` modules for anything joining views; Drizzle builder for
   writes, except a write that must be one round trip and all-or-nothing (the
   range mark), which may be one raw SQL statement in a `src/db/*-writes.ts`
   module (D-57, D-282).
