@@ -1,7 +1,7 @@
 ---
 id: TASK-381
 title: 6.80 `queries.ts` is split by subject (1 of 5) — the shared SQL pieces, the Library and the shared reads
-status: Ready
+status: In progress
 depends_on: [TASK-375]
 size: M
 model: sonnet

@@ -144,7 +144,16 @@ const MOVED: Record<string, Record<string, Moved>> = {
       own: ["undoInside", "undoRelease", "undoCopies"],
     },
   },
-  "src/db/queries.ts": {},
+  "src/db/queries.ts": {
+    "src/db/query-parts.ts": {
+      exported: ["WithTotal"],
+      shared: [
+        "likeText", "ownedAs", "ownedFormats", "inLength", "inSeries", "PlanFor", "targetStart", "newAuthor", "plannedIn", "bookWords",
+        "wordsEstimated", "latestRead", "filterTests", "meets", "notOnSheet", "sheetPool",
+      ],
+      own: ["SqlPart", "inGenre", "isRead", "fillsSlot", "wordSource"],
+    },
+  },
 };
 
 const statements = (file: string) => (file in DB ? [...parse(file, DB[file]).statements] : []);
