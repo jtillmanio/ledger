@@ -1,7 +1,7 @@
 ---
 id: TASK-380
 title: 6.79 `writes.ts` is split by subject (7 of 7) — importers use the modules, and the old file goes
-status: Ready
+status: In progress
 depends_on: [TASK-379]
 size: M
 model: sonnet

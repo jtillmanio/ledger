@@ -52,7 +52,7 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   `unresolved.csv`, never dropped. **A rank belongs to a read**
   (`read_events.year_rank`, D-101): a year's ranks are contiguous from 1 over
   its ranked reads, a read with no date has none, and they are written only
-  through the rank helpers in `src/db/writes.ts` (`rankRead`, `leaveYear`).
+  through the rank helpers in `src/db/book-read-writes.ts` (`rankRead`, `leaveYear`).
   Every write that can move a rank takes the per-user ranking lock first, then
   the book's (`inTx`).
 - **Calibre is the source of truth for a book's data and its reads** (task
@@ -78,7 +78,7 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   sync, backfill or refresh replaces it, and it is never written into Calibre.
   `book_source_names` holds what each source calls such a book. Write a name
   only through `setBookName`, `useSourceName` and `undoBookName`, and `hidden`
-  only through `keepBookName` and `unkeepBookName` (`src/db/writes.ts`), under
+  only through `keepBookName` and `unkeepBookName` (`src/db/book-name-writes.ts`), under
   the add lock and the book's. A title and author another live book has is
   refused (D-61), and a name write never renames an author's slug. Whether a
   name differs is derived, never stored (`bookNameDifferences`).
@@ -178,7 +178,7 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
 - **The listen queue is an order too** (task 5.14, F-59). `listen_queue
   (book_id, position)`, no `user_id` (D-91), contiguous from 1 with a
   deferred UNIQUE like `run_queue`'s; never a format on `reading_plan`.
-  Write it only through the listen-queue helpers in `src/db/writes.ts`
+  Write it only through the listen-queue helpers in `src/db/listen-writes.ts`
   (`queueListen`, `moveListen`, `removeListen`, `restoreListen`). Entering
   Listening, Read, DNF or Parked (`saveBookStatus`) takes a queued book off in the same
   transaction, and `undoBookStatus` puts it back where it was; a Read book
@@ -204,7 +204,7 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   lists On deck reads `listed_level`, which adds planned rereads (D-218).
   `reading_plan.ordinal` is contiguous from 1 within a quarter and within On
   deck, NULL exactly on a bare year. Write periods and ordinals only through
-  the plan helpers in `src/db/writes.ts` (`placeInPlan`, `placeMany`,
+  the plan helpers in `src/db/plan-writes.ts` (`placeInPlan`, `placeMany`,
   `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
   `moveToSomeday`, `restoreToPlan`); from another file, a move is `planMove`.
   **A move off Read takes the reread row
@@ -284,9 +284,10 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   the one you own and gives a book with no status `unlisted`. **No unnamed
   wanted copy sits beside an owned one of its format**, and an undo that would
   leave one refuses. Write copies only through the helpers in
-  `src/db/writes.ts` (`addCopy`, `renameCopy`, `removeCopy`, `setOwned`,
-  `wantCopy`, `gotCopy`, `makeOwned`, `writeDestination`, `undoCopyChange`,
-  `undoCopies`), under the book's lock, books in id order; a soft-deleted book
+  `src/db/book-copy-writes.ts` (`addCopy`, `renameCopy`, `removeCopy`, `setOwned`,
+  `wantCopy`, `gotCopy`, `makeOwned`, `undoCopyChange`; also `writeDestination`
+  in `src/db/book-add-writes.ts` and `undoCopies` in `src/db/book-add-undo.ts`),
+  under the book's lock, books in id order; a soft-deleted book
   takes no writes. An undo deletes only what the add wrote and refuses once a
   copy is named or a read names it. *Remove* on Coming out refuses a book with
   any copy. Removing a copy deletes its row (it is no catalog row). **A read can
@@ -299,7 +300,8 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
 - **`postgres.js` needs `prepare: false`** — Neon runs a transaction-mode pooler.
 - Raw SQL in `src/db/queries.ts` for anything joining views; Drizzle builder for
   writes, except a write that must be one round trip and all-or-nothing (the
-  range mark), which may be one raw SQL statement in `src/db/writes.ts` (D-57).
+  range mark), which may be one raw SQL statement in a `src/db/*-writes.ts`
+  module (D-57, D-282).
 - Run IDs are hand-authored slugs (`hickman-ff`). Never regenerate them.
 - Runs with `placeholder = true` are forward-declared prereq targets. Hide them
   from run lists; keep their edges.
