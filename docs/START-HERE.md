@@ -1372,15 +1372,18 @@ gh workflow run release.yml -f dry_run=false
 gh run watch (gh run list --workflow release.yml --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status
 ```
 
-Release picks the newest production build Vercel has ready for `main`, and
-refuses when CI has not passed on that exact commit, when something newer on
-`main` is still building, or when there is a migration to apply and the repo
-variable `LEDGER_LIVE` isn't `true` (Step 14). Then it snapshots the live
-database if migrating, migrates, re-applies `etl/views.sql`, and promotes the
-build. Its run summary lists each step.
+Release puts `main`'s newest code live. When Vercel has no finished build of it,
+Release asks for one and waits, usually 2 to 4 minutes (D-292). It refuses when CI
+has not passed on that commit, when Vercel would put a new build live by itself
+(10e step 1), or when there is a migration to apply and the repo variable
+`LEDGER_LIVE` isn't `true` (Step 14). Then it snapshots the live database if
+migrating, migrates, re-applies `etl/views.sql`, and promotes the build. Its run
+summary lists each step.
 **Dry run** reports all of that and changes nothing. It is ticked by default,
 so a release has to be asked for. Release runs from `main` only: started from
 any other branch it may dry-run, and a real run refuses.
+**Build only** makes a new production build, checks for two minutes that it doesn't
+go live, and stops. It changes nothing live, and works with **Dry run** left ticked.
 
 **Why this order.** Release puts the schema change in first and the new code
 second. For the minute in between, the *old* code runs on the *new* schema.
@@ -1395,7 +1398,10 @@ on `main` expects yet.
 
 | What                                       | Do                                                                                                   |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Refused: CI still running / newer building | Wait, run it again                                                                                   |
+| Refused: CI still running                  | Wait, run it again                                                                                   |
+| Vercel had *no room in its daily limit*    | Nothing changed. Release asked for an hour. Places come back as the last 24 hours' deployments age: run it again later. To undo a bad release meanwhile, Instant Rollback needs no build |
+| The production build *failed*              | Nothing changed. Read the build's log on Vercel's Deployments tab, fix it on a branch, merge and run Release again |
+| *The new build went live by itself*        | Release went on and migrated, so the app and the database agree. Tell Claude: a build must wait until Release promotes it (D-292) |
 | Refused: CI failure on the build | Fix it on a branch and merge. A fix that changes only tests, docs or config gets no build, so Release judges main's tip's CI instead (*CI on it* names that commit): run it again once that CI is green |
 | Promote failed after migrating             | Run it again: nothing is left to migrate, so it only promotes                                        |
 | Promote says the build was already promoted | It is live already. Nothing to do                                                                   |

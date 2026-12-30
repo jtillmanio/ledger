@@ -11,7 +11,7 @@
 // It runs main's code with a Vercel token, so a pull request's files are only
 // compared through git and never run here.
 import { api, pages, repoName, run } from "./lib/gh.mjs";
-import { PREVIEW_CONTEXT, isDailyLimit, needsAnotherRun, preview } from "./lib/preview-deploy.mjs";
+import { PREVIEW_CONTEXT, PREVIEW_LIMIT, isDailyLimit, needsAnotherRun, preview } from "./lib/preview-deploy.mjs";
 
 const env = process.env;
 const dry = process.argv.includes("--dry-run");
@@ -35,6 +35,14 @@ async function vercel(path, init = {}) {
   return { ok: res.ok, status: res.status, body };
 }
 const refused = (what, { status, body }) => new Error(`Vercel, ${what}: ${status} ${body?.error?.code ?? ""} ${body?.error?.message ?? ""}`);
+
+/** The team's deployments of the last 24 hours, up to 100. A count that can't be read keeps no preview waiting. */
+async function usedToday() {
+  const answer = await vercel(`v6/deployments?since=${Date.now() - 24 * 60 * 60_000}&limit=100`);
+  if (answer.ok) return answer.body.deployments?.length ?? 0;
+  console.log(`::warning::${refused("counting the day's deployments", answer).message}`);
+  return 0;
+}
 
 /** The newest `Preview` status this workflow posted. Anyone with a login can post one, so its author counts. */
 function statusOf(sha) {
@@ -73,6 +81,9 @@ function ioFor(pull) {
     },
     async create() {
       if (dry) return { url: "https://a-new-one" };
+      const used = await usedToday();
+      say(`${used} deployments in the last 24 hours`);
+      if (used >= PREVIEW_LIMIT) return { limited: true };
       const answer = await vercel("v13/deployments?forceNew=1", {
         method: "POST",
         body: JSON.stringify({ name: PROJECT, project: PROJECT, gitSource: { type: "github", org, repo: name, ref: pull.head.ref, sha: head } }),

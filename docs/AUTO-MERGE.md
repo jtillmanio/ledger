@@ -229,7 +229,8 @@ a new one that works from the task file and the commits.
 **So is Vercel's limit of 100 deployments a day.** `Preview` then stays yellow and
 says so. Its workflow asks Vercel again whenever a CI run ends, and a running lane
 starts it each half hour, since GitHub's own timer can be hours late (D-290). The
-lane starts no session for it.
+lane starts no session for it. Previews stop at 90, which leaves Release
+room for its build (D-292).
 
 ## Asking the owner
 

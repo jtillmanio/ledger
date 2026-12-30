@@ -39,6 +39,13 @@ export function startPreviews(state, now, start) {
   }
 }
 
+/**
+ * Of the 100 deployments in 24 hours, the last 10 are kept for Release, which
+ * asks for its build (D-292). The count is the whole team's, so the owner's
+ * other projects are in it: Vercel's limit is the team's too.
+ */
+export const PREVIEW_LIMIT = 90;
+
 /** Whether Vercel's answer to "create a deployment" is its daily limit, and not a fault to fix. */
 export function isDailyLimit(httpStatus, error) {
   return httpStatus === 429 || /^api-deployments-/.test(error?.code ?? "")
@@ -109,7 +116,7 @@ export async function preview(pull, io) {
     const made = (await (replaced ? look(io) : io.find())) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
-      return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again by itself when there may be room" });
+      return io.post({ state: "pending", url: null, description: "No room for a preview in Vercel's daily limit of deployments. Asks again by itself when there may be" });
     }
     io.post({ state: "pending", url: made.url, description: "Building" });
     const end = await io.finish(made.url);
