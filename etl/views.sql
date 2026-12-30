@@ -776,7 +776,7 @@ $$;
 
 -- plan_capacity_on at the Eastern day (1.16, D-67), for a reader that names
 -- none (an ad hoc read, the browser specs); the app's readers pass the day
--- (src/db/queries.ts, src/db/writes.ts), so a test can fix it. A function body
+-- (src/db/queries.ts, plan-writes.ts, plan-quarter-writes.ts), so a test can fix it. A function body
 -- is a string: it records no pg_depend on what it reads, so a migration that
 -- drops views by pg_depend won't find these two, and a change to their
 -- columns is a DROP FUNCTION ... CASCADE first.
@@ -1033,7 +1033,7 @@ WHERE s.kind = 'books' AND s.deleted_at IS NULL
 GROUP BY s.user_id, s.id, s.name, f.state;
 
 -- The books that aren't out on p_today (code audit DBQ-1, DBQ-6; D-280), so a finish
--- doesn't put one On deck (deckNext, src/db/writes.ts), *Or keep going* doesn't
+-- doesn't put one On deck (deckNext, src/db/follow-writes.ts), *Or keep going* doesn't
 -- offer one (keepGoing, src/db/queries.ts) and the started-series review waits:
 -- a release still to come, Hardcover's year alone once that year is over
 -- (isReleased, src/lib/release-date.ts: dates compare as text, never cast), or on
@@ -1189,7 +1189,7 @@ ORDER BY m.user_id, m.kind, m.entity_id, m.pos NULLS LAST, m.title, m.book_id;
 
 -- The series you were partway through, for their one review (task 5.37, D-218, F-68), on the day p_today: each
 -- series with a live book Read whose next book (its first live book neither read nor DNF, in series_position
--- order, NULLS last, then title and id: the order a finish's deckNext takes, src/db/writes.ts) nobody has
+-- order, NULLS last, then title and id: the order a finish's deckNext takes, src/db/follow-writes.ts) nobody has
 -- placed: no status row, or To read or Unlisted with no plan row (5.36's rule). A series followed `off` is left
 -- out, and so is one with a series_reviewed row (*On deck* or *Skip*, once), and one whose next book isn't out
 -- (books_not_out), until it is; `reading` and `tracking` are

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import type { AddedEntry } from "@/db/writes";
+import type { AddedEntry } from "@/db/book-add-writes";
 import { undoAdd } from "@/lib/book-add";
 import { undoError } from "@/lib/undo-refusal";
 

@@ -20,7 +20,7 @@
  * new one is created with no status. A book that owns the format (*already owned*) or wants it, under any name
  * (*already wanted*), is skipped and not counted.
  */
-import type { OwnedFormat } from "@/db/writes";
+import type { OwnedFormat } from "@/db/book-copy-writes";
 import { bookKey, type BookCells, type BookLine } from "./book-parse";
 import type { Group, Option } from "./bulk-review";
 

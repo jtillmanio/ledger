@@ -8,7 +8,7 @@
  */
 /**
  * Whether a book is offered *Park* (task 5.15, TASK-109): To read, Reading or
- * Listening. The browser's twin of `PARKS_FROM` in `src/db/writes.ts`, which
+ * Listening. The browser's twin of `PARKS_FROM` in `src/db/write-base.ts`, which
  * refuses any other (test/parked.test.ts keeps the two equal).
  */
 export const parkable = (status: string | null | undefined): boolean =>

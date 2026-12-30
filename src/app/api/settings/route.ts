@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bad, jsonValue } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { saveReadingSettings } from "@/db/writes";
+import { saveReadingSettings } from "@/db/settings-writes";
 import { parseSettingsPatch } from "@/lib/settings";
 
 export const runtime = "nodejs";

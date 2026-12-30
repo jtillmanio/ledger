@@ -19,7 +19,7 @@ import { useUndo } from "@/components/Undo";
 import type {
   PeriodCapacity, PlanEverything, PlanSearchHit, PlanSuggestion, QuarterClose, SuggestionReason,
 } from "@/db/queries";
-import type { AddedEntry } from "@/db/writes";
+import type { AddedEntry } from "@/db/book-add-writes";
 import { undoAdd } from "@/lib/book-add";
 import { placeTag, quarterName, subParts } from "@/lib/format";
 import { sendMove, undoMove } from "@/lib/plan-client";

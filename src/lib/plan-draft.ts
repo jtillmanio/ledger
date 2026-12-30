@@ -1,6 +1,6 @@
 // Draft my quarter (task 5.61, F-65, D-253): a whole quarter proposed from what the planning sheet could list, to argue
 // with instead of a blank one. Worked out on request and never stored (hard rule 2); accepting it is `placeMany`'s
-// (src/db/writes.ts). Rules, not AI: a function of the room, the recipe's open slots, the books kept and dropped, and a
+// (src/db/plan-writes.ts). Rules, not AI: a function of the room, the recipe's open slots, the books kept and dropped, and a
 // seed. No database import: `quarterDraft` and `quarterSwap` (src/db/queries.ts) hand it the pool.
 // *Surprise me* (task 5.64) draws one book from the same pool: `surprise` and `whyItFits`, below.
 import { kWords } from "./plan-rail";

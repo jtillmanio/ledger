@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import type { PlanMove } from "@/db/writes";
+import type { PlanMove } from "@/db/plan-writes";
 import { quarterName } from "@/lib/format";
 import { sendMove, undoMove } from "@/lib/plan-client";
 import { refusal } from "@/lib/plan-open";

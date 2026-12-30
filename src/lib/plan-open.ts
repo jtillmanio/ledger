@@ -3,7 +3,7 @@
 // quarter already over (5.35 owns a quarter's end). Whether a quarter is open is derived from today
 // and N, never stored (hard rule 2). Pure (bar `refusal`, which reads a response), as `planSuggestions` is: today is an argument (the
 // Eastern day, D-67), and N is `reading_settings.plan_opens_weeks`. The writes check it through
-// `assertOpen` in src/db/writes.ts.
+// `assertOpen` in src/db/plan-writes.ts.
 import { quarterName } from "@/lib/format";
 import { isQuarter } from "@/lib/quarter";
 

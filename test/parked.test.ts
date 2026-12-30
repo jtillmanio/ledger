@@ -267,7 +267,7 @@ describe("what parking refuses (AC-4)", () => {
 
   // TASK-109 (AC-3): the status control and the row's ⋯ offer *Park* by the browser's twin of PARKS_FROM.
   it("the UI's parkable offers Park for exactly the statuses the server parks from", async () => {
-    const { PARKS_FROM, BOOK_STATUSES } = await import("../src/db/writes");
+    const { PARKS_FROM, BOOK_STATUSES } = await import("../src/db/write-base");
     expect(BOOK_STATUSES.filter((s) => parked.parkable(s))).toEqual([...PARKS_FROM]);
     expect(parked.parkable(null)).toBe(false);
   });

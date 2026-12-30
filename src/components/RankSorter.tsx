@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import type { SortItem } from "@/components/ThisOrThat";
 import { useUndo, type OfferChip } from "@/components/Undo";
 import type { SorterRead } from "@/app/api/progress/book/rank/route";
-import type { RankChange } from "@/db/writes";
+import type { RankChange } from "@/db/book-read-writes";
 import { undoError } from "@/lib/undo-refusal";
 
 // The sheet loads only when it opens, so it adds nothing to a route's first load (the performance budget).

@@ -312,7 +312,7 @@ export const books = pgTable("books", {
   calibreId: integer("calibre_id"),
   // When the book was added in the app (task 2.10b, D-104): *Recently added* reads it. No
   // default, on purpose: load.ps1 / load.sh name their columns in \copy books(...), so every
-  // loaded row stays NULL and only createBooks (src/db/writes.ts) stamps one. A fact about the
+  // loaded row stays NULL and only createBooks (src/db/book-add-writes.ts) stamps one. A fact about the
   // book in a single-user Ledger, not a per-user one (D-91).
   addedAt: timestamp("added_at", { withTimezone: true }),
   // Task 5.56 (TASK-288, D-251, amending D-87): the title, and the author, are ones you typed, so
@@ -481,7 +481,7 @@ export const readEvents = pgTable("read_events", {
   // first ten, read off the order. The year is extract(year FROM finished_on),
   // never stored (D-21), so a read with no date has no rank. A rank on the read,
   // not the book, lets a book reread in another year rank in both. NULL is
-  // unranked (*Not ranked yet*). Written only through rankRead in writes.ts.
+  // unranked (*Not ranked yet*). Written only through rankRead in book-read-writes.ts.
   yearRank: integer("year_rank"),
   // Which of your copies this listen was (task 5.53, D-249), NULL when not said or
   // the book has one. Removing the copy empties it and keeps the read.
@@ -567,7 +567,7 @@ export const readingPlan = pgTable("reading_plan", {
   // planned there and finished; this is the owner's intent, so it is stored (hard rule 2). One per book (the
   // index below); the read that finishes it takes the row out (saveBookStatus). No user_id beside it (D-91).
   reread: boolean("reread").notNull().default(false),
-  // When the row entered its period (task 5.38c, TASK-225, D-220): stamped by the plan helpers in src/db/writes.ts as a
+  // When the row entered its period (task 5.38c, TASK-225, D-220): stamped by the plan helpers in src/db/plan-writes.ts as a
   // book joins a period, never on a reorder within one, and put back by every undo. No default: a loaded row (load.ps1's
   // \copy names its columns) has none, and sorts last in *Recommended*, which reads it for On deck. A fact about the
   // row, not a ranking: the order is derived in plan_suggestions (hard rule 2). No user_id beside it (D-91).
@@ -668,7 +668,7 @@ export const runQueue = pgTable("run_queue", {
 // The audiobooks you mean to listen to next, in order (task 5.14, F-59): the
 // same shape as run_queue (data model 2.16), with no user_id (D-91). The order
 // is authored, so it is stored, contiguous from 1, and written only through
-// the listen-queue helpers in src/db/writes.ts. The order's UNIQUE is
+// the listen-queue helpers in src/db/listen-writes.ts. The order's UNIQUE is
 // DEFERRABLE INITIALLY DEFERRED in the migration, which drizzle can't express.
 // A soft-deleted book keeps its row; every read filters it out (hard rule 4).
 export const listenQueue = pgTable("listen_queue", {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { HandItem } from "@/db/writes";
+import type { HandItem } from "@/db/book-add-writes";
 import { addTo, MAX_PAGES, MAX_POSITION, MAX_WORDS, seriesNameKey, type Target } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 

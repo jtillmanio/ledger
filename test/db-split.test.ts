@@ -1,6 +1,6 @@
-// Tasks 6.79 and 6.80 (D-282): `writes.ts` and `queries.ts` are split by subject. What has moved so far, module by
-// module: a name is declared in its module and no longer in the old file. Each part adds its modules here, from
-// docs/review/db-split-map.md.
+// Tasks 6.79 and 6.80 (D-282): the two big files of src/db, `writes` and `queries`, are split by subject. What has
+// moved so far, module by module: a name is declared in its module and no longer in the old file. Each part adds its
+// modules here, from docs/review/db-split-map.md.
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { DB, declared, parse } from "./db-source";
@@ -11,8 +11,11 @@ import { DB, declared, parse } from "./db-source";
  */
 type Moved = { exported: string[]; shared?: string[]; own?: string[] };
 
+/** The old files that are deleted, by bare name: 6.79's last part took the first, 6.80's last part adds `queries`. */
+const GONE = ["writes"];
+
 const MOVED: Record<string, Record<string, Moved>> = {
-  "src/db/writes.ts": {
+  writes: {
     "src/db/write-base.ts": {
       exported: [
         "BOOK_STATUSES", "SETTABLE_STATUSES", "PARKS_FROM", "IN_PROGRESS", "RefusedStatus", "isStamp", "Tx", "Period", "textArray", "addLock",
@@ -144,7 +147,7 @@ const MOVED: Record<string, Record<string, Moved>> = {
       own: ["undoInside", "undoRelease", "undoCopies"],
     },
   },
-  "src/db/queries.ts": {
+  queries: {
     "src/db/query-parts.ts": {
       exported: ["WithTotal"],
       shared: [
@@ -194,19 +197,18 @@ describe.each(parts)("$module, moved out of $old", ({ old, module, exported, sha
     expect(out.filter((n) => moved.includes(n)).sort()).toEqual([...exported, ...shared].sort());
   });
 
+  if (GONE.includes(old)) return;
+
   it("left none of them declared in the old file", () => {
-    const names = statements(old).flatMap(declared);
+    const names = statements(`src/db/${old}.ts`).flatMap(declared);
     expect([...exported, ...shared, ...own].filter((n) => names.includes(n))).toEqual([]);
   });
 
   it("is re-exported by the old file for the names it exported before, and no others", () => {
-    expect(reExported(old, module).sort()).toEqual([...exported].sort());
+    expect(reExported(`src/db/${old}.ts`, module).sort()).toEqual([...exported].sort());
   });
 });
 
-it("src/db/writes.ts holds only named re-exports", () => {
-  const all = statements("src/db/writes.ts");
-  expect(all.length).toBeGreaterThan(0);
-  const other = all.filter((s) => !(ts.isExportDeclaration(s) && s.moduleSpecifier && s.exportClause && ts.isNamedExports(s.exportClause)));
-  expect(other.map((s) => s.getText().split("\n")[0])).toEqual([]);
+it.each(GONE)("src/db has no %s module again", (name) => {
+  expect(Object.keys(DB).filter((file) => new RegExp(`^src/db/${name}(\\.tsx?$|/)`).test(file))).toEqual([]);
 });

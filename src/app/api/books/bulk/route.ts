@@ -6,7 +6,8 @@ import { parsePicked } from "@/lib/book-items";
 import { MAX_LINES } from "@/lib/book-parse";
 import { noteId } from "@/lib/inbox";
 import { bookMatches } from "@/db/queries";
-import { addBooks, addPicked, AmbiguousSeries, ClosedQuarter, type BookItem } from "@/db/writes";
+import { addBooks, addPicked, AmbiguousSeries, type BookItem } from "@/db/book-add-writes";
+import { ClosedQuarter } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 

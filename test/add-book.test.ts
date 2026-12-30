@@ -374,7 +374,7 @@ describe("undo (AC-5)", () => {
 
   it("refuses once the book has been read since, even when it is back to a bare To read (task 1.5)", async () => {
     const done = await add(hand({ title: "Fresh", author: "Hand Author" }));
-    const { saveBookStatus } = await import("../src/db/writes");
+    const { saveBookStatus } = await import("../src/db/book-status-writes");
     await saveBookStatus(USER, { bookId: "fresh-hand-author", status: "read", finish: { on: null, precision: "none" } });
     await saveBookStatus(USER, { bookId: "fresh-hand-author", status: "to_read" });
     expect(await undo(done.body)).toBe(409);
@@ -473,7 +473,7 @@ describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
 
   it("when the plan insert fails, the add writes no book_status row: one transaction", async () => {
     await sql`INSERT INTO books (id, title, author_id) VALUES ('red-seas', 'Red Seas', 'joe-abercrombie')`;
-    const { addBook } = await import("../src/db/writes");
+    const { addBook } = await import("../src/db/book-add-writes");
     // A period the reading_plan CHECK refuses, past the route's parser: the plan insert fails after the status is written.
     const failure = async (p: Promise<unknown>) => {
       const e = await p.then(() => null, (err) => err as { code?: string; cause?: { code?: string } });
@@ -490,7 +490,7 @@ describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
 
   it("an undo refuses, changing nothing, once the book has moved to another period", async () => {
     const done = await add(hand({ title: "Fresh", author: "Hand Author" }), Q1);
-    const { planMove } = await import("../src/db/writes");
+    const { planMove } = await import("../src/db/plan-writes");
     await planMove(USER, "fresh-hand-author", "2027-Q1", "2028");
     expect(await undo(done.body)).toBe(409);
     expect(await plan()).toEqual([{ book_id: "fresh-hand-author", period: "2028", ordinal: null }]);
@@ -958,7 +958,7 @@ describe("Coming out (task 5.7, TASK-100)", () => {
 
   it("Undo is refused, changing nothing, once Got it has given the book a status", async () => {
     const done = await add(hand({ title: "Wind and Truth", author: "Brandon Sanderson" }), comingOut("2026-12-06"));
-    const { saveBookStatus } = await import("../src/db/writes");
+    const { saveBookStatus } = await import("../src/db/book-status-writes");
     await saveBookStatus(USER, { bookId: "wind-and-truth-brandon-sanderson", status: "to_read" });
     expect(await undo(done.body)).toBe(409);
     expect(await releaseRows()).toEqual([{ book_id: "wind-and-truth-brandon-sanderson", release_date: "2026-12-06" }]);

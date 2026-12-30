@@ -209,7 +209,7 @@ describe("who is asked, and what runs it (AC-5)", () => {
     dates = { 1: "2027-05-04" };
     await run();
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'Again'`;
-    const w = await import("../src/db/writes");
+    const w = await import("../src/db/book-add-writes");
     const hand = { title: "Again", author: "An Author", series: null, position: null, pages: null, words: null };
     expect(await w.addBook(USER, { hand }, { kind: "release", date: "2027-06-01", source: "hardcover" })).toMatchObject({ ok: true, bookId: "Again" });
     dates = { 1: "2027-06-01" };

@@ -374,7 +374,7 @@ describe("told when a source's name differs (task 5.56, TASK-290)", () => {
   });
 
   it("two books in Calibre make one row; Keep mine on the last takes it away and the heading drops by one; Undo brings both back (AC-3)", async () => {
-    const writes = await import("../src/db/writes");
+    const writes = await import("../src/db/book-name-writes");
     await names("b1", "calibre", "Fifth Season, The");
     await names("b2", "calibre", "Gideon", "Tamsyn Muir");
     expect(row(await inbox())).toContain("2 books are named differently in Calibre<");

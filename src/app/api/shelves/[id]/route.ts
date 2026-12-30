@@ -4,10 +4,11 @@ import { apiUserId, unauthorized } from "@/lib/auth";
 import { MAX_ID } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
 import {
-  deleteShelf, moveOnShelf, renameShelf, saveShelfDescription, saveShelfNote, shelfName, takeOffShelf, undoCreateShelf,
-  undoDeleteShelf, undoShelfDescription, undoShelfMove, undoShelfNote, undoShelfRename, undoTakeOffShelf,
+  deleteShelf, moveOnShelf, renameShelf, saveShelfDescription, saveShelfNote, takeOffShelf, undoCreateShelf, undoDeleteShelf,
+  undoShelfDescription, undoShelfMove, undoShelfNote, undoShelfRename, undoTakeOffShelf,
   type ShelfDelete, type ShelfDescriptionChange, type ShelfMove, type ShelfNoteChange, type ShelfRemoval, type ShelfRename,
-} from "@/db/writes";
+} from "@/db/book-shelf-writes";
+import { shelfName } from "@/db/write-base";
 
 export const runtime = "nodejs";
 

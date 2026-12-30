@@ -15,13 +15,19 @@ const DAY = "2027-02-10";
 const STARTED = new Date("2027-02-01T16:00:00Z");
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-add-writes")
+  & typeof import("../src/db/book-status-writes")
+  & typeof import("../src/db/plan-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-add-writes")),
+    ...(await import("../src/db/book-status-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 
@@ -160,10 +166,10 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
       export function inner() { return 3; }
       export function imported() { return inner(); }
       export function renamed() { return 4; }`;
-    const page = `import { imported, renamed as other } from "@/db/writes";
+    const page = `import { imported, renamed as other } from "@/db/all-writes";
       function shadowed() { return imported() + other(); }
       shadowed();`;
-    expect(uncalled({ "src/db/writes.ts": writes, "src/app/page.tsx": page })).toEqual(["again", "arrow", "property", "said", "shadowed"]);
+    expect(uncalled({ "src/db/all-writes.ts": writes, "src/app/page.tsx": page })).toEqual(["again", "arrow", "property", "said", "shadowed"]);
   });
 
   it("a field, a parameter or a variable with the function's name is not a call, and { name } is", () => {
@@ -181,14 +187,14 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
     ["under another name", 'export { place as put } from "./plan-writes";'],
     ["an import, then export { … }", 'import { place } from "./plan-writes"; export { place };'],
   ])("a function named only on a re-export list is not used: %s", (_, list) => {
-    expect(uncalled({ "src/db/plan-writes.ts": PLAN, "src/db/writes.ts": list })).toEqual(["place"]);
+    expect(uncalled({ "src/db/plan-writes.ts": PLAN, "src/db/all-writes.ts": list })).toEqual(["place"]);
   });
 
   it.each<[string, Files]>([
-    ["through a list", { "src/db/writes.ts": 'export { place } from "./plan-writes";', "src/app/page.tsx": 'import { place } from "@/db/writes"; place();' }],
+    ["through a list", { "src/db/all-writes.ts": 'export { place } from "./plan-writes";', "src/app/page.tsx": 'import { place } from "@/db/all-writes"; place();' }],
     ["through two, renamed on each", {
-      "src/db/middle.ts": 'export { place as put } from "./plan-writes";', "src/db/writes.ts": 'import { put } from "./middle"; export { put as set };',
-      "src/app/page.tsx": 'import { set as go } from "@/db/writes"; go();',
+      "src/db/middle.ts": 'export { place as put } from "./plan-writes";', "src/db/all-writes.ts": 'import { put } from "./middle"; export { put as set };',
+      "src/app/page.tsx": 'import { set as go } from "@/db/all-writes"; go();',
     }],
     ["from a sibling module", { "src/db/book-writes.ts": 'import { place } from "./plan-writes"; const placed = place();' }],
     ["by a relative path", { "src/app/page.tsx": 'import { place } from "../db/plan-writes"; place();' }],
@@ -214,9 +220,9 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
     const sibling = { "src/db/plan-writes.ts": 'import { LIMIT } from "./write-base"; export const over = LIMIT + 1;' };
     expect(leaked(["LIMIT"], { ...base, ...sibling })).toEqual([]);
     expect(leaked(["LIMIT"], base)).toEqual(["LIMIT: exported, and no other file uses it"]);
-    expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": 'export { LIMIT } from "./write-base";' })).toEqual(["LIMIT: on a re-export list"]);
+    expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/all-writes.ts": 'export { LIMIT } from "./write-base";' })).toEqual(["LIMIT: on a re-export list"]);
     for (const star of ['export * from "./write-base";', 'export * as base from "./write-base";']) {
-      expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/writes.ts": star }), star).toEqual(["LIMIT: on a re-export list"]);
+      expect(leaked(["LIMIT"], { ...base, ...sibling, "src/db/all-writes.ts": star }), star).toEqual(["LIMIT: on a re-export list"]);
     }
     expect(leaked(["LIMIT"], { ...base, ...sibling, "src/app/page.tsx": 'import { LIMIT } from "@/db/write-base"; alert(LIMIT);' })).toEqual(["LIMIT: used outside src/db"]);
     expect(leaked(["GONE"], base)).toEqual(["GONE: declared nowhere"]);

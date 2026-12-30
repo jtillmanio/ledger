@@ -26,14 +26,14 @@ const FOLLOWED = ["next_in_series", "next_on_shelf", "from_author"];
 
 const sql = testSql();
 let q: typeof import("../src/db/queries");
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-add-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   q = await import("../src/db/queries");
-  w = await import("../src/db/writes");
+  w = await import("../src/db/book-add-writes");
   appSql = (await import("../src/db")).sql;
 });
 

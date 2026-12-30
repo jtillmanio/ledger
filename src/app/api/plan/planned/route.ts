@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { ClosedQuarter, markQuarterPlanned, undoQuarterPlanned } from "@/db/writes";
+import { markQuarterPlanned, undoQuarterPlanned } from "@/db/plan-quarter-writes";
+import { ClosedQuarter } from "@/db/plan-writes";
 import { isQuarter } from "@/lib/quarter";
 
 export const runtime = "nodejs";

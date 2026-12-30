@@ -3,7 +3,7 @@
 // a book planned or started since is a 409 that names it. 5.63 (TASK-304) plans a series with the same write.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
-import type { PlacedMany } from "../src/db/writes";
+import type { PlacedMany } from "../src/db/plan-writes";
 import { testSql, truncateAll } from "./db";
 
 const USER = "test-user";
@@ -19,7 +19,8 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 let sql: ReturnType<typeof testSql>;
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-status-writes")
+  & typeof import("../src/db/plan-writes");
 let route: typeof import("../src/app/api/plan/draft/route");
 let appSql: { end: () => Promise<void> };
 
@@ -28,7 +29,10 @@ beforeAll(async () => {
   sql = testSql();
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = url;
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-status-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   route = await import("../src/app/api/plan/draft/route");
   appSql = (await import("../src/db")).sql;
 });

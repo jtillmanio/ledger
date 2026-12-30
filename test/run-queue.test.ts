@@ -1,6 +1,6 @@
 // Task 1.10 (data model 2.16): the comics Up next queue, against the TEST
 // database. Every ordinal move goes through the queue route and
-// src/db/writes.ts's helpers, which keep the order contiguous from 1; the
+// src/db/comics-writes.ts's helpers, which keep the order contiguous from 1; the
 // queue row survives a mark, and a run's state is read back through
 // run_queue_state and upNext, never written to the queue.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +15,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/comics-writes");
 let q: typeof import("../src/db/queries");
 let route: typeof import("../src/app/api/queue/route");
 let appSql: { end: () => Promise<void> };
@@ -23,7 +23,7 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = await import("../src/db/comics-writes");
   q = await import("../src/db/queries");
   route = await import("../src/app/api/queue/route");
   appSql = (await import("../src/db")).sql;

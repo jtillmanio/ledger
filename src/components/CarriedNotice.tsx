@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import type { PlanMove } from "@/db/writes";
+import type { PlanMove } from "@/db/plan-writes";
 import { carriedLine } from "@/lib/quarter-close";
 import { undoError } from "@/lib/undo-refusal";
 

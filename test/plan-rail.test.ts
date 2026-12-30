@@ -449,14 +449,14 @@ describe("a book's hue: its top-level genre's family (task 4.5, AC-5)", () => {
 const USER = "test-user";
 const sql = testSql();
 let q: typeof import("../src/db/queries");
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/plan-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   q = await import("../src/db/queries");
-  w = await import("../src/db/writes");
+  w = await import("../src/db/plan-writes");
   appSql = (await import("../src/db")).sql;
 });
 

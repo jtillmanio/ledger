@@ -377,7 +377,8 @@ describe("why it fits, three reasons at most (5.64)", () => {
 let sql: ReturnType<typeof testSql>;
 let route: typeof import("../src/app/api/plan/draft/route");
 let surpriseRoute: typeof import("../src/app/api/plan/surprise/route");
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/plan-quarter-writes")
+  & typeof import("../src/db/plan-writes");
 let appSql: { end: () => Promise<void> };
 
 beforeAll(async () => {
@@ -387,7 +388,10 @@ beforeAll(async () => {
   process.env.DATABASE_URL = url;
   route = await import("../src/app/api/plan/draft/route");
   surpriseRoute = await import("../src/app/api/plan/surprise/route");
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/plan-quarter-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   appSql = (await import("../src/db")).sql;
 });
 afterAll(async () => {

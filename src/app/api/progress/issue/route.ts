@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, issueProgress, issues, runIssues, runs } from "@/db";
-import { redateIssue } from "@/db/writes";
+import { redateIssue } from "@/db/comics-writes";
 import { jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isRowId } from "@/lib/row-id";

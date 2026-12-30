@@ -23,7 +23,11 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 vi.mock("@/lib/finish-date", async (orig) => ({ ...(await orig<typeof import("../src/lib/finish-date")>()), today: () => "2026-06-15" }));
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-add-undo")
+  & typeof import("../src/db/book-add-writes")
+  & typeof import("../src/db/book-status-writes")
+  & typeof import("../src/db/plan-quarter-writes")
+  & typeof import("../src/db/plan-writes");
 let q: typeof import("../src/db/queries");
 let planRoute: typeof import("../src/app/api/plan/route");
 let appSql: { end: () => Promise<void> };
@@ -31,7 +35,13 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-add-undo")),
+    ...(await import("../src/db/book-add-writes")),
+    ...(await import("../src/db/book-status-writes")),
+    ...(await import("../src/db/plan-quarter-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   q = await import("../src/db/queries");
   planRoute = await import("../src/app/api/plan/route");
   appSql = (await import("../src/db")).sql;
@@ -125,7 +135,7 @@ describe("every way in joins the end, every way out closes the gap, each undo ex
     const done = await w.addBook(USER, { use: "d" }, { kind: "on_deck" });
     expect(done).toMatchObject({ ok: true, bookId: "d" });
     expect(await deck()).toEqual(["a:1", "b:2", "d:3"]);
-    expect(await w.undoAddBooks(USER, done as import("../src/db/writes").AddedEntry)).toBe(true);
+    expect(await w.undoAddBooks(USER, done as import("../src/db/book-add-writes").AddedEntry)).toBe(true);
     expect(await deck()).toEqual(["a:1", "b:2"]);
   });
 

@@ -1,7 +1,7 @@
 // Task 5.14, part 1 of 2 (TASK-106, F-59, D-139) against the TEST database:
 // the order you mean to listen in is listen_queue(book_id, position),
 // contiguous from 1 like run_queue (data model 2.16), with no user_id (D-91).
-// Every move goes through /api/listen-queue and src/db/writes.ts's helpers;
+// Every move goes through /api/listen-queue and src/db/listen-writes.ts's helpers;
 // a status write through /api/progress/book takes a queued book off when it
 // enters Listening, Read or DNF, and its undo puts it back where it was. The
 // export is test/export-tables.test.ts; the verbs and the status screens are

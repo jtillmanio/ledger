@@ -211,7 +211,7 @@ describe("a book's universe on every books list (task 2.2j, D-134, AC-3)", () =>
 describe("saveBookStatus (R0-C1)", () => {
   it("a bare status change keeps an existing rating and finish date; an explicit null clears", async () => {
     await sql`INSERT INTO books (id, title) VALUES ('b1', 'Book 1')`;
-    const { saveBookStatus } = await import("../src/db/writes");
+    const { saveBookStatus } = await import("../src/db/book-status-writes");
     const finish = { on: "2024-03-11", precision: "exact" as const };
     await saveBookStatus(USER, { bookId: "b1", status: "read", finish, rating: 4.5 });
     await saveBookStatus(USER, { bookId: "b1", status: "dnf" });

@@ -17,7 +17,8 @@ const USER = "test-user";
 const PERIOD = "2027-Q1";
 
 const sql = testSql();
-let w: typeof import("../src/db/writes");
+let w: typeof import("../src/db/book-shelf-writes")
+  & typeof import("../src/db/plan-writes");
 let tw: typeof import("../src/db/title-shelf-writes");
 let moveTo: ReturnType<typeof vi.fn>;
 let appSql: { end: () => Promise<void> };
@@ -25,7 +26,10 @@ let appSql: { end: () => Promise<void> };
 beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
-  w = await import("../src/db/writes");
+  w = {
+    ...(await import("../src/db/book-shelf-writes")),
+    ...(await import("../src/db/plan-writes")),
+  };
   tw = await import("../src/db/title-shelf-writes");
   moveTo = vi.mocked((await import("../src/lib/order")).moveTo) as unknown as ReturnType<typeof vi.fn>;
   appSql = (await import("../src/db")).sql;

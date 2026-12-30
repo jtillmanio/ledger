@@ -7,7 +7,7 @@ import { moveTo } from "@/lib/order";
 /*
  * Title shelves' writes (task 8.6, TASK-201; F-34; data model 2.5e; D-91, D-159). A shelf of `kind = 'titles'`
  * holds films and shows in your own order, each with a note: `shelf_titles(shelf_id, title_id, ordinal, note)`,
- * as `shelf_books` is to a book shelf (the writes in src/db/writes.ts, task 5.1). Every write to one shelf locks
+ * as `shelf_books` is to a book shelf (the writes in src/db/book-shelf-writes.ts, task 5.1). Every write to one shelf locks
  * its `shelves` row first, so two writes to a shelf never interleave; a shelf is made under `addLock`, so a name
  * is checked and taken in one step. The order is authored and stored, `ordinal` 1…N; a note is the placement's,
  * so one title on two shelves keeps two notes. What is read on a shelf is derived (`titleShelfDetail`,
@@ -15,7 +15,7 @@ import { moveTo } from "@/lib/order";
  *
  * A shelf holds books or titles, never both (2.5e: two narrow tables, no polymorphic key, so only the write
  * keeps them apart). A title is never put on a books shelf here, and a book add to a titles shelf is refused by
- * `refuseDestination` in writes.ts; both answer `wrong-kind` (the routes' 400). A name in use is refused within
+ * `refuseDestination` in book-add-writes.ts; both answer `wrong-kind` (the routes' 400). A name in use is refused within
  * your live title shelves only (D-159's rule, kept to its kind): a book shelf of the same name is no clash, and
  * a shelf's id, the name's slug, is still never another shelf's.
  *

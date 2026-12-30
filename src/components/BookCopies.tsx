@@ -6,7 +6,7 @@ import Menu from "@/components/Menu";
 import OwnedToggles, { COPIES_ID, CopyRefused, OWNED_COPY, sendCopies, undoCopy, type OwnedCopy } from "@/components/OwnedToggles";
 import { useUndo } from "@/components/Undo";
 import type { OwnedBookCopy as Copy } from "@/db/queries";
-import type { CopyChange } from "@/db/writes";
+import type { CopyChange } from "@/db/book-copy-writes";
 
 const FORMATS = ["physical", "audio"] as const;
 /** A copy with no name, as its controls and the toast say it. */

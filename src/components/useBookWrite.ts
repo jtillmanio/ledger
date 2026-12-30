@@ -7,7 +7,7 @@ import { useFollowOffer } from "@/components/FollowOffer";
 import { useRankSorter } from "@/components/RankSorter";
 import { useUndo, type OfferChip, type RankChip, type UndoEntry } from "@/components/Undo";
 import type { FinishOffer } from "@/db/queries";
-import type { Decked, OnDeck } from "@/db/writes";
+import type { Decked, OnDeck } from "@/db/follow-writes";
 import { deckChip, offerChips } from "@/lib/follow-offer";
 import type { Precision } from "@/lib/format";
 import { undoError } from "@/lib/undo-refusal";

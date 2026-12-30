@@ -3,9 +3,8 @@ import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
 import { isPlanEnd } from "@/lib/quarter";
 import { quarterClose } from "@/db/queries";
-import {
-  CLOSE_DECISIONS, ClosedQuarter, decideLeftover, parsePlanMove, undoClose, type CloseDecision, type PlanMove,
-} from "@/db/writes";
+import { CLOSE_DECISIONS, decideLeftover, undoClose, type CloseDecision } from "@/db/plan-quarter-writes";
+import { ClosedQuarter, parsePlanMove, type PlanMove } from "@/db/plan-writes";
 
 export const runtime = "nodejs";
 

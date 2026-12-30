@@ -8,7 +8,7 @@ import { Headphones } from "@/components/nav/Icons";
 import { useRankSorter, type SorterRead } from "@/components/RankSorter";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
 import { bookHref } from "@/components/StatusBookRow";
-import type { RankChange } from "@/db/writes";
+import type { RankChange } from "@/db/book-read-writes";
 import { partText, type PlacePart } from "@/lib/format";
 import { undoError } from "@/lib/undo-refusal";
 

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bad, jsonBody } from "@/lib/api-body";
 import { apiUserId, unauthorized } from "@/lib/auth";
-import { isDecked, takeBackDecked, undoTakeBack, type Decked } from "@/db/writes";
+import { isDecked, takeBackDecked, undoTakeBack, type Decked } from "@/db/follow-writes";
 
 export const runtime = "nodejs";
 

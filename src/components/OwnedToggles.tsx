@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import type { CopyChange } from "@/db/writes";
+import type { CopyChange } from "@/db/book-copy-writes";
 import { UndoRefused } from "@/lib/undo-refusal";
 
 /** A copy you can say you own (task 5.17, D-132). The ebook is Calibre's (`calibre_id`, D-90), never toggled. */
