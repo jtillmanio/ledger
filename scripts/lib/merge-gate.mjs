@@ -254,8 +254,13 @@ export function changedSince(judged, now) {
  * A commit status as a check. Vercel's free plan makes 100 deployments a day.
  * Past that, `Preview` waits with no link to a build (preview-deploy.mjs), and
  * that is "limited", not "pending": it can take hours, and nothing is running.
+ *
+ * Vercel's own status doesn't count, either way. `Preview` follows the same
+ * build to its end, and a refusal from before Vercel stopped deploying branches
+ * by itself stays red on its head for good.
  */
 export function statusCheck({ context, state, target_url: url = null }) {
+  if (context === "Vercel") return { name: context, state: "skipped" };
   return { name: context, state: context === PREVIEW_CONTEXT && waitsForRoom({ state, url }) ? "limited" : state };
 }
 

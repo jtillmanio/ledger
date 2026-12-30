@@ -112,6 +112,14 @@ describe("preview: a head's statuses, start to finish", () => {
     expect(await run(world({ statuses, diffs, ends: { "https://b": "CANCELED" } }))).toEqual([["pending", "https://b"], ["pending", "https://new"], ["success", "https://new"]]);
   });
 
+  it("gives the replacement its minute when an earlier run asked for the build that was canceled", async () => {
+    const w = world({ statuses: { [HEAD]: { state: "pending", url: "https://mine" } }, ends: { "https://mine": "CANCELED" } });
+    let looks = 0;
+    w.io.find = async () => (++looks === 2 ? { url: "https://late" } : null);
+    expect((await run(w)).at(-1)).toEqual(["success", "https://late"]);
+    expect(w.asked).not.toContain("create");
+  });
+
   it("looks for the deployment that replaces a canceled one: Neon cancels a branch's first to make its database", async () => {
     const w = world({ found: "https://first", ends: { "https://first": "CANCELED" } });
     const find = w.io.find;

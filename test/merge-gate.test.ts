@@ -347,6 +347,14 @@ describe("the verdict", () => {
     expect(status("Other", "pending", null)).toBe("pending");
   });
 
+  it("leaves Vercel's own status out: a refusal from before the switch is never cleared", () => {
+    const vercel = (state: string) => statusCheck({ context: "Vercel", state, target_url: "https://vercel.com" });
+    for (const state of ["failure", "pending", "error"]) expect(verdict(good({ checks: [...good().checks, vercel(state)] })).merge, state).toBe(true);
+    // And a green one is no stand-in for `Preview`.
+    const without = good().checks.filter((c) => c.name !== "Preview");
+    expect(verdict(good({ checks: [...without, vercel("success")] })).merge).toBe(false);
+  });
+
   it("its own check never holds it up, and the words fit a check run's title", () => {
     expect(verdict(good({ checks: [...good().checks, { name: "merge-gate", state: "pending" }] })).merge).toBe(true);
     const long = verdict(good({ drift: { update: true, reasons: ["x".repeat(400)] } }));

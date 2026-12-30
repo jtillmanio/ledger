@@ -80,8 +80,10 @@ export async function preview(pull, io) {
     io.say("that build was canceled, so this head needs its own");
   }
   for (let left = 2; ; left--) {
-    // Nothing makes a head's first deployment but this, so there is none to wait for yet.
-    const made = (await (left === 2 ? io.find() : look(io))) ?? (await io.create());
+    // Nothing makes a head's first deployment but this workflow, so there is one to
+    // wait for only when a deployment of this head was canceled, here or in an earlier run.
+    const replaced = left < 2 || (next.do === "follow" && next.from === pull.head);
+    const made = (await (replaced ? look(io) : io.find())) ?? (await io.create());
     if (made.limited) {
       io.say("Vercel has no room left today");
       return io.post({ state: "pending", url: null, description: "Vercel's daily limit of deployments is reached. Asks again every half hour" });
