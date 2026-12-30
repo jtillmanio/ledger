@@ -1,7 +1,7 @@
 ---
 id: TASK-386
 title: 6.81 The comics mark is written in `src/db`
-status: In progress
+status: Done
 depends_on: [TASK-376]
 size: S
 model: opus
@@ -31,12 +31,12 @@ Marking an issue read or unread is written where every other write is, and works
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 `npm test`: a test fails when a route under `src/app/api/progress` writes a table
 itself, and the issue-progress route tests pass with their expected answers
 and status codes unchanged.
-- [ ] AC-2: Given a read dated to the microsecond, marking it unread and undoing gives back the same `completed_at` and precision.
-- [ ] AC-3: Given a placement removed from its run, or whose issue or run is deleted, marking it read answers 404 and writes nothing.
+- [x] AC-2: Given a read dated to the microsecond, marking it unread and undoing gives back the same `completed_at` and precision.
+- [x] AC-3: Given a placement removed from its run, or whose issue or run is deleted, marking it read answers 404 and writes nothing.
 
 ## Out of scope
 
@@ -56,6 +56,9 @@ and status codes unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-394 has to start a stopped run again inside each mark's own transaction, and needs to know the one tick is now `markIssue` → `docs/tasks/TASK-394-stop-a-run-storage.md` § Context
+- The source check reads imports, so a progress route that opened a Postgres client of its own would pass it → not tracked: only `src/db/index.ts` imports the client, and a second one would stand out in review
 
 ## Plan
 
@@ -104,7 +107,7 @@ AC-2 and AC-3 are behaviour that must not change, so their tests pass before the
 
 ## Review log
 
-Plan check R1 PASS (a separate agent) | Verify R1 PASS | Schema R1 APPROVE | Spec R1 APPROVE (one gap noted, closed: the source check covers the schema file too)
+Plan check R1 PASS (a separate agent) | Verify R1 PASS | Schema R1 APPROVE | Spec R1 APPROVE (one gap noted, closed: the source check covers the schema file too) | Audit R1 PASS (its note on an existing read's date closed with one assertion) | Close-out check APPROVE | Verify R2 PASS
 
 ## Blocked
 
@@ -112,7 +115,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

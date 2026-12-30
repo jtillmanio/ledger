@@ -9045,7 +9045,7 @@ it is converted.
     6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
     a stand-in replace the module the screen now reads.
 
-- ☐ 6.81 **The comics mark is written in `src/db`** · S. From the architecture
+- ☑ 6.81 **The comics mark is written in `src/db`** · S. From the architecture
   review (AR-8, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   `src/app/api/progress/issue/route.ts` writes `issue_progress` itself, the one
   progress write outside `src/db`. It moves to the comics module unchanged. After

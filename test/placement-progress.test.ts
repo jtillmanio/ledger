@@ -222,6 +222,7 @@ describe("undo through POST /api/progress/issue", () => {
     const before = await row(placementId);
     const prior = await write({ placementId, completed: true });
     expect(prior).toEqual({ completedAt: before.at, precision: "approximate" });
+    expect(await row(placementId)).toEqual(before);
     await undo(placementId, prior);
     expect(await row(placementId)).toEqual(before);
   });

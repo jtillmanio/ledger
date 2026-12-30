@@ -30,6 +30,7 @@ The app can remember that you gave up on a run, when and why, without touching w
 - **Which reads leave a stopped run out:** `inFlightRuns`, `inProgressRuns`, `upNext`, `nextUnread` with no run named, `lastTouchedRun`, and *In the middle of* on `/progress` (`src/db/queries.ts`). `doneRuns` keeps finished runs only; the stopped ones are a read of their own.
 - **The comics load empties what hangs from a run.** `etl/load-comics.ps1` and `.sh` name each table they clear, on purpose, so the new one joins the list; until the comics cutover (1.28) a load clears what was stopped. The full load clears it through `CASCADE`.
 - TASK-376, TASK-382 and TASK-386 (Ready) move the comics writes, reads and mark into modules of their own. Built after them, this goes in those modules.
+- *From TASK-386 (6.81, PR #728):* the one tick is `markIssue(userId, placementId, restore?)` in `src/db/comics-writes.ts`, for a mark and for an undo that puts a read back; `unmarkIssue` is the untick. Its check that the placement is live runs before its transaction, not in it. A route under `src/app/api/progress` may import neither `@/db` nor the schema (`test/module-boundaries.test.ts`), so starting the run again goes inside `markIssue`.
 - Data model: `docs/03-data-model.md` § 4 (where 5.16's table is proposed). Rules: `.claude/rules/schema.md`. Decisions: D-67, D-91, D-105, D-286.
 
 ## Acceptance criteria
