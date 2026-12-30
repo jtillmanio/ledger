@@ -53,7 +53,7 @@ status row, and `artist_progress` counts the album once.
 
 - `src/db/music-writes.ts` — park, unpark, their undos
 - `src/components/AlbumSheet.tsx`, `src/components/ArtistAlbums.tsx` — *Park*
-- `src/db/queries.ts`, `src/lib/parked.ts`, `src/lib/inbox.ts` — the music group and the counts
+- `src/db/shared-queries.ts`, `src/lib/parked.ts`, `src/lib/inbox.ts` — the music group and the counts
 - `src/app/parked/page.tsx`, `src/components/ParkedRow.tsx` — the group and its verbs
 - `test/music-parked.test.ts` (new), `test/e2e/parked-review.spec.ts`
 

@@ -22,12 +22,12 @@ Whichever screen you ask, the next book of a series is the same one, and a count
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 6.109 (M21; screen audit, batch AA). Feature F-45. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
-- **The finding**, SA-101 in `docs/review/screen-audit.md` § *Progress*, checked on `main` at `ef0dad9f`: `series_next` in `progressRows` (`src/db/queries.ts`) puts a passed novella last; `seriesPage` in the same file takes the first unread by position. The *read* and *total* of a completed or waiting series on Progress are `main_read` and `main_total`.
+- **The finding**, SA-101 in `docs/review/screen-audit.md` § *Progress*, checked on `main` at `ef0dad9f`: `series_next` in `progressRows` (`src/db/progress-queries.ts`) puts a passed novella last; `seriesPage` (`src/db/grouping-queries.ts`) takes the first unread by position. The *read* and *total* of a completed or waiting series on Progress are `main_read` and `main_total`.
 - **One rule in one place:** the plan says where (a function or view in `etl/views.sql`, or one query fragment, as `test/query-fragments.test.ts` checks), so the two can't drift again.
 - **For the owner, at the plan gate: does *Series you've started* follow too?** It says *Mike* today. Its order (`started_series()`, `follow_queue`) also picks the book a finish offers next, so changing it changes what *Finished* suggests. It wasn't asked before; until it is, *Started* and the finish stay as they are.
 - D-228 left the dashboard's *Or keep going* as it was: leave it.
 - 6.94 (TASK-405) settles the totals of *Started* and the series page. *main books* here is a different count, said in words beside it.
-- TASK-385 moves `queries.ts`'s code, TASK-387 and TASK-388 change Progress's pieces: build on whichever is Done.
+- TASK-387 and TASK-388 change Progress's pieces: build on whichever is Done.
 - Rules: `.claude/rules/schema.md`, hard rule 2; D-224, D-228.
 
 ## Acceptance criteria
@@ -52,7 +52,7 @@ more when it has none.
 
 ## Files likely touched
 
-- `src/db/queries.ts` (`seriesPage`, `progressRows`) or the modules they moved to, `etl/views.sql` if the rule goes there
+- `src/db/grouping-queries.ts` (`seriesPage`), `src/db/progress-queries.ts` (`progressRows`), `etl/views.sql` if the rule goes there
 - `src/components/ProgressRows.tsx`
 
 ## Verification

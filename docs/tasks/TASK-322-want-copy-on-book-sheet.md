@@ -23,7 +23,7 @@ A book's sheet shows the copies you want beside the ones you own, and lets you w
 
 - Roadmap: `docs/05-roadmap.md` § 5.54b (M17; from TASK-284, PR #522). Feature F-73. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **Split, 2 of 2.** Its merge ticks 5.54b.
-- **The read** is `bookDetail` (`src/db/queries.ts`), whose copies are the owned ones. A copy gains its `state`; `owned` keeps counting owned copies alone.
+- **The read** is `bookDetail` (`src/db/book-detail-queries.ts`), whose copies are the owned ones. A copy gains its `state`; `owned` keeps counting owned copies alone.
 - **The sheet's copies** are `src/components/BookCopies.tsx`: the two toggles while nothing has a name, else the list, and `CopyForm`, whose comment says wanting is 5.54's. The words for the format items are TASK-321's.
 - **Readers of those copies that must stay owned-only:** `src/components/WhichCopy.tsx`, since a listen can name only an audiobook you own, and `COPIES` counts in the Library's menu.
 - **The server's rule:** no unnamed wanted copy beside an owned one of its format (`wantCopy` refuses). So *I want it* on a format you own needs a name, and the form says that under the field before sending.
@@ -59,7 +59,7 @@ wanted from its row menu is on the Collection's *Want*; axe passes.
 
 ## Files likely touched
 
-- `src/db/queries.ts`: `bookDetail`
+- `src/db/book-detail-queries.ts`: `bookDetail`
 - `src/components/BookCopies.tsx`, `src/components/OwnedToggles.tsx`, `src/components/BookDetail.tsx`, `src/components/WhichCopy.tsx`
 - `src/app/globals.css`, `design/mockups.html`
 - `test/book-detail-query.test.ts`, `test/book-copies-ui.test.tsx`, `test/e2e/book-detail.spec.ts`

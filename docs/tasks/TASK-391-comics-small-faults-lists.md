@@ -29,8 +29,8 @@ The comics dashboard, run list and *Mark through…* say the right words, can be
   - SA-05: `src/app/comics/runs/page.tsx` ends at *No runs match that filter.*, and says it with no filter chosen as well. `EmptySlate` (`src/components/EmptySlate.tsx`) is the pattern.
   - SA-06: `.queued` is `inline-flex`, which drops the space before the number. SA-42 (roadmap 6.95) is the same slip on watch.
   - SA-08: `QueueBadge`'s *○ ready · 1 soft unread* wraps inside its badge.
-  - SA-64: `nextUnread` (`src/db/queries.ts`) stops at 50 and `BatchSheet`'s `Pick` doesn't say so.
-- TASK-382 (Ready) moves `nextUnread` out of `queries.ts`; TASK-330 may change `globals.css`. Whichever is built later rebases. Roadmap 2.4 and 2.9 rebuild the dashboard and the run list, with no task yet.
+  - SA-64: `nextUnread` (`src/db/comics-queries.ts`) stops at 50 and `BatchSheet`'s `Pick` doesn't say so.
+- TASK-382 (6.80) has moved `nextUnread` to `comics-queries.ts`; TASK-330 may change `globals.css`. Whichever is built later rebases. Roadmap 2.4 and 2.9 rebuild the dashboard and the run list, with no task yet.
 - Design: `design/mockups.html` § `home`, `runs`, `queue`; `docs/04-design.md` § 10 and § 14 (*Everywhere*). Rules: `.claude/rules/ui.md`.
 
 ## Acceptance criteria
@@ -60,7 +60,7 @@ centred in its button and is never cut while the row has room; the phone bar's
 
 - `src/app/comics/(dash)/page.tsx`, `src/app/comics/[runId]/page.tsx`, `src/app/comics/runs/page.tsx`
 - `src/components/QueueShelf.tsx`, `src/components/QueueButton.tsx`, `src/components/BatchSheet.tsx`
-- `src/db/queries.ts` (`nextUnread`)
+- `src/db/comics-queries.ts` (`nextUnread`)
 - `src/app/globals.css`
 
 ## Verification

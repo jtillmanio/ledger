@@ -24,7 +24,7 @@ From any book's `⋯` in the Library you can say you want it on paper or as an a
 - Roadmap: `docs/05-roadmap.md` § 5.54b (M17; from TASK-284, PR #522). Feature F-73. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **Split, 1 of 2** (`workflow.splitPolicy: split`; the whole is over eight files). TASK-322 is the book's sheet and ticks 5.54b.
 - **The menu** is `src/components/BookRowMenu.tsx`; its owned items come from `useOwnedToggle` and `OWNED_COPY` (`src/components/OwnedToggles.tsx`), and `BookStatus.tsx` hands it what the row owns.
-- **The read** is `listBooks` (`src/db/queries.ts`), which answers owned copies alone. Add what is wanted beside `owned`, never inside it: the *Physical* filter and the row's line count owned copies only (D-249).
+- **The read** is `listBooks` (`src/db/library-queries.ts`), which answers owned copies alone. Add what is wanted beside `owned`, never inside it: the *Physical* filter and the row's line count owned copies only (D-249).
 - **The write exists:** `POST /api/books/owned` with `state: "want"` (`wantCopy`), and `PATCH` with `{ undo }` or `{ copyId, remove: true }`, as `src/components/CollectionList.tsx` sends them. Removing needs the wanted copy's id.
 - **Ask at plan time:** a format with several wanted copies. Proposed: as with several owned ones, the item opens the book's sheet at its copies.
 - **The menu grows by two items**, and 6.22 is still open: near the bottom of a 360px screen its last items already open past the edge. Check that the new ones can be reached; if they can't, say so at the plan and build 6.22 first.
@@ -60,7 +60,7 @@ wanted from its row menu is on the Collection's *Want*; axe passes.
 
 ## Files likely touched
 
-- `src/db/queries.ts`: `listBooks`
+- `src/db/library-queries.ts`: `listBooks`
 - `src/components/BookRowMenu.tsx`, `src/components/OwnedToggles.tsx`, `src/components/BookStatus.tsx`
 - `src/app/books/list/page.tsx`
 - `src/components/Collection.tsx`

@@ -59,7 +59,7 @@ and from Status, with one full stop after a name that ends in one; axe passes.
 ## Files likely touched
 
 - `src/app/watch/page.tsx`, `src/components/WatchNow.tsx`, `src/components/WatchUpNext.tsx`, `src/components/WatchViews.tsx`
-- `src/app/globals.css`; `src/db/queries.ts` only if the count needs it
+- `src/app/globals.css`; `src/db/watch-queries.ts` only if the count needs it
 
 ## Verification
 

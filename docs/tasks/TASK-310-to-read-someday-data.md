@@ -61,7 +61,7 @@ in series order, a book's *Plan…* opens 2.3's picker, and axe passes.
 - `src/db/schema.ts` and a migration in `drizzle/`, if the owner picks a table
 - `src/db/export-tables.ts`, with a table
 - a writes module in `src/db/`, chosen at plan time: add, remove and their undos
-- `src/db/queries.ts`: the list
+- a reads module in `src/db/`, chosen at plan time: the list
 - `src/app/api/` (new route)
 - `test/to-read-someday.test.ts` (new), `test/export-tables.test.ts`
 

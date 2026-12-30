@@ -58,7 +58,7 @@ in series order, a book's *Plan…* opens 2.3's picker, and axe passes.
 ## Files likely touched
 
 - `scripts/` (new) and a route in `src/app/api/` (new), as the plan settles
-- a writes module in `src/db/`, chosen at plan time, and `src/db/queries.ts`
+- a writes module in `src/db/`, chosen at plan time, and a reads module in `src/db/`, chosen at plan time
 - `src/components/` (new): the review
 - `docs/COMMANDS.md`, if a command is added
 - `test/to-read-import.test.ts` (new), with a fixture CSV

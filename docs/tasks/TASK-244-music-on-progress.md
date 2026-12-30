@@ -49,7 +49,7 @@ albums in Up next; tab counts equal row counts; the feel-pass screenshots.
 
 ## Files likely touched
 
-- `src/db/queries.ts` — music's progress rows
+- `src/db/progress-queries.ts` — music's progress rows
 - `src/lib/progress.ts` — the *Music* chip and hrefs
 - `src/components/ProgressRows.tsx` — artist rows
 - `test/progress-lib.test.ts`, `test/progress-page.test.ts`, `test/e2e/progress.spec.ts` — the ACs

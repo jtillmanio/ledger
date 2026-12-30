@@ -24,7 +24,7 @@ When the Calibre sync is holding a book for the owner's decision, the Inbox says
 - Roadmap: `docs/05-roadmap.md` § 4.8 (M16). Its **Check:** is AC-1, verbatim. Owner, 2026-12-16, reviewing how the sync finds a book you were waiting for; not a cutover gate.
 - Why: the sync holds a near spelling, a same title under another author, or two Calibre books on one Ledger book (4.4, 4.6, D-89, D-133), and a held book takes none of Calibre's changes meanwhile. Only `/settings/calibre` lists them. The books dashboard's *Calibre last synced …* line (`src/components/CalibreSyncLine.tsx`) shows only past seven days, which the nightly sync (4.4d, D-224) never reaches, so nothing sends the owner to the page.
 - The row copies the Inbox's review rows: *Parked review* (5.15, TASK-111, D-105) and *Series you've started* (5.37, TASK-218, D-218) in `src/app/inbox/page.tsx`, their line helpers in `src/lib/inbox.ts`. The dashboards' inbox chip still counts notes only (the page's own comment).
-- The count is derived at read, never stored (hard rule 2): the newest `calibre_syncs` run's `report.waiting`, less each decidable entry (`near spelling`, `same title`; `DECIDABLE` in `src/app/settings/calibre/page.tsx`) that `calibre_decisions` has decided, read as `waitingDecisions()` reads it (`src/db/queries.ts`: a merge into a soft-deleted book doesn't count as decided). A `two calibre books` entry has no answer in the app and counts until a sync no longer lists it. 4.10 (TASK-265) adds a third decidable kind, so keep the decidable set in one place both read.
+- The count is derived at read, never stored (hard rule 2): the newest `calibre_syncs` run's `report.waiting`, less each decidable entry (`near spelling`, `same title`; `DECIDABLE` in `src/app/settings/calibre/page.tsx`) that `calibre_decisions` has decided, read as `waitingDecisions()` reads it (`src/db/shared-queries.ts`: a merge into a soft-deleted book doesn't count as decided). A `two calibre books` entry has no answer in the app and counts until a sync no longer lists it. 4.10 (TASK-265) adds a third decidable kind, so keep the decidable set in one place both read.
 - The query joins the Inbox's one `Promise.all` wave (task 0.9); `test/query-budget.test.ts` holds `/inbox` at `{ queries: 7, waves: 2 }` today.
 - Design: `design/mockups.html` `data-id="capture"` (the Inbox's *Unresolved* rows; `design/mockups-index.md` § `capture`). `ui.redrawFiles` lists both, so the frame gains the row in this PR, as TASK-218 drew its row.
 - Size: data access (one query) and UI. Kept whole like TASK-218: the files past eight are the Inbox-rendering tests' query mocks (`test/plan-reminder.test.ts`, `test/quarter-close-screens.test.ts`), each a one-line addition.
@@ -56,7 +56,7 @@ reports no violation.
 
 ## Files likely touched
 
-- `src/db/queries.ts` — a `calibreWaitingCount()` (or similar) beside `waitingDecisions()`
+- `src/db/shared-queries.ts` — a `calibreWaitingCount()` (or similar) beside `waitingDecisions()`
 - `src/lib/inbox.ts` — the row's line (*N books waiting for a decision*) and its href
 - `src/app/inbox/page.tsx` — the row, the heading's count, the query in the wave
 - `src/app/settings/calibre/page.tsx` or `src/lib/calibre-log.ts` — the decidable kinds moved where both read them

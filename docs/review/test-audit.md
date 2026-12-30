@@ -29,6 +29,17 @@ A tick does not mean a file was proven sound:
   - `src/db/book-status-writes.ts`: P9-pos-undo-status
   - `src/db/book-name-writes.ts`: P9-name-undo-changed, P9-name-undo-taken
   - `src/db/book-shelf-writes.ts`: P24-shelf-desc-undo
+- **Task 6.80 split `src/db/queries.ts`** the same way:
+  - `src/db/plan-queries.ts`: U3-carried-start, U3-close-deleted, U3-close-order, U3-genres-order, U3-rest-order-get
+  - `src/db/book-status-queries.ts`: U3-days-guessed-finish, U3-done-deleted, U3-inflight-deleted
+  - `src/db/book-add-queries.ts`: U4-catalog-year, U4-search-removed
+  - `src/db/query-parts.ts`: U2-draft-deleted
+  - `src/db/plan-recipe-queries.ts`: U2-draft-new-genre-year
+  - `src/db/plan-pick-queries.ts`: U2-genre-order
+  - `src/db/shared-queries.ts`: U3-parked-title
+  - `src/db/library-queries.ts`: P6-unlisted-genres
+  - `src/db/grouping-queries.ts`: E2-universe-started-follow-only
+  - `src/db/comics-queries.ts`: P30-issue-this-run
 
 ## What was checked
 
