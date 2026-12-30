@@ -160,6 +160,9 @@ Thirteen code files, no schema, no UI. Over eight, where the kit's size rule (`s
 
 _Filled by /implement-task. One line per round._
 
+- Build: seven modules, one commit each; `db-split` failed 3 tests before each move. `compare.mjs 71ddb2b5`: 1,169 declarations before and after, 71 moved, 214 exported names, nothing lost or changed.
+- Verify R1 PASS (tsc, lint, `test:no-e2e` in parallel parts: 7,237 passed, 20 skipped; ETL 446 OK)
+
 ## Blocked
 
 _Only if status is Blocked: what failed, what was tried, best hypothesis, decision needed._
