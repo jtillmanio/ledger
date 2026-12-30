@@ -188,6 +188,15 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["TOP_GENRES", "planPeriod"],
       own: ["capacityRows", "emptyYear"],
     },
+    "src/db/plan-pick-queries.ts": {
+      exported: [
+        "SUGGESTION_REASONS", "SuggestionReason", "PlanSuggestion", "planSuggestions", "SuggestionViews", "planSuggestionViews",
+        "FOLLOW_REF", "planNext", "PlanSearchHit", "planSearch", "PlanEverything", "planEverything", "PlanFilterChoices",
+        "planFilterChoices",
+      ],
+      shared: ["planRoom"],
+      own: ["SuggestionRow", "suggestionRows"],
+    },
   },
 };
 
