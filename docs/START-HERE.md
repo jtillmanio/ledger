@@ -1380,7 +1380,9 @@ gh run watch (gh run list --workflow release.yml --limit 1 --json databaseId --j
 ```
 
 Release puts `main`'s newest code live. When Vercel has no finished build of it,
-Release asks for one and waits, usually 2 to 4 minutes (D-292). It refuses when CI
+Release asks for one and waits, usually 2 to 4 minutes (D-292). Started while CI
+still runs on `main`, it waits for that first, 30 minutes at most (D-294): right
+after a merge that is about 10 minutes. It refuses when CI
 has not passed on that commit, when Vercel would put a new build live by itself
 (10e step 1), or when there is a migration to apply and the repo variable
 `LEDGER_LIVE` isn't `true` (Step 14). Then it snapshots the live database if
@@ -1405,7 +1407,7 @@ on `main` expects yet.
 
 | What                                       | Do                                                                                                   |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Refused: CI *has not finished*             | Wait until CI on `main` is green, about 10 minutes after a merge, then run it again                  |
+| Refused: CI *has not finished*             | Release already waited for it, unless it lists another reason too. Its last reason says whether CI took over 30 minutes or never started: look at CI on the Actions tab, then run Release again |
 | Vercel had *no room in its daily limit*    | Nothing changed. Release asked for an hour. Places come back as the last 24 hours' deployments age: run it again later. To undo a bad release meanwhile, Instant Rollback needs no build |
 | The production build *failed*              | Nothing changed. Read the build's log on Vercel's Deployments tab, fix it on a branch, merge and run Release again |
 | *The new build went live by itself*        | Release went on and migrated, so the app and the database agree. Tell Claude: a build must wait until Release promotes it (D-292) |

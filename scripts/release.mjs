@@ -1,5 +1,5 @@
 // The Release workflow's two steps that need thinking (.github/workflows/release.yml).
-//   node scripts/release.mjs plan       pick the commit and its build, check CI, list pending migrations
+//   node scripts/release.mjs plan       pick the commit and its build, wait for CI, list pending migrations
 //   node scripts/release.mjs build      ask Vercel for the production build, when there is none yet
 //   node scripts/release.mjs snapshot   Neon branch of the live database, before migrating
 //   node scripts/release.mjs migrate    drizzle-kit migrate in the current directory
@@ -7,12 +7,13 @@
 //   node scripts/release.mjs smoke      production's /api/health answers with that build
 //
 // plan reads the live database (the migrations table only) and Vercel, and writes nothing.
-// It fails with every reason not to release, so a dry run shows them all at once.
+// It fails with every reason not to release, so a dry run shows them all at once,
+// and waits for CI only when nothing else is in the way.
 import { spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import postgres from "postgres";
 import { isDailyLimit } from "./lib/preview-deploy.mjs";
-import { autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live } from "./lib/release-build.mjs";
+import { autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live, waitForCi } from "./lib/release-build.mjs";
 import {
   alreadyProduction, directUrl, dryRunNotice, pendingMigrations, promoteProblem, refProblem, releaseProblems, smokeProblem, snapshotsToPrune,
 } from "./lib/release.mjs";
@@ -56,6 +57,12 @@ async function ciOn(sha) {
   return latest ? { status: latest.status, conclusion: latest.conclusion } : null;
 }
 
+/** The runs are read first: once they are all done, the `check` read after them is the last word. */
+async function ciState(sha) {
+  const { workflow_runs: runs } = await github(`actions/workflows/ci.yml/runs?head_sha=${sha}&per_page=20`);
+  return { runs: runs.map((r) => r.status), ci: await ciOn(sha) };
+}
+
 async function appliedMigrations() {
   const sql = postgres(directUrl(env.DATABASE_URL), { max: 1, prepare: false, onnotice: () => {} });
   try {
@@ -74,16 +81,21 @@ async function plan() {
   const target = chooseBuild(await deployments(), {
     tip, onMain: (sha) => git("merge-base", "--is-ancestor", sha, "origin/main") !== null, changed: changedSince,
   });
-  const ci = await ciOn(tip);
   const journal = JSON.parse(git("show", `${target.sha}:drizzle/meta/_journal.json`)).entries;
   const { pending, unknown } = pendingMigrations(journal, await appliedMigrations());
   const { body: project } = await vercel(`v9/projects/${PROJECT}`);
-  const problems = [
+  const problemsWith = (ci) => [
     refProblem(env.GITHUB_REF, env.DRY_RUN === "true"),
     autoAssignProblem(project),
     buildOnlyProblem({ buildOnly: BUILD_ONLY, pending }),
     ...releaseProblems({ live: cutover, target, tip, ci, pending, unknown }),
   ].filter(Boolean);
+  // Refused whatever CI says: don't wait for it to say so.
+  const refused = problemsWith({ status: "completed", conclusion: "success" }).length > 0;
+  const { ci, why } = refused
+    ? { ci: await ciOn(tip), why: null }
+    : await waitForCi(tip, { read: () => ciState(tip), pause: wait, say: console.log });
+  const problems = [...problemsWith(ci), ...(why ? [why] : [])];
 
   const notice = dryRunNotice({ dryRun: env.DRY_RUN === "true", target, problems });
   summary([

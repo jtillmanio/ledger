@@ -13,6 +13,13 @@ export type BuildIo = {
   pause(ms: number): Promise<void>;
   say(line: string): void;
 };
+export type CiVerdict = { status: string; conclusion: string | null } | null;
+export type CiIo = {
+  read(): Promise<{ runs: string[]; ci: CiVerdict }>;
+  pause(ms: number): Promise<void>;
+  say(line: string): void;
+};
+export function waitForCi(sha: string, io: CiIo): Promise<{ ci: CiVerdict; why: string | null }>;
 export function chooseBuild(deployments: Deployment[], main: {
   tip: string;
   onMain(sha: string): boolean;

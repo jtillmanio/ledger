@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live, type BuildIo, type Deployment,
+  autoAssignProblem, build, buildOf, buildOnlyProblem, buildRequest, chooseBuild, live, waitForCi, type BuildIo, type CiVerdict, type Deployment,
 } from "../scripts/lib/release-build.mjs";
 
 const [TIP, OLD, PREVIEW] = ["c".repeat(40), "a".repeat(40), "f".repeat(40)];
@@ -73,6 +73,61 @@ describe("nothing goes live before the migrations", () => {
   });
 });
 
+describe("waitForCi: a release started before CI on main is done", () => {
+  const green = { status: "completed", conclusion: "success" };
+  const red = { status: "completed", conclusion: "failure" };
+  type Seen = { runs: string[]; ci: CiVerdict } | Error;
+  /** Answers with each of `seen` in turn, and with the last one from then on. */
+  async function wait(...seen: Seen[]) {
+    let pauses = 0;
+    const result = waitForCi(TIP, {
+      read: async () => {
+        const now = seen.length > 1 ? seen.shift()! : seen[0];
+        if (now instanceof Error) throw now;
+        return now;
+      },
+      pause: async (ms) => { expect(ms).toBe(30_000); pauses++; },
+      say: () => {},
+    });
+    return { ...(await result), pauses };
+  }
+
+  it("goes at once on a green check, even while the nightly run goes on", async () => {
+    expect(await wait({ runs: ["completed"], ci: green })).toEqual({ ci: green, why: null, pauses: 0 });
+    expect(await wait({ runs: ["in_progress", "completed"], ci: green })).toEqual({ ci: green, why: null, pauses: 0 });
+  });
+
+  it("waits while CI is queued or runs, before its check exists and while that runs, then takes the verdict", async () => {
+    const running: Seen[] = [
+      { runs: ["queued"], ci: null }, { runs: ["in_progress"], ci: null }, { runs: ["in_progress"], ci: { status: "in_progress", conclusion: null } },
+    ];
+    expect(await wait(...running, { runs: ["completed"], ci: green })).toEqual({ ci: green, why: null, pauses: 3 });
+    expect(await wait(...running, { runs: ["completed"], ci: red })).toEqual({ ci: red, why: null, pauses: 3 });
+  });
+
+  it("stops at once on a red check, and waits when a run goes on that may turn it green", async () => {
+    expect(await wait({ runs: ["completed"], ci: red })).toEqual({ ci: red, why: null, pauses: 0 });
+    expect(await wait({ runs: ["in_progress"], ci: red }, { runs: ["completed"], ci: green })).toEqual({ ci: green, why: null, pauses: 1 });
+  });
+
+  it("gives CI two minutes to start, and doesn't wait for a run that isn't coming", async () => {
+    const none = { runs: [], ci: null };
+    expect(await wait(none, none, { runs: ["completed"], ci: green })).toMatchObject({ ci: green, pauses: 2 });
+    expect(await wait(none)).toEqual({ ci: null, why: expect.stringMatching(/no CI run for ccccccc/), pauses: 4 });
+  });
+
+  it("gives up after 30 minutes", async () => {
+    expect(await wait({ runs: ["in_progress"], ci: null })).toEqual({ ci: null, why: expect.stringMatching(/waited 30 minutes/), pauses: 60 });
+  });
+
+  it("asks again when GitHub doesn't answer, and stops the third time in a row", async () => {
+    const down = new Error("GitHub 502");
+    const runs = { runs: ["in_progress"], ci: null };
+    expect(await wait(down, down, runs, down, down, { runs: ["completed"], ci: green })).toMatchObject({ ci: green, pauses: 5 });
+    await expect(wait(down)).rejects.toThrow("GitHub 502");
+  });
+});
+
 describe("build: a production build, from asking to ready", () => {
   function world({ found = null, refusals = 0, end = "READY" }: { found?: string | null; refusals?: number; end?: "READY" | "ERROR" | "CANCELED" | "SLOW" } = {}) {
     const asked: string[] = [];
@@ -125,6 +180,10 @@ describe("release.yml", () => {
     const order = ["Plan", "Check out the release", "Build", "Snapshot the live database", "Migrate", "Apply views", "Promote", "Smoke test"].map(step);
     expect(order).not.toContain(-1);
     expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("may read CI's runs, which the wait for CI needs", () => {
+    expect(yml).toMatch(/\npermissions:\n(?: {2}.*\n)*? {2}actions: read\n/);
   });
 
   it("Build only runs no step that changes the database or what is live", () => {
