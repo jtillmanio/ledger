@@ -247,6 +247,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["REASON_ORDER"],
     },
+    "src/db/book-add-queries.ts": {
+      exported: [
+        "knownSeries", "CatalogHit", "catalogSearch", "takenIds", "LibraryHit", "librarySearch", "LibraryMatch", "authorSpelling",
+        "libraryMatches", "bookMatches",
+      ],
+      own: ["BookMatchRow"],
+    },
   },
 };
 
