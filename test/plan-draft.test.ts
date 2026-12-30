@@ -1,6 +1,6 @@
 // Task 5.61, part 1 of 2 (TASK-300, F-65, D-253): Draft my quarter, a whole quarter proposed from what the planning
 // sheet could list. The rules are `draftQuarter` and `swapPick` (src/lib/plan-draft.ts), proved here on plain books;
-// the pool is `draftPool`'s (src/db/queries.ts), proved through GET /api/plan/draft against the TEST database.
+// the pool is `draftPool`'s (src/db/plan-recipe-queries.ts), proved through GET /api/plan/draft against the TEST database.
 // Accepting a draft is test/plan-place-many.test.ts; TASK-301 draws the screen.
 // Task 5.64 (TASK-306): Surprise me, one book from the same pool, `surprise` and GET /api/plan/surprise. Its card is
 // test/surprise-me.test.tsx.

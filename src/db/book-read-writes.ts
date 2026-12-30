@@ -39,7 +39,7 @@ async function ownsAudiobook(tx: Tx, bookId: string, copyId: number): Promise<bo
  * the later logged (task 1.17c; owner at TASK-151's plan gate). Not the highest
  * id: a past read logged today (`logPastRead`) is the newest row but may be the
  * oldest read. Every reader of the latest read sorts the same way (the lateral
- * joins in `queries.ts`, `bookReads`, the Calibre sync).
+ * joins of `latestRead` in `query-parts.ts`, `bookReads`, the Calibre sync).
  */
 export async function latestRead(tx: Tx, userId: string, bookId: string) {
   const [row] = await tx

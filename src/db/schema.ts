@@ -317,7 +317,7 @@ export const books = pgTable("books", {
   addedAt: timestamp("added_at", { withTimezone: true }),
   // Task 5.56 (TASK-288, D-251, amending D-87): the title, and the author, are ones you typed, so
   // no sync replaces them. What each source calls the book is in book_source_names; whether a
-  // name differs from it is derived (`bookNameDifferences`, src/db/queries.ts). A fact about the
+  // name differs from it is derived (`bookNameDifferences`, src/db/collection-queries.ts). A fact about the
   // book in a single-user Ledger (D-91).
   titleByHand: boolean("title_by_hand").notNull().default(false),
   authorByHand: boolean("author_by_hand").notNull().default(false),

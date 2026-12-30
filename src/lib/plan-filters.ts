@@ -1,6 +1,6 @@
 // The planning sheet's filters (task 5.58, F-65, D-253): genre, tag, length, what you own, and standalone or series,
 // and since 5.60 the recipe slot no other filter says (*A reread*, *A new author*). One choice each; they combine, so a book must meet every one in force. None is stored. This is the one place their
-// shape, their words in a URL and the length bands are said: the routes parse with it, the reads (src/db/queries.ts)
+// shape, their words in a URL and the length bands are said: the routes parse with it, the reads (`filterTests` in src/db/query-parts.ts)
 // filter by it, and the sheet builds its query from it. No database import, so a component can use it.
 
 /**

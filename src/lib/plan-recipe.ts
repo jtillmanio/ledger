@@ -1,7 +1,7 @@
 // The quarter recipe (task 5.60, F-65, D-253): the mix you want in a quarter, as slots in order, each a kind and how
 // many books of it: *1 long, 2 short, 1 new author*. The recipe is stored (`plan_recipe`); which planned book fills
 // which slot is derived here, on every read, never stored (hard rule 2). No database import: the reads
-// (`recipeFill`, src/db/queries.ts) hand `fillRecipe` the quarter's books, TASK-300 hands it a draft, and a component
+// (`recipeFill`, src/db/plan-recipe-queries.ts) hand `fillRecipe` the quarter's books, TASK-300 hands it a draft, and a component
 // can use the words.
 import {
   planLengthOf, PLAN_LENGTHS, PLAN_LENGTH_WORDS, PLAN_SLOT_WORDS, PLAN_TEXT_MAX, type PlanFilters, type PlanLength,

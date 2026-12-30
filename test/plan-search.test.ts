@@ -1,5 +1,5 @@
 // Task 2.10c, part 2 (TASK-155; F-65): the planning sheet's search, read against the TEST database. planSearch
-// (src/db/queries.ts) answers your books whose title, author, series or universe (5.23) holds the query and that can
+// (src/db/plan-pick-queries.ts) answers your books whose title, author, series or universe (5.23) holds the query and that can
 // be placed in the target: no DNF, Reading or Listening book, nothing already planned there; Unlisted, Parked
 // and status-less books in, since placing them moves them to To read, and a Read one since task 5.26, since placing it
 // plans a reread (test/plan-reread.test.ts has its own rules). GET /api/plan/search is its route, from two

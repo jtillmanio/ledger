@@ -172,7 +172,7 @@ export const sortChipName = (sort: Sort, dir: Dir) => `${sortChipText(sort)}, ${
  * Library's sorts that apply to it, in `SORTS`' order, with `SORT_INFO`'s names and directions. Not *Plan order*
  * (the plan's lists are *Up next*), not *Author* on an author's page (every row shares it), not *Finished* where no
  * row has a finish (a book in flight, a wanted book). The order is SQL in each list's query (`libraryOrder` in
- * `src/db/queries.ts`); nothing here touches a row and nothing is stored (hard rule 2): the URL is the only memory.
+ * `src/db/library-queries.ts`); nothing here touches a row and nothing is stored (hard rule 2): the URL is the only memory.
  */
 export type BookList = "inflight" | "done" | "author" | "releases";
 

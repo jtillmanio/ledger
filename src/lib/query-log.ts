@@ -4,7 +4,7 @@ import type { Sql } from "postgres";
 /**
  * The dev-only query log (task 0.14f): with `LEDGER_QUERY_LOG` naming a file,
  * each tagged-template query on the exported `sql` (every read in
- * `src/db/queries.ts`) appends one JSON line (when it was sent, when it
+ * the `src/db/*-queries.ts` modules) appends one JSON line (when it was sent, when it
  * settled, whether it succeeded, the head of its SQL); drizzle's queries and a
  * bare `sql.unsafe` call go through `unsafe` and are not logged. And
  * `scripts/perf/server-timing.mjs` groups a page load's lines into waves. Off

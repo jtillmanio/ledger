@@ -22,7 +22,7 @@
  *
  * Every write to one artist's follow or its albums' status takes that artist's follow lock (`lockFollow`),
  * after the catalog's lock when it takes both; an undo reads everything before it writes, so a refusal
- * (false) has changed nothing. The reads of `album_progress` sit here, not in `queries.ts`, because they run
+ * (false) has changed nothing. The reads of `album_progress` sit here, not in `music-queries.ts`, because they run
  * inside the follow's transaction.
  */
 import { and, desc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";

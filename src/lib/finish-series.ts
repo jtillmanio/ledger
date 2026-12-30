@@ -1,6 +1,6 @@
 // Finish a series (task 5.63, F-65, D-253): what is left of it, and how it splits between the open quarter and the bare
 // year. Worked out on request and never stored (hard rule 2); accepting it is `placeMany`'s (src/db/plan-writes.ts). No
-// database import: `seriesFinish` (src/db/queries.ts) hands it the books, and the screen (TASK-305) calls the same
+// database import: `seriesFinish` (src/db/plan-recipe-queries.ts) hands it the books, and the screen (TASK-305) calls the same
 // functions as you move the line.
 
 /**

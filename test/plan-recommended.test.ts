@@ -3,7 +3,7 @@
 // authors you've read lately and On deck (groups 1–5), each book once, the source you touched most recently first: a
 // follow's or an author's latest read, an On deck row's date added (reading_plan.added_at), compared by its Eastern day
 // (D-67), a NULL date last, ties in the headings' order, then each group's own. A book from several sources carries the
-// most recent one's reason and line. Derived on every call (hard rule 2). planSuggestionViews (src/db/queries.ts)
+// most recent one's reason and line. Derived on every call (hard rule 2). planSuggestionViews (src/db/plan-pick-queries.ts)
 // answers both views from that one call; the by-reason rows are planSuggestions', unchanged.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";

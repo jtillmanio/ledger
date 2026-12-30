@@ -4,7 +4,7 @@ import { dayWhen } from "@/lib/format";
 
 /**
  * The Calibre log's words (task 4.4, D-133): what the *Calibre* page and the books dashboard say
- * of the sync's runs. Pure: the page reads `calibre_syncs` through `src/db/queries.ts` and this
+ * of the sync's runs. Pure: the page reads `calibre_syncs` through `src/db/shared-queries.ts` and this
  * module only turns a run's report into text. Every day is an Eastern day (task 1.16, D-67).
  */
 
