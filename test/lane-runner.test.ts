@@ -970,6 +970,17 @@ describe("an upkeep job (docs/UPKEEP.md)", () => {
     expect(w.state.skipped).toEqual([]);
   });
 
+  it("UPKEEP turned off while a job waits for the owner closes its issue: nobody reads a reply there any more", async () => {
+    for (const session of [(w: () => World) => opens(w, 11, [noTask]), () => said("question", null, "Which one?")]) {
+      const w: World = world([], [session(() => w)]);
+      Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });
+      w.onAsk = (i) => i.title.startsWith("Upkeep") && w.in(HOUR, () => void (w.upkeep = "off"));
+      await w.go();
+      expect(w.record!.runs.at(-1)).toMatchObject({ ended: "switched-off" });
+      expect(w.asks().find((i) => i.title.startsWith("Upkeep"))!.state).toBe("closed");
+    }
+  });
+
   it("a private note stays on the PC, and the public issue says only that there is one", async () => {
     const w: World = world([], [() => ((w.note_ = "C:/state/note.md"), said("nothing"))]);
     Object.assign(w, { upkeep: "on", record: { runs: [old("docs", 40)] } });

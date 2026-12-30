@@ -279,8 +279,9 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
 
   // ---- An upkeep job ---------------------------------------------------------
 
-  /** Lets go of a job, and of its branch when `sha` is all of it or it holds nothing. `how` goes in the record. */
+  /** Lets go of a job, of its open issue, and of its branch when `sha` is all of it or it holds nothing. `how` goes in the record. */
   function finishJob(held, how, sha = null) {
+    if (held.ask?.issue) close(held.ask.issue);
     io.jobs.ended(held.upkeep, how);
     say(`${held.title}: ${how}`);
     io.setAside(held.on ?? held.branch);
@@ -433,7 +434,6 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     if (await answered(held)) return true;
     if (pr.state === "closed") {
       if (held.upkeep) {
-        if (held.ask?.issue) close(held.ask.issue);
         finishJob(held, "closed", pr.head.sha);
         return true;
       }
