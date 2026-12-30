@@ -70,7 +70,7 @@ everything: catalog and per-user progress are separate tables keyed
 | Pages and layouts | One server component per route; the shell (media bar, rail, sidebar) | The reads below | `src/app/` |
 | Route handlers | Writes (progress, add, inbox), search proxies, export, health | The writes below; Metron, Hardcover, TMDB, MusicBrainz | `src/app/api/` |
 | Passcode gate | HMAC-signed cookie; `/login`; the last-medium cookie; `/api/health` is the one route outside it | — | `src/proxy.ts`, `src/lib/auth.ts` |
-| Reads | Every read the UI performs, each page's queries in one wave | Postgres views | `src/db/queries.ts` (books, comics, shared), `watch-queries.ts`, `franchise-queries.ts`; split by subject in 6.80 (D-282) |
+| Reads | Every read the UI performs, each page's queries in one wave | Postgres views | the `src/db/*-queries.ts` modules, one per subject; what they share is in `query-parts.ts` (D-282) |
 | Writes | Every insert and update, one transaction per user action | Postgres | the `src/db/*-writes.ts` modules, one per subject, and `book-add-undo.ts`; what they share is in `write-base.ts` (D-282) |
 | Schema and migrations | Drizzle tables; generated SQL migrations, down files for destructive ones | — | `src/db/schema.ts`, `drizzle/` |
 | Derived layer | Every view and function: readiness, progress, spans, plan levels | — | `etl/views.sql` |

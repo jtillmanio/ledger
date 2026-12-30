@@ -16,7 +16,7 @@ load's queries are grouped into waves by the query budget's rule (a wave starts 
 slower than a production build's; *DB* is the time the page spent waiting on queries. A page's query count here can
 be above its budget in `test/query-budget.test.ts`: the budget counts the page function, this counts the whole
 request (the layout's reads too). The log sees the app's tagged-template queries, every read in
-`src/db/queries.ts`; a drizzle query (`db.*`, the writes and the Hardcover and Metron lookups) or a bare `sql.unsafe`
+the `src/db/*-queries.ts` modules; a drizzle query (`db.*`, the writes and the Hardcover and Metron lookups) or a bare `sql.unsafe`
 call is not logged, and no books page sends one. A cold load assumes nothing else touched the development database during the wait.
 A route whose path is the owner's data (a shelf, a series, an author, a universe, a book) takes the first matching
 link on the page that lists it, as the preview's measurement does.

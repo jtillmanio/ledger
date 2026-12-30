@@ -3145,7 +3145,7 @@ layout from it.
 
 *From TASK-086 (4.3, PR #271):* the hero's cover is the run's cover by D-155:
 the `issues.cover_url` of its lowest-`sequence` live placement that has one
-(`upNext`'s lateral in `src/db/queries.ts`), the neutral placeholder only when
+(`upNext`'s lateral in `src/db/comics-queries.ts`), the neutral placeholder only when
 none does; draw it with `ArtCover` at `--cover-hero`. TASK-086 builds no hero
 and no *Since Tuesday* stack, so no `--cover-stack` token exists yet: take the
 30px width from `design/tokens.css` when this builds the stack.
@@ -3349,7 +3349,7 @@ count, sum, x, w }`.
   major tick every fifth, and the legend prints the computed value.
 - Read state is run-length segments read from the `run_read_segments` view
   (`etl/views.sql`: `is_read`, `from_ordinal`, `to_ordinal`, `len`, already built
-  and tested); `src/db/queries.ts` only selects from it. A second grey dashed
+  and tested); `src/db/comics-queries.ts` only selects from it. A second grey dashed
   layer marks placements `issue_read_runs` reports read elsewhere, which arrives
   with 0.8 (that task changes the view's predicate to the placement).
 - The head label reads `42 / 381 · #141`, ordinal first, on the rail and in the
@@ -4365,7 +4365,7 @@ date column), and the mockups are `spine` and `krakoa`.
 ordinal is `--brand-ink` 600. The number is the `ROW_NUMBER() OVER (ORDER BY
 sequence)` over the run's live placements, which is what `run_read_segments`
 uses and what the head pill `42 / 381 · #141` shows. Compute it in
-`src/db/queries.ts` and never store it. It is **not** the raw `sequence` that
+`src/db/comics-queries.ts` and never store it. It is **not** the raw `sequence` that
 0.8b's row prints in its trailing column today: that column becomes the cover
 (4.3), and its number moves here (SG-D14).
 
@@ -5489,7 +5489,7 @@ it is converted.
   *From TASK-080 (3.5, PR #334):* the issue sheet's *Collected in* (mockup
   `issuedetail`, design § 13) is not drawn until these rows exist: nothing says
   which editions collect an issue. Once they do, `issueDetail`
-  (`src/db/queries.ts`) answers them and `IssueDetail.tsx` draws the section
+  (`src/db/comics-queries.ts`) answers them and `IssueDetail.tsx` draws the section
   after *Your record*, each edition with its type and an *owned* badge from
   `edition_progress.collected`.
 
@@ -6586,7 +6586,7 @@ it is converted.
   verbs, but not *On deck* (it takes no reread, 5.26) and not *Park* (a Read
   book can't be parked); *Next quarter* keeps `reread`, *Someday* takes its
   plan row. Changes `decide` and the due rule in `quarterClose`
-  (`src/db/queries.ts`), which TASK-213 built, and `decideLeftover`.
+  (`src/db/plan-queries.ts`), which TASK-213 built, and `decideLeftover`.
   - **Check:** (proposed; the owner agrees it by merging or edits it first)
     `npm test`: with today 2027-01-01 and a Read book R with a planned reread
     in 2026-Q4 that hasn't started, the review is due and lists R with

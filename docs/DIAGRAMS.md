@@ -440,7 +440,7 @@ flowchart LR
 
     subgraph vercel [Vercel Hobby · free]
         MW["proxy.ts<br/>cookie presence gate"]
-        RSC["Server components<br/>db/queries.ts"]
+        RSC["Server components<br/>db/*-queries.ts"]
         API["Route handlers<br/>/api/progress · /api/export"]
         CRON["Vercel cron<br/>release digest · phase 6"]
     end

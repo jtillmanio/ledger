@@ -78,7 +78,8 @@ etl/
 
 src/
   db/schema.ts     every table; catalog and progress apart, one user (D-91)
-  db/queries.ts    every read the UI performs
+  db/*-queries.ts  every read the UI performs, one module per subject
+  db/*-writes.ts   every insert and update, one module per subject
   app/             the pages and API: comics, books, watch, music, shared screens
 
 .claude/           /verify skill, schema-reviewer subagent
