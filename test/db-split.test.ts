@@ -177,6 +177,17 @@ const MOVED: Record<string, Record<string, Moved>> = {
       ],
       own: ["runHeader", "runSpine", "runPrereqs", "isDate"],
     },
+    "src/db/plan-queries.ts": {
+      exported: [
+        "planReminder", "CloseBook", "QuarterClose", "quarterClose", "endedQuarterInHand", "QuarterLookBack", "quarterLookBack",
+        "PeriodCapacity", "planCapacity", "YearCapacity", "planYears", "PlanDecision", "planDecision", "YearAcceptance", "planAcceptance",
+        "OverageBook", "planOverage", "QuarterPace", "quarterPace", "readingPlanCount", "quarterOverage", "PlanBook", "planBook",
+        "QuarterBlock", "quarterBlocks", "planRail", "UnplannedBook", "unplannedInHand", "PlanRow", "planRows", "UnplacedBook",
+        "unplacedBooks",
+      ],
+      shared: ["TOP_GENRES", "planPeriod"],
+      own: ["capacityRows", "emptyYear"],
+    },
   },
 };
 
