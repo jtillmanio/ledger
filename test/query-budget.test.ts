@@ -93,7 +93,7 @@ const BUDGET: Record<string, { queries: number; waves: number }> = {
   "/watch/list": { queries: 3, waves: 1 },
   // A saved view open (task 8.3, TASK-190; `?view=<id>`): the views first, since the open view's filters are
   // among them and its list needs them; then its list (`watchViewRows`, one statement) and the facets, together.
-  // Two waves rather than three: `watchViewList(id)` would read the view again before its list.
+  // Two waves rather than three: `watchViewRows` takes the view already read, and doesn't read it again.
   "/watch/list?view": { queries: 3, waves: 2 },
   // The watch dashboard (task 8.7, TASK-196): whether anything is tracked (the first run), Now, Up next with its
   // chips, Paused and *2026 so far*, TASK-195's reads, and Position's franchise → seasons (TASK-197), one

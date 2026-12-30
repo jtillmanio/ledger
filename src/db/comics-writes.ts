@@ -211,7 +211,8 @@ export async function unmarkRange(userId: string, runId: string, placementIds: n
  * Remove an issue from a run. The placement is soft-deleted, never deleted: a
  * hard delete cascades to its issue_progress row and drops reading history
  * (R3-06). Restoring the placement brings its read mark back, because the mark
- * points at the placement's id (task 0.8a).
+ * points at the placement's id (task 0.8a). Nothing calls it yet, and it stays:
+ * a screen may take one issue out of a run one day (owner, D-281 (1)).
  */
 export async function removeIssueFromRun(runId: string, issueId: string) {
   await db

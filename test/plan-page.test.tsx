@@ -273,7 +273,7 @@ describe("the plan screens link a book's author, universe and series (task 5.9b,
     await sql`UPDATE books SET author_id = 'au' WHERE id = 'm'`;
   });
 
-  it("planRows, planBook and planSuggestions carry the ids; null for what a book has none of", async () => {
+  it("planRows, planBook and the suggestions carry the ids; null for what a book has none of", async () => {
     const rows = await q.planRows(USER, 2027);
     const ids = (r: { authorId: string | null; seriesId: string | null; universeId: string | null }) =>
       [r.authorId, r.seriesId, r.universeId];
@@ -284,7 +284,7 @@ describe("the plan screens link a book's author, universe and series (task 5.9b,
     expect([book.author_id, book.series_id, book.universe_id]).toEqual(["au", "se", "un"]);
     const standalone = (await q.planBook(USER, "m"))!;
     expect([standalone.author_id, standalone.series_id, standalone.universe_id]).toEqual(["au", null, null]);
-    const sug = (await q.planSuggestions(USER, "2027-Q4", "2027-05-10")).find((s) => s.id === "od")!;
+    const sug = (await q.planSuggestionViews(USER, "2027-Q4", "2027-05-10")).byReason.find((s) => s.id === "od")!;
     expect(ids(sug)).toEqual(["au", "se", "un"]);
   });
 
@@ -292,7 +292,7 @@ describe("the plan screens link a book's author, universe and series (task 5.9b,
     await sql`UPDATE books SET deleted_at = now() WHERE id IN ('z', 'od')`;
     expect((await q.planRows(USER, 2027)).some((r) => r.id === "z")).toBe(false);
     expect(await q.planBook(USER, "z")).toBeNull();
-    expect((await q.planSuggestions(USER, "2027-Q4", "2027-05-10")).some((s) => s.id === "od")).toBe(false);
+    expect((await q.planSuggestionViews(USER, "2027-Q4", "2027-05-10")).byReason.some((s) => s.id === "od")).toBe(false);
   });
 
   it("the open quarter's rows link the three names, and a standalone's author alone (AC-2, AC-3)", async () => {
@@ -312,7 +312,7 @@ describe("the plan screens link a book's author, universe and series (task 5.9b,
 
   it("the planning sheet's suggestion row links them too (AC-2)", async () => {
     const { Row } = await import("../src/components/PlanSheet");
-    const s = (await q.planSuggestions(USER, "2027-Q4", "2027-05-10")).find((x) => x.id === "od")!;
+    const s = (await q.planSuggestionViews(USER, "2027-Q4", "2027-05-10")).byReason.find((x) => x.id === "od")!;
     const html = renderToStaticMarkup(createElement("ul", null, createElement(Row, {
       s, target: "2027-Q4", year: 2027, isYear: false, placed: undefined, busy: false, error: undefined,
       onPlace: () => {}, onUndo: () => {}, onHide: () => {},
@@ -819,7 +819,7 @@ describe("the reminder's link opens the sheet on the due quarter (task 5.34, TAS
 
   it("a year's sheet draws a closed quarter chip as the picker does: disabled, reading Opens 18 Mar, with nothing to press", async () => {
     const { Row } = await import("../src/components/PlanSheet");
-    const s = (await q.planSuggestions(USER, "2027", "2026-12-18"))[0] ?? {
+    const s = (await q.planSuggestionViews(USER, "2027", "2026-12-18")).byReason[0] ?? {
       id: "x", title: "Held Over", author: null, authorId: null, universe: null, universeId: null, series: null, seriesId: null,
       seriesPosition: null, words: 120_000, estimated: false, period: null, detail: "", unlisted: false, status: "to_read",
     };

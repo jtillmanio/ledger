@@ -252,8 +252,8 @@ describe("every reader lists On deck in rank order (AC-5)", () => {
     expect(planned.filter((b) => b.level === "on_deck").map((b) => [b.id, b.ordinal])).toEqual([["c", 1], ["a", 2], ["b", 3]]);
   });
 
-  it("planSuggestions' On deck group", async () => {
-    const rows = await q.planSuggestions(USER, "2027-Q1", "2026-06-15");
+  it("the suggestions' On deck group", async () => {
+    const rows = (await q.planSuggestionViews(USER, "2027-Q1", "2026-06-15")).byReason;
     expect(rows.filter((r) => r.reason === "on_deck").map((r) => r.id)).toEqual(["c", "a", "b"]);
   });
 

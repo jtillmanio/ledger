@@ -92,14 +92,26 @@ const wordSource = () => sql`CASE WHEN b.word_count IS NOT NULL THEN b.word_coun
 /** Whether `bookWords` rests on an estimate: true or false, never NULL. */
 export const wordsEstimated = () => sql`COALESCE(${wordSource()} = 'estimated', false)`;
 
-/** A Read book's latest read or listen, as `lr`: the last finished, an undated one after the dated; no row for any other
- * status. Joined over `books b` and `book_status st` (data model 2.18). */
+/**
+ * Whether book `b`, by author `a`, is the one that line `q` (its `title` and `author`) names: the same title and author,
+ * letter case aside (D-61). The check before an add, the add, the searches and a rename all hold it, so they can't
+ * disagree. Text and not a query, since the writes hold it through Drizzle: `sql.unsafe` here, `sql.raw` there.
+ */
+export const SAME_BOOK = "lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)";
+
+/**
+ * Which of book `b`'s reads, `read_events e`, is its latest: the last finished, an undated one after the dated, and of
+ * two on one day the later logged (D-191). The end of a join's `WHERE`, after whatever else it asks. Text for the
+ * reason `SAME_BOOK` is: the Calibre sync holds it too.
+ */
+export const LATEST_READ = "e.book_id = b.id ORDER BY e.finished_on DESC NULLS LAST, e.id DESC LIMIT 1";
+
+/** A Read book's latest read or listen, as `lr`, by `LATEST_READ`; no row for any other status. Joined over `books b`
+ * and `book_status st` (data model 2.18). */
 export const latestRead = (userId: string) => sql`LEFT JOIN LATERAL (
     SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
     FROM read_events e
-    WHERE e.user_id = ${userId} AND e.book_id = b.id
-    ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-    LIMIT 1
+    WHERE e.user_id = ${userId} AND ${sql.unsafe(LATEST_READ)}
   ) lr ON st.status = 'read'`;
 
 /** The planning filters (task 5.58) as one test each on book `b` and `words`, its length as `plan_book_words` counts

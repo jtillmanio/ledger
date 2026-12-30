@@ -5,6 +5,7 @@ import {
   shelfBooks, shelves,
 } from "./index";
 import { type Tx, type Period, textArray, addLock, shelfName } from "./write-base";
+import { SAME_BOOK } from "./query-parts";
 import { resolveNote } from "./inbox-writes";
 import { type OwnedFormat, COPY, makeOwned } from "./book-copy-writes";
 import { shelfNamed, newShelf, lockShelf } from "./book-shelf-writes";
@@ -570,8 +571,7 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
 
 /**
  * The book with each line's title and author among those `which` allows (a condition on `books b`), by position,
- * compared as bookMatches compares them (lower() on both sides, in Postgres), so a confirm never disagrees with the
- * check it follows (D-61).
+ * by `SAME_BOOK`, as bookMatches finds it, so a confirm never disagrees with the check it follows (D-61).
  */
 async function booksNamed(tx: Tx, lines: { title: string; author: string }[], which: SQL): Promise<Map<number, string>> {
   if (lines.length === 0) return new Map();
@@ -581,7 +581,7 @@ async function booksNamed(tx: Tx, lines: { title: string; author: string }[], wh
          WITH ORDINALITY AS q(title, author, i)
     CROSS JOIN LATERAL (
       SELECT b.id FROM books b JOIN authors a ON a.id = b.author_id
-      WHERE ${which} AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
+      WHERE ${which} AND ${sql.raw(SAME_BOOK)}
       ORDER BY b.id LIMIT 1
     ) m`);
   return new Map(rows.map((r) => [Number(r.i) - 1, r.id]));

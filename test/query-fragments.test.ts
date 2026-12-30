@@ -10,6 +10,8 @@ const USER = "test-user";
 
 const sql = testSql();
 let q: typeof import("../src/db/book-dashboard-queries")
+  & typeof import("../src/db/calibre-sync")
+  & typeof import("../src/db/library-queries")
   & typeof import("../src/db/plan-queries")
   & typeof import("../src/db/shared-queries");
 let appSql: { end: () => Promise<void> };
@@ -19,6 +21,8 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   q = {
     ...(await import("../src/db/book-dashboard-queries")),
+    ...(await import("../src/db/calibre-sync")),
+    ...(await import("../src/db/library-queries")),
     ...(await import("../src/db/plan-queries")),
     ...(await import("../src/db/shared-queries")),
   };
@@ -32,9 +36,9 @@ afterAll(async () => {
 
 describe("each rule is written once in src/db (AC-1)", () => {
   it("the latest read: one join picks the last finished of a Read book's reads", () => {
-    // holdingsFor, in the Calibre sync, writes it again: found when this test first read every module (TASK-374).
-    expect(written(/FROM read_events \w+ WHERE [^`]{0,120}?ORDER BY \w+\.finished_on DESC NULLS LAST, \w+\.id DESC LIMIT 1 \) lr/g))
-      .toEqual(["holdingsFor", "latestRead"]);
+    expect(written(/\w+\.book_id = b\.id ORDER BY \w+\.finished_on DESC NULLS LAST, \w+\.id DESC LIMIT 1/g)).toEqual(["LATEST_READ"]);
+    // No join on the reads spells an order of its own, the latest listen's included (task 6.83).
+    expect(written(/FROM read_events \w+ WHERE [^`]{0,120}?ORDER BY \w+\.finished_on DESC NULLS LAST, \w+\.id DESC LIMIT 1 \) \w+ ON/g)).toEqual([]);
   });
 
   it("the words: one place multiplies pages by your words per page", () => {
@@ -50,6 +54,35 @@ describe("each rule is written once in src/db (AC-1)", () => {
     expect(written(list)).toEqual(["listBooks"]);
     expect(Object.values(DB).flatMap((text) => [...code(text).matchAll(list)].map((m) => m[1])).join()).toContain("CASE WHEN own.physical THEN 'physical' END");
     expect(written(/book_copies \w+ WHERE \w+\.book_id = b\.id AND \w+\.format = 'physical' AND \w+\.state = 'own'/g)).toEqual([]);
+  });
+});
+
+describe("a book's latest read, wherever it is read (task 6.83)", () => {
+  it("the Library and the Calibre sync name the same latest read: an undated one, two on one day, a reread", async () => {
+    await truncateAll(sql);
+    await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Test')`;
+    await sql`INSERT INTO books (id, title, calibre_id) VALUES ('undated', 'An undated read', 1), ('one-day', 'Two on one day', 2), ('reread', 'A reread', 3)`;
+    // No date on the status rows, so each answer can only come from the reads.
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      SELECT ${USER}, id, 'read', NULL, 'none' FROM books`;
+    // In the order they were logged. No two reads of a book have one start, or one finish and precision.
+    const reads: [string, string, string | null, string][] = [
+      ["undated", "2023-04-01", "2023-05-01", "exact"], ["undated", "2024-01-01", null, "none"],
+      ["one-day", "2024-05-01", "2024-06-10", "approximate"], ["one-day", "2024-06-01", "2024-06-10", "exact"],
+      ["reread", "2025-07-01", "2025-08-08", "exact"], ["reread", "2019-02-01", "2019-03-03", "exact"],
+    ];
+    for (const [book, start, finish, precision] of reads) {
+      await sql`INSERT INTO read_events (user_id, book_id, started_on, started_on_precision, finished_on, finished_on_precision)
+        VALUES (${USER}, ${book}, ${start}, 'exact', ${finish}, ${precision})`;
+    }
+
+    const library = Object.fromEntries((await q.listBooks(USER)).map((b) => [b.id, b.started_on]));
+    expect(library).toEqual({ undated: "2023-04-01", "one-day": "2024-06-01", reread: "2025-07-01" });
+
+    const { holdings } = await q.syncCalibre(USER, { records: [], calibreIds: [1, 2, 3], missingColumns: [] });
+    expect(holdings.map((h) => [h.bookId, h.finishedOn, h.precision])).toEqual([
+      ["undated", "2023-05-01", "exact"], ["one-day", "2024-06-10", "exact"], ["reread", "2025-08-08", "exact"],
+    ]);
   });
 });
 

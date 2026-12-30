@@ -67,6 +67,7 @@ import { hardcoverAsker, lookUpBook, Stop, wait, type Lookup } from "@/db/backfi
 import { createBooks, restoreRemoved, type BookRow } from "@/db/book-add-writes";
 import { logPastReadIn, makeListenIn, NotRead, rankingLock, redateReadIn, StartAfterFinish } from "@/db/book-read-writes";
 import { saveBookStatusIn } from "@/db/book-status-writes";
+import { LATEST_READ } from "@/db/query-parts";
 import { addLock, type Tx } from "@/db/write-base";
 import { seriesNameKey } from "@/lib/book-add";
 import { cleanKey } from "@/lib/book-match";
@@ -999,17 +1000,15 @@ async function holdingsFor(tx: Tx, userId: string, calibreIds: number[]): Promis
                      WHERE c.book_id = b.id AND c.state = 'own'), '{}') AS owned
     FROM books b
     LEFT JOIN book_status bs ON bs.book_id = b.id AND bs.user_id = ${userId}
-    -- The latest read: the latest finish, an undated one last (task 1.17c, as latestRead in book-read-writes.ts).
+    -- The latest read, as every reader of it picks one (task 1.17c).
     LEFT JOIN LATERAL (
-      SELECT r.id, r.finished_on, r.finished_on_precision FROM read_events r
-      WHERE r.book_id = b.id AND r.user_id = ${userId}
-      ORDER BY r.finished_on DESC NULLS LAST, r.id DESC LIMIT 1
+      SELECT e.id, e.finished_on, e.finished_on_precision FROM read_events e
+      WHERE e.user_id = ${userId} AND ${sql.raw(LATEST_READ)}
     ) lr ON true
     -- The latest listen, in the same order (task 4.4c): an undated one only when no listen has a date.
     LEFT JOIN LATERAL (
-      SELECT r.finished_on, r.finished_on_precision FROM read_events r
-      WHERE r.book_id = b.id AND r.user_id = ${userId} AND r.format = 'audio'
-      ORDER BY r.finished_on DESC NULLS LAST, r.id DESC LIMIT 1
+      SELECT e.finished_on, e.finished_on_precision FROM read_events e
+      WHERE e.user_id = ${userId} AND e.format = 'audio' AND ${sql.raw(LATEST_READ)}
     ) ll ON true
     WHERE b.deleted_at IS NULL
       AND b.calibre_id IN (SELECT jsonb_array_elements_text(${JSON.stringify(calibreIds)}::jsonb)::int)

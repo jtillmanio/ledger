@@ -1,6 +1,7 @@
 // The writes of a book's title and author (6.79, D-282).
 import { and, eq, sql } from "drizzle-orm";
 import { db, authors, books, bookSourceNames } from "./index";
+import { SAME_BOOK } from "./query-parts";
 import { type Tx, addLock, lockBook } from "./write-base";
 import { normalizeLine } from "@/lib/bulk-parse";
 import { isId } from "@/lib/field-checks";
@@ -54,8 +55,9 @@ async function lockName(tx: Tx, bookId: string) {
 /** The live book other than this one with the title and author, compared as an add compares them (D-61); null when none. */
 async function nameTaken(tx: Tx, bookId: string, title: string, author: string): Promise<NameTaken | null> {
   const [hit] = await tx.execute<{ id: string; title: string }>(sql`
-    SELECT b.id, b.title FROM books b JOIN authors a ON a.id = b.author_id
-    WHERE b.deleted_at IS NULL AND b.id <> ${bookId} AND lower(b.title) = lower(${title}) AND lower(a.name) = lower(${author})
+    SELECT b.id, b.title FROM (SELECT ${title}::text AS title, ${author}::text AS author) q
+    CROSS JOIN books b JOIN authors a ON a.id = b.author_id
+    WHERE b.deleted_at IS NULL AND b.id <> ${bookId} AND ${sql.raw(SAME_BOOK)}
     ORDER BY b.id LIMIT 1`);
   return hit ? { taken: { bookId: hit.id, title: hit.title } } : null;
 }

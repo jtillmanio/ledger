@@ -157,7 +157,7 @@ describe("parking the 2nd of 3 in 2027 Q1, and its Undo (roadmap 5.15 check, AC-
     expect(ids(await q.booksDone(USER))).not.toContain("b");
 
     for (const target of ["2027", "2027-Q2"]) {
-      const suggested = ids(await q.planSuggestions(USER, target, "2026-11-18"));
+      const suggested = ids((await q.planSuggestionViews(USER, target, "2026-11-18")).byReason);
       expect(suggested).not.toContain("b");
       expect(suggested).not.toContain("d");
     }
@@ -320,7 +320,7 @@ describe("the readers that leave a parked book out, and the filter that lists it
     expect(ids(await q.booksDone(USER))).toEqual([]);
   });
 
-  it("planCapacity and planSuggestions leave it out", async () => {
+  it("planCapacity and the suggestions leave it out", async () => {
     await planThree();
     const before = await q.planCapacity(USER, 2027);
     expect(before.quarters[0].books).toBe(3);
@@ -330,8 +330,8 @@ describe("the readers that leave a parked book out, and the filter that lists it
     expect(after.quarters[0].plannedWords).toBe(before.quarters[0].plannedWords - 90000);
   });
 
-  it("planSuggestions lists a to-read book that fits the room, and not once it is parked", async () => {
-    const suggested = async () => (await q.planSuggestions(USER, "2027-Q2", "2026-11-18")).map((s) => s.id);
+  it("the suggestions list a to-read book that fits the room, and not once it is parked", async () => {
+    const suggested = async () => (await q.planSuggestionViews(USER, "2027-Q2", "2026-11-18")).byReason.map((s) => s.id);
     expect(await suggested()).toContain("b");
     await park("b");
     const now = await suggested();

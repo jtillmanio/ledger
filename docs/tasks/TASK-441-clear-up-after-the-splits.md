@@ -113,7 +113,7 @@ _Planned by the `split` lane on 2026-12-30 against `main` at `a928c6c7`._
 | AC-2 | `write-rules`, new: "the check before an add and the add name the same book: another letter case, two authors with one title, a removed book" runs `bookMatches`, then `addBooks`, on four lines: a live book in capitals, one title by each of two authors, and a book *Remove* took off Coming out (soft-deleted, its `releases` row kept). Literal answers: the check names `twice`, `one-au`, `one-ot` and null; the add answers those three as `matched` and restores the fourth (`created: ["taken-off"]`), so no second row. The other three places have tests that stay as they are: `hardcover-series` (`libraryMatches`), `book-name` (`nameTaken`), and `audiobooks` (`librarySearch`) |
 | AC-3 | `query-fragments`, new: "the Library and the Calibre sync name the same latest read: an undated one, two on one day, a reread" runs `listBooks` and `syncCalibre` over books with status `read`. The expected read of each book is a literal. The Library names it by `started_on` (its `finished_on` is the status row's, so it proves nothing); the sync by its holding's `finishedOn` and `precision`, which differ between the two reads on one day |
 | AC-4 | The 15 moved files pass; `git diff` shows only call lines and the helpers; the PR has the table above |
-| AC-5 | `npx vitest list` before (5,407) and after: two more, none gone but the five renamed |
+| AC-5 | `npx vitest list` before (5,404 tests) and after (5,406): two more, none gone but the five renamed |
 
 AC-2 and AC-3 pin behaviour that already holds, so they pass on the old code too; step 7's breaks show they can fail.
 
@@ -123,7 +123,7 @@ AC-2 and AC-3 pin behaviour that already holds, so they pass on the old code too
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+Plan check R1 CHANGES (5) → R2 PASS | Breaks: 5 of 5 failed their test, each put back | Verify R1 PASS (7,330 vitest, 446 ETL)
 
 ## Blocked
 

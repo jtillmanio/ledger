@@ -4,7 +4,7 @@
 // follow's or an author's latest read, an On deck row's date added (reading_plan.added_at), compared by its Eastern day
 // (D-67), a NULL date last, ties in the headings' order, then each group's own. A book from several sources carries the
 // most recent one's reason and line. Derived on every call (hard rule 2). planSuggestionViews (src/db/plan-pick-queries.ts)
-// answers both views from that one call; the by-reason rows are planSuggestions', unchanged.
+// answers both views from that one call; the by-reason rows are the suggestions the route lists.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { testSql, truncateAll } from "./db";
@@ -118,13 +118,14 @@ describe("the roadmap Check's fixture (AC-1, the npm test half)", () => {
     expect(idsIn(byReason, "coming_out")).toEqual(["rel"]);
   });
 
-  it("By reason lists them under today's headings, as planSuggestions does", async () => {
+  it("By reason lists them under today's headings, as the route's suggestions do", async () => {
     await checkFixture();
     const { byReason } = await q.planSuggestionViews(USER, TARGET, TODAY);
     expect(idsIn(byReason, "next_in_series")).toEqual(["s-2"]);
     expect(idsIn(byReason, "from_read_author")).toEqual(["a-2"]);
     expect(idsIn(byReason, "on_deck")).toEqual(["d"]);
-    expect(byReason).toEqual(await q.planSuggestions(USER, TARGET, TODAY));
+    const res = await suggestionsRoute.GET(new Request(`http://test/api/plan/suggestions?target=${TARGET}`));
+    expect(byReason).toEqual((await res.json()).suggestions);
   });
 
   it("the view chosen is kept in reading_settings, and the suggestions answer it, so the sheet opens on it after a reload", async () => {

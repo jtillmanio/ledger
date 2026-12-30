@@ -53,22 +53,9 @@ export type PlanSuggestion = {
   follows: string[];
 };
 
-/**
- * What to plan in `target` (`2027-Q2` or `2027`), grouped by why, from `plan_suggestions`
- * (etl/views.sql): run when the sheet opens, never stored (hard rule 2). The room *Fits the room
- * left* fills is the target's capacity less its planned words, as `planCapacity` reads them, so
- * the sheet's budget line and this agree. `today` is the Eastern day (`YYYY-MM-DD`): *Recently
- * added* counts 90 days back from it, *A change of genre* reads its year, and *From authors you've
- * read* counts back your `suggest_author_years` from it (task 5.38). Groups come in
- * `SUGGESTION_REASONS` order, each by rank; a book is in one group only.
- */
-export async function planSuggestions(userId: string, target: string, today: string): Promise<PlanSuggestion[]> {
-  return (await planSuggestionViews(userId, target, today)).byReason;
-}
-
 /** The planning sheet's two views of one call (task 5.38c, TASK-225, D-220). */
 export type SuggestionViews = {
-  /** *By reason*: `planSuggestions`' rows, in its order. */
+  /** *By reason*: the groups in `SUGGESTION_REASONS` order, each by rank; a book is in one group only. */
   byReason: PlanSuggestion[];
   /**
    * *Recommended*: every book of *Catch up* and the next five groups once: the catch-ups first, the soonest release
@@ -80,8 +67,15 @@ export type SuggestionViews = {
 };
 
 /**
- * `planSuggestions` and *Recommended* (task 5.38c) from one `plan_suggestions` call: the ranked place, reason and
- * line are its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything. `filters`
+ * What to plan in `target` (`2027-Q2` or `2027`), grouped by why, from `plan_suggestions`
+ * (etl/views.sql): run when the sheet opens, never stored (hard rule 2). The room *Fits the room
+ * left* fills is the target's capacity less its planned words, as `planCapacity` reads them, so
+ * the sheet's budget line and this agree. `today` is the Eastern day (`YYYY-MM-DD`): *Recently
+ * added* counts 90 days back from it, *A change of genre* reads its year, and *From authors you've
+ * read* counts back your `suggest_author_years` from it (task 5.38).
+ *
+ * *By reason* and *Recommended* (task 5.38c) come from one call: the ranked place, reason and line are
+ * its `rec_*` columns, worked out in SQL, so neither the route nor the sheet sorts anything. `filters`
  * (task 5.58) keeps the rows that meet them: a book's group, reason and `rank` are what they are with none, so a
  * filtered list's ranks can skip.
  */

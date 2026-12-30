@@ -1,7 +1,7 @@
 // Which quarters take books (task 5.34, TASK-209, D-210): only the quarter today is in and, from N
 // weeks before it starts, the next. A bare year, On deck and Someday are always open, and so is a
 // quarter already over (5.35 owns a quarter's end). Whether a quarter is open is derived from today
-// and N, never stored (hard rule 2). Pure (bar `refusal`, which reads a response), as `planSuggestions` is: today is an argument (the
+// and N, never stored (hard rule 2). Pure (bar `refusal`, which reads a response), as `planSuggestionViews` is: today is an argument (the
 // Eastern day, D-67), and N is `reading_settings.plan_opens_weeks`. The writes check it through
 // `assertOpen` in src/db/plan-writes.ts.
 import { quarterName } from "@/lib/format";

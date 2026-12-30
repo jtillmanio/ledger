@@ -15,7 +15,8 @@ const DAY = "2027-02-10";
 const STARTED = new Date("2027-02-01T16:00:00Z");
 
 const sql = testSql();
-let w: typeof import("../src/db/book-add-writes")
+let w: typeof import("../src/db/book-add-queries")
+  & typeof import("../src/db/book-add-writes")
   & typeof import("../src/db/book-status-writes")
   & typeof import("../src/db/plan-writes");
 let appSql: { end: () => Promise<void> };
@@ -24,6 +25,7 @@ beforeAll(async () => {
   // src/db reads DATABASE_URL at import time: point it at the TEST database first.
   process.env.DATABASE_URL = requireTestUrl();
   w = {
+    ...(await import("../src/db/book-add-queries")),
     ...(await import("../src/db/book-add-writes")),
     ...(await import("../src/db/book-status-writes")),
     ...(await import("../src/db/plan-writes")),
@@ -148,10 +150,9 @@ function leaked(names: string[], files: Files): string[] {
 
 describe("what src/db exports is used (TASK-374 AC-3)", () => {
   it("no function is exported that nothing in src/ calls (task 6.50): a test must prove the code the app runs", () => {
+    // Each name here says which task, or which answer of the owner's, keeps it.
     const KEPT = [
-      "removeIssueFromRun", // until the owner says whether a screen will take one issue out of a run (TD-07)
-      // Found when this test first read every module (TASK-374): each is called by tests alone.
-      "planSuggestions", "saveAlbumTracks", "saveArtist", "saveTitle", "watchViewList",
+      "removeIssueFromRun", // it stays: a screen may take one issue out of a run one day (owner, D-281 (1))
     ];
     expect(uncalled(SRC)).toEqual(KEPT.sort());
   });
@@ -231,8 +232,9 @@ describe("what src/db exports is used (TASK-374 AC-3)", () => {
 
 describe("each rule is written once in src/db (AC-1)", () => {
   it("the match of a title and an author to a book", () => {
-    // bookMatches, the check before an add, writes it again: found when this test first read every module (TASK-374).
-    expect(written(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toEqual(["bookMatches", "booksNamed"]);
+    expect(written(/lower\(b\.title\) = lower\(q\.title\) AND lower\(a\.name\) = lower\(q\.author\)/g)).toEqual(["SAME_BOOK"]);
+    // However it is worded: on two joins, with parameters, or the other way round (task 6.83).
+    expect(written(/lower\(a\.name\) =|= lower\(a\.name\)/g)).toEqual(["SAME_BOOK"]);
   });
 
   it("a book left at a level: live, and neither read nor DNF", () => {
@@ -278,6 +280,22 @@ describe("an add's title and author name one book (AC-3)", () => {
     const done = await w.addBook(USER, { hand: hand("Twice Told") }, w.SOMEDAY);
     expect(done).toMatchObject({ ok: true });
     expect((done as { bookId: string }).bookId).not.toBe("gone");
+  });
+
+  it("the check before an add and the add name the same book: another letter case, two authors with one title, a removed book (task 6.83)", async () => {
+    await sql`INSERT INTO authors (id, name) VALUES ('ot', 'Other Author')`;
+    await sql`INSERT INTO books (id, title, author_id) VALUES ('twice', 'Twice Told', 'au'), ('one-au', 'One Title', 'au'), ('one-ot', 'One Title', 'ot')`;
+    await removed("taken-off", "Taken Off");
+    const lines = [
+      { title: "TWICE told", author: "AN author" }, { title: "One Title", author: "An Author" },
+      { title: "one title", author: "OTHER Author" }, { title: "Taken Off", author: "An Author" },
+    ];
+    const checked = await w.bookMatches(USER, lines);
+    expect(checked.map((c) => c.match?.bookId ?? null)).toEqual(["twice", "one-au", "one-ot", null]);
+    // The check reads live books alone. The add brings the removed one back, so there is still one row of it.
+    const done = await w.addBooks(USER, lines.map((l) => ({ ...l, series: null, position: null })), w.SOMEDAY);
+    expect(done).toMatchObject({ ok: true, matched: ["twice", "one-au", "one-ot"], created: ["taken-off"] });
+    expect((await sql`SELECT id FROM books ORDER BY id`).map((b) => b.id)).toEqual(["one-au", "one-ot", "taken-off", "twice"]);
   });
 });
 

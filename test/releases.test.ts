@@ -229,7 +229,7 @@ describe("5.7b Remove: DELETE /api/releases soft-deletes a wanted book; POST res
   it("AC-2: a removed book is in no Library filter or search, no Add books search, no plan suggestion; its releases row is kept", async () => {
     const library = async (opts: Parameters<typeof q.listBooks>[1]) => ids(await q.listBooks(USER, opts));
     const addSearch = async () => ids(await q.librarySearch(USER, "Book", { hardcoverIds: [], titles: [], authors: [] }));
-    const suggested = async () => (await q.planSuggestions(USER, "2027", TODAY)).map((s) => s.id);
+    const suggested = async () => (await q.planSuggestionViews(USER, "2027", TODAY)).byReason.map((s) => s.id);
     // Before: the Library counts a book with no status as To read, and both searches find it by its title.
     expect(await library({})).toContain("due-today");
     expect(await library({ status: "to_read" })).toContain("due-today");
