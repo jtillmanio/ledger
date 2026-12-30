@@ -237,6 +237,9 @@ const MOVED: Record<string, Record<string, Moved>> = {
     "src/db/shelf-queries.ts": {
       exported: ["shelfFor", "bookShelves", "ShelfNext", "ShelfSummary", "shelfList", "ShelfRow", "ShelfDetail", "shelfDetail"],
     },
+    "src/db/book-top-queries.ts": {
+      exported: ["TopBookYears", "topBookYears", "TopRead", "topBooksYear", "rankSorterRead"],
+    },
   },
 };
 
