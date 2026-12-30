@@ -154,13 +154,16 @@ describe("preview: a head's statuses, start to finish", () => {
 
 it("the schedule takes up a head that waits for room, one no run got to, and one whose run was cut off while it built", () => {
   const now = Date.parse("2026-12-29T22:00:00Z");
+  const long = "2026-12-29T09:00:00Z";
   const status = (state: string, url: string | null, at: string) => ({ state, url, at: `2026-12-29T${at}:00Z` });
-  expect(needsAnotherRun(status("pending", null, "21:59"), now)).toBe(true);
-  expect(needsAnotherRun(status("pending", "https://b", "21:29"), now)).toBe(true);
-  expect(needsAnotherRun(status("pending", "https://b", "21:31"), now)).toBe(false);
-  expect(needsAnotherRun(status("failure", "https://b", "10:00"), now)).toBe(false);
-  expect(needsAnotherRun(status("success", null, "10:00"), now)).toBe(false);
-  expect(needsAnotherRun(null, now)).toBe(true);
+  expect(needsAnotherRun(status("pending", null, "21:59"), now, long)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:29"), now, long)).toBe(true);
+  expect(needsAnotherRun(status("pending", "https://b", "21:31"), now, long)).toBe(false);
+  expect(needsAnotherRun(status("failure", "https://b", "10:00"), now, long)).toBe(false);
+  expect(needsAnotherRun(status("success", null, "10:00"), now, long)).toBe(false);
+  expect(needsAnotherRun(null, now, long)).toBe(true);
+  // Just pushed: its own run is about to ask, and two would both count.
+  expect(needsAnotherRun(null, now, "2026-12-29T21:56:00Z")).toBe(false);
 });
 
 it("knows Vercel's daily limit from a fault", () => {

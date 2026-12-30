@@ -106,7 +106,7 @@ function replaced(branch) {
 const ours = (pull) => pull.state === "open" && pull.head.repo?.full_name === repo;
 const pulls = env.PR_NUMBER
   ? [api(`repos/${repo}/pulls/${Number(env.PR_NUMBER)}`)].filter(ours)
-  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && needsAnotherRun(statusOf(p.head.sha), Date.now()));
+  : pages(`repos/${repo}/pulls?state=open`).filter((p) => ours(p) && needsAnotherRun(statusOf(p.head.sha), Date.now(), p.updated_at));
 if (!pulls.length) console.log(env.PR_NUMBER ? "Not an open pull request from this repository." : "No open pull request waits for Vercel.");
 
 await Promise.all(pulls.map(async (pull) => {
