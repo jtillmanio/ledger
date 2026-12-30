@@ -378,6 +378,8 @@ describe("what the owner can follow", () => {
     const line = (over: object) => laneProgress({ tasks, lane: "music", inHand: false, parked: [], merged: new Set(), gone: new Set(), ...over });
     expect(line({})).toBe("1 of 10 done · next TASK-2, TASK-3, TASK-4, TASK-5, TASK-6 and 4 more");
     expect(line({ inHand: true, merged: new Set(["TASK-2"]), gone: new Set([2, 3, 4, 5, 6, 7, 8].map((n) => `TASK-${n}`)), parked: [{ id: "TASK-4", issue: 7, said: null }] })).toBe("2 of 10 done · TASK-4 waits for you in #7 · then TASK-9, TASK-10");
+    // A reply that only picks the merge answers nothing: the merge is still the owner's to do.
+    expect(line({ parked: [{ id: "TASK-4", issue: 7, said: "merge" }] })).toContain("TASK-4 waits for you in #7 · ");
   });
 });
 

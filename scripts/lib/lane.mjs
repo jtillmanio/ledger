@@ -66,7 +66,7 @@ export const sharesSession = (task, last) => Boolean(last && task.dependsOn.incl
 /**
  * How far a lane is, in a line. `parked`: its tasks that wait for the owner, in
  * the order it goes back to them, `{ id, issue, said }`: `said` is the owner's
- * answer, "skip" (closed without one) or null. `gone`: the ids it
+ * answer, "skip" (closed without one), "merge" (still theirs to do) or null. `gone`: the ids it
  * won't take next (in hand, parked, skipped, merged by it).
  */
 export function laneProgress({ tasks, lane, inHand, parked, merged, gone }) {
@@ -78,7 +78,7 @@ export function laneProgress({ tasks, lane, inHand, parked, merged, gone }) {
   const first = parked.find((p) => p.said?.text)?.id;
   return [
     `${done} of ${mine.length} done`,
-    ...parked.map((p) => (p.said === "skip" ? `${p.id} is skipped` : p.said ?`${p.id} has your answer${p.id === first ? " and goes next" : ""}` : `${p.id} waits for you in #${p.issue}`)),
+    ...parked.map((p) => (p.said === "skip" ? `${p.id} is skipped` : p.said?.text ? `${p.id} has your answer${p.id === first ? " and goes next" : ""}` : `${p.id} waits for you in #${p.issue}`)),
     ...(next.length ? [`${inHand || parked.length ? "then" : "next"} ${next.slice(0, 5).join(", ")}${more}`] : []),
   ].join(" · ");
 }
