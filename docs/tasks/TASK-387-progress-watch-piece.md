@@ -29,6 +29,7 @@ What `/progress` and the parked review show for films and shows is decided in wa
 - **Here:** shows and seasons (with `nextSeasonSql`, which then has no user outside watch), and franchises with their members. `parkedReview`'s count of titles is a piece too; its answer keeps the shape it has.
 - Take `nextSeasonSql` off TASK-364's named list.
 - Best before TASK-244 adds artists, though that needn't wait.
+- *From TASK-384 (6.80, PR #724):* `progress-queries.ts` is on `SHARED` (`test/module-boundaries.test.ts`) with `["books"]`, and the named import to take off is `src/db/progress-queries.ts imports nextSeasonSql from src/db/watch-queries.ts`.
 
 ## Acceptance criteria
 

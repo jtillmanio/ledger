@@ -28,6 +28,7 @@ Every medium decides its own rows on `/progress`, so adding artists or games add
 - The statement stays one statement, with one sort at the end and the same number of round trips. Each medium gives its named parts and a final `SELECT` with the same columns. Merging in TypeScript was ruled out: its name order can differ from Postgres's.
 - **Here:** runs and tracks (comics), and series, sub-series, universes, authors and shelves (books). The books part is over half the statement, and its named parts feed each other: move it as one piece.
 - `parkedReview`'s count of books is a piece too.
+- *From TASK-384 (6.80, PR #724):* `progress-queries` is on `SHARED` (`test/module-boundaries.test.ts`) with `["books"]`: it needs `"comics"` too once it takes the comics piece from `comics-queries.ts`.
 
 ## Acceptance criteria
 

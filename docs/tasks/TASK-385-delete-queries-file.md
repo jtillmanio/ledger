@@ -40,6 +40,8 @@ Each screen and route names the module it depends on, and the old file is gone.
   - Besides the documents listed above, the old file was named in comments in `src`, `test` and `etl/views.sql` (one in a comment inside a query string), in `docs/STATUS.md`, and by path in open findings of `docs/review/test-audit.md`, which got one bullet in § Closing a finding.
 
 - *From TASK-383 (6.80, PR #721):* two header comments can be said better when those files are next touched. `book-status-queries.ts` lists four "tabs", but *Listen next* is a group inside *Up next*, not a tab. `collection-queries.ts` says "the books you own by series", but `collection()` also serves the *Want* tab and the books in no series.
+- *From TASK-384 (6.80, PR #724):* `queries.ts` now holds only its export lists and the `Raw SQL against the views…` comment. `db-split` "holds nothing but named re-exports" ends by itself once `queries` is in `GONE`. The comment above `SHARED` in `test/module-boundaries.test.ts` has a sentence about `queries` that goes with its entry. `src/db/carry.ts` is the one module in `src/db` that imports from `@/db/queries`.
+- *From TASK-384 (6.80, PR #724):* comments in `etl/views.sql` name `src/db/queries.ts` (seven places at this PR, one of them about `keepGoing`, which moved to `book-dashboard-queries.ts`). AC-2's `git grep` doesn't cover `etl/`, so look there too.
 
 ## Acceptance criteria
 

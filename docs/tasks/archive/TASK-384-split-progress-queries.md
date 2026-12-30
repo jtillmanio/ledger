@@ -1,7 +1,7 @@
 ---
 id: TASK-384
 title: 6.80 `queries.ts` is split by subject (4 of 5) — the books dashboard, matching before an add, and `/progress`
-status: In progress
+status: Done
 depends_on: [TASK-383]
 size: M
 model: sonnet
@@ -39,9 +39,9 @@ The last three subjects have modules of their own, and the old file holds no cod
 - [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the script clause for its own moves; TASK-385 proves the rest. *6.79's* is that entry's Check, for this file):
 6.79's, for `src/db/queries.ts`; and the tests that replace `@/db/queries` with
 a stand-in replace the module the screen now reads.
-- [ ] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
-- [ ] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
-- [ ] AC-4: `src/db/queries.ts` holds only named re-exports.
+- [x] AC-2: The PR shows a script's output comparing every declaration before and after: same text apart from `export`, none lost, none written twice, and the old file exports the same names as before.
+- [x] AC-3: `test/db-split.test.ts` lists this part's modules and fails on the code before it: each exists, and the old file declares none of their names.
+- [x] AC-4: `src/db/queries.ts` holds only named re-exports.
 
 ## Out of scope
 
@@ -61,6 +61,13 @@ a stand-in replace the module the screen now reads.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `queries.ts` now holds only its export lists and the `Raw SQL…` comment; what goes with the file, and `src/db/carry.ts`'s import of it → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- Comments in `etl/views.sql` name `src/db/queries.ts`, and `etl/` is outside TASK-385's `git grep` → `docs/tasks/TASK-385-delete-queries-file.md` § Context
+- `progress-queries.ts` is on `SHARED` with `["books"]`, and the named `nextSeasonSql` import is its → `docs/tasks/TASK-387-progress-watch-piece.md` § Context
+- `progress-queries` needs `"comics"` on `SHARED` too once it takes the comics piece → `docs/tasks/TASK-388-progress-books-comics-pieces.md` § Context
+- `book-add-queries.ts` holds three comics reads under a `book-` name, which `MEDIUM` counts as books → not tracked: the split map puts them there, no `src/db` module imports them across media, and the boundary test would fail if one did
+- The two findings under *Test-audit findings* still name `src/db/queries.ts` → not tracked: they stay open in `docs/review/test-audit.md`, and the next change to `catalogSearch` finds each by its test file and break
 
 ## Plan
 
@@ -190,6 +197,8 @@ _Filled by /implement-task. One line per round._
 
 - Build: three modules, one commit each; 3, 3 and 7 tests failed before the moves. `compare.mjs 44c21adc`: 1,169 declarations before and after, 33 moved, 214 exported names, nothing lost or changed.
 - Verify R1 PASS (tsc, lint, `test:no-e2e` in parallel parts: 7,250 passed, 20 skipped; ETL 446 OK)
+- Spec R1 APPROVE | Schema R1 APPROVE (minor notes placed below) | Audit R1 PASS (13 tests fail on the code before, 101 pass after) | Claude's PR review: no issues
+- Plan step 0 was missed: `main` had moved by #717 and #718 (CI and docs, no shared file) and the branch was not rebased at the start. `npm run drift` at close-out: merge as-is
 
 ## Blocked
 
@@ -197,7 +206,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
