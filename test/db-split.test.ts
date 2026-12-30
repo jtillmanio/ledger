@@ -227,6 +227,13 @@ const MOVED: Record<string, Record<string, Moved>> = {
       shared: ["PASS_JSON"],
       own: ["BOOK_COLUMN"],
     },
+    "src/db/grouping-queries.ts": {
+      exported: [
+        "SeriesNext", "SeriesSummary", "seriesList", "SeriesShow", "parseSeriesShow", "seriesCounts", "UniverseSummary", "universesList",
+        "universeCounts", "SeriesBook", "SeriesPageData", "seriesPage", "GroupingBook", "GroupingPageData", "authorPage", "universePage",
+      ],
+      own: ["groupingNext"],
+    },
   },
 };
 
