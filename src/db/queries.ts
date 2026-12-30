@@ -1,14 +1,18 @@
 import { sql } from "./index";
 import { nextSeasonSql } from "./watch-queries";
-import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat, ReleaseSource } from "./writes";
+import type { AutoKind, BookCopy, CopyState, FollowKind, FollowState, OwnedFormat } from "./writes";
+import {
+  type WithTotal, likeText, ownedAs, ownedFormats, inLength, inSeries, type PlanFor, targetStart, newAuthor, plannedIn,
+  bookWords, wordsEstimated, latestRead, filterTests, meets, notOnSheet, sheetPool,
+} from "./query-parts";
+import { type OwnedKind, bookListOrder, listOrder, STILL_TO_READ } from "./library-queries";
+import { readingSettings } from "./shared-queries";
 import { readWhen, runSpan, type Precision } from "@/lib/format";
 import { slug } from "@/lib/issue-slug";
-import { INT_MAX } from "@/lib/row-id";
 import { FRESH_DAYS } from "@/lib/metron";
-import type { Row } from "postgres";
-import { DEFAULT_WORDS_PER_PAGE } from "@/lib/book-add";
 import {
-  NO_PLAN_FILTERS, PLAN_FILTER_KEYS, PLAN_LENGTHS, type PlanFilterKey, type PlanFilters, type PlanLength, type PlanOwned, type PlanSeries, type PlanSlot,
+  NO_PLAN_FILTERS, PLAN_FILTER_KEYS, type PlanFilterKey, type PlanFilters, type PlanLength, type PlanOwned,
+  type PlanSeries,
 } from "@/lib/plan-filters";
 import {
   type FinishBook, finishTotal, type FinishTotal, isLeft, type OutOfOrder, outOfOrder, restYear, type SeriesFacts, type Split, splitSeries, waitsForMore,
@@ -17,22 +21,25 @@ import {
   type Draft, type DraftBook, type DraftPick, draftQuarter, type Surprise, surprise, type Swap, swapPick, whyItFits,
 } from "@/lib/plan-draft";
 import { fillRecipe, type FilledSlot, meetsSlot, type RecipeBook, type RecipeSlot } from "@/lib/plan-recipe";
-import { parseBookListSort, parseSort, type BookList, type Dir, type Sort } from "@/lib/library-sort";
-import type { Kind } from "@/lib/inbox";
+import type { Dir } from "@/lib/library-sort";
 import type { Medium } from "@/lib/last-medium";
 import type { ListSort } from "@/lib/list-sort";
 import { decisionState, type RailBook } from "@/lib/plan-rail";
-import {
-  DEFAULT_PLAN_VIEW, DEFAULT_SETTINGS, DEFAULT_SUGGEST_AUTHOR_YEARS, isPlanView, periodCapacity, type ReadingSettings,
-  type SavedSettings, wordsPerYear,
-} from "@/lib/settings";
+import { periodCapacity, type ReadingSettings, wordsPerYear } from "@/lib/settings";
 import { DEFAULT_PLAN_OPENS_WEEKS, quarterAfter, quarterOf, reminderQuarter } from "@/lib/plan-open";
 import { today } from "@/lib/finish-date";
-import { YEAR_ALONE } from "@/lib/release-date";
 import { quarterDaysTo, readingPace, type ReadingPace } from "@/lib/look-back";
 import { isQuarter, isYearOrQuarter } from "@/lib/quarter";
 import { endedQuarter, quarterBefore, quarterStart } from "@/lib/quarter-close";
-import { DEFAULT_PARKED_CADENCE, isParkedCadence, reviewDue, type ParkedMedia, type ParkedReviewState } from "@/lib/parked";
+export type { WithTotal } from "./query-parts";
+export {
+  type BookRow, OWNED_FILTERS, type OwnedFilter, type OwnedKind, listBooks, type GenreChip, listCounts,
+} from "./library-queries";
+export {
+  healthCheck, type WantedRelease, wantedReleases, type InboxNote, unresolvedNotes, inboxCount, wordsPerPage,
+  readingSettings, type ParkedReview, parkedReview, type ParkedBook, parkedBooks, type CalibreRun, calibreRuns,
+  calibreReports, lastCalibreSync, createdBookAuthors, waitingDecisions, notInCalibre,
+} from "./shared-queries";
 
 /* Raw SQL against the views in etl/views.sql. Drizzle's query builder is used
  * for writes; reads that join three or four views are clearer as SQL. */
@@ -53,18 +60,6 @@ export type RunRow = {
   /** Its place in the Up next queue (task 1.10), or null when it isn't queued. */
   queued_ordinal: number | null;
 };
-
-/** A page of rows plus the size of the whole list, so a screen never prints its
- * LIMIT as if it were the count (R2-05). */
-export type WithTotal<T> = T & { total: number };
-
-/** Whether the database answers and etl/views.sql is applied: run_progress is
- * the first view it creates, and a migration that drops views drops it too. */
-export async function healthCheck(): Promise<{ views: boolean }> {
-  const [row] = await sql<{ views: boolean }[]>`
-    SELECT to_regclass('public.run_progress') IS NOT NULL AS views`;
-  return row;
-}
 
 export async function listRuns(userId: string, track?: string): Promise<RunRow[]> {
   return sql<RunRow[]>`
@@ -607,252 +602,6 @@ export async function trackSummary(userId: string) {
 
 /* ---------------------------------------------------------------- books */
 
-export type BookRow = {
-  id: string; title: string; author: string | null; series: string | null;
-  series_position: number | null;
-  /** Its universe's name (task 2.2j, D-134); null when it is in none. */
-  universe: string | null;
-  /** The ids of its author, series and universe, so the row's names link to their pages (task 5.9, TASK-125). */
-  author_id: string | null; series_id: string | null; universe_id: string | null;
-  /** The last segment of its deepest Calibre genre (task 4.5, D-98): `Romantasy`; null for a book Calibre gives none. */
-  genre: string | null; word_count: number | null;
-  /** `estimated` is pages × words per page, shown with a `~` (task 2.2b). */
-  word_count_source: "stated" | "estimated" | null;
-  status: string;
-  /** The earliest year the book is planned in, from `plan_period` (task 1.7); null when none (On deck, Someday). */
-  plan_year: number | null;
-  /** The year a `read` book was finished, from `finished_on` (D-21); null otherwise. */
-  read_year: number | null;
-  /** The latest read's date and precision, for the finish-date control (task 1.5). */
-  finished_on: string | null; finished_on_precision: "exact" | "approximate" | "none";
-  /** The start shown (task 1.17): the read in progress's, or once Read the latest read's. */
-  started_on: string | null; started_on_precision: Precision;
-  /** The latest read's finish minus its start in days, when both are exact days; null otherwise. */
-  days_taken: number | null;
-  rating: number | null; cover_url: string | null;
-  /** No external record yet (no Hardcover id; 6.19, D-94): *metadata pending* (task 1.4c). */
-  pending: boolean;
-  /** Its reads by eye and its listens (task 1.23, D-85), from book_reads: *Read 2× · Listened 1×*. */
-  reads: number; listens: number;
-  /** What you own of it (task 5.17, D-132), in this order: `physical` and `audio` from
-   * the copies you own (book_copies, 5.53; once each, however many), `ebook` when Calibre has it (`calibre_id`,
-   * D-90); empty for none. */
-  owned: OwnedKind[];
-  /** How many copies of each format you own (task 5.53): the row's `⋯` can toggle a format with one, not with two. */
-  copies: Record<OwnedFormat, number>;
-  /** A Read book with its reread On deck (task 5.39, D-218), which the row tags; the plan sort ranks it there. */
-  reread: boolean;
-};
-
-/** The Library's *Owned* filter (task 5.17, D-132): *Physical · Audiobook · Ebook · Not owned*. */
-export const OWNED_FILTERS = ["physical", "audio", "ebook", "none"] as const;
-export type OwnedFilter = (typeof OWNED_FILTERS)[number];
-export type OwnedKind = Exclude<OwnedFilter, "none">;
-
-/** The Library's list. It has no year filter: a year's reading, and the reads
- * with no finish date, are Top books' (`topBooksYear`, task 3.4b, D-122, R2-08).
- * An Unlisted book (task 1.21, D-83) is listed only by a
- * search or `status: "unlisted"`, its own chip: *Everything* and the genre
- * chips leave it out. `genre` is a whole path at any level, any case: a
- * book is under it when `book_genre_levels` puts it there (task 4.5, D-98), so
- * `Fantasy` finds a book tagged only `Fantasy.Epic Fantasy`. `owned` is what you
- * own of it (task 5.17, D-132): `physical` and `audio` read the copies you own (book_copies,
- * never a wanted one, D-249), `ebook` is a `calibre_id`, `none` is none of the three; anything else filters nothing.
- * Physical, Audiobook and Ebook list Unlisted books too, as a search does (they
- * are books you have); Not owned leaves them out, as *Everything* does (owner, at
- * TASK-092's plan gate). A Parked book (task 5.15, D-105) is listed as an
- * Unlisted one is: under `status: "parked"`, its own chip, a search and the
- * three owned filters, never *Everything*, a genre chip or Not owned (owner, at
- * TASK-108's plan gate). */
-export async function listBooks(
-  userId: string,
-  opts: {
-    status?: string; genre?: string; q?: string; level?: ToReadLevel;
-    /** The Library's order (task 2.2e, D-110): a name from `SORTS` and `asc` or `desc`; anything else is Series. */
-    sort?: string; dir?: string;
-    owned?: OwnedFilter;
-  } = {},
-): Promise<WithTotal<BookRow>[]> {
-  const { status = null, genre = null, level = null } = opts;
-  const owned = (OWNED_FILTERS as readonly string[]).includes(opts.owned ?? "") ? opts.owned! : null;
-  const ownedHasUnlisted = owned !== null && owned !== "none";
-  // An empty search box is no search: it must not bring the Unlisted books in.
-  const q = opts.q?.trim() ? likeText(opts.q) : null;
-  const { sort, dir } = parseSort(opts.sort, opts.dir);
-  return sql<WithTotal<BookRow>[]>`
-    SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe,
-           a.id AS author_id, s.id AS series_id, u.id AS universe_id,
-           -- The row's genre (task 4.5): the last segment of its deepest direct path, ties by the path.
-           (SELECT l.name FROM book_genre_levels l WHERE l.book_id = b.id AND l.direct
-            ORDER BY l.depth DESC, l.genre LIMIT 1) AS genre,
-           b.word_count, b.word_count_source, b.cover_url,
-           (b.hardcover_id IS NULL) AS pending,
-           COALESCE(st.status, 'to_read') AS status,
-           CASE WHEN st.status = 'read' THEN extract(year FROM st.finished_on)::int END AS read_year,
-           st.finished_on::text AS finished_on, COALESCE(st.finished_on_precision, 'none') AS finished_on_precision,
-           -- The start shown (task 1.17): the read in progress's, or once Read the
-           -- latest read's, since finishing moves it off book_status (data model
-           -- 2.18). Days taken is computed here, never stored (Hard rule 2), and
-           -- only between two exact days.
-           (CASE WHEN st.status = 'read' THEN lr.started_on ELSE st.started_on END)::text AS started_on,
-           COALESCE(CASE WHEN st.status = 'read' THEN lr.started_on_precision ELSE st.started_on_precision END, 'none')
-             AS started_on_precision,
-           CASE WHEN lr.started_on_precision = 'exact' AND lr.finished_on_precision = 'exact'
-                THEN lr.finished_on - lr.started_on END AS days_taken,
-           st.rating,
-           pl.plan_year,
-           COALESCE(rc.reads, 0) AS reads, COALESCE(rc.listens, 0) AS listens,
-           array_remove(ARRAY[CASE WHEN own.physical THEN 'physical' END,
-                              CASE WHEN own.audio THEN 'audio' END,
-                              CASE WHEN b.calibre_id IS NOT NULL THEN 'ebook' END], NULL) AS owned,
-           json_build_object('physical', own.physicals, 'audio', own.audios) AS copies,
-           -- Its reread On deck (task 5.39): a probe on the plan's key, whatever the sort.
-           (st.status = 'read' AND EXISTS (SELECT 1 FROM reading_plan p
-             WHERE p.user_id = ${userId} AND p.book_id = b.id AND p.period = 'on_deck' AND p.reread)) IS TRUE AS reread,
-           COUNT(*) OVER ()::int AS total
-    FROM books b
-    LEFT JOIN authors a      ON a.id = b.author_id
-    LEFT JOIN book_series s  ON s.id = b.series_id
-    LEFT JOIN book_universes u ON u.id = b.universe_id
-    -- Joined for the search (task 5.40): a subseries' name finds its books. One row per book, like the other two.
-    LEFT JOIN book_subseries ss ON ss.id = b.subseries_id
-    LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
-    -- Plan order reads where a to-read book sits, from the view, never by parsing the period (D-37), and a Read
-    -- book's reread On deck in its place there (task 5.39, listed_level).
-    -- Joined for that sort only: any other, the parameter makes the join match nothing.
-    LEFT JOIN listed_level tl ON ${sort === "plan"}::boolean AND tl.book_id = b.id AND tl.user_id = ${userId}
-    -- A Read book's latest read: its start and days taken (task 1.17).
-    ${latestRead(userId)}
-    -- Its reads and listens (task 1.23): derived from the log, never stored (Hard rule 2).
-    LEFT JOIN LATERAL (
-      SELECT (COUNT(*) FILTER (WHERE r.format = 'text'))::int AS reads,
-             (COUNT(*) FILTER (WHERE r.format = 'audio'))::int AS listens
-      FROM book_reads r
-      WHERE r.user_id = ${userId} AND r.book_id = b.id
-    ) rc ON true
-    -- A book can be planned in two years (Light Bringer: 2026 and 2027), so
-    -- collapse to the earliest to keep one row per book (R2-06). The year is
-    -- plan_period's, never parsed from the period here (task 1.7).
-    LEFT JOIN LATERAL (
-      SELECT MIN(pp.year) AS plan_year FROM plan_period pp
-      WHERE pp.book_id = b.id AND pp.user_id = ${userId}
-    ) pl ON true
-    -- What you own on paper and by ear (tasks 5.17, 5.53): index probes, one answer per format, never stored on the book.
-    LEFT JOIN LATERAL (
-      SELECT COALESCE(bool_or(oc.format = 'physical'), false) AS physical,
-             COALESCE(bool_or(oc.format = 'audio'), false) AS audio,
-             (COUNT(*) FILTER (WHERE oc.format = 'physical'))::int AS physicals,
-             (COUNT(*) FILTER (WHERE oc.format = 'audio'))::int AS audios
-      FROM book_copies oc
-      WHERE oc.book_id = b.id AND oc.state = 'own'
-    ) own ON true
-    WHERE b.deleted_at IS NULL
-      -- The Reading chip is every read in progress, by eye or by ear (task 1.23).
-      AND (${status}::text IS NULL OR COALESCE(st.status,'to_read') = ${status}
-           OR (${status} = 'reading' AND st.status = 'listening'))
-      -- Unlisted and Parked are off your list (tasks 1.21, 5.15): only their chip, a search or an owned filter lists them.
-      AND (${status}::text IS NOT NULL OR ${q}::text IS NOT NULL OR ${ownedHasUnlisted}::boolean
-           OR st.status IS NULL OR st.status NOT IN ('unlisted', 'parked'))
-      AND (${genre}::text  IS NULL
-           OR EXISTS (SELECT 1 FROM book_genre_levels l
-                      WHERE l.book_id = b.id AND lower(l.genre COLLATE "default") = lower(${genre})))
-      -- The search matches the title and the author, and the series', the subseries' and the universe's name
-      -- (task 5.40, D-218), so a series' books list together, in the Library's sort.
-      AND (${q}::text     IS NULL OR b.title ILIKE '%' || ${q} || '%'
-                                   OR a.name  ILIKE '%' || ${q} || '%'
-                                   OR s.name  ILIKE '%' || ${q} || '%'
-                                   OR ss.name ILIKE '%' || ${q} || '%'
-                                   OR u.name  ILIKE '%' || ${q} || '%')
-      -- The To read filter's level (task 1.9): the level to_read_level assigns, Someday included.
-      AND (${level}::text  IS NULL
-           OR EXISTS (SELECT 1 FROM to_read_level l
-                      WHERE l.user_id = ${userId} AND l.book_id = b.id AND l.level = ${level}))
-      -- The Owned filter (task 5.17, D-132): the ebook is Calibre's, never a row.
-      AND (${owned}::text IS NULL
-           OR (${owned} = 'physical' AND own.physical)
-           OR (${owned} = 'audio' AND own.audio)
-           OR (${owned} = 'ebook' AND b.calibre_id IS NOT NULL)
-           OR (${owned} = 'none' AND NOT own.physical AND NOT own.audio AND b.calibre_id IS NULL))
-    ORDER BY ${sql.unsafe(libraryOrder(sort, dir))}
-    LIMIT 500
-  `;
-}
-
-/**
- * The Library's ORDER BY (task 2.2e, D-110). Each key is `(key IS NULL), key
- * <dir>`, so a book with no value is last in either direction, and `b.id`
- * closes the order so a reversal is exact. The text is built from this table
- * and a two-valued direction: nothing the user typed reaches it.
- */
-const LIBRARY_KEYS: Record<Sort, { lead?: string; keys: string[] }> = {
-  series: { keys: ["s.name", "b.series_position", "b.title"] },
-  title: { keys: ["b.title"] },
-  author: { keys: ["a.name", "b.title"] },
-  length: { keys: ["b.word_count", "b.title"] },
-  published: { keys: ["b.published_year", "b.title"] },
-  finished: { keys: ["st.finished_on", "b.title"] },
-  // A book that is not to read is after every planned one whichever way it runs, but for a Read book's reread
-  // On deck, ranked there (task 5.39, `listed_level`). Then year by
-  // year (On deck and Someday have no year, so they close the list): a year's quarters by quarter
-  // and ordinal, its bare-year books after Q4, then On deck in its rank (task 5.33) before Someday
-  // (reversed with the direction, so *Last to first* has Someday before On deck; both stay after
-  // every dated book). Someday's key comes before the ordinal, which a NULL would put last either way.
-  plan: {
-    lead: "(tl.book_id IS NULL)",
-    keys: ["tl.year", "COALESCE(tl.quarter, 5)", "(tl.level = 'someday')", "tl.ordinal", "b.title"],
-  },
-};
-
-function libraryOrder(sort: Sort, dir: Dir): string {
-  const { lead, keys } = LIBRARY_KEYS[sort];
-  const d = dir === "asc" ? "ASC" : "DESC";
-  return [...(lead ? [lead] : []), ...keys.map((k) => `(${k} IS NULL), ${k} ${d}`), `b.id ${d}`].join(", ");
-}
-
-/**
- * A book list's ORDER BY (task 5.48, D-227 (2)): its own order (`own`, the query's `ORDER BY` today) with no sort
- * named, else the Library's for the sort chosen (`libraryOrder`, the same keys, so each list reads `b`, `a`, `s` and,
- * where it offers *Finished*, `st`). `parseBookListSort` passes only the list's own sorts, so a sort the list doesn't
- * offer, or an unknown direction, is `own`; nothing the user typed reaches the text.
- */
-function bookListOrder(list: BookList, own: string, sort?: unknown, dir?: unknown): string {
-  const order = parseBookListSort(list, sort, dir);
-  return order ? libraryOrder(order.sort, order.dir) : own;
-}
-
-/** What a group list's rows are sorted on (task 5.47): its columns as SQL, from the query itself, never typed. */
-type GroupCols = {
-  read: string; total: string;
-  /** The latest dated read, NULL with none. */
-  last: string;
-  /** *Name*'s keys, each run in the chosen direction. */
-  name: string[];
-  /** *In progress first*'s bucket (Series and Universes): 0 in progress, 1 not started, 2 complete. */
-  bucket?: string;
-  /** The list's tie-break today, after every other sort's key: its exact order with no sort named. */
-  tie: string;
-};
-
-/**
- * A group list's ORDER BY (task 5.47, D-227 (2)), built as `libraryOrder` is: from the list's columns and a
- * two-valued direction, so nothing the user typed reaches it. A key that can be NULL is `(key IS NULL), key <dir>`,
- * so a row never read (or with nothing on it) is last in either direction; then the list's tie-break, A to Z
- * whichever way the key runs. *Recently read* descending and *In progress first* ascending are each list's order
- * today, key for key. `parseListSort` passes only the list's own sorts, so *In progress first* never reaches a
- * list with no bucket; if it did, it would read as *Recently read*.
- */
-function listOrder(sort: ListSort, dir: Dir, c: GroupCols): string {
-  const d = dir === "asc" ? "ASC" : "DESC";
-  const nullable = (k: string) => `(${k} IS NULL), ${k} ${d}`;
-  switch (sort) {
-    case "in-progress": return c.bucket ? `${c.bucket} ${d}, ${c.tie}` : listOrder("recent", "desc", c);
-    case "name": return c.name.map((k) => `${k} ${d}`).join(", ");
-    case "most-read": return `${nullable(`${c.read}::numeric / NULLIF(${c.total}, 0)`)}, ${c.tie}`;
-    case "fewest-left": return `GREATEST(${c.total} - ${c.read}, 0) ${d}, ${c.tie}`;
-    default: return `${nullable(c.last)}, ${c.tie}`;
-  }
-}
-
 /** The four places a to-read book sits (D-37): `to_read_level`'s `level`, Someday being no plan row. */
 export const TO_READ_LEVELS = ["quarter", "year", "on_deck", "someday"] as const;
 export type ToReadLevel = (typeof TO_READ_LEVELS)[number];
@@ -917,13 +666,6 @@ export type PlannedBook = StatusBook & {
   status: "to_read" | "read"; finished_on: string | null; finished_on_precision: Precision;
   started_on: string | null; started_on_precision: Precision;
 };
-
-/**
- * Whether a plan row is a book still to read there (task 5.32): a To read book's, or a Read book's planned reread
- * (`reading_plan.reread`, D-206). A Read book's other rows are where it was planned and read. Needs the plan row as
- * `pp` (`plan_period`) and its book's status as `st`.
- */
-const STILL_TO_READ = "(st.status = 'to_read' OR (st.status = 'read' AND pp.reread))";
 
 /**
  * *Up next* for books (task 1.9): the plan by level, every `to_read` book with a
@@ -1343,41 +1085,6 @@ async function bookFacts(userId: string, bookId: string): Promise<Omit<BookDetai
   return row ?? null;
 }
 
-/** A Library genre chip (task 4.5): a top-level genre and how many listed books are under it. */
-export type GenreChip = { genre: string; books: number };
-
-/**
- * The Library's chips, in one query (the page's budget, task 0.9): `unlisted`,
- * the live books that are Unlisted (task
- * 1.21), for the *Unlisted · N* chip, hidden at zero; and `genres`, the
- * top-level genres of the books *Everything* lists, from `book_genre_levels`
- * (task 4.5, D-98: Calibre's; a book with none makes no chip), most books first, one chip
- * per genre whatever its case. An Unlisted book makes no chip, as the genre
- * filter would not list it. `parked` (task 5.15) counts the live Parked books,
- * for TASK-109's *Parked · N* chip; a Parked book makes no genre chip either.
- */
-export async function listCounts(userId: string): Promise<{ unlisted: number; parked: number; genres: GenreChip[] }> {
-  const [row] = await sql<{ unlisted: number; parked: number; genres: GenreChip[] }[]>`
-    SELECT
-      (SELECT COUNT(*)::int
-       FROM book_status st
-       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'unlisted') AS unlisted,
-      (SELECT COUNT(*)::int
-       FROM book_status st
-       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'parked') AS parked,
-      (SELECT COALESCE(json_agg(json_build_object('genre', c.genre, 'books', c.books)
-                                ORDER BY c.books DESC, lower(c.genre COLLATE "default"), c.genre), '[]'::json)
-       FROM (SELECT min(l.genre) AS genre, COUNT(DISTINCT l.book_id)::int AS books
-             FROM book_genre_levels l
-             LEFT JOIN book_status st ON st.book_id = l.book_id AND st.user_id = ${userId}
-             WHERE l.depth = 1 AND (st.status IS NULL OR st.status NOT IN ('unlisted', 'parked'))
-             GROUP BY lower(l.genre COLLATE "default")) c) AS genres
-  `;
-  return row;
-}
-
 /** The book a series names next (task 5.9): its id, title and `series_position` (NULL when it has none). */
 export type SeriesNext = { id: string; title: string; position: number | null };
 
@@ -1749,69 +1456,6 @@ export async function universePage(userId: string, universeId: string): Promise<
   return row ? groupingNext(row) : null;
 }
 
-/**
- * A wanted book on *Coming out* (task 5.7). `grp` is `out`, a `YYYY-MM` month, a `YYYY` year Hardcover knows alone
- * (task 5.57b), or `none` for no date.
- */
-export type WantedRelease = {
-  id: string; title: string; author: string | null; series: string | null; series_position: number | null;
-  universe: string | null; cover_url: string | null;
-  /** The ids of its author, series and universe, so the row's names link to their pages (task 5.9b, TASK-141). */
-  author_id: string | null; series_id: string | null; universe_id: string | null;
-  /** The stored text, never cast: a malformed date prints as it was typed. NULL is announced but undated. */
-  release_date: string | null;
-  /** Where the date came from (task 5.57); NULL counts as typed. */
-  source: ReleaseSource | null;
-  /** The date before Hardcover last moved it, for 30 days after the move; else null. */
-  was_date: string | null;
-  /** Hardcover's date when yours is typed and differs: what the last check was told, never asked here. */
-  hardcover_date: string | null;
-  /** When Hardcover last answered for any book listed (task 5.57), the same on every row; null when it never has. */
-  checked_at: string | null;
-  grp: string;
-};
-
-/**
- * The books you want when they come out (task 5.7, D-35; owner, 2026-11-17): a live book with a `releases`
- * row and no `book_status` row at all, so a book you have put anywhere (Someday, Reading, Read, DNF, even
- * Unlisted) is not wanted. The page's order: *Out now* (a date on or before `today`), then each month
- * ascending, then *No date yet*; inside a group by date, then title. A date that is Hardcover's year alone
- * (`YEAR_ALONE`, task 5.57b) is in its year's own group, after that year's months, and out once the year is over
- * (`isReleased`, the same rule). `today` is the Eastern day (`today()`, task 1.16), a parameter so a test pins it.
- * Dates compare as the text they are stored in. `sort` and `dir` are the page's *Sort* (task 5.48;
- * `bookListOrder`): with none, *Release date*, the order above; `grp` is each row's group whatever the order, and the
- * page draws the groups only in their own order.
- */
-export async function wantedReleases(userId: string, today: string, sort?: unknown, dir?: unknown) {
-  // Its own order needs no `today`: the dates compare as text, so every date on or before today sorts before every date
-  // after it, and the date alone puts *Out now*, then each month, then *No date yet* (NULL last), as the groups run.
-  // A year alone sorts as a day after its 31 December: past years' before today, this year's after its every month.
-  const order = bookListOrder("releases",
-    "CASE WHEN y.alone THEN left(rl.release_date, 4) || '-12-32' ELSE rl.release_date END NULLS LAST, b.title, b.id", sort, dir);
-  return sql<WantedRelease[]>`
-    SELECT b.id, b.title, a.name AS author, s.name AS series, b.series_position, u.name AS universe, b.cover_url,
-           a.id AS author_id, s.id AS series_id, u.id AS universe_id,
-           rl.release_date, rl.source,
-           CASE WHEN rl.moved_on > ${today}::date - 30 THEN rl.was_date END AS was_date,
-           CASE WHEN rl.release_date IS NOT NULL AND rl.source IS DISTINCT FROM 'hardcover'
-                THEN nullif(hc.body->>'date', rl.release_date) END AS hardcover_date,
-           max(hc.fetched_at) OVER () AS checked_at,
-           CASE WHEN rl.release_date IS NULL THEN 'none'
-                WHEN y.alone AND left(rl.release_date, 4) >= left(${today}, 4) THEN left(rl.release_date, 4)
-                WHEN rl.release_date <= ${today} THEN 'out'
-                ELSE left(rl.release_date, 7) END AS grp
-    FROM releases rl
-    JOIN books b ON b.id = rl.book_id AND b.deleted_at IS NULL
-    LEFT JOIN authors a        ON a.id = b.author_id
-    LEFT JOIN book_series s    ON s.id = b.series_id
-    LEFT JOIN book_universes u ON u.id = b.universe_id
-    LEFT JOIN hardcover_cache hc ON hc.key = 'release:' || b.hardcover_id
-    CROSS JOIN LATERAL (SELECT rl.source = 'hardcover' AND rl.release_date ~ ${YEAR_ALONE} AS alone) y
-    WHERE NOT EXISTS (SELECT 1 FROM book_status st WHERE st.book_id = b.id AND st.user_id = ${userId})
-    ORDER BY ${sql.unsafe(order)}
-  `;
-}
-
 /** A book on the Collection page (task 5.54). */
 export type CollectionBook = {
   id: string; title: string; author: string | null; author_id: string | null;
@@ -2096,24 +1740,6 @@ export async function metronFacts(metronIds: number[]) {
   }]));
 }
 
-/** An open quick-capture note (task 1.4b). `kind` null is *Unsure*; `music` from task 9.2 (TASK-230). */
-export type InboxNote = { id: number; raw_text: string; kind: Kind | null; created_at: Date };
-
-/** Your notes still waiting to be resolved, newest first (task 1.4b, `/inbox`). */
-export async function unresolvedNotes(userId: string) {
-  return sql<InboxNote[]>`
-    SELECT id, raw_text, kind, created_at FROM inbox
-    WHERE user_id = ${userId} AND resolved_at IS NULL
-    ORDER BY created_at DESC, id DESC`;
-}
-
-/** How many notes are waiting: the dashboards' *N in inbox* chip (task 1.4b). */
-export async function inboxCount(userId: string): Promise<number> {
-  const [row] = await sql<{ n: number }[]>`
-    SELECT COUNT(*)::int AS n FROM inbox WHERE user_id = ${userId} AND resolved_at IS NULL`;
-  return row.n;
-}
-
 /**
  * Whether Add issues can add to `runId`: not soft-deleted and not a placeholder, as the insert
  * requires. Comics Add never lands on any other run (1.19).
@@ -2277,74 +1903,6 @@ export async function libraryMatches(
   return new Map(rows.map(({ asked, ...book }) => [asked, book]));
 }
 
-/** Your words per page (architecture § Metadata sources), or the column's default when you have no settings yet. */
-export async function wordsPerPage(userId: string): Promise<number> {
-  const [row] = await sql<{ wpp: number }[]>`
-    SELECT words_per_page AS wpp FROM reading_settings WHERE user_id = ${userId}`;
-  return row?.wpp ?? DEFAULT_WORDS_PER_PAGE;
-}
-
-/**
- * Your reading pace (task 2.0): the row, or the column defaults when you have none yet. Never
- * cached: another screen reads an edit on its next render, with no redeploy. It carries the parked
- * review's cadence too (task 5.15, TASK-110), so Settings draws its row with no query of its own, and
- * the weeks before the next quarter opens (task 5.34, TASK-209), for TASK-211's row, and the years
- * *From authors you've read* looks back (task 5.38, TASK-219), for TASK-223's, and the planning sheet's view
- * (task 5.38c, TASK-225), which `GET /api/plan/suggestions` answers.
- */
-export async function readingSettings(userId: string): Promise<SavedSettings> {
-  const [row] = await sql<{
-    minutesPerDay: number; wordsPerMinute: number; wordsPerPage: number; parkedReview: string; planOpensWeeks: number;
-    suggestAuthorYears: number; planView: string;
-  }[]>`
-    SELECT minutes_per_day AS "minutesPerDay", words_per_minute AS "wordsPerMinute", words_per_page AS "wordsPerPage",
-           parked_review AS "parkedReview", plan_opens_weeks AS "planOpensWeeks",
-           suggest_author_years AS "suggestAuthorYears", plan_view AS "planView"
-    FROM reading_settings WHERE user_id = ${userId}`;
-  if (!row) {
-    return {
-      ...DEFAULT_SETTINGS, parkedReview: DEFAULT_PARKED_CADENCE, planOpensWeeks: DEFAULT_PLAN_OPENS_WEEKS,
-      suggestAuthorYears: DEFAULT_SUGGEST_AUTHOR_YEARS, planView: DEFAULT_PLAN_VIEW,
-    };
-  }
-  return {
-    ...row,
-    parkedReview: isParkedCadence(row.parkedReview) ? row.parkedReview : DEFAULT_PARKED_CADENCE,
-    planView: isPlanView(row.planView) ? row.planView : DEFAULT_PLAN_VIEW,
-  };
-}
-
-/** The parked review as the app reads it (task 5.15, TASK-110): its state, each medium's count and whether it is due. */
-export type ParkedReview = ParkedReviewState & ParkedMedia & { due: boolean };
-
-/**
- * The parked review (task 5.15, TASK-110, D-105; every medium, task 8.8, TASK-200, D-182): the cadence and the
- * last review from your settings row (the column defaults when you have none), how many live books and live
- * films and shows are Parked (`books`, `watch`, and `parked` their sum, which the due rule reads), and whether
- * the review is due on the Eastern day of `now`, decided only by `reviewDue`. Never cached. The dashboards'
- * lines (each its own medium's count), the Inbox row (every medium's) and `/parked` read this.
- */
-export async function parkedReview(userId: string, now = new Date()): Promise<ParkedReview> {
-  const [row] = await sql<{ cadence: string | null; reviewedOn: string | null; books: number; watch: number }[]>`
-    SELECT
-      (SELECT parked_review FROM reading_settings WHERE user_id = ${userId}) AS cadence,
-      (SELECT parked_reviewed_on::text FROM reading_settings WHERE user_id = ${userId}) AS "reviewedOn",
-      (SELECT COUNT(*)::int
-       FROM book_status st
-       JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-       WHERE st.user_id = ${userId} AND st.status = 'parked') AS books,
-      (SELECT COUNT(*)::int
-       FROM title_status ts
-       JOIN titles t ON t.id = ts.title_id AND t.deleted_at IS NULL
-       WHERE ts.status = 'parked') AS watch`;
-  const state: ParkedReviewState = {
-    cadence: isParkedCadence(row.cadence) ? row.cadence : DEFAULT_PARKED_CADENCE,
-    reviewedOn: row.reviewedOn,
-    parked: row.books + row.watch,
-  };
-  return { ...state, books: row.books, watch: row.watch, due: reviewDue(state, today(now)) };
-}
-
 /**
  * The quarter *Plan the next quarter* is due for on `day` (the Eastern day, D-67), or null (task 5.34,
  * TASK-210, D-210): N from your settings row (the column default with none) and the `quarter_planned` rows
@@ -2484,22 +2042,6 @@ export async function quarterLookBack(userId: string, period: string, day = toda
   };
 }
 
-/** One row of the parked review (task 5.15, TASK-111): a Parked book, with what its row and the picker's header say. */
-export type ParkedBook = {
-  id: string; title: string; author: string | null; cover_url: string | null;
-  /** Where it belongs (`bookSub`; task 2.2l, D-134), as `PlanBook` carries it. */
-  universe: string | null; series: string | null; series_position: number | null;
-  /** The ids of its author, series and universe, so the row's names link to their pages (task 5.9b, TASK-141). */
-  author_id: string | null; series_id: string | null; universe_id: string | null;
-  /** The Eastern day it was parked (TASK-108), for *Parked 4 months*. */
-  parked_on: string;
-  /** Not `none`: parked mid-read (`isParkedMidRead`), offered *Pick it back up*. */
-  started_on_precision: Precision;
-  /** `planBook`'s words: the stated count, else pages x your words per page (50 pages or more); null when unknown. */
-  words: number | null;
-  estimated: boolean;
-};
-
 /** The groups the started-series review files a series under (task 5.37), by its latest dated finish against today. */
 export type StartedGroup = "this_year" | "last_year" | "earlier" | "no_date";
 
@@ -2541,30 +2083,6 @@ export async function startedSeriesCount(userId: string, day: string): Promise<n
   const [{ count }] = await sql<{ count: number }[]>`
     SELECT COUNT(*)::int AS count FROM started_series(${day}::date) s WHERE s.user_id = ${userId}`;
   return count;
-}
-
-/**
- * Everything you've parked (task 5.15, TASK-111, D-105), for `/parked`: every live Parked book, the
- * one parked longest first, then by title. Books only, until 5.16's runs. Words as `planBook` works
- * them out, so *Plan…*'s picker can say what the book adds to a period without a read of its own.
- */
-export async function parkedBooks(userId: string): Promise<ParkedBook[]> {
-  const rows = await sql<ParkedBook[]>`
-    SELECT b.id, b.title, a.name AS author, b.cover_url,
-           bu.name AS universe, bs.name AS series, b.series_position,
-           a.id AS author_id, bs.id AS series_id, bu.id AS universe_id,
-           st.parked_on::text AS parked_on, st.started_on_precision,
-           ${bookWords()} AS words,
-           ${wordsEstimated()} AS estimated
-    FROM book_status st
-    JOIN books b ON b.id = st.book_id AND b.deleted_at IS NULL
-    LEFT JOIN authors a ON a.id = b.author_id
-    LEFT JOIN book_series bs ON bs.id = b.series_id
-    LEFT JOIN book_universes bu ON bu.id = b.universe_id
-    LEFT JOIN reading_settings rs ON rs.user_id = ${userId}
-    WHERE st.user_id = ${userId} AND st.status = 'parked'
-    ORDER BY st.parked_on, b.title, b.id`;
-  return rows;
 }
 
 /** One `plan_capacity` row: a year (`quarter` null) or one of its quarters (task 2.1). */
@@ -3366,141 +2884,6 @@ async function planPeriod(userId: string, target: string, today: string): Promis
   return quarter === null ? cap.year : cap.quarters[quarter - 1];
 }
 
-/** `text` with LIKE's wildcards escaped: what was typed is text, not a pattern. */
-const likeText = (text: string) => text.trim().replace(/[\\%_]/g, "\\$&");
-
-/** A piece of a query, for another to hold. */
-type SqlPart = ReturnType<typeof sql<Row[]>>;
-
-/** Whether book `b` is under `genre`, a whole path at any level and in any case (D-98). IN, so the view is read once. */
-const inGenre = (genre: string) => sql`b.id IN (SELECT l.book_id FROM book_genre_levels l
-  WHERE lower(l.genre COLLATE "default") = lower(${genre}))`;
-
-/** Whether you own book `b` so, by the Library's rule: an `own` copy, never a wanted one, or Calibre's ebook (D-132, D-249). */
-const ownedAs = (own: PlanOwned) => own === "ebook" ? sql`b.calibre_id IS NOT NULL`
-  : sql`EXISTS (SELECT 1 FROM book_copies oc WHERE oc.book_id = b.id AND oc.state = 'own' AND oc.format = ${own})`;
-
-/** The formats you own book `b` in, by `ownedAs`, as a list: paper, audio, ebook. `listBooks` builds its own from the
- * join its filter reads. */
-const ownedFormats = () => sql`array_remove(ARRAY[
-  CASE WHEN ${ownedAs("physical")} THEN 'physical' END,
-  CASE WHEN ${ownedAs("audio")} THEN 'audio' END,
-  CASE WHEN ${ownedAs("ebook")} THEN 'ebook' END], NULL)`;
-
-/** Whether `words`, a column, is in a length band; unknown is in none. */
-const inLength = (length: PlanLength, words: SqlPart) => {
-  const { from, to } = PLAN_LENGTHS[length];
-  return sql`(${words} BETWEEN ${from}::int AND ${to ?? INT_MAX}::int) IS TRUE`;
-};
-
-const inSeries = (series: PlanSeries) => series === "series" ? sql`b.series_id IS NOT NULL` : sql`b.series_id IS NULL`;
-
-/** Who is planning, and what: the `slot` filter reads your statuses and reads before the target starts. */
-type PlanFor = { userId: string; target: string };
-
-/** The first day of `target`: a quarter's, or 1 January of a year. */
-const targetStart = (target: string) => (target.length === 4 ? `${target}-01-01` : quarterStart(target));
-
-/**
- * Whether book `b`'s author is new (task 5.60): it has one, with no live read in `book_reads` finished before `before`,
- * an undated read counting as before. The book's own undated read doesn't count unless `reread`: it is the read the
- * plan is for. The recipe's fill, the `new_author` filter and the draft (5.61) share it, so they can't disagree. Each
- * list is worked out once, not once a book: asked of every book a draft could take, a probe a book took 2 seconds.
- */
-const newAuthor = (userId: string, before: string, reread: SqlPart) => {
-  /** The authors of the live books with a read that `test` passes, each read's book `ob`. */
-  const readBy = (test: SqlPart, having = sql``) => sql`(SELECT ob.author_id
-    FROM book_reads r JOIN books ob ON ob.id = r.book_id AND ob.deleted_at IS NULL
-    WHERE r.user_id = ${userId} AND ob.author_id IS NOT NULL AND ${test} GROUP BY ob.author_id ${having})`;
-  const undated = sql`r.finished_on IS NULL`;
-  return sql`(b.author_id IS NOT NULL
-    AND b.author_id NOT IN ${readBy(sql`r.finished_on < ${before}::date`)}
-    AND (b.author_id NOT IN ${readBy(undated)}
-         -- The author's only undated reads are this book's own.
-         OR NOT ${reread} AND b.author_id NOT IN ${readBy(undated, sql`HAVING count(DISTINCT ob.id) > 1`)}
-            AND b.id IN (SELECT r.book_id FROM book_reads r WHERE r.user_id = ${userId} AND ${undated})))`;
-};
-
-/** Whether book `b` is Read: placing it plans a reread (task 5.26). */
-const isRead = (userId: string) => sql`EXISTS (SELECT 1 FROM book_status rs2
-  WHERE rs2.user_id = ${userId} AND rs2.book_id = b.id AND rs2.status = 'read')`;
-
-const fillsSlot = (slot: PlanSlot, { userId, target }: PlanFor) =>
-  slot === "reread" ? isRead(userId) : newAuthor(userId, targetStart(target), isRead(userId));
-
-/** Whether book `b`, its status `st`, is planned in `target` already (for a year, anywhere in it; a Read book's
- * finished rows aside): `plan_suggestions`' own test, which the search and the Read books of `slot=reread` share. */
-const plannedIn = ({ userId, target }: PlanFor) => sql`EXISTS (SELECT 1 FROM plan_period pp
-  WHERE pp.user_id = ${userId} AND pp.book_id = b.id
-    AND (pp.period = ${target}
-         OR (${target.length === 4}::boolean AND pp.year = ${Number(target.slice(0, 4))} AND (st.status IS DISTINCT FROM 'read' OR pp.reread))))`;
-
-/** A book's words as `plan_book_words` counts them, over `books b` and `reading_settings rs`. */
-const bookWords = () => sql`COALESCE(b.word_count, CASE WHEN b.page_count >= 50
-  THEN b.page_count * COALESCE(rs.words_per_page, ${DEFAULT_WORDS_PER_PAGE}) END)`;
-
-/** Where `bookWords` came from: the stored count's own source, 'estimated' from the pages, or NULL with neither. */
-const wordSource = () => sql`CASE WHEN b.word_count IS NOT NULL THEN b.word_count_source
-  WHEN b.page_count >= 50 THEN 'estimated' END`;
-
-/** Whether `bookWords` rests on an estimate: true or false, never NULL. */
-const wordsEstimated = () => sql`COALESCE(${wordSource()} = 'estimated', false)`;
-
-/** A Read book's latest read or listen, as `lr`: the last finished, an undated one after the dated; no row for any other
- * status. Joined over `books b` and `book_status st` (data model 2.18). */
-const latestRead = (userId: string) => sql`LEFT JOIN LATERAL (
-    SELECT e.started_on, e.started_on_precision, e.finished_on, e.finished_on_precision
-    FROM read_events e
-    WHERE e.user_id = ${userId} AND e.book_id = b.id
-    ORDER BY e.finished_on DESC NULLS LAST, e.id DESC
-    LIMIT 1
-  ) lr ON st.status = 'read'`;
-
-/** The planning filters (task 5.58) as one test each on book `b` and `words`, its length as `plan_book_words` counts
- * it; a filter not in force is true. The reads AND them; the counts leave out their own (`slot` has no count). */
-const filterTests = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => ({
-  slot: f?.slot ? fillsSlot(f.slot, who) : sql`true`,
-  genre: f?.genre ? inGenre(f.genre) : sql`true`,
-  tag: f?.tag ? sql`EXISTS (SELECT 1 FROM unnest(b.subjects) t WHERE lower(t) = lower(${f.tag}))` : sql`true`,
-  length: f?.length ? inLength(f.length, words) : sql`true`,
-  own: f?.own ? ownedAs(f.own) : sql`true`,
-  series: f?.series ? inSeries(f.series) : sql`true`,
-});
-
-/** Every filter in force, as one test. */
-const meets = (f: PlanFilters | null, words: SqlPart, who: PlanFor) => {
-  const t = filterTests(f, words, who);
-  return sql`${t.genre} AND ${t.tag} AND ${t.length} AND ${t.own} AND ${t.series} AND ${t.slot}`;
-};
-
-/** The live books of these statuses, not planned in the target, that `sheet` (`plan_sheet`'s rows, a CTE) doesn't list, as
- * `everything` rows: Read books, and the To read and Unlisted ones it holds back behind an earlier book (2.10c). */
-const notOnSheet = (who: PlanFor, statuses: string[]) => sql`
-    SELECT b.id AS book_id, 'everything' AS reason, st.status, st.status = 'unlisted' AS unlisted,
-           (SELECT p.period FROM reading_plan p WHERE p.user_id = ${who.userId} AND p.book_id = b.id AND p.reread) AS period,
-           ${bookWords()} AS words,
-           ${wordSource()} AS word_source
-    FROM books b
-    JOIN book_status st ON st.book_id = b.id AND st.user_id = ${who.userId} AND st.status = ANY(${statuses}::text[])
-    LEFT JOIN reading_settings rs ON rs.user_id = ${who.userId}
-    WHERE b.deleted_at IS NULL AND NOT ${plannedIn(who)}
-      AND b.id NOT IN (SELECT book_id FROM sheet)`;
-
-/**
- * Every book the sheet could list, as `s`: `plan_sheet`'s rows, and with `slot=reread` every other live Read book not
- * planned in the target, as `everything` rows (task 5.60, R3): no suggestion group holds a Read book but a reread On
- * deck. One pool for the list and the counts, so a count is what is listed (D-259).
- */
-const sheetPool = (who: PlanFor, room: number, today: string, filters: PlanFilters) => {
-  const rows = sql`SELECT p.book_id, p.reason, p.status, p.unlisted, p.period, p.words, p.word_source
-    FROM plan_sheet(${who.userId}, ${who.target}, ${room}::bigint, ${today}::date, true) p`;
-  if (filters.slot !== "reread") return rows;
-  return sql`WITH sheet AS MATERIALIZED (${rows})
-    SELECT * FROM sheet
-    UNION ALL
-    ${notOnSheet(who, ["read"])}`;
-};
-
 /** One `plan_suggestions` call for `target`, with the room `planCapacity` leaves it; `follows` narrows it to the
  * rows next in any of those follows (task 5.51), and `filters` to the books that meet them (5.58), in the same order. */
 async function suggestionRows(
@@ -4127,90 +3510,6 @@ export async function volumeMapCounts(): Promise<{ rules: number; series: number
   const [row] = await sql<{ rules: number; series: number }[]>`
     SELECT count(*)::int AS rules, count(DISTINCT series)::int AS series FROM volume_rules`;
   return row;
-}
-
-/** One sync run in the log's list (task 4.4, D-133): when, and how many came in, went out and wait. */
-export type CalibreRun = { id: number; ranAt: string; in: number; out: number; waiting: number };
-
-/**
- * Every Calibre sync run, newest first, with its counts (task 4.4, D-133). The counts are the
- * lengths of the report's lists, taken in SQL: none is stored (hard rule 2), and the reports
- * themselves aren't loaded, so a long log stays one small read. A list a report lacks, or holds as
- * anything but an array, counts 0: one odd row never takes the page down. `ranAt` is ISO; the page
- * says it in Eastern.
- */
-export async function calibreRuns(): Promise<CalibreRun[]> {
-  return sql<CalibreRun[]>`
-    SELECT id, to_char(ran_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "ranAt",
-           CASE WHEN jsonb_typeof(report->'in') = 'array' THEN jsonb_array_length(report->'in') ELSE 0 END AS "in",
-           CASE WHEN jsonb_typeof(report->'out') = 'array' THEN jsonb_array_length(report->'out') ELSE 0 END AS "out",
-           CASE WHEN jsonb_typeof(report->'waiting') = 'array' THEN jsonb_array_length(report->'waiting') ELSE 0 END AS "waiting"
-    FROM calibre_syncs ORDER BY ran_at DESC, id DESC`;
-}
-
-/** The newest `limit` runs' reports as the sync stored them, newest first: the page lists each change by book. One read, not one per run. */
-export async function calibreReports(limit: number): Promise<{ id: number; report: import("./calibre-sync").SyncReport }[]> {
-  return sql<{ id: number; report: import("./calibre-sync").SyncReport }[]>`
-    SELECT id, report FROM calibre_syncs ORDER BY ran_at DESC, id DESC LIMIT ${limit}`;
-}
-
-/** When the last sync ran, as ISO, or null before any run: the dashboard's line and Settings' row read it. */
-export async function lastCalibreSync(): Promise<string | null> {
-  const [row] = await sql<{ at: string | null }[]>`
-    SELECT to_char(max(ran_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at FROM calibre_syncs`;
-  return row?.at ?? null;
-}
-
-/**
- * The authors, as they stand now, of the books the newest `limit` runs created (task 4.4): a run's
- * report names a created book by its title only, so the page asks who wrote it today, which shows
- * a stray new spelling. Read beside the reports, in the same wave, by the same newest-`limit` rule.
- * A book soft-deleted since has no entry.
- */
-export async function createdBookAuthors(limit: number): Promise<Map<string, string | null>> {
-  const rows = await sql<{ id: string; author: string | null }[]>`
-    SELECT b.id, a.name AS author
-    FROM books b LEFT JOIN authors a ON a.id = b.author_id
-    WHERE b.deleted_at IS NULL AND b.id IN (
-      SELECT e->>'bookId'
-      FROM (SELECT report FROM calibre_syncs ORDER BY ran_at DESC, id DESC LIMIT ${limit}) s,
-           jsonb_array_elements(CASE WHEN jsonb_typeof(s.report->'in') = 'array' THEN s.report->'in' ELSE '[]'::jsonb END) e
-      WHERE e->>'kind' = 'created')`;
-  return new Map(rows.map((r) => [r.id, r.author]));
-}
-
-/**
- * What has been decided of the newest run's waiting Calibre books (task 4.6, D-89): the Calibre id
- * → `merge` or `separate`, read from `calibre_decisions` for the ids in that run's `waiting` list.
- * Derived at read, so the sync log is never edited. A run with no waiting list, or one that isn't
- * an array, has none, and an entry whose Calibre id isn't a plain integer is skipped. Only a
- * decision the next sync would carry out counts: a merge whose Ledger book has since been
- * soft-deleted is ignored by the sync (it reads live books only), so it reads as undecided here.
- */
-export async function waitingDecisions(): Promise<Map<number, "merge" | "separate">> {
-  const rows = await sql<{ calibreId: number; decision: "merge" | "separate" }[]>`
-    SELECT d.calibre_id AS "calibreId", d.decision
-    FROM calibre_decisions d
-    LEFT JOIN books b ON b.id = d.book_id AND b.deleted_at IS NULL
-    WHERE (d.decision = 'separate' OR b.id IS NOT NULL)
-      AND d.calibre_id IN (
-        SELECT CASE WHEN e->>'calibreId' ~ '^[0-9]{1,18}$' THEN (e->>'calibreId')::bigint END
-        FROM (SELECT report FROM calibre_syncs ORDER BY ran_at DESC, id DESC LIMIT 1) s,
-             jsonb_array_elements(CASE WHEN jsonb_typeof(s.report->'waiting') = 'array' THEN s.report->'waiting' ELSE '[]'::jsonb END) e
-        WHERE jsonb_typeof(e->'calibreId') = 'number')`;
-  return new Map(rows.map((r) => [r.calibreId, r.decision]));
-}
-
-/**
- * Live books Calibre doesn't have (task 4.4, D-90): `books.calibre_id` is NULL, so no sync has
- * matched or made them. Derived, never stored; title order, with the author.
- */
-export async function notInCalibre(): Promise<{ id: string; title: string; author: string | null }[]> {
-  return sql<{ id: string; title: string; author: string | null }[]>`
-    SELECT b.id, b.title, a.name AS author
-    FROM books b LEFT JOIN authors a ON a.id = b.author_id
-    WHERE b.deleted_at IS NULL AND b.calibre_id IS NULL
-    ORDER BY lower(b.title), b.id`;
 }
 
 /** One of your live book shelves, for Add books opened from it (task 1.4c), or null (a deleted one too, task 5.49). */

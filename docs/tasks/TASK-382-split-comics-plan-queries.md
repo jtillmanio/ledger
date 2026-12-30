@@ -30,6 +30,9 @@ The comics reads and the three kinds of plan read each have a module of their ow
 - A part over eight files is so because each subject gets a file; the lines are moves.
 - Four modules, about 2,030 lines, one commit each: comics, plan, picks (suggestions and search), then recipe (with the draft, the surprise and finishing a series).
 - `RunRow` goes with comics.
+- *From TASK-381 (6.80, PR #709):* the scripts (`move.mjs`, `lines.mjs`, `compare.mjs`) are in that PR's body; start from its `move.mjs` and change `HEAD`, `STAY`, `HOME` and the files `lines.mjs` reads.
+- *From TASK-381 (6.80, PR #709):* `queries.ts` still takes types from `./writes`, which only passes them on. A new module names the file that declares each (the script's `HOME`): `BookCopy`, `CopyState` and `OwnedFormat` in `book-copy-writes.ts`; `AutoKind`, `FollowKind` and `FollowState` in `follow-writes.ts`.
+- *From TASK-381 (6.80, PR #709):* when a section heading stays in `queries.ts`, the script's cut leaves two blank lines under it; take one out.
 
 ## Acceptance criteria
 

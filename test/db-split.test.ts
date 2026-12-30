@@ -144,7 +144,28 @@ const MOVED: Record<string, Record<string, Moved>> = {
       own: ["undoInside", "undoRelease", "undoCopies"],
     },
   },
-  "src/db/queries.ts": {},
+  "src/db/queries.ts": {
+    "src/db/query-parts.ts": {
+      exported: ["WithTotal"],
+      shared: [
+        "likeText", "ownedAs", "ownedFormats", "inLength", "inSeries", "PlanFor", "targetStart", "newAuthor", "plannedIn", "bookWords",
+        "wordsEstimated", "latestRead", "filterTests", "meets", "notOnSheet", "sheetPool",
+      ],
+      own: ["SqlPart", "inGenre", "isRead", "fillsSlot", "wordSource"],
+    },
+    "src/db/library-queries.ts": {
+      exported: ["BookRow", "OWNED_FILTERS", "OwnedFilter", "OwnedKind", "listBooks", "GenreChip", "listCounts"],
+      shared: ["bookListOrder", "listOrder", "STILL_TO_READ"],
+      own: ["LIBRARY_KEYS", "libraryOrder", "GroupCols"],
+    },
+    "src/db/shared-queries.ts": {
+      exported: [
+        "healthCheck", "WantedRelease", "wantedReleases", "InboxNote", "unresolvedNotes", "inboxCount", "wordsPerPage", "readingSettings",
+        "ParkedReview", "parkedReview", "ParkedBook", "parkedBooks", "CalibreRun", "calibreRuns", "calibreReports", "lastCalibreSync",
+        "createdBookAuthors", "waitingDecisions", "notInCalibre",
+      ],
+    },
+  },
 };
 
 const statements = (file: string) => (file in DB ? [...parse(file, DB[file]).statements] : []);

@@ -16,7 +16,7 @@ const ACROSS_MEDIA = [
 
 /** The medium a src/db module belongs to, by its file name. Franchises and title shelves are watch's own. */
 const MEDIUM: [RegExp, string][] = [
-  [/^(?:book-.+|calibre-.+|follow-.+|listen-.+|plan-.+|backfill|carry)$/, "books"],
+  [/^(?:book-.+|calibre-.+|follow-.+|library-.+|listen-.+|plan-.+|backfill|carry)$/, "books"],
   [/^comics-.+$/, "comics"],
   [/^music-.+$/, "music"],
   [/^(?:watch-.+|franchise-.+|title-shelf-.+)$/, "watch"],
@@ -28,7 +28,8 @@ const MEDIUM: [RegExp, string][] = [
  */
 const SHARED: Record<string, string[]> = {
   schema: [], index: [], "export-tables": [], "write-base": [], "inbox-writes": [], "settings-writes": [],
-  writes: ["books", "comics"], queries: ["books", "comics"],
+  writes: ["books", "comics"], queries: ["books", "comics"], "query-parts": [],
+  "shared-queries": ["books"],
 };
 
 /** Music's and watch's files outside src/db, by path. Inside it, MEDIUM says. */
