@@ -6,7 +6,8 @@ name: Release
 # a deploy must not migrate on its own (HANDOFF §10).
 #
 #   1. plan      main's tip, or the newest finished production build when the
-#                app hasn't changed since; refuses unless CI passed on it,
+#                app hasn't changed since. Waits for CI on main's tip when it
+#                still runs, 30 minutes at most (D-294); refuses unless it passed,
 #                Vercel leaves a new build staged, the repo variable LEDGER_LIVE
 #                is "true" when there is something to migrate, and a real
 #                release was started from main
@@ -40,9 +41,11 @@ on:
 
 concurrency: { group: release, cancel-in-progress: false }
 
+# actions: read tells plan whether CI still runs on main's tip.
 permissions:
   contents: read
   checks: read
+  actions: read
 
 jobs:
   release:

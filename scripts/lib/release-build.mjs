@@ -1,7 +1,8 @@
 // The production build a release puts live: which one is ready, and when there is
 // none, asking Vercel for it without letting it go live before the database is
 // migrated (D-292). scripts/release.mjs feeds this the real Vercel and
-// production; test/release-build.test.ts feeds it fakes.
+// production; test/release-build.test.ts feeds it fakes. Also the wait for CI on
+// main before a release is judged (D-294).
 import { needsBuild } from "./release.mjs";
 
 const production = (d) => d.target === "production";
@@ -73,6 +74,40 @@ export function live({ sha, substate, before, after }) {
 export function buildOnlyProblem({ buildOnly, pending }) {
   if (!buildOnly || !pending.length) return null;
   return `Build only stops before the migrations, and ${pending.length} wait (${pending.join(", ")}). Run a full Release instead.`;
+}
+
+const CI = { every: 30_000, tries: 61, grace: 5, blips: 3 };
+
+/**
+ * Waits for CI on main's tip, so that a release started just after a merge
+ * doesn't fail only for being early. Returns `{ ci, why }`: the verdict that
+ * releaseProblems judges, and what to add to its refusal, or null.
+ *   io.read()   `{ runs, ci }`: the status of each CI run of that commit, read
+ *               before its newest `check`, which is null until that job starts
+ *   io.pause(ms), io.say(line)
+ * A green `check` ends the wait at once. A red one doesn't while a run goes on:
+ * that is a re-run, or the nightly one.
+ */
+export async function waitForCi(sha, io) {
+  for (let n = 1, blips = 0; ; n++) {
+    let seen = null;
+    try {
+      seen = await io.read();
+      blips = 0;
+    } catch (error) {
+      if (++blips === CI.blips) throw error;
+      io.say(`GitHub didn't answer, asks again: ${error.message}`);
+    }
+    const ci = seen?.ci ?? null;
+    if (ci?.status === "completed" && ci.conclusion === "success") return { ci, why: null };
+    if (seen && !seen.runs.length && n >= CI.grace) {
+      return { ci, why: `GitHub shows no CI run for ${short(sha)}, so Release didn't wait for one. Look at CI on the Actions tab.` };
+    }
+    if (seen?.runs.length && seen.runs.every((status) => status === "completed")) return { ci, why: null };
+    if (n >= CI.tries) return { ci, why: "Release waited 30 minutes for it. Look at CI on the Actions tab." };
+    if (n % 10 === 1) io.say(`CI has not finished on ${short(sha)}: waits for it, ${(CI.tries - n) / 2} more minutes at most`);
+    await io.pause(CI.every);
+  }
 }
 
 const ROOM = { every: 5 * 60_000, tries: 13 };
