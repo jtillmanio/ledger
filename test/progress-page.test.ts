@@ -1101,6 +1101,146 @@ describe("Watch: what the recording doesn't reach (6.82)", () => {
   });
 });
 
+// Rules of the books and comics pieces that no row of the recording below turns on (the test audit of TASK-388).
+describe("Books: what the recording doesn't reach (6.82)", () => {
+  /** Series `id` with a book at each position, numbered from 1 in the order given, each with its status or none. */
+  async function at(id: string, books: [number | null, string | null][], o: { follow?: Follow; main?: number; complete?: boolean } = {}) {
+    await sql`INSERT INTO book_series (id, name, author_id, hardcover_main_books, hardcover_complete)
+              VALUES (${id}, ${`Series ${id}`}, 'anon', ${o.main ?? null}, ${o.complete ?? null})`;
+    for (const [i, [pos, status]] of books.entries()) {
+      const bid = `${id}-${i + 1}`;
+      await sql`INSERT INTO books (id, title, author_id, series_id, series_position) VALUES (${bid}, ${`Book ${bid}`}, 'anon', ${id}, ${pos})`;
+      if (status === "read") {
+        await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+                  VALUES (${USER}, ${bid}, 'read', '2026-04-01', 'exact')`;
+      } else if (status) {
+        await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${bid}, ${status})`;
+      }
+    }
+    if (o.follow) await follow("series", id, o.follow);
+  }
+  const listed = async () => {
+    const p = await q.progressRows(USER);
+    return { middle: keys(p.middle), onHold: keys(p.onHold), waiting: keys(p.waiting), completed: keys(p.completed) };
+  };
+  const NOWHERE = { middle: [], onHold: [], waiting: [], completed: [] };
+
+  it("a removed book's read gives its series no day", async () => {
+    await series("a", 5, 3, { follow: "reading", readOn: ["2026-01-01", "2026-01-02", "2026-06-01"] });
+    await series("b", 5, 1, { follow: "reading", readOn: ["2026-02-01"] });
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'a-3'`;
+    expect((await q.progressRows(USER)).middle.map(key)).toEqual(["series:b", "series:a"]);
+  });
+
+  it("a removed book on a shelf is not left to read: the shelf is completed", async () => {
+    await shelf("sh", 3, 2, "reading");
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'sh-3'`;
+    expect(await listed()).toEqual({ ...NOWHERE, completed: ["shelf:sh"] });
+  });
+
+  it("a book read twice counts by its latest read", async () => {
+    await series("a", 5, 1, { follow: "reading", readOn: ["2026-01-01"] });
+    await series("b", 5, 1, { follow: "reading", readOn: ["2026-03-01"] });
+    await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+              VALUES (${USER}, 'a-1', '2026-01-01', 'exact'), (${USER}, 'a-1', '2026-05-01', 'exact')`;
+    expect((await q.progressRows(USER)).middle.map(key)).toEqual(["series:a", "series:b"]);
+  });
+
+  it("a shelf with only a DNF book left is on no list: nothing to read, and not every book read", async () => {
+    await shelf("sh", 3, 2, "reading");
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'sh-3', 'dnf')`;
+    expect(await listed()).toEqual(NOWHERE);
+  });
+
+  it("a shelf of one book, read, is not completed; one followed tracking with nothing read is not on hold", async () => {
+    await shelf("one", 1, 1);
+    await shelf("none", 3, 0, "tracking");
+    expect(await listed()).toEqual(NOWHERE);
+  });
+
+  it("a series is in the universe most of its books are in, not the first by id", async () => {
+    await sql`INSERT INTO book_universes (id, name) VALUES ('zeta', 'Zeta'), ('alpha', 'Alpha')`;
+    await series("s", 3, 1, { universe: "zeta", follow: "reading" });
+    await sql`UPDATE books SET universe_id = 'alpha' WHERE id = 's-3'`;
+    expect(find((await q.progressRows(USER)).middle, "series", "s")).toMatchObject({ parentKind: "universe", parentId: "zeta" });
+  });
+
+  it("a series whose next book you are listening to names no next, not the book after it", async () => {
+    await at("s", [[1, "read"], [2, "listening"], [3, "to_read"]], { follow: "reading" });
+    expect(find((await q.progressRows(USER)).middle, "series", "s")?.next).toBeNull();
+  });
+
+  it("the next book: one with no position comes last, and two at one position go by title", async () => {
+    await at("s", [[1, "read"], [null, "to_read"], [3, "to_read"]], { follow: "reading" });
+    await at("t", [[1, "read"], [2, "to_read"], [2, "to_read"]], { follow: "reading" });
+    await sql`UPDATE books SET title = 'Zed' WHERE id = 't-2'`;
+    await sql`UPDATE books SET title = 'Alpha' WHERE id = 't-3'`;
+    const { middle } = await q.progressRows(USER);
+    expect(["s", "t"].map((id) => find(middle, "series", id)?.next?.id)).toEqual(["s-3", "t-3"]);
+  });
+
+  it("a waiting series names its first unread novella, though it is past it: no main book is open", async () => {
+    await at("s", [[1, "read"], [2, "read"], [3, "read"], [2.5, "to_read"], [3.5, "to_read"]], { follow: "reading" });
+    expect(find((await q.progressRows(USER)).waiting, "series", "s")?.next?.id).toBe("s-4");
+  });
+
+  it("a series with more main books than Hardcover counts: never more read than its total, and never fewer than none missing", async () => {
+    await at("done", [[1, "read"], [2, "read"], [3, "read"]], { main: 2, complete: true });
+    await at("wait", [[1, "read"], [2, "dnf"], [3, "dnf"]], { follow: "reading", main: 2, complete: true });
+    const p = await q.progressRows(USER);
+    expect(find(p.completed, "series", "done")).toMatchObject({ read: 3, total: 3 });
+    expect(find(p.waiting, "series", "wait")).toMatchObject({ read: 1, total: 2, missing: 0 });
+  });
+
+  it("a completed series counts its main books, not a novella read beside them", async () => {
+    await at("s", [[1, "read"], [2, "read"], [2.5, "read"]], { main: 2, complete: true });
+    expect(find((await q.progressRows(USER)).completed, "series", "s")).toMatchObject({ read: 2, total: 2 });
+  });
+});
+
+describe("Comics: what the recording doesn't reach (6.82)", () => {
+  const remove = (runId: string, n: number) =>
+    sql`UPDATE run_issues SET deleted_at = now() WHERE run_id = ${runId} AND issue_id = ${`${runId}-${n}`}`;
+
+  it("a run's next is never a removed issue, and its place counts none", async () => {
+    await run("r", 4, 1);
+    await remove("r", 2);
+    expect(find((await q.progressRows(USER)).middle, "run", "r")?.next).toEqual({ id: "r-3", label: "Run r (2020) #3", ordinal: 2 });
+  });
+
+  it("a removed issue's read gives its run and its track no day", async () => {
+    await run("a", 5, 2, { track: "ta", at: ["2026-02-01T12:00:00Z", "2026-06-01T12:00:00Z"] });
+    await run("b", 5, 1, { track: "tb", at: ["2026-03-01T12:00:00Z"] });
+    await remove("a", 2);
+    expect((await q.progressRows(USER)).middle.map(key)).toEqual(["run:b", "track:tb", "run:a", "track:ta"]);
+  });
+
+  it.each(["deleted_at = now()", "placeholder = true"])("a run with %s gives its track no day", async (change) => {
+    await run("a", 5, 1, { track: "ta", at: ["2026-02-01T12:00:00Z"] });
+    await run("late", 5, 1, { track: "ta", at: ["2026-06-01T12:00:00Z"] });
+    await run("b", 5, 1, { track: "tb", at: ["2026-03-01T12:00:00Z"] });
+    await sql.unsafe(`UPDATE runs SET ${change} WHERE id = 'late'`);
+    expect((await q.progressRows(USER)).middle.map(key)).toEqual(["run:b", "track:tb", "run:a", "track:ta"]);
+  });
+
+  it("a track's last read is on its Eastern day, late in the evening the month before", async () => {
+    await run("r", 1, 1, { track: "t", at: ["2026-02-01T03:00:00Z"] });
+    expect(find((await q.progressRows(USER)).completed, "track", "t")?.finishedMonth).toBe("2026-01");
+  });
+
+  it("a track with nothing read is on no list", async () => {
+    await run("r", 3, 0, { track: "t" });
+    const p = await q.progressRows(USER);
+    expect([p.middle, p.onHold, p.waiting, p.completed]).toEqual([[], [], [], []]);
+  });
+
+  it("a run and a track of one name and one day: the run first, whatever their ids", async () => {
+    await run("z", 3, 1, { track: "a" });
+    await sql`UPDATE tracks SET name = 'Run z' WHERE id = 'a'`;
+    expect((await q.progressRows(USER)).middle.map(key)).toEqual(["run:z", "track:a"]);
+  });
+});
+
 // Task 6.82 (TASK-387, TASK-388; D-282): each medium gives its own piece of the statement, and nothing on the page
 // changes. What the page read before that, over one row of every kind, is test/fixtures/progress-recorded.json: a row
 // for each thing listed, whole, and each list's order in every sort. The code moved after it was recorded, so a
