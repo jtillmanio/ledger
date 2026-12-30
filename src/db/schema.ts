@@ -567,10 +567,11 @@ export const readingPlan = pgTable("reading_plan", {
   // planned there and finished; this is the owner's intent, so it is stored (hard rule 2). One per book (the
   // index below); the read that finishes it takes the row out (saveBookStatus). No user_id beside it (D-91).
   reread: boolean("reread").notNull().default(false),
-  // When the row entered its period (task 5.38c, TASK-225, D-220): stamped by the plan helpers in src/db/plan-writes.ts as a
-  // book joins a period, never on a reorder within one, and put back by every undo. No default: a loaded row (load.ps1's
-  // \copy names its columns) has none, and sorts last in *Recommended*, which reads it for On deck. A fact about the
-  // row, not a ranking: the order is derived in plan_suggestions (hard rule 2). No user_id beside it (D-91).
+  // When the row entered its period (task 5.38c, TASK-225, D-220): stamped by the plan helpers in src/db/plan-writes.ts (and by
+  // carryEndedQuarter in plan-quarter-writes.ts) as a book joins a period, never on a reorder within one, and put back
+  // by every undo. No default: a loaded row (load.ps1's \copy names its columns) has none, and sorts last in
+  // *Recommended*, which reads it for On deck. A fact about the row, not a ranking: the order is derived in
+  // plan_suggestions (hard rule 2). No user_id beside it (D-91).
   addedAt: timestamp("added_at", { withTimezone: true }),
 }, (t) => ({
   pk: primaryKey({ columns: [t.userId, t.bookId, t.period] }),
