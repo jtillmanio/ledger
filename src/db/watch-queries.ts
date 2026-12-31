@@ -530,20 +530,9 @@ export type ViewList = { view: WatchView; rows: ViewRow[]; removed: ListRow[] };
  * (hard rule 2): the filters' matches, plus its `added` titles, minus its `removed` ones (*filter ∪ added −
  * removed*). A view with no filters holds exactly its additions; a title added to the catalog later that
  * matches joins on its own; a removed title (soft-deleted) is in no view (hard rule 4). Sorted as the list.
- * Two statements, one after the other: the view's filters, then its list. Null when there is no such view.
- */
-export async function watchViewList(id: string): Promise<ViewList | null> {
-  const [row] = await sql<{ id: string; name: string; filters: unknown }[]>`
-    SELECT id, name, filters FROM watch_views WHERE id = ${id}
-  `;
-  if (!row) return null;
-  return watchViewRows({ id: row.id, name: row.name, filters: storedFilter(row.filters) });
-}
-
-/**
- * `watchViewList`'s list for a view already read (`watchViews()` answers each one's filters): one statement, so
- * the list page, which reads `watchViews()` for its toolbar row anyway, opens a view in two waves, not three
- * (task 8.3, TASK-190; `test/query-budget.test.ts`).
+ * It takes a view already read (`watchViews()` answers each one's filters): one statement, so the list page,
+ * which reads `watchViews()` for its toolbar row anyway, opens a view in two waves, not three (task 8.3,
+ * TASK-190; `test/query-budget.test.ts`).
  */
 export async function watchViewRows(view: WatchView): Promise<ViewList> {
   const rows = await listRows(view.filters, view.id);

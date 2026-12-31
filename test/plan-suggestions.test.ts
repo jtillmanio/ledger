@@ -1,5 +1,5 @@
 // Task 2.10b, part 1 (TASK-071; F-65, D-104, D-108): what the planning sheet suggests for a year or a
-// quarter, read against the TEST database. planSuggestions(userId, target, today) calls the SQL
+// quarter, read against the TEST database. planSuggestionViews(userId, target, today) calls the SQL
 // function plan_suggestions (etl/views.sql), derived on every call and never stored: nine groups (eight before task 5.38) in
 // the entry's order, a book in the first that lists it only, groups 1–3 read from what you follow as
 // Reading (follow_next), Unlisted books there flagged, and *Fits the room left* within the room the
@@ -47,6 +47,9 @@ beforeEach(async () => {
   await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
   await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author'), ('af', 'Followed Author'), ('ar', 'Read Author')`;
 });
+
+/** The suggestions for `target` on `today`, *By reason*, as the route asks for them. */
+const suggest = async (userId: string, target: string, today: string) => (await q.planSuggestionViews(userId, target, today)).byReason;
 
 /**
  * Gives read books author `ar`, which has nothing unread, so `au`'s To read books stay out of *From authors you've
@@ -135,7 +138,7 @@ const idsIn = (rows: { id: string; reason: string }[], reason: string) => rows.f
 describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
   it("lists each book under its group, the unfollowed and DNF books under none of the first three, and no book twice", async () => {
     await checkFixture();
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
 
     expect(idsIn(rows, "next_in_series")).toContain("s-3");
     expect(groupOf(rows, "s-4")).not.toContain("next_in_series");
@@ -160,7 +163,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
     await read("t-1"); await status("t-2", "to_read");
     await series("n", 2, null);
     await read("n-1"); await status("n-2", "to_read");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(rows.filter((r) => FOLLOWED.includes(r.reason))).toEqual([]);
   });
 
@@ -178,7 +181,7 @@ describe("the Check's fixture, for 2027 Q2 (AC-1)", () => {
     // No word count at all is unknown: never said to fit.
     await book("unknown"); await status("unknown", "to_read");
 
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     const fits = rows.filter((r) => r.reason === "fits_room");
     expect(fits.map((r) => r.id)).toEqual(["fit-100", "est", "fit-60", "fit-30"]);
     expect(fits.every((r) => r.words !== null && r.words <= 100_000)).toBe(true);
@@ -203,7 +206,7 @@ describe("reasons, details and the groups' order (AC-2)", () => {
     // And for group 4 (task 5.38): a book by the author of the fixture's reads.
     await book("ar-n", { author: "ar" }); await status("ar-n", "to_read");
 
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     // Every one of the nine, and n-3, which none of them lists, Waiting longest's (task 5.59).
     expect(new Set(rows.map((r) => r.reason))).toEqual(new Set([...OLD_REASONS, "waiting_longest"]));
     for (const r of rows) {
@@ -234,7 +237,7 @@ describe("reasons, details and the groups' order (AC-2)", () => {
     await sql`UPDATE books SET universe_id = 'v', universe_position = series_position WHERE series_id = 's'`;
     await sql`INSERT INTO universe_follows (user_id, universe_id, state) VALUES (${USER}, 'v', 'reading')`;
     await read("s-1"); await status("s-2", "to_read");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(rows.filter((r) => r.id === "s-2")).toEqual([expect.objectContaining({ reason: "next_in_series", detail: "Next in Series s · you've read 1 of 2" })]);
   });
 });
@@ -253,14 +256,14 @@ describe("planned and in-hand books (AC-3)", () => {
       await plan(id, "on_deck");
     }
 
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(rows.find((r) => r.id === "q3")).toMatchObject({ reason: "fits_room", period: "2027-Q3" });
     expect(rows.map((r) => r.id)).not.toContain("rd");
     expect(rows.map((r) => r.id)).not.toContain("ls");
     // s-2 is in hand, so the series has no next book: follow_next lists none (2.2d).
     expect(rows.map((r) => r.id)).not.toContain("s-2");
     // For the year 2027, the book already planned in it is left out.
-    expect((await q.planSuggestions(USER, "2027", TODAY)).map((r) => r.id)).not.toContain("q3");
+    expect((await suggest(USER, "2027", TODAY)).map((r) => r.id)).not.toContain("q3");
   });
 });
 
@@ -274,9 +277,9 @@ describe("coming out, a change of genre (AC-4)", () => {
     await book("next-q"); await status("next-q", "to_read");
     await sql`INSERT INTO releases (book_id, release_date) VALUES ('next-q', '2027-07-01')`;
 
-    expect(idsIn(await q.planSuggestions(USER, Q2, TODAY), "coming_out")).toEqual(["rel", "last-day"]);
-    expect(idsIn(await q.planSuggestions(USER, "2027-Q3", TODAY), "coming_out")).toEqual(["next-q"]);
-    expect(idsIn(await q.planSuggestions(USER, "2027", TODAY), "coming_out")).toEqual(["rel", "last-day", "next-q"]);
+    expect(idsIn(await suggest(USER, Q2, TODAY), "coming_out")).toEqual(["rel", "last-day"]);
+    expect(idsIn(await suggest(USER, "2027-Q3", TODAY), "coming_out")).toEqual(["next-q"]);
+    expect(idsIn(await suggest(USER, "2027", TODAY), "coming_out")).toEqual(["rel", "last-day", "next-q"]);
   });
 
   it("an impossible or malformed release date fails nothing: it is read as text, never cast", async () => {
@@ -284,7 +287,7 @@ describe("coming out, a change of genre (AC-4)", () => {
     await sql`INSERT INTO releases (book_id, release_date) VALUES ('feb30', '2027-02-30')`;
     await book("bad"); await status("bad", "to_read");
     await sql`INSERT INTO releases (book_id, release_date) VALUES ('bad', '2027-13-01')`;
-    const rows = await q.planSuggestions(USER, "2027-Q1", TODAY);
+    const rows = await suggest(USER, "2027-Q1", TODAY);
     expect(rows.filter((r) => r.reason === "coming_out").map((r) => [r.id, r.detail])).toEqual([["feb30", "Out Feb 30, 2027"]]);
   });
 
@@ -309,15 +312,15 @@ describe("coming out, a change of genre (AC-4)", () => {
     await book("none"); await status("none", "to_read");
     await book("rom", { genre: "Romance" }); await status("rom", "to_read");
 
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(idsIn(rows, "genre_change").sort()).toEqual(["hor", "rom"]);
     expect(rows.find((r) => r.id === "hor")?.detail).toBe("Horror · none read in 2026");
     // The year is today's, not the target's: in 2027 nothing is read yet, but the sheet is opened in 2026.
-    expect(idsIn(await q.planSuggestions(USER, "2027", TODAY), "genre_change").sort()).toEqual(["hor", "rom"]);
+    expect(idsIn(await suggest(USER, "2027", TODAY), "genre_change").sort()).toEqual(["hor", "rom"]);
     // One genre in two spellings is named once.
     await book("twice"); await status("twice", "to_read");
     await sql`INSERT INTO book_genres (book_id, genre) VALUES ('twice', 'Horror'), ('twice', 'horror.Cosmic')`;
-    expect((await q.planSuggestions(USER, Q2, TODAY)).find((r) => r.id === "twice")?.detail).toBe("Horror · none read in 2026");
+    expect((await suggest(USER, Q2, TODAY)).find((r) => r.id === "twice")?.detail).toBe("Horror · none read in 2026");
   });
 });
 
@@ -375,7 +378,7 @@ describe("stored nothing, and books.added_at (AC-5)", () => {
     }
     // A loaded book has no date added, so it is in no window.
     await book("loaded"); await status("loaded", "to_read");
-    expect(idsIn(await q.planSuggestions(USER, Q2, TODAY), "recently_added")).toEqual(["d1", "d10", "d89"]);
+    expect(idsIn(await suggest(USER, Q2, TODAY), "recently_added")).toEqual(["d1", "d10", "d89"]);
   });
 });
 
@@ -384,7 +387,7 @@ describe("the row's place line (TASK-072, D-134)", () => {
     await checkFixture();
     await sql`INSERT INTO book_universes (id, name) VALUES ('v', 'Verse')`;
     await sql`UPDATE books SET universe_id = 'v' WHERE series_id = 's'`;
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(rows.find((r) => r.id === "s-3")).toMatchObject({ universe: "Verse", series: "Series s" });
     expect(Number(rows.find((r) => r.id === "s-3")!.seriesPosition)).toBe(3);
     expect(rows.find((r) => r.id === "af-1")).toMatchObject({ universe: null, series: null, seriesPosition: null });
@@ -422,7 +425,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
 
   it("suggests book 1 under Fits the room left and never books 2–4 in any group (AC-1)", async () => {
     await checkSeries();
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(groupOf(rows, "c-1")).toEqual(["fits_room"]);
     for (const id of ["c-2", "c-3", "c-4"]) expect(ids(rows), id).not.toContain(id);
   });
@@ -430,7 +433,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
   it("with book 1 read suggests book 2 and not 3–4 (AC-1)", async () => {
     await checkSeries();
     await read("c-1");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(ids(rows)).toContain("c-2");
     for (const id of ["c-1", "c-3", "c-4"]) expect(ids(rows), id).not.toContain(id);
   });
@@ -438,7 +441,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
   it("with book 1 Reading suggests book 2 and not 3–4 (AC-1)", async () => {
     await checkSeries();
     await status("c-1", "reading");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(ids(rows)).toContain("c-2");
     for (const id of ["c-1", "c-3", "c-4"]) expect(ids(rows), id).not.toContain(id);
   });
@@ -446,7 +449,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
   it("lists book 3 put On deck under On deck, and still neither book 2 nor book 4 (AC-1)", async () => {
     await checkSeries();
     await plan("c-3", "on_deck");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(groupOf(rows, "c-3")).toEqual(["on_deck"]);
     expect(groupOf(rows, "c-1")).toEqual(["fits_room"]);
     for (const id of ["c-2", "c-4"]) expect(ids(rows), id).not.toContain(id);
@@ -461,7 +464,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     await read("b-1");
     // A book in no series is held by nothing.
     await book("solo", { author: "af" }); await status("solo", "to_read");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(idsIn(rows, "from_author").sort()).toEqual(["a-1", "b-2", "solo"]);
     for (const id of ["a-2", "a-3", "b-3"]) expect(ids(rows), id).not.toContain(id);
   });
@@ -482,7 +485,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     } else if (first) {
       await status("h-1", first);
     }
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     if (holds) expect(ids(rows)).not.toContain("h-2");
     else expect(groupOf(rows, "h-2")).toEqual(["fits_room"]);
   });
@@ -493,7 +496,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     await book("d-1", { series: "d", position: 1 }); await status("d-1", "to_read");
     await book("d-2", { series: "d", position: 2, words: 50_000 }); await status("d-2", "to_read");
     await sql`UPDATE books SET deleted_at = now() WHERE id = 'd-1'`;
-    expect(groupOf(await q.planSuggestions(USER, Q2, TODAY), "d-2")).toEqual(["fits_room"]);
+    expect(groupOf(await suggest(USER, Q2, TODAY), "d-2")).toEqual(["fits_room"]);
   });
 
   /**
@@ -523,7 +526,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
 
   it("never suggests a subseries' book 2 while its book 1 is unread, inside a series whose earlier books are read (AC-2)", async () => {
     await subseries("to_read");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(ids(rows)).not.toContain("ps-2");
     expect(groupOf(rows, "ps-1")).toEqual(["fits_room"]);
   });
@@ -534,13 +537,13 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     // A parked book isn't open, so follow_next offers book 2: the series order is what holds it back.
     expect((await sql`SELECT book_id FROM follow_next WHERE user_id = ${USER} AND kind = 'subseries'`).map((r) => r.book_id))
       .toEqual(["ps-2"]);
-    expect(ids(await q.planSuggestions(USER, Q2, TODAY))).not.toContain("ps-2");
+    expect(ids(await suggest(USER, Q2, TODAY))).not.toContain("ps-2");
   });
 
   it("suggests the subseries' book 2 once book 1 is read (AC-2)", async () => {
     await subseries("read");
     await sql`INSERT INTO subseries_follows (subseries_id, state) VALUES ('ps', 'reading')`;
-    expect(groupOf(await q.planSuggestions(USER, Q2, TODAY), "ps-2")).toEqual(["next_in_series"]);
+    expect(groupOf(await suggest(USER, Q2, TODAY), "ps-2")).toEqual(["next_in_series"]);
   });
 
   it("a book with no series position in a series is never held back and never holds another back (AC-3)", async () => {
@@ -554,7 +557,7 @@ describe("series order in every group but On deck (TASK-154, 2.10c)", () => {
     await book("y-n", { series: "y", words: 50_000 }); await status("y-n", "to_read");
     await book("y-1", { series: "y", position: 1 }); await read("y-1"); await byReadAuthor("y-1");
     await book("y-2", { series: "y", position: 2, words: 50_000 }); await status("y-2", "to_read");
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     for (const id of ["x-1", "x-n", "y-n", "y-2"]) expect(groupOf(rows, id), id).toEqual(["fits_room"]);
     expect(ids(rows)).not.toContain("x-2");
   });
@@ -615,7 +618,7 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
 
   it("lists A's next book of S with its reason, not B (X 3) until X is 5, W only under its follow (AC-1)", async () => {
     await checkFixture538();
-    const rows = await q.planSuggestions(USER, Q2, DAY);
+    const rows = await suggest(USER, Q2, DAY);
     const group = idsIn(rows, "from_read_author");
 
     expect(group).toContain("sa-2");
@@ -632,7 +635,7 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
 
     await years(5);
-    const wider = await q.planSuggestions(USER, Q2, DAY);
+    const wider = await suggest(USER, Q2, DAY);
     expect(groupOf(wider, "b-2")).toEqual(["from_read_author"]);
     expect(wider.find((r) => r.id === "b-2")?.detail).toBe("You've read 1 by B · last in 2022");
     expect(new Set(wider.map((r) => r.id)).size).toBe(wider.length);
@@ -648,7 +651,7 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
     await logRead("e2-r", "2023-12-07");
     await logRead("e3-r", null);
     await logRead("e4-r", "2026-06-01", "audio");
-    const group = idsIn(await q.planSuggestions(USER, Q2, DAY), "from_read_author");
+    const group = idsIn(await suggest(USER, Q2, DAY), "from_read_author");
     expect(group.sort()).toEqual(["e1-n", "e4-n"]);
   });
 
@@ -668,7 +671,7 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
     await book("t-2", { author: "t" }); await logRead("t-2", "2024-03-01", "audio");
     await book("t-n", { author: "t" }); await status("t-n", "to_read");
 
-    const rows = await q.planSuggestions(USER, Q2, DAY);
+    const rows = await suggest(USER, Q2, DAY);
     expect(idsIn(rows, "from_read_author")).toEqual(["a-2010", "a-2015", "r-n", "c-n", "t-n"]);
     expect(rows.filter((r) => r.reason === "from_read_author").map((r) => r.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(rows.find((r) => r.id === "a-2010")?.detail).toBe("You've read 1 by A · last in 2026");
@@ -679,12 +682,12 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
   it("tags an Unlisted book, lists a book with no status, and leaves S's book 2 to the series once S is followed (AC-4)", async () => {
     await checkFixture538();
     await book("a-none", { author: "a" });
-    let rows = await q.planSuggestions(USER, Q2, DAY);
+    let rows = await suggest(USER, Q2, DAY);
     expect(rows.find((r) => r.id === "a-unl")).toMatchObject({ reason: "from_read_author", unlisted: true });
     expect(rows.find((r) => r.id === "a-none")).toMatchObject({ reason: "from_read_author", status: null, unlisted: false });
 
     await sql`INSERT INTO series_follows (user_id, series_id, state) VALUES (${USER}, 'sa', 'reading')`;
-    rows = await q.planSuggestions(USER, Q2, DAY);
+    rows = await suggest(USER, Q2, DAY);
     expect(groupOf(rows, "sa-2")).toEqual(["next_in_series"]);
     expect(rows.map((r) => r.id)).not.toContain("sa-3");
   });
@@ -693,7 +696,7 @@ describe("From authors you've read (task 5.38, TASK-219)", () => {
     await checkFixture538();
     // Book 3 of S is held by book 2, yet put On deck it is listed there.
     await plan("sa-3", "on_deck");
-    const rows = await q.planSuggestions(USER, Q2, DAY);
+    const rows = await suggest(USER, Q2, DAY);
     expect(groupOf(rows, "sa-3")).toEqual(["on_deck"]);
     expect(groupOf(rows, "sa-2")).toEqual(["from_read_author"]);
   });
@@ -711,7 +714,7 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
     await series("s", 3, "reading");
     for (const i of [1, 2, 3]) await status(`s-${i}`, "to_read");
   }
-  const nextIn = async (target: string) => idsIn(await q.planSuggestions(USER, target, TODAY), "next_in_series");
+  const nextIn = async (target: string) => idsIn(await suggest(USER, target, TODAY), "next_in_series");
   const followNext = async () => (await sql<{ book_id: string }[]>`
     SELECT book_id FROM follow_next WHERE user_id = ${USER} AND kind = 'series' AND entity_id = 's'`).map((r) => r.book_id);
 
@@ -726,7 +729,7 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
 
     await sql`DELETE FROM reading_plan WHERE book_id = 's-1'`;
     await plan("s-1", "2027-Q2", 1);
-    const later = await q.planSuggestions(USER, Q1, TODAY);
+    const later = await suggest(USER, Q1, TODAY);
     expect(idsIn(later, "next_in_series")).toEqual(["s-1"]);
     expect(later.find((r) => r.id === "s-1")?.period).toBe("2027-Q2");
     expect(later.map((r) => r.id)).not.toContain("s-2");
@@ -741,7 +744,7 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
     await plan("s-1", "2027");
     expect(await nextIn("2028-Q1")).toEqual(["s-2"]);
     expect(await nextIn("2027-Q2")).toEqual(["s-1"]);
-    expect((await q.planSuggestions(USER, "2027-Q2", TODAY)).map((r) => r.id)).not.toContain("s-2");
+    expect((await suggest(USER, "2027-Q2", TODAY)).map((r) => r.id)).not.toContain("s-2");
     expect(await followNext()).toEqual(["s-1"]);
   });
 
@@ -749,7 +752,7 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
     await fixture();
     await plan("s-1", "2026-Q4", 1);
     await plan("s-2", "2027-Q1", 1);
-    const rows = await q.planSuggestions(USER, "2027-Q2", TODAY);
+    const rows = await suggest(USER, "2027-Q2", TODAY);
     expect(idsIn(rows, "next_in_series")).toEqual(["s-3"]);
     expect(rows.find((r) => r.id === "s-3")).toMatchObject({ follows: ["series:s"], detail: "Next in Series s · you've read 0 of 3" });
     // For the year 2027 itself, book 2 is planned in it, so it is left out, and book 3 is next.
@@ -770,13 +773,13 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
     for (const i of [1, 2, 3]) await read(`s-${i}`, "2026-03-01");
     await sql`UPDATE series_follows SET reread_from = '2026-06-01' WHERE series_id = 's'`;
 
-    let rows = await q.planSuggestions(USER, Q1, TODAY);
+    let rows = await suggest(USER, Q1, TODAY);
     expect(idsIn(rows, "next_in_series")).toEqual(["s-1"]);
     expect(rows.find((r) => r.id === "s-1")).toMatchObject({ status: "read", reread: true, detail: "Next in Series s · you've reread 0 of 3" });
     expect(await followNext()).toEqual(["s-1"]);
 
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, reread) VALUES (${USER}, 's-1', ${Q1}, 1, true)`;
-    rows = await q.planSuggestions(USER, Q1, TODAY);
+    rows = await suggest(USER, Q1, TODAY);
     expect(idsIn(rows, "next_in_series")).toEqual(["s-2"]);
     expect(await followNext()).toEqual(["s-1"]);
   });
@@ -785,7 +788,7 @@ describe("5.51: a planned book is placed, so the follow's next is offered", () =
 // target can't list (a done row there), and a book in hand that is planned counts as placed.
 describe("5.51: what a follow's next passes over", () => {
   const Q1 = "2027-Q1";
-  const nextIn = async (target: string) => idsIn(await q.planSuggestions(USER, target, TODAY), "next_in_series");
+  const nextIn = async (target: string) => idsIn(await suggest(USER, target, TODAY), "next_in_series");
   const followNext = async () => (await sql<{ book_id: string }[]>`
     SELECT book_id FROM follow_next WHERE user_id = ${USER} AND kind = 'series' AND entity_id = 's'`).map((r) => r.book_id);
 
@@ -798,7 +801,7 @@ describe("5.51: what a follow's next passes over", () => {
     // offers nothing; it never offers the Parked book itself.
     expect(await nextIn(Q1)).toEqual([]);
     expect(await followNext()).toEqual(["s-2"]);
-    expect((await q.planSuggestions(USER, Q1, TODAY)).map((r) => r.id)).not.toContain("s-1");
+    expect((await suggest(USER, Q1, TODAY)).map((r) => r.id)).not.toContain("s-1");
   });
 
   it("5.51: in a reread pass a Read book with a done row in the target is passed over, so the next is offered", async () => {
@@ -883,7 +886,7 @@ describe("5.59: better reasons", () => {
 
   it("5.59 Check (npm test): Catch up, Owned and unread, Waiting longest and Like your favourites, each book once", async () => {
     await check();
-    let rows = await q.planSuggestions(USER, T, DAY);
+    let rows = await suggest(USER, T, DAY);
     expect(idsIn(rows, "catch_up")).toEqual(["s-2"]);
     expect(rows.find((r) => r.id === "s-2")?.detail).toBe("Catch up: book 4 is out 4 May · 2 to go");
     expect(rows.map((r) => r.id)).not.toContain("s-3");
@@ -910,21 +913,21 @@ describe("5.59: better reasons", () => {
     await sql`INSERT INTO users (id, name) VALUES (${USER}, 'Reader')`;
     await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author'), ('ar', 'Read Author')`;
     await check({ dated: false });
-    rows = await q.planSuggestions(USER, T, DAY);
+    rows = await suggest(USER, T, DAY);
     expect(idsIn(rows, "catch_up")).toEqual([]);
     expect(groupOf(rows, "s-2")).not.toContain("catch_up");
   });
 
   it("5.59 Check: with the Horror book ranked 11th, the unread Horror book isn't under Like your favourites", async () => {
     await check({ rank: 11 });
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     expect(idsIn(rows, "like_favourites")).toEqual([]);
     expect(groupOf(rows, "hor")).not.toContain("like_favourites");
   });
 
   it("5.59: ranked 10th, the last of a year's top ten, the Horror book still counts", async () => {
     await check({ rank: 10 });
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     expect(rows.find((r) => r.id === "hor")).toMatchObject({ reason: "like_favourites", detail: "Like Title fav, #10 in 2025" });
   });
 
@@ -936,7 +939,7 @@ describe("5.59: better reasons", () => {
       await release(`${key}-3`, on);
       await byReadAuthor(`${key}-1`);
     }
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     expect(idsIn(rows, "catch_up")).toEqual(["b-2", "a-2"]);
     expect(rows.find((r) => r.id === "b-2")?.detail).toBe("Catch up: book 3 is out 15 Apr · 1 to go");
     for (const id of ["c-2", "d-2", "e-2"]) expect(groupOf(rows, id)).not.toContain("catch_up");
@@ -949,7 +952,7 @@ describe("5.59: better reasons", () => {
     // The year's sheet ends 2028-01-01: its window runs to 2028-06-30.
     await series("x", 2, null);
     await status("x-1", "to_read"); await release("x-2", "2028-02-09");
-    const year = await q.planSuggestions(USER, "2027", DAY);
+    const year = await suggest(USER, "2027", DAY);
     expect(year.find((r) => r.id === "x-1")).toMatchObject({ reason: "catch_up", detail: "Catch up: book 2 is out 9 Feb 2028 · 1 to go" });
     expect(groupOf(year, "z-2")).not.toContain("catch_up");
   });
@@ -962,7 +965,7 @@ describe("5.59: better reasons", () => {
     // v-2 came out last month and you haven't got it: it is out, so it is v-3's catch-up.
     await series("v", 3, null);
     await read("v-1"); await byReadAuthor("v-1"); await release("v-2", "2027-02-01"); await release("v-3", "2027-08-01");
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     expect(groupOf(rows, "y-3")).not.toContain("catch_up");
     expect(rows.find((r) => r.id === "v-2")).toMatchObject({ reason: "catch_up", detail: "Catch up: book 3 is out 1 Aug · 1 to go" });
   });
@@ -970,7 +973,7 @@ describe("5.59: better reasons", () => {
   it("AC-3: a book that qualifies for Owned and unread and Waiting longest is listed once, under Owned and unread", async () => {
     await book("both"); await status("both", "to_read"); await copy("both", "audio");
     await book("un"); await status("un", "unlisted"); await copy("un", "physical"); await copy("un", "audio");
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     expect(rows.filter((r) => r.id === "both").map((r) => [r.reason, r.detail])).toEqual([["owned_unread", "Yours as an audiobook"]]);
     expect(rows.find((r) => r.id === "un")).toMatchObject({
       reason: "owned_unread", unlisted: true, detail: "On your shelf in paper, and as an audiobook",
@@ -985,7 +988,7 @@ describe("5.59: better reasons", () => {
       await sql`UPDATE books SET published_year = ${i <= 2 ? 2000 - i : null},
         added_at = ${i > 6 ? `2026-0${i - 6}-01T12:00:00Z` : null}::timestamptz WHERE id = ${id}`;
     }
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     // w02 (1998) and w01 (1999), then the undated with no year by title, then the dated oldest first.
     expect(idsIn(rows, "waiting_longest")).toEqual(["w02", "w01", "w03", "w04", "w05", "w06", "w07", "w08", "w09", "w10"]);
     const { byReason } = await q.planSuggestionViews(USER, T, DAY, { ...NO_FILTERS, series: "standalone" });
@@ -1006,7 +1009,7 @@ describe("5.59: better reasons", () => {
     }
     // A wider genre alone is no match: the direct paths compare.
     await book("wide", { genre: "Fantasy" }); await status("wide", "to_read");
-    const rows = await q.planSuggestions(USER, T, DAY);
+    const rows = await suggest(USER, T, DAY);
     const like = rows.filter((r) => r.reason === "like_favourites");
     expect(like).toHaveLength(10);
     // by-fx matches both: the better favourite, #1 in 2024, is named, and leads.
@@ -1034,7 +1037,7 @@ describe("5.59: better reasons", () => {
       await book(id); await status(id, "to_read");
       for (const genre of genres) await sql`INSERT INTO book_genres (book_id, genre) VALUES (${id}, ${genre})`;
     }
-    const like = (rows: Awaited<ReturnType<typeof q.planSuggestions>>) =>
+    const like = (rows: Awaited<ReturnType<typeof suggest>>) =>
       rows.filter((r) => r.reason === "like_favourites").map((r) => [r.id, r.detail]);
 
     it("AC-1, 5.59b Check: two naming A, two naming B, then the rest naming A, ten in all; one past the ten is in a later group", async () => {
@@ -1042,7 +1045,7 @@ describe("5.59: better reasons", () => {
       await favourite("fb", "Horror", 2025, 3);
       await toRead("a", 12, "Fantasy");
       await toRead("b", 3, "Horror");
-      const rows = await q.planSuggestions(USER, T, DAY);
+      const rows = await suggest(USER, T, DAY);
       const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
       expect(like(rows)).toEqual([
         ["a01", A], ["a02", A], ["b01", B], ["b02", B],
@@ -1063,7 +1066,7 @@ describe("5.59: better reasons", () => {
         await favourite(id, `Genre ${id}`, year, rank);
         await toRead(`${id}-`, 3, `Genre ${id}`);
       }
-      expect(like(await q.planSuggestions(USER, T, DAY))).toEqual(FAVS.slice(0, 5).flatMap(([id, year, rank]) =>
+      expect(like(await suggest(USER, T, DAY))).toEqual(FAVS.slice(0, 5).flatMap(([id, year, rank]) =>
         ["01", "02"].map((n) => [`${id}-${n}`, `Like Title ${id}, #${rank} in ${year}`])));
     });
 
@@ -1072,7 +1075,7 @@ describe("5.59: better reasons", () => {
         await favourite(`f${i}`, `Genre f${i}`, 2026, i);
         await toRead(`f${i}-`, i === 1 ? 1 : 2, `Genre f${i}`);
       }
-      const rows = await q.planSuggestions(USER, T, DAY);
+      const rows = await suggest(USER, T, DAY);
       expect(like(rows).map(([id]) => id)).toEqual(
         ["f1-01", "f2-01", "f2-02", "f3-01", "f3-02", "f4-01", "f4-02", "f5-01", "f5-02", "f6-01"]);
       expect(groupOf(rows, "f6-02")).toHaveLength(1);
@@ -1086,14 +1089,14 @@ describe("5.59: better reasons", () => {
       await one("aa", "Fantasy", "Horror");
       await toRead("a", 3, "Fantasy");
       await toRead("b", 2, "Horror");
-      const rows = await q.planSuggestions(USER, T, DAY);
+      const rows = await suggest(USER, T, DAY);
       const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
       expect(like(rows)).toEqual([["a01", A], ["a02", A], ["aa", B], ["b01", B], ["a03", A], ["b02", B]]);
       expect(rows.filter((r) => r.id === "aa")).toHaveLength(1);
 
       // Titled to lead both lists, it is taken in A's turn, and B's goes on to its next two.
       await sql`UPDATE books SET title = 'A first' WHERE id = 'aa'`;
-      expect(like(await q.planSuggestions(USER, T, DAY)))
+      expect(like(await suggest(USER, T, DAY)))
         .toEqual([["aa", A], ["a01", A], ["b01", B], ["b02", B], ["a02", A], ["a03", A]]);
     });
 
@@ -1102,14 +1105,14 @@ describe("5.59: better reasons", () => {
       await favourite("fb", "Horror", 2025, 3);
       await toRead("s", 5, "Fantasy", "Horror");
       const [A, B] = ["Like Title fa, #1 in 2026", "Like Title fb, #3 in 2025"];
-      expect(like(await q.planSuggestions(USER, T, DAY)))
+      expect(like(await suggest(USER, T, DAY)))
         .toEqual([["s01", A], ["s02", A], ["s03", B], ["s04", B], ["s05", A]]);
     });
 
     it("AC-4: one favourite with twelve matches fills all ten rows", async () => {
       await favourite("fa", "Fantasy", 2026, 1);
       await toRead("a", 12, "Fantasy");
-      const rows = like(await q.planSuggestions(USER, T, DAY));
+      const rows = like(await suggest(USER, T, DAY));
       expect(rows.map(([id]) => id)).toEqual(["a01", "a02", "a03", "a04", "a05", "a06", "a07", "a08", "a09", "a10"]);
       expect(new Set(rows.map(([, detail]) => detail))).toEqual(new Set(["Like Title fa, #1 in 2026"]));
     });
@@ -1120,13 +1123,13 @@ describe("5.59: better reasons", () => {
       await sql`UPDATE books SET title = 'Twin' WHERE id IN ('fy', 'fz')`;
       await toRead("a", 3, "Fantasy");
       await toRead("b", 3, "Horror");
-      const first = like(await q.planSuggestions(USER, T, DAY)).map(([id]) => id);
+      const first = like(await suggest(USER, T, DAY)).map(([id]) => id);
       expect(first).toEqual(["b01", "b02", "a01", "a02", "a03", "b03"]);
       // Rewriting the rows moves them in the table: the order isn't the heap's.
       await sql`UPDATE read_events SET year_rank = year_rank WHERE book_id = 'fy'`;
       await sql`UPDATE books SET title = title WHERE id IN ('fy', 'b01', 'a01')`;
       for (let i = 0; i < 3; i++) {
-        expect(like(await q.planSuggestions(USER, T, DAY)).map(([id]) => id)).toEqual(first);
+        expect(like(await suggest(USER, T, DAY)).map(([id]) => id)).toEqual(first);
       }
     });
 
@@ -1140,7 +1143,7 @@ describe("5.59: better reasons", () => {
       await book("a-both", { author: "fx", genre: "Fantasy" }); await status("a-both", "to_read");
       await toRead("b", 1, "Horror");
       const A = "Like Title fa, #1 in 2024";
-      expect(like(await q.planSuggestions(USER, T, DAY)))
+      expect(like(await suggest(USER, T, DAY)))
         .toEqual([["a-author", A], ["a-both", A], ["b01", "Like Title fb, #3 in 2025"], ["a-genre", A]]);
     });
 
@@ -1152,7 +1155,7 @@ describe("5.59: better reasons", () => {
       await toRead("a", 4, "Fantasy");
       await toRead("b", 2, "Horror");
       const [A, B] = ["Like Title fa, #1 in 2024", "Like Title fb, #3 in 2025"];
-      expect(like(await q.planSuggestions(USER, T, DAY)))
+      expect(like(await suggest(USER, T, DAY)))
         .toEqual([["a01", A], ["a02", A], ["b01", B], ["b02", B], ["a03", A], ["a04", A]]);
     });
 
@@ -1165,7 +1168,7 @@ describe("5.59: better reasons", () => {
       await status("h-1", "to_read"); await status("h-2", "to_read");
       await sql`INSERT INTO book_genres (book_id, genre) VALUES ('h-2', 'Horror')`;
       await toRead("i", 2, "Horror");
-      const rows = await q.planSuggestions(USER, T, DAY);
+      const rows = await suggest(USER, T, DAY);
       expect(groupOf(rows, "a01")).toEqual(["owned_unread"]);
       expect(rows.map((r) => r.id)).not.toContain("h-2");
       expect(like(rows).map(([id]) => id)).toEqual(["a02", "a03", "i01", "i02", "a04"]);
@@ -1205,7 +1208,7 @@ describe("5.59: better reasons", () => {
     await book("ar-n", { author: "ar" }); await status("ar-n", "to_read");
     // n-3 fits the room too, so every To read book is in one of the nine.
     await sql`UPDATE books SET word_count = 90000, word_count_source = 'stated' WHERE id = 'n-3'`;
-    const rows = await q.planSuggestions(USER, Q2, TODAY);
+    const rows = await suggest(USER, Q2, TODAY);
     expect(rows.filter((r) => !OLD_REASONS.includes(r.reason as never))).toEqual([]);
     expect(rows.map((r) => [r.reason, r.id, r.rank, r.detail, r.unlisted, r.period])).toMatchInlineSnapshot(`
       [

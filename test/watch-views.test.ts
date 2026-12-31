@@ -1,6 +1,6 @@
 // Task 8.3, part 4 of 5 (TASK-189, F-51; D-91): saved views of the watch list, against the TEST database. A
 // view stores its name and filters (watch_views) and the titles it holds by hand (watch_view_titles); its
-// members are worked out on every read, filter ∪ added − removed (src/db/watch-queries.ts, watchViewList),
+// members are worked out on every read, filter ∪ added − removed (src/db/watch-queries.ts, watchViewRows),
 // never stored. The Check's data clauses are here; the screen, the *added* tag drawn and the reload are
 // TASK-190's (test/e2e). The writes go through the routes, as the screen will send them.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -80,8 +80,13 @@ async function write(id: string, body: unknown): Promise<Change> {
   return (await res.json()).change;
 }
 
-const memberIds = async (id: string) => (await q.watchViewList(id))!.rows.map((r) => r.id);
-const removedIds = async (id: string) => (await q.watchViewList(id))!.removed.map((r) => r.id);
+/** A view's list as the page opens it: the view from `watchViews()`, then its rows; null when there is no such view. */
+async function openView(id: string) {
+  const view = (await q.watchViews()).find((v) => v.id === id);
+  return view ? q.watchViewRows(view) : null;
+}
+const memberIds = async (id: string) => (await openView(id))!.rows.map((r) => r.id);
+const removedIds = async (id: string) => (await openView(id))!.removed.map((r) => r.id);
 const handRows = () => sql`SELECT view_id, title_id, kind FROM watch_view_titles ORDER BY view_id, title_id`;
 const viewRows = () => sql`SELECT id, name, filters FROM watch_views ORDER BY id`;
 
@@ -119,7 +124,7 @@ describe("the Check: a saved view (AC-1)", () => {
     expect(await snapshot()).toEqual(before);
     expect(await viewRows()).toEqual([]);
     expect(await handRows()).toEqual([]);
-    expect(await q.watchViewList(id)).toBeNull();
+    expect(await openView(id)).toBeNull();
     // Every title is still on the list, the removed one included.
     expect((await q.watchList()).map((r) => r.id)).toEqual(["movie-3", "tv-5", "movie-2", "movie-1", "movie-4", "movie-7"]);
   });
@@ -128,7 +133,7 @@ describe("the Check: a saved view (AC-1)", () => {
     const { id } = await save("Disney Animated", { kind: "movie", studio: DISNEY });
     await write(id, { titleId: "movie-3", add: true }); // Bao: Pixar's
 
-    const list = (await q.watchViewList(id))!;
+    const list = (await openView(id))!;
     expect(list.rows.map((r) => [r.id, r.added])).toEqual([["movie-3", true], ["movie-2", false], ["movie-1", false]]);
     // The list itself is as it was: the view's rows are its own.
     expect((await q.watchList({ kind: "movie", studio: DISNEY })).map((r) => r.id)).toEqual(["movie-2", "movie-1"]);
@@ -143,7 +148,7 @@ describe("the Check: a saved view (AC-1)", () => {
     expect((await q.watchList()).map((r) => r.id)).toContain("movie-1");
 
     await write(id, { titleId: "movie-1", putBack: true });
-    const list = (await q.watchViewList(id))!;
+    const list = (await openView(id))!;
     expect(list.rows.map((r) => [r.id, r.added])).toEqual([["movie-2", false], ["movie-1", false]]);
     expect(list.removed).toEqual([]);
     expect(await handRows()).toEqual([]);
@@ -156,7 +161,7 @@ describe("the Check: a saved view (AC-1)", () => {
 
     await write(id, { titleId: "movie-4", add: true });
     await write(id, { titleId: "tv-5", add: true });
-    const list = (await q.watchViewList(id))!;
+    const list = (await openView(id))!;
     expect(list.rows.map((r) => [r.id, r.added])).toEqual([["tv-5", true], ["movie-4", true]]);
     expect(list.removed).toEqual([]);
 
@@ -232,7 +237,7 @@ describe("adding a title the filters match (AC-4)", () => {
   it("carries no added tag, and removing it later hides it", async () => {
     const { id } = await save("Disney Animated", { kind: "movie", studio: DISNEY });
     await write(id, { titleId: "movie-1", add: true });
-    expect((await q.watchViewList(id))!.rows.map((r) => [r.id, r.added])).toEqual([["movie-2", false], ["movie-1", false]]);
+    expect((await openView(id))!.rows.map((r) => [r.id, r.added])).toEqual([["movie-2", false], ["movie-1", false]]);
 
     await write(id, { titleId: "movie-1", remove: true });
     expect(await memberIds(id)).toEqual(["movie-2"]);

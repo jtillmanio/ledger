@@ -12,17 +12,12 @@
  */
 import { eq, inArray, sql } from "drizzle-orm";
 import type { TmdbTitle } from "@/lib/tmdb";
-import { db, people, seasons, titleCredits, titles } from "./index";
+import { people, seasons, titleCredits, titles } from "./index";
 import type { Tx } from "./write-base";
 
-/** Write one parsed title and everything it credits, in its own transaction; returns the title's id. */
-export async function saveTitle(t: TmdbTitle): Promise<string> {
-  return db.transaction((tx) => writeTitle(tx, t));
-}
-
 /**
- * `saveTitle` inside a transaction the caller holds, so an add (8.2, TASK-184) writes the catalog,
- * the status chosen and the note it came from as one.
+ * Write one parsed title and everything it credits, in the caller's transaction, so an add (8.2, TASK-184)
+ * writes the catalog, the status chosen and the note it came from as one; returns the title's id.
  */
 export async function writeTitle(tx: Tx, { title, seasons: seasonRows, credits }: TmdbTitle): Promise<string> {
   const fields = {

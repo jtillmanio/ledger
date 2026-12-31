@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 /**
  * The planning sheet's suggestions (task 2.10b, F-65, D-104, D-108): GET `?target=2027-Q2` or
  * `?target=2027` answers `{ suggestions, recommended, view }` for the Eastern day: `suggestions`,
- * `planSuggestions` in the groups' order (*By reason*); `recommended`, the same call's ranked list of the
+ * `planSuggestionViews` in the groups' order (*By reason*); `recommended`, the same call's ranked list of the
  * first five groups, each book once (task 5.38c, D-220); and `view`, your `reading_settings.plan_view`, so
  * the sheet opens on the view you last chose. Read when the sheet opens and never cached (hard rule 2:
  * derived, never stored). 400 for a target that is not a year or a quarter. Placing one is `POST /api/plan`

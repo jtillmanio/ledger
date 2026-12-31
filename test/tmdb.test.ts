@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import type { TmdbTitle } from "../src/lib/tmdb";
 import { testSql, truncateAll } from "./db";
 import COLLECTION from "./fixtures/tmdb-collection-illustrative.json";
 import MOVIE from "./fixtures/tmdb-movie.json";
@@ -19,6 +20,7 @@ const KEY = "tmdb-test-key-5c1e90d2";
 const sql = testSql();
 let tmdb: typeof import("../src/lib/tmdb");
 let catalog: typeof import("../src/db/watch-catalog");
+let db: typeof import("../src/db").db;
 let appSql: { end: () => Promise<void> };
 
 type Call = { url: URL; authorization: string | null };
@@ -43,7 +45,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   tmdb = await import("../src/lib/tmdb");
   catalog = await import("../src/db/watch-catalog");
-  appSql = (await import("../src/db")).sql;
+  ({ db, sql: appSql } = await import("../src/db"));
 });
 
 afterAll(async () => {
@@ -66,6 +68,9 @@ beforeEach(async () => {
   }));
   await truncateAll(sql);
 });
+
+/** The catalog's write in a transaction of its own; the app's callers write more in theirs. */
+const writeTitle = (title: TmdbTitle) => db.transaction((tx) => catalog.writeTitle(tx, title));
 
 /** readTitle's parsed title, failing the test on any other answer. */
 async function read(kind: "movie" | "tv", id: number) {
@@ -179,7 +184,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
     (SELECT count(*)::int FROM people) AS people, (SELECT count(*)::int FROM title_credits) AS credits`)[0];
 
   it("fills runtime, genres, networks, studios and tmdb_status on one titles row", async () => {
-    const id = await catalog.saveTitle(await read("tv", TV.id));
+    const id = await writeTitle(await read("tv", TV.id));
     expect(id).toBe("tv-95396");
     const rows = await sql`SELECT id, tmdb_id, kind, name, runtime, genres, networks, studios, tmdb_status,
       release_year, poster_path, fetched_at IS NOT NULL AS fetched FROM titles`;
@@ -191,7 +196,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
   });
 
   it("writes the two seasons with their episode counts (and Specials, which show_progress doesn't count)", async () => {
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     expect(await sql`SELECT id, season_number, episode_count FROM seasons ORDER BY season_number`).toEqual([
       { id: "tv-95396-s0", season_number: 0, episode_count: 2 },
       { id: "tv-95396-s1", season_number: 1, episode_count: 9 },
@@ -202,7 +207,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
   });
 
   it("credits the creator and at most ten cast, in billing order", async () => {
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     const credits = await sql`SELECT c.role, p.name, p.tmdb_id, c.ordinal FROM title_credits c
       JOIN people p ON p.id = c.person_id WHERE c.title_id = 'tv-95396' ORDER BY c.role DESC, c.ordinal`;
     expect(credits.filter((c) => c.role === "creator")).toEqual([
@@ -218,15 +223,15 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
 
   it("writing the same answer again leaves the same row counts", async () => {
     const t = await read("tv", TV.id);
-    await catalog.saveTitle(t);
+    await writeTitle(t);
     const first = await counts();
     expect(first).toEqual({ titles: 1, seasons: 3, people: 11, credits: 11 });
-    await catalog.saveTitle(t);
+    await writeTitle(t);
     expect(await counts()).toEqual(first);
   });
 
   it("a re-read updates the title, keeps its added_at and every season's status row", async () => {
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     await sql`INSERT INTO season_status (season_id, status, started_on) VALUES ('tv-95396-s1', 'watched', '2026-01-02')`;
     await sql`UPDATE titles SET added_at = '2026-01-01T12:00:00Z'`;
     // TMDB renames the show, drops Specials and adds a third season.
@@ -235,7 +240,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
       seasons: [...TV.seasons.slice(1), { ...TV.seasons[2], id: 300004, name: "Season 3", episode_count: 8, season_number: 3 }],
     };
     answer = () => Response.json(next);
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     expect(await sql`SELECT name, tmdb_status, added_at = '2026-01-01T12:00:00Z' AS kept FROM titles`)
       .toEqual([{ name: "Severance (renamed)", tmdb_status: "Ended", kept: true }]);
     expect((await sql`SELECT season_number FROM seasons ORDER BY 1`).map((r) => r.season_number)).toEqual([0, 1, 2, 3]);
@@ -244,7 +249,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
   });
 
   it("a re-read with a changed cast replaces the title's credits: who left goes, who joined comes in billing order", async () => {
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     const recast = {
       ...TV,
       created_by: [],
@@ -257,7 +262,7 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
       },
     };
     answer = () => Response.json(recast);
-    await catalog.saveTitle(await read("tv", TV.id));
+    await writeTitle(await read("tv", TV.id));
     const credits = await sql`SELECT c.role, p.name, c.ordinal FROM title_credits c JOIN people p ON p.id = c.person_id
       WHERE c.title_id = 'tv-95396' ORDER BY c.ordinal`;
     expect(credits.map((c) => [c.ordinal, c.name])).toEqual([
@@ -270,8 +275,8 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
   });
 
   it("writes no status row: that is the add's", async () => {
-    await catalog.saveTitle(await read("tv", TV.id));
-    await catalog.saveTitle(await read("movie", MOVIE.id));
+    await writeTitle(await read("tv", TV.id));
+    await writeTitle(await read("movie", MOVIE.id));
     expect(await sql`SELECT (SELECT count(*)::int FROM title_status) AS t, (SELECT count(*)::int FROM season_status) AS s`)
       .toEqual([{ t: 0, s: 0 }]);
   });
@@ -279,8 +284,8 @@ describe("the catalog write: one /tv/{id} answer becomes titles, seasons, people
   it("one person credited on two titles is one people row", async () => {
     const shared = { ...MOVIE, credits: { ...MOVIE.credits, cast: [{ ...MOVIE.credits.cast[0], id: 900001, name: "Cast One" }] } };
     answer = (c) => (c.url.pathname.includes("movie") ? Response.json(shared) : fromFixtures(c));
-    await catalog.saveTitle(await read("tv", TV.id));
-    await catalog.saveTitle(await read("movie", MOVIE.id));
+    await writeTitle(await read("tv", TV.id));
+    await writeTitle(await read("movie", MOVIE.id));
     expect(await sql`SELECT count(*)::int AS n FROM title_credits WHERE person_id = 'person-900001'`).toEqual([{ n: 2 }]);
     expect(await sql`SELECT count(*)::int AS n FROM people WHERE tmdb_id = 900001`).toEqual([{ n: 1 }]);
   });

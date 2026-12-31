@@ -758,7 +758,7 @@ describe("rename and delete a shelf (task 5.49)", () => {
 
   it("a deleted shelf followed Reading: the plan sheet's Next on shelf and /progress leave its book out, and after Undo both have it (AC-2)", async () => {
     const nextOnShelf = async () =>
-      (await q.planSuggestions(USER, TARGET, TODAY)).filter((r) => r.reason === "next_on_shelf").map((r) => r.id);
+      (await q.planSuggestionViews(USER, TARGET, TODAY)).byReason.filter((r) => r.reason === "next_on_shelf").map((r) => r.id);
     const inMiddle = async () => (await q.progressRows(USER)).middle.some((r) => r.kind === "shelf" && r.id === "comfort-reads");
     const keepGoing = async () => (await q.keepGoing(USER, TARGET, 10)).filter((r) => r.kind === "shelf").map((r) => r.id);
     expect(await nextOnShelf()).toEqual(["dt6"]);

@@ -16,6 +16,7 @@ import { film, show } from "./watch-fixtures";
 const sql = testSql();
 let w: typeof import("../src/db/watch-queries");
 let catalog: typeof import("../src/db/watch-catalog");
+let db: typeof import("../src/db").db;
 let tmdb: typeof import("../src/lib/tmdb");
 let appSql: { end: () => Promise<void> };
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
   w = await import("../src/db/watch-queries");
   catalog = await import("../src/db/watch-catalog");
   tmdb = await import("../src/lib/tmdb");
-  appSql = (await import("../src/db")).sql;
+  ({ db, sql: appSql } = await import("../src/db"));
 });
 
 beforeEach(async () => {
@@ -293,7 +294,7 @@ describe("watchPeople: the person field's matches (AC-4)", () => {
       credits: { cast },
     });
     expect(parsed).not.toBeNull();
-    const id = await catalog.saveTitle(parsed!);
+    const id = await db.transaction((tx) => catalog.writeTitle(tx, parsed!));
 
     const tenth = await w.watchPeople("Actor 10");
     expect(tenth).toEqual([{ id: "person-7009", name: "Actor 10", role: "cast", titles: 1 }]);

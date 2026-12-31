@@ -10,7 +10,7 @@ import { watchFilterHref } from "@/lib/watch-filters";
 /*
  * Saved views' writes (task 8.3, TASK-189; F-51; D-91). A view stores a name and the watch list's filters,
  * and the titles it holds by hand in `watch_view_titles`: `added` though no filter matches, `removed` though
- * one does. Its members are never stored (hard rule 2): `watchViewList` (src/db/watch-queries.ts) works them
+ * one does. Its members are never stored (hard rule 2): `watchViewRows` (src/db/watch-queries.ts) works them
  * out on every read as *filter ∪ added − removed*. Nothing here touches a title, a status or the watch log,
  * and nothing carries a user_id (D-91).
  *

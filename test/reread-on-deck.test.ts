@@ -163,7 +163,7 @@ describe("every On deck reader lists it in its rank, flagged (AC-2)", () => {
     expect(library.slice(0, 4).map((b) => [b.id, b.reread])).toEqual([["k", false], ["a", false], ["b", false], ["r", true]]);
     expect(library.find((b) => b.id === "x")?.reread).toBe(false);
 
-    const suggested = await q.planSuggestions(USER, "2027-Q1", DAY);
+    const suggested = (await q.planSuggestionViews(USER, "2027-Q1", DAY)).byReason;
     const group = suggested.filter((s) => s.reason === "on_deck");
     expect(group.map((s) => [s.id, s.rank, s.reread])).toEqual([["a", 1, false], ["b", 2, false], ["r", 3, true]]);
     // Its row says where it is, so the sheet's *Move here* moves the reread from On deck.
@@ -176,7 +176,7 @@ describe("every On deck reader lists it in its rank, flagged (AC-2)", () => {
     // Read where it was planned in 2027-Q2: a done row, which a year's suggestions don't count against it (5.26's rule).
     await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'r', '2027-Q2', 1)`;
     await planOnDeck();
-    const group = (await q.planSuggestions(USER, "2027", DAY)).filter((s) => s.reason === "on_deck");
+    const group = (await q.planSuggestionViews(USER, "2027", DAY)).byReason.filter((s) => s.reason === "on_deck");
     expect(group.map((s) => s.id)).toEqual(["a", "b", "r"]);
   });
 

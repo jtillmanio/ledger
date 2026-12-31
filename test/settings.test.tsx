@@ -213,7 +213,7 @@ describe("Suggest authors read in the past N years (task 5.38, TASK-219, AC-5)",
     await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
       VALUES (${USER}, 'b-1', 'read', '2022-06-01', 'exact')`;
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, 'b-2', 'to_read')`;
-    const listed = async () => (await q.planSuggestions(USER, "2027-Q2", "2026-12-08"))
+    const listed = async () => (await q.planSuggestionViews(USER, "2027-Q2", "2026-12-08")).byReason
       .filter((r) => r.reason === "from_read_author").map((r) => r.id);
     expect(await listed()).toEqual([]);
 

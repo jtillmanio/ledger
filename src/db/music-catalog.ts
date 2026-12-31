@@ -14,7 +14,7 @@
 import { and, eq, gt, inArray, like, sql } from "drizzle-orm";
 import { freeIdX, slug } from "@/lib/issue-slug";
 import type { MbAlbum, MbArtist, MbTrack } from "@/lib/musicbrainz";
-import { albumTracks, albums, artists, db } from "./index";
+import { albumTracks, albums, artists } from "./index";
 import type { Tx } from "./write-base";
 
 /**
@@ -31,8 +31,8 @@ async function idsLike(tx: Tx, table: typeof artists | typeof albums, prefix: st
 }
 
 /**
- * `saveArtist` inside a transaction the caller holds, so an add (TASK-230) writes the catalog and the follow as
- * one. Answers the artist's id and the ids of the albums that are theirs: a release group already in the
+ * Write one artist and all their albums, in the caller's transaction, so an add (TASK-230) writes the catalog and
+ * the follow as one. Answers the artist's id and the ids of the albums that are theirs: a release group already in the
  * catalog under another artist stays there (its `artist_id` never moves) and is left out of `albumIds`.
  */
 export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]): Promise<{ artistId: string; albumIds: string[] }> {
@@ -82,11 +82,6 @@ export async function writeArtist(tx: Tx, artist: MbArtist, albumRows: MbAlbum[]
   return { artistId, albumIds: albumRows.flatMap((a) => ids.get(a.mbid) ?? []) };
 }
 
-/** Write one artist and all their albums, in its own transaction. */
-export async function saveArtist(artist: MbArtist, albumRows: MbAlbum[]) {
-  return db.transaction((tx) => writeArtist(tx, artist, albumRows));
-}
-
 /**
  * One album's tracks from its canonical release, in place: each position's row is updated (its marks
  * stay), new positions are added, and positions past the release's last track go. The release picked is
@@ -104,9 +99,4 @@ export async function writeAlbumTracks(tx: Tx, albumId: string, releaseMbid: str
     });
   await tx.delete(albumTracks).where(and(eq(albumTracks.albumId, albumId), gt(albumTracks.position, tracks.length)));
   await tx.update(albums).set({ releaseMbid }).where(eq(albums.id, albumId));
-}
-
-/** `writeAlbumTracks` in its own transaction. */
-export async function saveAlbumTracks(albumId: string, releaseMbid: string, tracks: MbTrack[]) {
-  return db.transaction((tx) => writeAlbumTracks(tx, albumId, releaseMbid, tracks));
 }

@@ -389,7 +389,7 @@ describe("with no filter (AC-2)", () => {
     await checkFixture();
     const body = await (await get.suggestions("")).json();
     expect(Object.keys(body)).toEqual(["suggestions", "recommended", "view"]);
-    expect(body.suggestions).toEqual(await q.planSuggestions(USER, Q2, TODAY));
+    expect(body.suggestions).toEqual((await q.planSuggestionViews(USER, Q2, TODAY)).byReason);
     expect(sorted((await (await get.search("")).json()).hits)).toEqual(["a", "b", "b2", "c"]);
   });
 

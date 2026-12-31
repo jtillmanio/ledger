@@ -8,6 +8,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
+import type { MbAlbum, MbArtist, MbTrack } from "../src/lib/musicbrainz";
 import { testSql, truncateAll } from "./db";
 
 type Client = typeof import("../src/lib/musicbrainz");
@@ -35,6 +36,7 @@ const answers: Record<string, unknown> = {
 const sql = testSql();
 let mb: Client;
 let catalog: Catalog;
+let db: typeof import("../src/db").db;
 let appSql: { end: () => Promise<void> };
 
 /** Every request that reached MusicBrainz: its key, its User-Agent, and the stubbed clock when it was sent. */
@@ -63,7 +65,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   mb = await import("../src/lib/musicbrainz");
   catalog = await import("../src/db/music-catalog");
-  appSql = (await import("../src/db")).sql;
+  ({ db, sql: appSql } = await import("../src/db"));
 });
 
 afterAll(async () => {
@@ -95,10 +97,15 @@ const count = async (table: string) => (await sql.unsafe(`SELECT count(*)::int A
 /** A request that asks for recordings: a release browse or a release read. */
 const recordingCalls = () => calls.filter((c) => /^release[/?]/.test(c.key));
 
+/** The catalog's two writes, each in a transaction of its own; the app's callers write more in theirs. */
+const writeArtist = (artist: MbArtist, albums: MbAlbum[]) => db.transaction((tx) => catalog.writeArtist(tx, artist, albums));
+const writeAlbumTracks = (albumId: string, releaseMbid: string, tracks: MbTrack[]) =>
+  db.transaction((tx) => catalog.writeAlbumTracks(tx, albumId, releaseMbid, tracks));
+
 async function addFleetFoxes() {
   const read = await mb.readArtist(FLEET_FOXES);
   if (read.status !== "ok") throw new Error(`readArtist: ${JSON.stringify(read)}`);
-  return catalog.saveArtist(read.artist, read.albums);
+  return writeArtist(read.artist, read.albums);
 }
 
 describe("the parse (AC-1, the roadmap Check)", () => {
@@ -228,8 +235,8 @@ describe("the artist and albums write (AC-2)", () => {
     const artist = {
       mbid: "00000000-0000-4000-8000-0000000000e1", name: "The Band", sortName: "Band, The", disambiguation: null, area: null, beginYear: null,
     };
-    await catalog.saveArtist(artist, []);
-    const again = await catalog.saveArtist({
+    await writeArtist(artist, []);
+    const again = await writeArtist({
       ...artist, name: "The Band (renamed)", sortName: "Band (renamed), The", disambiguation: "Canadian rock group", area: "Canada", beginYear: 1967,
     }, []);
     expect(again.artistId).toBe("the-band");
@@ -264,11 +271,11 @@ describe("the artist and albums write (AC-2)", () => {
       mbid: `00000000-0000-4000-8000-0000000000c${n}`, title, primaryType: "Album", secondaryTypes: [], firstReleaseDate,
       coverUrl: `https://coverartarchive.org/release-group/x${n}/front-500`,
     });
-    const first = await catalog.saveArtist(artist, [album(1, "日本語", null)]);
+    const first = await writeArtist(artist, [album(1, "日本語", null)]);
     expect(first.artistId).toBe("artist-00000000");
     expect(first.albumIds).toEqual(["artist-00000000-00000000"]);
     // A second add lists more of them: each must take a free id, or the write fails on the primary key.
-    const second = await catalog.saveArtist(artist, [album(1, "日本語", null), album(2, "Группа крови", null), album(3, "Ελλάδα", "1988")]);
+    const second = await writeArtist(artist, [album(1, "日本語", null), album(2, "Группа крови", null), album(3, "Ελλάδα", "1988")]);
     expect(second.albumIds).toEqual(["artist-00000000-00000000", "artist-00000000-00000000-x", "artist-00000000-00000000-x-x"]);
     expect(await count("albums")).toBe(3);
   });
@@ -289,7 +296,7 @@ describe("the tracks write (AC-3)", () => {
 
     const read = await mb.readAlbumTracks(DEBUT, TWO_DISC);
     if (read.status !== "ok") throw new Error(JSON.stringify(read));
-    await catalog.saveAlbumTracks(debut, read.releaseMbid, read.tracks);
+    await writeAlbumTracks(debut, read.releaseMbid, read.tracks);
     const rows = await sql`SELECT position, recording_mbid, title, length_ms FROM album_tracks WHERE album_id = ${debut} ORDER BY position`;
     expect(rows.map((r) => r.position)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
     expect(rows[0]).toEqual({ position: 1, recording_mbid: "e7683202-ac4b-4381-9eaf-546be6214d61", title: "Sun It Rises", length_ms: 191493 });
@@ -305,13 +312,13 @@ describe("the tracks write (AC-3)", () => {
     const ep = await id(SUN_GIANT);
     const two = await mb.readAlbumTracks(DEBUT, TWO_DISC);
     if (two.status !== "ok") throw new Error(JSON.stringify(two));
-    await catalog.saveAlbumTracks(debut, two.releaseMbid, two.tracks);
+    await writeAlbumTracks(debut, two.releaseMbid, two.tracks);
 
     // No release stored for the EP: it is picked now, the earliest official one.
     const sg = await mb.readAlbumTracks(SUN_GIANT);
     if (sg.status !== "ok") throw new Error(JSON.stringify(sg));
     expect(sg.releaseMbid).toBe(SUN_GIANT_RELEASE);
-    await catalog.saveAlbumTracks(ep, sg.releaseMbid, sg.tracks);
+    await writeAlbumTracks(ep, sg.releaseMbid, sg.tracks);
 
     const shared = await sql`SELECT recording_mbid, array_agg(album_id ORDER BY album_id) AS albums
                              FROM album_tracks GROUP BY recording_mbid HAVING count(*) > 1 ORDER BY recording_mbid`;
@@ -328,11 +335,11 @@ describe("the tracks write (AC-3)", () => {
     const debut = (await sql`SELECT id FROM albums WHERE mbid = ${DEBUT}`)[0].id as string;
     const two = await mb.readAlbumTracks(DEBUT, TWO_DISC);
     if (two.status !== "ok") throw new Error(JSON.stringify(two));
-    await catalog.saveAlbumTracks(debut, two.releaseMbid, two.tracks);
+    await writeAlbumTracks(debut, two.releaseMbid, two.tracks);
     const [first] = await sql`SELECT id FROM album_tracks WHERE album_id = ${debut} AND position = 1`;
     await sql`INSERT INTO album_track_status (track_id, status) VALUES (${first.id}, 'listened')`;
 
-    await catalog.saveAlbumTracks(debut, two.releaseMbid, two.tracks.slice(0, 11));
+    await writeAlbumTracks(debut, two.releaseMbid, two.tracks.slice(0, 11));
     expect(await sql`SELECT max(position)::int AS n FROM album_tracks WHERE album_id = ${debut}`).toEqual([{ n: 11 }]);
     expect(await sql`SELECT track_id, status FROM album_track_status`).toEqual([{ track_id: first.id, status: "listened" }]);
   });
@@ -341,11 +348,11 @@ describe("the tracks write (AC-3)", () => {
     await addFleetFoxes();
     const debut = (await sql`SELECT id FROM albums WHERE mbid = ${DEBUT}`)[0].id as string;
     const track = (position: number, title: string) => ({ position, title, recordingMbid: `rec-${position}`, lengthMs: 100_000 });
-    await catalog.saveAlbumTracks(debut, TWO_DISC, [track(1, "Sun It Rises"), track(2, "White Winter Hymnal")]);
+    await writeAlbumTracks(debut, TWO_DISC, [track(1, "Sun It Rises"), track(2, "White Winter Hymnal")]);
     const rows = () => sql`SELECT id, position, title, recording_mbid, length_ms FROM album_tracks ORDER BY position`;
     const [first, second] = await rows();
 
-    await catalog.saveAlbumTracks(debut, TWO_DISC, [
+    await writeAlbumTracks(debut, TWO_DISC, [
       { position: 1, title: "Sun It Rises (remastered)", recordingMbid: "rec-1b", lengthMs: 191_493 }, track(2, "White Winter Hymnal"),
     ]);
     expect(await rows()).toEqual([

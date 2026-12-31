@@ -269,7 +269,7 @@ describe("the period you're in counts from today (task 5.21, D-203)", () => {
     }
     const q4 = (await q.planCapacity(USER, 2026, undefined, DEC_1)).quarters[3];
     expect(room(q4)).toBe(58_075);
-    const fits = (await q.planSuggestions(USER, "2026-Q4", DEC_1)).filter((s) => s.reason === "fits_room").map((s) => s.id);
+    const fits = (await q.planSuggestionViews(USER, "2026-Q4", DEC_1)).byReason.filter((s) => s.reason === "fits_room").map((s) => s.id);
     expect(fits).toContain("fifty");
     expect(fits).not.toContain("hundred");
   });

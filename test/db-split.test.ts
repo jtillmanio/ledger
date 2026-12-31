@@ -189,7 +189,7 @@ const MOVED: Record<string, Record<string, Moved>> = {
     },
     "src/db/plan-pick-queries.ts": {
       exported: [
-        "SUGGESTION_REASONS", "SuggestionReason", "PlanSuggestion", "planSuggestions", "SuggestionViews", "planSuggestionViews",
+        "SUGGESTION_REASONS", "SuggestionReason", "PlanSuggestion", "SuggestionViews", "planSuggestionViews",
         "FOLLOW_REF", "planNext", "PlanSearchHit", "planSearch", "PlanEverything", "planEverything", "PlanFilterChoices",
         "planFilterChoices",
       ],

@@ -1,7 +1,7 @@
 // Before an add: which comics issues and which books you already have, for a search or a pasted list (6.80, D-282).
 import { sql } from "./index";
 import type { OwnedFormat } from "./book-copy-writes";
-import { ownedFormats } from "./query-parts";
+import { ownedFormats, SAME_BOOK } from "./query-parts";
 import type { ToReadLevel } from "./book-status-queries";
 import { slug } from "@/lib/issue-slug";
 
@@ -140,8 +140,8 @@ export async function librarySearch(
     LEFT JOIN to_read_level tl ON tl.book_id = b.id AND tl.user_id = ${userId}
     CROSS JOIN LATERAL (
       SELECT COALESCE(b.hardcover_id = ANY(${also.hardcoverIds}::int[]), false)
-          OR EXISTS (SELECT 1 FROM unnest(${also.titles}::text[], ${also.authors}::text[]) AS o(t, au)
-                     WHERE lower(o.t) = lower(b.title) AND lower(o.au) = lower(a.name)) AS answered
+          OR EXISTS (SELECT 1 FROM unnest(${also.titles}::text[], ${also.authors}::text[]) AS q(title, author)
+                     WHERE ${sql.unsafe(SAME_BOOK)}) AS answered
     ) hc
     WHERE b.deleted_at IS NULL AND (
       hc.answered
@@ -189,9 +189,8 @@ export async function libraryMatches(
       FROM (
         SELECT q.asked, b.id, 0 AS rank FROM q JOIN books b ON b.hardcover_id = q.asked AND b.deleted_at IS NULL
         UNION ALL
-        SELECT q.asked, b.id, q.i FROM q
-        JOIN books b ON lower(b.title) = lower(q.title) AND b.deleted_at IS NULL
-        JOIN authors a ON a.id = b.author_id AND lower(a.name) = lower(q.author)
+        SELECT q.asked, b.id, q.i FROM q CROSS JOIN books b JOIN authors a ON a.id = b.author_id
+        WHERE b.deleted_at IS NULL AND ${sql.unsafe(SAME_BOOK)}
       ) m
       ORDER BY m.asked, m.rank, m.id
     )
@@ -261,8 +260,7 @@ export async function bookMatches(userId: string, lines: { title: string; author
       FROM books b
       JOIN authors a ON a.id = b.author_id
       LEFT JOIN book_status st ON st.book_id = b.id AND st.user_id = ${userId}
-      WHERE b.deleted_at IS NULL AND q.author IS NOT NULL
-        AND lower(b.title) = lower(q.title) AND lower(a.name) = lower(q.author)
+      WHERE b.deleted_at IS NULL AND q.author IS NOT NULL AND ${sql.unsafe(SAME_BOOK)}
       ORDER BY b.id
       LIMIT 1
     ) m ON true
