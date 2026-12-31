@@ -5,8 +5,9 @@ import { useId, useState } from "react";
 import type { OtherWork, OtherWorkAnswer } from "@/app/api/watch/person/[id]/route";
 import Cover from "@/components/Cover";
 import { useUndo } from "@/components/Undo";
+import { send } from "@/lib/send";
 import { ROLES } from "@/lib/watch-person";
-import { undoError } from "@/lib/undo-refusal";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** w185 is the smallest TMDB size that stays sharp at 2× in a 40px cover, as Search's. */
 const POSTER_SIZE = "w185";
@@ -63,26 +64,21 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
     if (busy) return;
     setBusy(r.id);
     try {
-      const res = await fetch("/api/watch/titles", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind: r.kind, tmdbId: r.tmdbId }),
-      });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.ok) {
-        const label = res.status === 429 ? "TMDB is busy. Nothing was added; try again in a moment."
+      const res = await send<{ ok: boolean; name?: string; change: unknown }>("/api/watch/titles", "POST", { kind: r.kind, tmdbId: r.tmdbId });
+      if (!res.ok || !res.body.ok) {
+        const label = !res.ok && res.status === 429 ? "TMDB is busy. Nothing was added; try again in a moment."
           : `Couldn't add ${r.name}. Nothing was added.`;
         fail({ label, retry: () => void add(r) });
         return;
       }
+      const body = res.body;
       setAdded((s) => new Set(s).add(r.id));
       router.refresh();
       push({
         label: `${body.name ?? r.name} added`,
         undo: async () => {
-          const back = await fetch("/api/watch/titles", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change: body.change }),
-          });
-          if (!back.ok) throw await undoError(back);
+          const back = await send("/api/watch/titles", "DELETE", { change: body.change });
+          if (!back.ok) throw refusedUndo(back);
           setAdded((s) => {
             const next = new Set(s);
             next.delete(r.id);

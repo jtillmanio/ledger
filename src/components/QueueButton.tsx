@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useUndo } from "@/components/Undo";
+import { send } from "@/lib/send";
 import { QUEUE_HREF } from "@/lib/status-tabs";
 
 
@@ -14,11 +15,9 @@ import { QUEUE_HREF } from "@/lib/status-tabs";
 export async function queueCall(
   method: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>,
 ): Promise<{ ordinal: number; added?: boolean }> {
-  const res = await fetch("/api/queue", {
-    method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
+  const res = await send<{ ordinal: number; added?: boolean }>("/api/queue", method, body);
   if (!res.ok) throw new Error(`queue ${method} ${res.status}`);
-  return res.json();
+  return res.body;
 }
 
 /**

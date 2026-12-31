@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { sendOutside } from "@/lib/send";
 import { titleHref } from "@/lib/watch-filters";
 import { listed, whereToWatch, type WhereSnapshot, type WhereView } from "@/lib/where-to-watch";
 
@@ -74,14 +75,12 @@ export default function WhereToWatch({ titleId, name, snapshot, now }: {
     setBusy(true);
     setProblem(null);
     try {
-      const res = await fetch("/api/watch/providers", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ titleId }),
-      });
-      const body = (await res.json().catch(() => null)) as (TitleAnswer & Failure) | null;
-      if (!res.ok || !body?.ok) {
-        setProblem(failureWords(res.status, body));
+      const res = await sendOutside<TitleAnswer>("/api/watch/providers", "POST", { titleId });
+      if (!res.ok || !res.body.ok) {
+        setProblem(failureWords(res.ok ? 200 : res.status, res.body as Failure));
         return;
       }
+      const body = res.body;
       setFresh({ snapshot: { checked_at: body.fetchedAt, providers: body.providers }, at: new Date() });
       router.refresh();
     } catch {
@@ -159,14 +158,13 @@ export function RefreshWhereToWatch({ titleIds }: { titleIds: string[] }) {
         setWords(`Refreshing… ${refreshed} of ${n} done.`);
         const batch = queue.slice(0, BULK);
         queue = queue.slice(BULK);
-        const res = await fetch("/api/watch/providers", {
-          method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ titleIds: batch }),
-        });
-        const body = (await res.json().catch(() => null)) as (BulkAnswer & Failure) | null;
-        if (!res.ok || !body?.ok) {
-          setWords(`${refreshed > 0 ? `Refreshed ${refreshed} ${noun(refreshed)}, then stopped. ` : ""}${failureWords(res.status, body)}`);
+        const res = await sendOutside<BulkAnswer>("/api/watch/providers", "POST", { titleIds: batch });
+        if (!res.ok || !res.body.ok) {
+          const why = failureWords(res.ok ? 200 : res.status, res.body as Failure);
+          setWords(`${refreshed > 0 ? `Refreshed ${refreshed} ${noun(refreshed)}, then stopped. ` : ""}${why}`);
           return;
         }
+        const body = res.body;
         refreshed += body.refreshed.length;
         failed += body.failed.length;
         if (body.remaining.length) {

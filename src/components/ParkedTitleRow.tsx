@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import { KeptParked, useParkedRow } from "@/components/useParkedRow";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** What a row needs of its title: the toasts' and the labels' name, its kind, and whether it was begun. */
 export type ParkedRowTitle = { id: string; kind: "movie" | "tv"; name: string; midWay: boolean };
@@ -34,22 +35,19 @@ export default function ParkedTitleRow({ title, children }: { title: ParkedRowTi
 
   /** One write and its Undo: `url` takes `body` (POST) and, for the undo, `{ change }` (DELETE). */
   const decide = (url: string, body: Record<string, unknown>, label: string) => save(async () => {
-    const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-    if (res.status === 400 || res.status === 404) {
-      const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-      return error ? `Not saved: ${error}.` : "Not saved.";
+    const res = await send<Answer>(url, "POST", body);
+    if (!res.ok) {
+      if (res.status === 400 || res.status === 404) return res.error ? `Not saved: ${res.error}.` : "Not saved.";
+      throw new Error(String(res.status));
     }
-    if (!res.ok) throw new Error(String(res.status));
-    const { change } = (await res.json()) as Answer;
+    const { change } = res.body;
     leave();
     router.refresh();
     push({
       label, detail: title.name,
       undo: async () => {
-        const undone = await fetch(url, {
-          method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
-        });
-        if (!undone.ok) throw await undoError(undone);
+        const undone = await send(url, "DELETE", { change });
+        if (!undone.ok) throw refusedUndo(undone);
         reopen();
         router.refresh();
       },

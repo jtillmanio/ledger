@@ -245,6 +245,7 @@ Some lines are printed with a curly apostrophe (`WatchSearch`, `MusicSearch`): c
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2026-12-30, an agent that didn't write it): files, level, `sendOutside` and the finding passed; three text fixes asked for (a refused setting must still throw; lines for a comics and a range mark refused with a 4xx; *Not for me* has no busy line) and seven notes. All taken.
+- Verify R1 PASS (2026-12-30): tsc, lint, `test:no-e2e` (289 files, 7550 tests, 20 skipped). Each planned break failed its test and was put back.
 
 ## Blocked
 

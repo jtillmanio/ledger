@@ -6,7 +6,8 @@ import type { MusicSearchAnswer, MusicSearchResult } from "@/app/api/music/searc
 import MusicTrim, { listed, withType } from "@/components/MusicTrim";
 import { useUndo } from "@/components/Undo";
 import type { FollowChange, Followed, FollowedAlbum, ReleaseType } from "@/db/music-writes";
-import { undoError } from "@/lib/undo-refusal";
+import { send, sendOutside } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 import { useSearch } from "@/lib/use-search";
 
 /** What the search route answers: its artists, or MusicBrainz's failure (the route's 429, 502 and 503 bodies). */
@@ -34,8 +35,6 @@ const rowName = (r: MusicSearchResult) => {
   return n ? `${r.name} (${n})` : r.name;
 };
 
-const send = (path: string, method: "POST" | "DELETE", body: unknown) =>
-  fetch(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const FOLLOW_API = "/api/music/artists";
 const HIDE_API = "/api/music/not-for-me";
 
@@ -88,11 +87,11 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   const [saveFailed, setSaveFailed] = useState(false);
 
   const search = useSearch<Answer>(async (query, signal) => {
-    const res = await fetch("/api/music/search", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }), signal,
-    });
-    // MusicBrainz's own failures answer as data; anything else (a 400, a dropped connection) is a failed request.
-    if (res.ok || res.status === 429 || res.status === 502 || res.status === 503) return await res.json() as Answer;
+    const res = await sendOutside<Answer>("/api/music/search", "POST", { q: query }, { signal });
+    if (res.ok) return res.body;
+    // MusicBrainz's own failures answer as data; anything else (a 400, a dropped connection) is a failed request. A
+    // gateway's own error page has no `status`: that is a failed request too, not MusicBrainz's answer.
+    if ([429, 502, 503].includes(res.status) && typeof res.body.status === "string") return res.body as Answer;
     throw new Error(String(res.status));
   }, {
     initialQuery,
@@ -174,10 +173,10 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
   /** A follow's answer, or the line that says why there is none. */
   async function follow(body: { mbid: string; types?: ReleaseType[]; note?: number }, failed: string, nothing: string): Promise<Followed | string> {
     try {
-      const res = await send(FOLLOW_API, "POST", body);
-      const answer = await res.json().catch(() => null);
-      if (res.ok && answer?.ok) return answer as Followed;
-      return res.status === 429 ? `MusicBrainz is busy. ${nothing}; try again in a moment.` : `${failed}. ${nothing}.`;
+      const res = await send<Followed & { ok: boolean }>(FOLLOW_API, "POST", body);
+      if (res.ok && res.body.ok) return res.body;
+      return !res.ok && res.status === 429
+        ? `MusicBrainz is busy. ${nothing}; try again in a moment.` : `${failed}. ${nothing}.`;
     } catch {
       return `${failed}. ${nothing}.`;
     }
@@ -194,7 +193,7 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
       while (made.length > 0) {
         const change = made[made.length - 1];
         const res = await send(FOLLOW_API, "DELETE", { change });
-        if (!res.ok) throw await undoError(res);
+        if (!res.ok) throw refusedUndo(res);
         made.pop();
         const { before } = change;
         // What the artist is left as: nothing, unless they were followed already (a Retry after a lost answer).
@@ -268,16 +267,16 @@ export default function MusicSearch({ initialQuery = "", note = null, first = fa
       label: `Couldn't take ${album.title} off. Nothing changed.`, retry: () => void hide(mbid, album, true),
     });
     try {
-      const res = await send(HIDE_API, "POST", { albumIds: [album.id] });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.ok) return failed();
+      const res = await send<{ ok: boolean; change: unknown }>(HIDE_API, "POST", { albumIds: [album.id] });
+      if (!res.ok || !res.body.ok) return failed();
+      const { change } = res.body;
       mark(mbid, album.id, "not_for_me");
       push({
         label: `${album.title} taken off`,
         detail: "Not for me",
         undo: () => write(async () => {
-          const back = await send(HIDE_API, "DELETE", { change: body.change });
-          if (!back.ok) throw await undoError(back);
+          const back = await send(HIDE_API, "DELETE", { change });
+          if (!back.ok) throw refusedUndo(back);
           mark(mbid, album.id, "to_listen");
         }, true),
       });

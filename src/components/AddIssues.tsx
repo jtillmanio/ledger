@@ -12,7 +12,8 @@ import { useLastRunAdded } from "@/components/nav/ShellFrame";
 import { parseBulk, type KnownSeries, type VolumeRule } from "@/lib/bulk-parse";
 import { buildReview, labelKey, type Catalog, type Choices, type Placement } from "@/lib/bulk-review";
 import type { SearchResult } from "@/lib/issue-search";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 export type AddContext = { run: { id: string; title: string }; placements: Placement[] };
 
@@ -96,14 +97,11 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(api(ctx.run.id), {
-          method: "POST", headers: { "content-type": "application/json" }, signal: controller.signal,
-          body: JSON.stringify({ labels, dryRun: true }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        const { matches, taken: clash = [] } = await res.json() as {
+        const res = await send<{
           matches: { key: string; issue_id: string; label: string; runs: number }[]; taken?: string[];
-        };
+        }>(api(ctx.run.id), "POST", { labels, dryRun: true }, { signal: controller.signal });
+        if (!res.ok) throw new Error(String(res.status));
+        const { matches, taken: clash = [] } = res.body;
         if (clash.length) setTaken((prev) => new Set([...prev, ...clash]));
         setCatalog((prev) => {
           const next = new Map(prev);
@@ -166,19 +164,16 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
       const fromMetron = new Map(mode === "search"
         ? chosen.filter((s) => s.metronId !== null).map((s) => [s.key, s.metronId]) : []);
       const metronIds = review.writes.map((w) => fromMetron.get(labelKey(w.label)) ?? null);
-      const res = await fetch(api(runId), {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          labels: review.writes.map((w) => w.label), after,
-          ...(metronIds.some((m) => m !== null) && { metronIds }),
-          ...(noteId !== null && { note: noteId }),
-          ...(review.rules.length && { rules: review.rules }),
-        }),
+      const res = await send<Insert & {
+        skipped: string[]; context: AddContext; note: number | null; rules: { series: string; year: number }[];
+      }>(api(runId), "POST", {
+        labels: review.writes.map((w) => w.label), after,
+        ...(metronIds.some((m) => m !== null) && { metronIds }),
+        ...(noteId !== null && { note: noteId }),
+        ...(review.rules.length && { rules: review.rules }),
       });
       if (!res.ok) throw new Error(String(res.status));
-      const done = await res.json() as Insert & {
-        skipped: string[]; context: AddContext; note: number | null; rules: { series: string; year: number }[];
-      };
+      const done = res.body;
       setCtx(done.context);
       // Comics Add in the nav lands on this run now (1.19); the answer set the cookie for the next load.
       lastRunAdded(runId);
@@ -209,12 +204,10 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
         label: `${issues(n)} added`,
         detail: `to ${title}${skipped}${fromNote}`,
         undo: async () => {
-          const r = await fetch(api(runId), {
-            method: "DELETE", headers: { "content-type": "application/json" },
-            body: JSON.stringify({ ...insert, ...(done.note != null && { note: done.note }) }),
-          });
-          if (!r.ok) throw await undoError(r);
-          const { context } = await r.json() as { context: AddContext };
+          const r = await send<{ context: AddContext }>(api(runId), "DELETE",
+            { ...insert, ...(done.note != null && { note: done.note }) });
+          if (!r.ok) throw refusedUndo(r);
+          const { context } = r.body;
           setCtx((c) => (c.run.id === runId ? context : c));
           // The results' run counts included it.
           searchRef.current?.rerun();

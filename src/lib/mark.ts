@@ -1,5 +1,6 @@
 import type { UndoEntry } from "@/components/Undo";
 import type { Precision } from "@/lib/format";
+import { send } from "@/lib/send";
 
 /** What the mark needs from the undo stack: `useUndo()` satisfies it. */
 export type MarkUndo = {
@@ -34,11 +35,7 @@ export type Mark = {
 
 /** The one request that marks a placement read or unread (task 1.8b). */
 export function postProgress(body: object) {
-  return fetch("/api/progress/issue", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return send<{ prior?: PriorRead | null }>("/api/progress/issue", "POST", body);
 }
 
 /**
@@ -60,7 +57,7 @@ export async function markPlacement(mark: Mark, undo: MarkUndo): Promise<boolean
     undo.fail({ label: "That didn't save", retry: mark.retry ?? (() => void markPlacement(mark, undo)) });
     return false;
   }
-  const { prior = null } = (await res.json()) as { prior?: PriorRead | null };
+  const { prior = null } = res.body;
   remember(placementId, completed ? null : prior);
   mark.onSaved?.();
   // No row before: the inverse unticks. A row before: it goes back as it was.
@@ -106,13 +103,10 @@ export type RangeMark = {
  * skipped keep their dates.
  */
 export async function markRangeRead(m: RangeMark, undo: Pick<UndoApiLike, "push" | "notify">) {
-  const res = await fetch("/api/progress/range", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ runId: m.runId, placementIds: m.ids, ...m.choice }),
-  });
+  const res = await send<{ inserted: number[]; skipped: number }>(
+    "/api/progress/range", "POST", { runId: m.runId, placementIds: m.ids, ...m.choice });
   if (!res.ok) throw new Error("range failed");
-  const { inserted, skipped } = (await res.json()) as { inserted: number[]; skipped: number };
+  const { inserted, skipped } = res.body;
   const marked = new Set(inserted);
   m.onChange(marked, true);
 
@@ -126,11 +120,7 @@ export async function markRangeRead(m: RangeMark, undo: Pick<UndoApiLike, "push"
   undo.push({
     label, detail,
     undo: async () => {
-      const back = await fetch("/api/progress/range", {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ runId: m.runId, placementIds: inserted }),
-      });
+      const back = await send("/api/progress/range", "DELETE", { runId: m.runId, placementIds: inserted });
       if (!back.ok) throw new Error("undo failed");
       m.onChange(marked, false);
     },
