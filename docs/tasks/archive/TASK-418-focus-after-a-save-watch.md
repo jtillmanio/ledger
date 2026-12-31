@@ -328,7 +328,7 @@ _Filled by /implement-task. One line per round._
 - Audit R1 PASS; four assertions it found too weak were tightened.
 - UI R1 PASS (phone-390, desktop-1280) with three notes: a mouse press on a button already showing the keyboard's ring moved focus (fixed, test first); the toast can cover the handed-on button on a phone, and a finger tap on the toast's Undo goes to *+ Add* (see *Follow-ups*).
 - Verify R2 PASS (tsc, lint, `test:no-e2e`). Pushed as 05196c56.
-- Spec R2 and close-out check CHANGES REQUIRED (AC-1: the dashboard's own mark still dropped focus, which the task's round 1 and the plan had left to TASK-420) → fixed here with two browser tests that failed first; one re-check.
+- Spec R2 and close-out check CHANGES REQUIRED (AC-1: the dashboard's own mark still dropped focus, which the task's round 1 and the plan had left to TASK-420) → fixed here with two browser tests that failed first; one re-check → APPROVE.
 
 ## Blocked
 
