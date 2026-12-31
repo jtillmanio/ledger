@@ -7275,6 +7275,10 @@ it is converted.
     book left, so the finish's walk stops there and follows nothing wider.
   - **Now names the pass's next.** After a reread finished from Reading,
     Now's *Next in* names the pass's next book, as *Or keep going* does.
+  - **The next book goes On deck by itself** (owner, 2026-12-31, D-296), as
+    a finish in any series puts it there (5.36): at the end, as a reread
+    (5.39), unless a reread of it is already planned. The toast's chip and
+    the finish's undo take it off.
   - **One next for a pass.** `reread_next` skips a Parked book, as
     `follow_queue` does, so `/progress` and *Or keep going* name the same
     book.
