@@ -1,7 +1,7 @@
 ---
 id: TASK-370
 title: 6.78 The browser sends a write one way (1 of 4) — `send`, and the wrappers that exist
-status: In progress
+status: Done
 depends_on: [TASK-360]
 size: M
 model: opus
@@ -32,14 +32,14 @@ There is one way to send a write, and the franchise, plan, listen queue and watc
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part proves the `send` clause, with every file still to change on the named list; TASK-373 empties it):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part proves the `send` clause, with every file still to change on the named list; TASK-373 empties it):
 `npm test`: `send` answers a 400, 404 and 409 with the route's reason and throws
 on a 500 and on a dropped connection; a test fails when a component outside
 its named list builds a JSON write itself, and that list is empty at the end;
 and the component tests pass with their expected messages unchanged.
-- [ ] AC-2: Given a 409 whose body has no reason or isn't JSON, `send` answers the status with no reason, and shows no internal wording.
-- [ ] AC-3: Given an aborted `signal`, `send` rejects with the abort, which a caller can tell from a dropped connection.
-- [ ] AC-4: An undo refused with a reason still shows it, for a franchise, a plan move and a watch mark.
+- [x] AC-2: Given a 409 whose body has no reason or isn't JSON, `send` answers the status with no reason, and shows no internal wording.
+- [x] AC-3: Given an aborted `signal`, `send` rejects with the abort, which a caller can tell from a dropped connection.
+- [x] AC-4: An undo refused with a reason still shows it, for a franchise, a plan move and a watch mark.
 
 ## Out of scope
 
@@ -61,6 +61,11 @@ and the component tests pass with their expected messages unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- `MusicSearch.tsx` builds its own writes and was in none of the three later parts, so the list couldn't be emptied without it → docs/tasks/TASK-371-send-watch-comics-shell.md § Context
+- What the next part needs: `send`'s contract, and the local functions that hide the import → docs/tasks/TASK-371-send-watch-comics-shell.md § Context
+- `undoError(res)`, and `RebalanceSheet`'s own reading of a refusal, go once nothing holds a `Response` → docs/tasks/TASK-373-send-planning.md § Context
+- The quarter's list offers *Move* for a book being read, and the picker then refuses it → not tracked: already in TASK-396 (SA-13, AC-2)
 
 ## Plan
 
@@ -102,7 +107,7 @@ export async function send<T = Record<string, unknown>>(
 - New: `src/lib/send.ts`, `test/send.test.ts`
 - `src/lib/`: `undo-refusal.ts`, `franchise-client.ts`, `plan-client.ts`, `plan-open.ts` (`refusal`), `listen-queue.ts`
 - `src/components/`: `WatchWrite.tsx`; `AddToFranchise.tsx`, `FranchiseEdit.tsx`, `FranchiseTree.tsx`, `NewFranchise.tsx`, `WatchSearch.tsx` (the callers of `franchiseWrite`); `OnDeckRow.tsx`, `PlaceThem.tsx`, `PlanPicker.tsx`, `PlanSheet.tsx`, `RailDrag.tsx`, `RebalanceSheet.tsx` (the callers of `sendMove` and `refusal`)
-- Tests: `plan-client.test.ts`, `plan-open.test.ts`, `undo.test.tsx`, `watch-taps.test.tsx`, `failure-lines.test.tsx`
+- Tests: `plan-client.test.ts`, `plan-open.test.ts`, `undo.test.tsx`, `watch-taps.test.tsx`, `failure-lines.test.tsx`; `plan-view.test.tsx` (added after the test audit: *Put in*'s refusals)
 - Docs: `docs/review/test-audit.md` (two `Fixed:` lines), the follow-up notes below
 
 **Size.** Over 8 files, but each caller changes one or two lines, because the shape it reads changes. The task names them ("its callers follow"). Leaving some behind would need two shapes at once.
@@ -137,6 +142,9 @@ AC-4 holds today, so its tests pass on the old code too; breaks show they can fa
 ## Review log
 
 - Plan check R1 CHANGES (4 points) → R2 PASS.
+- Verify R1 PASS (7,390 vitest) | Spec R1 APPROVE (two edges missing from the plan's list → added) | Audit R1 PASS (two lines no test held, `RailDrag` and `PlanSheet` → tests added, both breaks caught) | UI R1 PASS (phone-390, rail drag at desktop-1280; a season stood in for a film, since development holds none) | Schema n/a.
+- CI R1 PASS (every area) on bcfb9123 | Claude's PR review: no issues.
+- Verify R2 PASS (7,398 vitest, on the added tests and the close-out) | Close-out check APPROVE.
 
 ## Blocked
 
@@ -144,7 +152,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`test/plan-view.test.tsx`)

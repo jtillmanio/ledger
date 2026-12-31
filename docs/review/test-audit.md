@@ -325,6 +325,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/franchise.spec.ts`; break at `src/components/FranchiseEdit.tsx:82, src/components/FranchiseTree.tsx:126, src/components/FranchiseTree.tsx:137, src/components/AddToFranchise.tsx:32`
 - Evidence: untested: rename, Unplace, Remove and the add's Undo from the screen. With the break: 3 passed, 0 failed (baseline 3 passed).
 - Fix: Drive rename, Unplace, Remove and add-Undo, and read the database.
+- Fixed: PR #738, test/watch-taps.test.tsx "Unplace takes the title out of the story order, and Undo puts it back", "Remove takes the title out of the franchise, and Undo puts it back where it was", "adds the title, and Undo takes it out again" and "a new name is saved, and Undo puts the old one back"
 
 ### E3-issue-fail-rollback
 
@@ -337,6 +338,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/franchise.spec.ts`; break at `src/components/FranchiseEdit.tsx:62`
 - Evidence: title says nest the franchise, and Undo each; no test undoes a nest. With the break: 3 passed, 0 failed (baseline 3 passed).
 - Fix: Press Undo after nesting and read the database.
+- Fixed: PR #738, test/watch-taps.test.tsx "goes back with the toast's Undo" (it was there before; the break fails it)
 
 ### E3-queue-add-undo
 
