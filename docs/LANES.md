@@ -92,8 +92,10 @@ Stopping loses no work. The same command carries on from there.
   deployments a day, and previews may use 90 of them. A PR that changes the app can't merge until there is room again,
   and a running lane asks for its preview each half hour. One that changes only docs, tests or
   tooling needs no room.
-- **It says it waits for `main` to be green.** CI failed on `main`. No lane starts a
-  task until that is fixed: ask in a Claude chat.
+- **It says it waits for `main` to be green.** CI failed on `main`. Leave it: the lane
+  runs the failed part again, and then fixes it. A small fix merges itself. You get an
+  issue if the fix is yours to merge, or if the lane can't fix it: then ask in a Claude
+  chat. With no lane running, nothing fixes it by itself.
 - **You merged a change to the lane script.** A running lane keeps the old version.
   Stop it, pull `main` and start it again, best while it waits for CI or for you.
 

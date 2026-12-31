@@ -9,13 +9,18 @@
 // --merge also needs MERGE_TOKEN, a GitHub App's token: a merge made with the
 // default Actions token starts no CI run on main.
 //
+// While main's CI is red, only a pull request that shows main is green with it
+// may merge (D-298).
+//
 // It reads a pull request's files as text and never runs them. It merges the
 // exact commit it judged, so a push that lands in between makes the merge fail.
 import { appendFileSync } from "node:fs";
 import { driftVerdict } from "./lib/branch-drift.mjs";
 import { dependencyChange, isDependabot, notDependabots } from "./lib/dependency-gate.mjs";
+import { FIX_MAIN } from "./lib/ci-scope.mjs";
 import { api, pages, repoName, run } from "./lib/gh.mjs";
 import { GATE_CHECK, LABELS, PATCH_ID, changedSince, currentChecks, describe, mainConclusion, newestReview, reviewRan, statusCheck, taskFile, verdict } from "./lib/merge-gate.mjs";
+import { testsWeakened } from "./lib/tests-taken.mjs";
 
 const args = process.argv.slice(2);
 const only = args.find((a) => /^\d+$/.test(a));
@@ -97,14 +102,16 @@ function driftOf(point, head) {
   const names = (to, ...more) => lines(git(["diff", "--name-only", ...more, point, to]));
   const merge = run("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", "origin/main", head]);
   if (merge.status > 1) return null;
-  return driftVerdict({
-    behind: Number(git(["rev-list", "--count", `${point}..origin/main`])),
+  const behind = Number(git(["rev-list", "--count", `${point}..origin/main`]));
+  const said = driftVerdict({
+    behind,
     conflicts: merge.status === 1 ? [...new Set(lines(merge.stdout).slice(1))] : [],
     mine: names(head),
     theirs: names("origin/main"),
     addedMine: names(head, "--diff-filter=A"),
     addedTheirs: names("origin/main", "--diff-filter=A"),
   });
+  return { ...said, behind };
 }
 
 /** Whether the owner's switch for upkeep is on: Actions passes it, and on the PC `gh` reads it. */
@@ -166,7 +173,7 @@ async function judge(repo, pr, shared) {
   const bothSides = (path) => (files.includes(path) ? { before: show(point, path) ?? "", after: show(head, path) ?? "" } : null);
   const { own, checks } = checksOn(repo, head, pr.labels.map((l) => l.name));
   const result = verdict({
-    pr: { title: pr.title, draft: pr.draft, base: pr.base.ref, sameRepo: pr.head.repo?.full_name === repo, labels: pr.labels.map((l) => l.name) },
+    pr: { title: pr.title, draft: pr.draft, base: pr.base.ref, sameRepo: pr.head.repo?.full_name === repo, labels: pr.labels.map((l) => l.name), branch: pr.head.ref },
     files,
     migrations: changed.filter((c) => /^drizzle\/[^/]+\.sql$/.test(c.path)).map((c) => ({ ...c, sql: show(head, c.path) ?? "" })),
     views: bothSides("etl/views.sql"),
@@ -181,6 +188,7 @@ async function judge(repo, pr, shared) {
     review: reviewState(repo, pr.head.ref, head),
     openThreads: openThreads(repo, pr.number),
     drift: driftOf(point, head),
+    weakened: FIX_MAIN.test(pr.head.ref) ? testsWeakened(pages(`repos/${repo}/pulls/${pr.number}/files`)) : [],
     dependabot: isDependabot(pr.user) ? await dependabotInput(repo, pr, files, point, head) : null,
     ...shared,
   });
@@ -213,7 +221,7 @@ function merge(repo, pr) {
 async function main() {
   const repo = repoName();
   const prs = only ? [api(`repos/${repo}/pulls/${only}`)] : pages(`repos/${repo}/pulls?state=open&base=main&sort=created&direction=asc`);
-  const mainRuns = (event) => api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
+  const mainRuns = (event) => api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&event=${event}&per_page=30`).workflow_runs;
   const mainCi = mainConclusion([...mainRuns("push"), ...mainRuns("schedule")], repo);
   let unreviewed = pages(`repos/${repo}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at).length;
 

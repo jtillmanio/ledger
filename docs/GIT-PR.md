@@ -31,7 +31,7 @@ Which specs a PR runs follows the paths it changed (D-173, roadmap 0.15;
 | Only docs, `.claude/`, `backups/` or root markdown | Nothing: the suite and the build are skipped |
 
 A push to `main`, the nightly run on `main` (08:00 UTC) and a PR labelled
-`e2e:full` run every area. The scope job's log and summary name the areas and
+`e2e:full` or from a branch `fix/main-<run>` (D-298) run every area. The scope job's log and summary name the areas and
 the paths that chose them, and each shard's name carries them
 (`e2e full comics 3/10`; `e2e full 3/10` is every area). A PR the owner or
 Claude judges risky, such as a refactor with no clear area, gets `e2e:full`
@@ -183,7 +183,8 @@ draft. The review covers the PR as it was then: after a later push that changes
 code, add the label `review:again` to have it reviewed again (D-278). Ready for
 review is not ready to merge: the owner merges once the gates in *Test on the
 branch* are green. A lane task's PR can merge itself, and so can Dependabot's
-small updates: [AUTO-MERGE.md](AUTO-MERGE.md) says when.
+small updates and a small fix of a red `main`: [AUTO-MERGE.md](AUTO-MERGE.md)
+says when.
 
 The PR body has these sections:
 

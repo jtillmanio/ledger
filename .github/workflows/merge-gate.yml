@@ -30,6 +30,8 @@ on:
       - scripts/merge-gate.mjs
       - scripts/lib/merge-gate.mjs
       - scripts/lib/dependency-gate.mjs
+      - scripts/lib/ci-scope.mjs
+      - scripts/lib/tests-taken.mjs
       - scripts/lib/preview-deploy.mjs
       - scripts/lib/gh.mjs
 

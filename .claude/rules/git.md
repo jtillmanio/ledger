@@ -30,6 +30,7 @@ Lowercase, hyphenated, one purpose per branch.
 |---|---|
 | A task in `docs/05-roadmap.md` | `task/<id>-<slug>`, e.g. `task/1.3-bulk-entry-parser` |
 | A bug outside a task | `fix/<slug>`, e.g. `fix/backup-pg18` |
+| A red `main` | `fix/main-<number of its failed CI run>` (D-298) |
 | Docs only | `docs/<slug>` |
 | Tooling, CI, deps, config | `chore/<slug>` |
 
@@ -140,9 +141,9 @@ attribution line the session gives you.
 ## Merging
 
 The owner merges, with **Squash and merge**. Don't merge your own PR unless
-the owner says to for that PR. The two exceptions are a lane task's PR and
-Dependabot's small updates, which GitHub merges when the merge gate allows it
-(`docs/AUTO-MERGE.md`, D-287, D-289); the session itself still never merges, and
+the owner says to for that PR. The three exceptions are a lane task's PR,
+Dependabot's small updates and a small fix of a red `main`, which GitHub merges
+when the merge gate allows it (`docs/AUTO-MERGE.md`, D-287, D-289, D-298); the session itself still never merges, and
 never edits `AUTO_MERGE` or `UPKEEP`, or a task's
 `lane` or `merge` outside a lanes PR the owner merges. After a merge, `git switch main`,
 `git pull --ff-only`, and delete the local branch.

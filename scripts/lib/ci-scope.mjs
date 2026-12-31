@@ -231,13 +231,14 @@ export function prAreas(files, specs) {
 /**
  * The areas a CI run's browser suite checks: a PR's paths' (prAreas), or
  * every area for anything that is not a pull request (a push to main, the
- * nightly run), a PR labelled e2e:full, and a PR whose diff could not be read
- * (`files` null).
+ * nightly run), a PR labelled e2e:full, one that fixes a red main, and a PR
+ * whose diff could not be read (`files` null).
  */
 export function areasForRun(eventName, payload, files, specs) {
   const every = (rule) => ({ areas: null, why: [{ area: null, path: null, rule }] });
   if (eventName !== "pull_request") return every(`not a pull request (${eventName ?? "unknown event"}): a push to main or the nightly run`);
   if ((payload?.pull_request?.labels ?? []).some((l) => l.name === FULL_E2E_LABEL)) return every(`labelled ${FULL_E2E_LABEL}`);
+  if (fixesMain(payload)) return every("it fixes a red main");
   if (files === null) return every("the diff could not be read");
   return prAreas(files, specs);
 }
@@ -264,6 +265,14 @@ export function describeAreas({ areas, why }) {
 
 // The label that asks a draft PR for the full browser suite (D-80).
 export const FULL_E2E_LABEL = "e2e:full";
+
+/**
+ * The branch of a pull request that fixes a red main (D-298): `fix/main-<number
+ * of main's failed run>`. Its CI runs everything on every push, whatever it
+ * changes, because only that shows that main will be green with it.
+ */
+export const FIX_MAIN = /^fix\/main-\d+$/;
+export const fixesMain = (payload) => FIX_MAIN.test(payload?.pull_request?.head?.ref ?? "");
 
 /**
  * How much of the browser suite a CI run checks (D-80), from the event that

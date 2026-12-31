@@ -286,6 +286,8 @@ async function start({ lane, account: accountName, one, job }) {
       },
       runOnce: sessions(state, account, tree.wt),
       level4Busy: () => otherLanes(lane).some((s) => Object.values(s?.tasks ?? {}).some((t) => t.merge === "4")),
+      // A lane that was stopped with a fix in hand doesn't hold this one up.
+      mendingElsewhere: () => otherLanes(lane).find((s) => alive(s) && Object.values(s.tasks ?? {}).some((t) => t.mends))?.lane ?? null,
       keep: (key, text) => {
         const file = join(stateDir, `${key}.md`);
         writeFileSync(file, text);

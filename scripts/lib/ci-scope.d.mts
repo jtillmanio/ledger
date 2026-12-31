@@ -3,7 +3,9 @@ import type { E2eArea } from "./e2e.mjs";
 export function isDocsOnly(files: string[]): boolean;
 export function needsBrowserAndBuild(files: string[]): boolean;
 export const FULL_E2E_LABEL: string;
-type EventPayload = { pull_request?: { draft?: boolean; labels?: { name: string }[] } } | null | undefined;
+type EventPayload = { pull_request?: { draft?: boolean; labels?: { name: string }[]; head?: { ref: string } } } | null | undefined;
+export const FIX_MAIN: RegExp;
+export function fixesMain(payload: EventPayload): boolean;
 export function e2eScope(eventName: string | undefined, payload: EventPayload): "core" | "full";
 
 export type CiJob = { name: string; conclusion: string | null };

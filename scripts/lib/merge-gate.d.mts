@@ -7,7 +7,7 @@ export const GATE_CHECK: string;
 export type Level = number | "owner";
 export type TaskChange = { name: string; before: string | null; after: string | null; main: string | null };
 export type Reason = { kind: "owner" | "wait"; code: string; text: string };
-export type Verdict = { merge: boolean; level: number; reasons: Reason[]; dependencies?: boolean };
+export type Verdict = { merge: boolean; level: number; reasons: Reason[]; full?: boolean; dependencies?: boolean };
 export type DependabotInput = {
   on: boolean;
   commits: Commit[];
@@ -17,7 +17,7 @@ export type DependabotInput = {
   now: number;
 };
 export type GateInput = {
-  pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[] };
+  pr: { title: string; draft: boolean; base: string; sameRepo: boolean; labels: string[]; branch?: string };
   files: string[];
   migrations: { path: string; status: string; sql: string }[];
   views: { before: string; after: string } | null;
@@ -26,9 +26,10 @@ export type GateInput = {
   checks: { name: string; state: string }[];
   review: { state: "covers" | "running" | "failed" | "stale" | "none" };
   openThreads: number;
-  drift: { update: boolean; reasons: string[] } | null;
+  drift: { update: boolean; reasons: string[]; behind?: number } | null;
   mainCi: string | null;
   unreviewed: number;
+  weakened?: string[];
   dependabot?: DependabotInput | null;
 };
 
@@ -46,7 +47,8 @@ export function readTasks(tasks: TaskChange[]): {
   owner: string[];
 };
 export const PATCH_ID: string[];
-type Run = { id: number; event: string; status: string; conclusion: string | null; head_repository?: { full_name: string } | null };
+type Run = { id: number; event: string; status: string; conclusion: string | null; run_attempt?: number; head_repository?: { full_name: string } | null };
+export function mainRun<R extends Run>(runs: R[], repo: string): R | null;
 export function mainConclusion(runs: Run[], repo: string): string | null;
 export function newestReview<R extends Run>(runs: R[], repo: string): R | null;
 export const REVIEW_STEP: string;
