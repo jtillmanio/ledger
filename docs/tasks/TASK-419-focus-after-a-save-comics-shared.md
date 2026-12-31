@@ -28,6 +28,8 @@ Deciding the last thing in a list leaves you at that list, not at the top of the
 - Use TASK-418's helper. Several lists already look for the heading, so for SA-93 the heading may be the whole fix: check each by pressing.
 - **A test holds it:** every page whose code sends focus to its heading has a heading that can take it.
 - TASK-231 and TASK-263 change `inbox/page.tsx`, TASK-234 `parked/page.tsx`.
+- *From TASK-418 (6.106, PR #748):* the helper is `src/components/HandOn.tsx`. Draw a row's button as `HandOnButton`, or wrap a control that keeps its own ref in `HandOn`, with a `focusId` unique to the row and a `to` that is a module constant (`HandOnTo`: the `kind` the rows share, and `rest`, selectors inside `main` for when no row is left). Call `comesBack(focusId)` in the write's Undo once it is answered; a control that isn't a row takes it with `useArrival`. A heading named in `rest` needs `tabIndex={-1}`. A mouse or finger press moves nothing. In browser tests press with `focus()` and `keyboard.press` (`click()` is a mouse press); for a mouse test assert `document.activeElement` is the body, and set `overflow-anchor: none` where a row coming back above would move the page.
+- *From TASK-418 (6.106, PR #748):* on a phone the button focus is handed to can sit mostly under the Undo toast until it goes (`/watch/status` at 390px: 11 of 44px showing, and the page doesn't scroll). Look at it on the lists this task changes.
 
 ## Acceptance criteria
 

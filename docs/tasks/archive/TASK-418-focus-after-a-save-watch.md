@@ -1,7 +1,7 @@
 ---
 id: TASK-418
 title: 6.106 A button that goes away hands the keyboard's place on (1 of 3) — the shared helper, and Watch
-status: In progress
+status: Done
 depends_on: [TASK-370, TASK-371]
 size: M
 model: sonnet
@@ -31,7 +31,7 @@ On Watch, working down a list with the keyboard, you press once per row and neve
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the Watch clauses, TASK-419 and TASK-420 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the Watch clauses, TASK-419 and TASK-420 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), with the keyboard: after each press below, and after its
 *Undo*, focus is on the next row's same control, or on the list's heading or tab
@@ -41,11 +41,11 @@ adding a person's other work. Comics: *+ Up next* and *Read next*, and the last
 run off *Your queue*. Shared: the last row of the Inbox and of Parked. Books:
 *Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
 of *Coming out* and *Collection*.
-- [ ] AC-2: Moving a title up three places in a franchise takes three presses of *↑ Up* and no Tab; at the top, where the button can do nothing, focus stays on the row.
-- [ ] AC-3: Given a refused save, focus is on the button that was pressed.
-- [ ] AC-4: Given a press with a mouse or a finger, nothing on the page scrolls and no focus ring appears.
-- [ ] AC-5: The helper has a unit test for the next row, the row before, and none left.
-- [ ] AC-6: The changed lists meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [x] AC-2: Moving a title up three places in a franchise takes three presses of *↑ Up* and no Tab; at the top, where the button can do nothing, focus stays on the row.
+- [x] AC-3: Given a refused save, focus is on the button that was pressed.
+- [x] AC-4: Given a press with a mouse or a finger, nothing on the page scrolls and no focus ring appears.
+- [x] AC-5: The helper has a unit test for the next row, the row before, and none left.
+- [x] AC-6: The changed lists meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -69,7 +69,10 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 - Say what the helper is called and how a list uses it (`HandOnButton`, `HandOn`, `comesBack`, `useArrival`, a constant `HandOnTo`, `tabIndex={-1}` on a heading in `rest`, and that a mouse press moves nothing), in a note headed *From TASK-418 (6.106, PR #n)*, at close-out → docs/tasks/TASK-419-focus-after-a-save-comics-shared.md § Context
 - The same note for books → docs/tasks/TASK-420-focus-after-a-save-books.md § Context
-- The Watch dashboard's own bar loses the keyboard's place when it marks the last title in Now: `ThumbBar.tsx` swaps the button for a link. SA-84 names only the Status and *Also* rows, and TASK-420 already gives the books bar's focus somewhere to go in that file → docs/tasks/TASK-420-focus-after-a-save-books.md § Context
+- How the Watch dashboard's own mark uses the helper in `ThumbBar.tsx`, for the books bar that changes the same file → docs/tasks/TASK-420-focus-after-a-save-books.md § Context
+- On a phone the button focus is handed to can sit mostly under the Undo toast until it goes (seen on `/watch/status`: 11 of its 44px showing) → docs/tasks/TASK-419-focus-after-a-save-comics-shared.md § Context
+- A finger tap on the toast's Undo on `/watch/list` puts focus on the bar's *+ Add* (`giveFocusBack` in `Undo.tsx`, unchanged here) → not tracked: the toast's own choice, and nothing scrolls or shows a ring
+- The pattern (a list hands the keyboard's place on) needs no decision of its own → not tracked: done in this PR, as `docs/04-design.md` § 10 (plan step 9)
 
 ## Plan
 
@@ -80,7 +83,7 @@ _Planned by the `send` lane on 2026-12-31 against `main` at `73d8e9f5`. Checked 
 ### What is decided
 
 1. **One helper file, `src/components/HandOn.tsx`.** Focus moves when the row leaves the page, not when the save is answered: the leaving control finds its neighbours just before React removes it, and focuses one just after.
-2. **Only a keyboard press moves focus.** The test is `:focus-visible` on the control that leaves. After a mouse or finger press nothing takes focus, so nothing scrolls and no ring shows (AC-4).
+2. **Only a keyboard press moves focus.** The test is `:focus-visible` on the control that leaves. After a mouse or finger press nothing takes focus, so nothing scrolls and no ring shows (AC-4). Revised after the browser walk: the last press must also not be a pointer's, since a button reached by keyboard keeps its ring through a mouse press.
 3. **Undo puts focus on the row that came back**, as *Finished* does today and as TASK-419 and TASK-420 ask. It never takes focus from where you moved it while the page was being read again.
 4. **With no row left**: the selected tab on Status, the open view's chip on the watch list, the page's `h1` in a franchise and on the dashboard, *Their other work*'s heading on a person's page.
 5. **After *Find their other work*** focus goes to the first *Add* (TASK-419 AC-4 asks the same of a search), or to the heading when there is none.
@@ -269,6 +272,7 @@ Nothing is redrawn, so `design/mockups.html` and `globals.css` don't change.
 | `test/e2e/franchise.spec.ts`, `watch-status.spec.ts`, `watch-views.spec.ts`, `person.spec.ts` | Keyboard, refused and mouse tests |
 | `test/e2e/watch-dashboard.spec.ts`, `test/e2e/status.spec.ts` | The *Also* row, and *Finished* after decision 2. **Neither is named in *Verification*** |
 | `docs/tasks/TASK-419-*.md`, `docs/tasks/TASK-420-*.md` | The follow-up notes, at close-out |
+| `src/components/ThumbBar.tsx`, `src/components/MarkButton.tsx` | Added at review: the Watch dashboard's own mark leaves with the last title in Now, and AC-1's *marking a season* covers it |
 
 **Level 3**: `src/components/**`, `src/app/**`, `test/**`, `docs/**`. No route, schema, migration, dependency or workflow. If the work turns out to need one, stop: it is the owner's.
 
@@ -310,7 +314,7 @@ Also run `test/watch-taps.test.tsx`, `test/failure-lines.test.tsx`, `test/rebala
 - *Finished* on In flight no longer moves focus after a mouse or finger press.
 - Where focus goes with no row left: decision 4, and the first *Add* after *Find*.
 - In a franchise a press does nothing until the last one's new order is drawn.
-- The dashboard's thumb bar is left to TASK-420, though it marks a season too (see *Follow-ups*).
+- The dashboard's own mark (bar and header) was first left to TASK-420; the second spec review showed AC-1 covers it, so it hands on to the page's heading here.
 
 ## Review log
 
@@ -321,6 +325,10 @@ _Filled by /implement-task. One line per round._
 - Guard tests proven: with the `:focus-visible` check and `oncePerPress` taken out, the three mouse tests and the held Enter one failed (4 of 4); restored.
 - Verify R1 PASS (tsc, lint, `test:no-e2e`). Pushed as e0eb09ee, PR #748.
 - Spec R1 CHANGES REQUIRED (the § 10 sentence sat mid-paragraph, against plan step 9) → moved to its end; docs only, so spec-reviewer isn't re-run for it.
+- Audit R1 PASS; four assertions it found too weak were tightened.
+- UI R1 PASS (phone-390, desktop-1280) with three notes: a mouse press on a button already showing the keyboard's ring moved focus (fixed, test first); the toast can cover the handed-on button on a phone, and a finger tap on the toast's Undo goes to *+ Add* (see *Follow-ups*).
+- Verify R2 PASS (tsc, lint, `test:no-e2e`). Pushed as 05196c56.
+- Spec R2 and close-out check CHANGES REQUIRED (AC-1: the dashboard's own mark still dropped focus, which the task's round 1 and the plan had left to TASK-420) → fixed here with two browser tests that failed first; one re-check.
 
 ## Blocked
 
@@ -328,7 +336,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
