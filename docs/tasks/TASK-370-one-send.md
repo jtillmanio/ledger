@@ -93,9 +93,9 @@ export async function send<T = Record<string, unknown>>(
 
 **Messages, before and after.** Same words for a 400, a 404, a 409, a 500 and a dropped connection. The 5xx of a plan move now throws instead of coming back as a refusal; each caller's `catch` says the same line as its fallback did (`failure-lines.test.tsx` holds a 500 and a dropped connection side by side). These edges differ; no route answers the first two:
 
-- A watch write refused with a 400 whose body isn't JSON says *That wasn't saved.* in place of the *didn't save* toast.
+- A watch write refused with a 400 whose body isn't JSON says *That wasn't saved.* in place of the *didn't save* toast. So does one whose reason is blank or isn't text, which used to be printed after it.
 - A franchise refusal with a blank reason gives the fallback line, not an empty one.
-- A connection cut part-way through an answer always counts as dropped. `undoMove`, `reorder` and the watch Undo don't read a 2xx body today, so there a cut one now says it failed though it saved, as `sendMove` and the marks do already. A franchise 4xx cut off gives the *couldn't* toast with Retry, not the refusal line.
+- A connection cut part-way through an answer always counts as dropped. `undoMove`, `reorder` and the watch Undo don't read a 2xx body today, so there a cut one now says it failed though it saved, as `sendMove` and the marks do already. The same goes for a franchise change and its Undo, which today take a cut 2xx, or one that isn't JSON, for a success. A franchise 4xx cut off gives the *couldn't* toast with Retry, not the refusal line.
 
 ### Files
 

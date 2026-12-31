@@ -1,6 +1,6 @@
 /**
- * How the browser sends a write (task 6.78, D-282): one JSON request, and what came back. No screen builds its own
- * (test/send.test.ts). Each keeps its own toast, undo and refresh.
+ * How the browser sends a write (task 6.78, D-282): one JSON request, and what came back. No screen builds its own but
+ * the ones test/send.test.ts still lists. Each keeps its own toast, undo and refresh.
  */
 
 /** The route said no (a 4xx): its reason in words, null when it gave none, and the body, for a route that says more. */
