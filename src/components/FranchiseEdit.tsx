@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 import { useUndo } from "@/components/Undo";
-import { franchiseUrl, franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+import { franchiseUrl, undoFranchiseChange } from "@/lib/franchise-client";
 import { FRANCHISES_API } from "@/lib/franchises";
 import { MAX_FIELD } from "@/lib/book-parse";
+import { send } from "@/lib/send";
 
 type Option = { id: string; name: string; nestable: boolean };
 
@@ -55,10 +56,10 @@ export default function FranchiseEdit({ franchiseId, name, hasParent, hasChildre
 
   /** One write of this franchise; null once it is done, or the refusal's reason. `back` runs when it didn't save,
    * and when its Undo has taken it back. */
-  async function send(body: Record<string, unknown>, done: string, again: () => void, back?: () => void): Promise<string | null> {
+  async function save(body: Record<string, unknown>, done: string, again: () => void, back?: () => void): Promise<string | null> {
     setBusy(true);
     try {
-      const res = await franchiseWrite(franchiseUrl(franchiseId), "PATCH", body);
+      const res = await send(franchiseUrl(franchiseId), "PATCH", body);
       if (!res.ok) return res.error ?? "That can't be changed.";
       undo.push({ label: done, undo: async () => { await undoFranchiseChange(res.body.change); back?.(); router.refresh(); } });
       router.refresh();
@@ -81,14 +82,14 @@ export default function FranchiseEdit({ franchiseId, name, hasParent, hasChildre
       return;
     }
     if (next === name) return;
-    const problem = await send({ name: next }, `Renamed ${name}`, () => void rename(e));
+    const problem = await save({ name: next }, `Renamed ${name}`, () => void rename(e));
     setWhy(problem);
   }
 
   async function nest(to: string) {
     if (busy) return;
     setParent(to);
-    const problem = await send({ parentId: to === "" ? null : to }, to === "" ? `Took ${name} out of its franchise` : `Nested ${name}`,
+    const problem = await save({ parentId: to === "" ? null : to }, to === "" ? `Took ${name} out of its franchise` : `Nested ${name}`,
       () => void nest(to), () => setParent(parent));
     setParentWhy(problem);
     if (problem) setParent(parent);

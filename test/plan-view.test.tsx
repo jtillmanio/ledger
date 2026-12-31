@@ -281,6 +281,27 @@ describe("5.51: a late answer keeps a row placed since", () => {
   });
 });
 
+describe("6.78: Put in that didn't save", () => {
+  it.each<[string, () => Response, string]>([
+    ["the book has moved", () => Response.json({}, { status: 404 }), "That book has already been moved."],
+    ["another refusal", () => Response.json({ error: "internal words" }, { status: 409 }), "Couldn’t place it."],
+    ["the server failed", () => Response.json({}, { status: 500 }), "Couldn’t place it."],
+    ["the connection dropped", () => { throw new TypeError("Failed to fetch"); }, "Couldn’t place it."],
+  ])("%s: its row says so and can be pressed again", async (_name, answer, says) => {
+    const reads = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (url === "/api/plan" && init?.method === "POST" ? answer() : reads(url, init)));
+    await draw();
+    const row = () => sheet().querySelector<HTMLElement>('li.ps-row[data-book="d"]')!;
+    const putIn = () => [...row().querySelectorAll("button")].find((b) => b.textContent?.startsWith("Put in"));
+    act(() => putIn()!.click());
+    await flush();
+    expect(writes().map(([url, method]) => [url, method])).toEqual([["/api/plan", "POST"]]);
+    expect(row().textContent).toContain(says);
+    expect(row().textContent).not.toContain("internal words");
+    expect(putIn()).toBeTruthy();
+  });
+});
+
 describe("choosing a view (AC-3)", () => {
   it("redraws the sheet at once and keeps the choice through PATCH /api/settings { planView }", async () => {
     await draw();

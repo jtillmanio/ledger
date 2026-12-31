@@ -110,16 +110,15 @@ describe("closedUntil: what the screens draw (task 5.34, TASK-211)", () => {
 });
 
 describe("refusal: what a screen says when a write is refused (TASK-211)", () => {
-  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-
-  it("a closed quarter's 409 says the server's reason", async () => {
-    expect(await refusal(json(409, { error: "Q2 2027 opens 18 Mar.", reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" }), "Couldn't move it."))
+  it("a closed quarter's 409 says the server's reason", () => {
+    expect(refusal({ status: 409, body: { error: "Q2 2027 opens 18 Mar.", reason: "closed", period: "2027-Q2", opensOn: "2027-03-18" } }, "Couldn't move it."))
       .toBe("Q2 2027 opens 18 Mar.");
   });
 
-  it("anything else keeps the screen's own line", async () => {
-    expect(await refusal(json(500, { error: "boom" }), "Couldn't move it.")).toBe("Couldn't move it.");
-    expect(await refusal(json(409, { error: "Couldn't undo." }), "Couldn't move it.")).toBe("Couldn't move it.");
-    expect(await refusal(new Response("not json", { status: 409 }), "Couldn't place it.")).toBe("Couldn't place it.");
+  it("anything else keeps the screen's own line", () => {
+    expect(refusal({ status: 500, body: { error: "boom" } }, "Couldn't move it.")).toBe("Couldn't move it.");
+    expect(refusal({ status: 409, body: { error: "Couldn't undo." } }, "Couldn't move it.")).toBe("Couldn't move it.");
+    // `send` answers no fields for a body that isn't JSON.
+    expect(refusal({ status: 409, body: {} }, "Couldn't place it.")).toBe("Couldn't place it.");
   });
 });

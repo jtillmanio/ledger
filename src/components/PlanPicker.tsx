@@ -291,7 +291,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
   async function move(to: string) {
     try {
       const sent = await sendMove(bookId, from, to);
-      if (!sent.ok) return sent.res.status === 404 ? "That book has moved. Close this and try again." : await refusal(sent.res, "Couldn't move it.");
+      if (!sent.ok) return sent.status === 404 ? "That book has moved. Close this and try again." : refusal(sent, "Couldn't move it.");
       push({
         label: reread ? (to === "someday" ? "Reread taken off the plan" : `Reread planned for ${endName(to)}`) : `Moved to ${endName(to)}`,
         detail: title,

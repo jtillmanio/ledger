@@ -28,6 +28,7 @@ Every write in the app is sent the one way, and a component that builds its own 
 - Each component keeps its own toast, undo and refresh. No wording changes.
 - `PlanSheet.tsx` has eleven calls, some of them reads, which stay. The file is guarded: read it in ranges.
 - A closed quarter's refusal is put into words by `plan-open`. Keep them.
+- *From PR #738 (TASK-370, 6.78):* `refusal` (`plan-open`) now takes `send`'s refusal. `RebalanceSheet.tsx` still holds a `Response`, so it reads the body itself where it calls `refusal`: that goes when it calls `send`. Its own `send` hides the import. `undoError(res)` in `src/lib/undo-refusal.ts` goes once nothing holds a `Response`; `refusedUndo` stays.
 
 ## Acceptance criteria
 

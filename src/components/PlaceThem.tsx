@@ -171,7 +171,7 @@ function Steps({ year, data, step, onStep, onUndone, onRebalance, onDecided }: {
     try {
       const sent = await sendMove(book.id, String(year), q.period);
       if (!sent.ok) {
-        setError(sent.res.status === 404 ? "That book has moved since. Skip it, or close and open this again." : await refusal(sent.res, "Couldn't place it."));
+        setError(sent.status === 404 ? "That book has moved since. Skip it, or close and open this again." : refusal(sent, "Couldn't place it."));
         return;
       }
       const words = book.words ?? 0;

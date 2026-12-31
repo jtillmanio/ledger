@@ -11,6 +11,7 @@ import RunSpine from "../src/components/IssueRow";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
 import { undoError } from "../src/lib/undo-refusal";
 import { undoFranchiseChange } from "../src/lib/franchise-client";
+import { listenCall } from "../src/lib/listen-queue";
 import { undoMove } from "../src/lib/plan-client";
 import { shelfWrite } from "../src/components/ShelfBooks";
 import { releasesCall } from "../src/components/releasesCall";
@@ -1174,6 +1175,7 @@ describe("an undo that is refused says why", () => {
     const undos: (() => Promise<unknown>)[] = [
       () => undoFranchiseChange({}),
       () => undoMove({} as Parameters<typeof undoMove>[0]),
+      () => listenCall("DELETE", { bookId: "b" }),
       async () => {
         fetchMock.mockImplementationOnce(async () => answer(200, { change: {} }));
         const made = await shelfWrite("s", {});

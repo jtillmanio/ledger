@@ -29,6 +29,14 @@ Watch, comics, capture and settings send their writes the one way.
 - `src/lib/mark.ts` sends every comics mark, the most used write there. Its Undo puts back the exact earlier date (`prior`), so read that part twice.
 - `useSettingsSave.ts` needs `keepalive`, so that a save still finishes as the page closes.
 - Over eight files because each has its own copy; each edit is a few lines.
+- *From PR #738 (TASK-370, 6.78):* `MusicSearch.tsx` builds its own writes and was in none of the three later parts. Take it here, with `WatchSearch.tsx`, which has the same shape: `test/send.test.ts` lists it under this task.
+- *From PR #738 (TASK-370, 6.78):* what `send` (`src/lib/send.ts`) gives you, and its traps:
+  - `send<T>(url, method, body, { signal, keepalive })` answers `{ ok: true, body }`, or `{ ok: false, status, error, body }`, where `error` is the route's reason or `null`. A 5xx, a dropped connection and a 2xx that isn't JSON throw. An abort throws an `AbortError`.
+  - It parses every 2xx body, so check that each route answers JSON when it saves.
+  - An undo throws `refusedUndo(back)` when `back.ok` is false; `undoError(res)` is the old form, for a `Response`.
+  - `AddToTitleShelf`, `MusicSearch`, `WatchViews`, `watch-mark.ts` and `useSettingsSave.ts` have a function of their own named `send`, which hides the import. Rename or remove it. TASK-372's `AddBooks`, `AllReads` and `ShelfBooks` have one too.
+  - The list in `test/send.test.ts` is compared both ways: a converted file has to come off it.
+  - `test/failure-lines.test.tsx` holds each screen's words for a refusal, a 500 and a dropped connection, looked up by method and route. Add a screen's lines there, and run them on the old code first.
 
 ## Acceptance criteria
 
