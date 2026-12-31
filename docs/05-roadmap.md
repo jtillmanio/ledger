@@ -9010,7 +9010,7 @@ it is converted.
     or body reader, and every route test passes with its expected answers
     unchanged.
 
-- ☐ 6.78 **The browser sends a write one way** · M. From the architecture
+- ☑ 6.78 **The browser sends a write one way** · M. From the architecture
   review (AR-7, `docs/review/architecture-review.md`; owner, 2026-12-26, D-282).
   48 files build a JSON request by hand. `franchiseWrite`'s rules (a refusal is an
   answer with its reason; a dropped connection or a server error throws) move to

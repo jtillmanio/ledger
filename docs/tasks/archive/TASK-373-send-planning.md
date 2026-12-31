@@ -1,7 +1,7 @@
 ---
 id: TASK-373
 title: 6.78 The browser sends a write one way (4 of 4) — planning
-status: In progress
+status: Done
 depends_on: [TASK-372]
 size: M
 model: sonnet
@@ -40,13 +40,13 @@ Every write in the app is sent the one way, and a component that builds its own 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part empties the named list):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part empties the named list):
 `npm test`: `send` answers a 400, 404 and 409 with the route's reason and throws
 on a 500 and on a dropped connection; a test fails when a component outside
 its named list builds a JSON write itself, and that list is empty at the end;
 and the component tests pass with their expected messages unchanged.
-- [ ] AC-2: The test's named list is empty, and given a component that builds a JSON write itself the test fails and names the file.
-- [ ] AC-3: A move into a quarter that is over shows the words it shows today.
+- [x] AC-2: The test's named list is empty, and given a component that builds a JSON write itself the test fails and names the file.
+- [x] AC-3: A move into a quarter that is over shows the words it shows today.
 
 ## Out of scope
 
@@ -66,6 +66,11 @@ and the component tests pass with their expected messages unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- An Unlisted or Parked book put into a quarter that isn't open yet, from a planning sheet left open, says *That book has already been moved.*, a fourth screen that drops the route's words → `docs/review/tech-debt.md` § TD-31
+- What is left of TD-38 now that every JSON write goes through `send` (`CheckDates` sends no body and stays as it is, TASK-371): one shared `/api/settings` save, and the watch, shelf, rank and quarter-close routes called from two or three places → `docs/review/tech-debt.md` § TD-38
+- TD-39 was already done by roadmap 6.58 and is now marked so → `docs/review/tech-debt.md` § TD-39
+- AC-3's "a quarter that is over" reads two ways; both keep today's words and both are tested → not tracked: the task is done, and the PR's Judgment calls say how it was read
 
 ## Plan
 
@@ -237,6 +242,7 @@ Read each line in its source before typing it: apostrophes are curly in some fil
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2026-12-31, an agent that didn't write it): the per-file table, routes, messages, breaks, guard, level and scope passed. One must-fix (a test in `rebalance-closed.test.tsx` that counts the old `fetch` in the source), five should-fix (the count of `PlanSheet`'s writes and reads, the test cited for a quarter already over, a mock never reset, the prefix the toast cuts off, TD-38's wording) and four notes. All taken.
+- Verify R1 PASS (tsc, lint, 7,767 tests) | Spec R1 APPROVE (one unlisted edge, added to the PR) | Audit R1 PASS (five rules with no case; cases added) | UI R1 PASS (phone-390, desktop-1280; no ended quarter to review, so that step was not walked)
 
 ## Blocked
 
@@ -244,7 +250,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
