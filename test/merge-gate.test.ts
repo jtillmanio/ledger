@@ -205,6 +205,12 @@ describe("what the script reads from GitHub", () => {
     expect(mainConclusion([from(3, "pull_request", "success", "you/ledger"), from(2, "push", "cancelled"), red], REPO)).toBe("failure");
     expect(mainConclusion([red, from(4, "schedule", "success"), from(5, "push", null)], REPO)).toBe("success");
     expect(mainConclusion([from(3, "push", "success", "you/ledger")], REPO)).toBeNull();
+    // Run again, a failed run is unfinished once more. The green one before it doesn't speak for main meanwhile.
+    const again = (over: object) => ({ ...from(5, "push", null), run_attempt: 2, ...over });
+    expect(mainConclusion([from(4, "push", "success"), again({})], REPO)).toBe("running again");
+    expect(mainConclusion([from(4, "push", "success"), again({ status: "completed", conclusion: "cancelled" })], REPO)).toBe("cancelled");
+    expect(mainConclusion([from(4, "push", "success"), again({ status: "completed", conclusion: "success" })], REPO)).toBe("success");
+    expect(mainConclusion([from(6, "push", "success"), again({})], REPO)).toBe("success");
     const mine = from(1, "pull_request", "success");
     expect(newestReview([from(9, "pull_request", "success", "you/ledger"), from(8, "pull_request", "skipped"), mine], REPO)).toBe(mine);
     expect(newestReview([mine, from(2, "pull_request", null)], REPO)?.id).toBe(2);
@@ -359,6 +365,56 @@ describe("the verdict", () => {
     expect(verdict(good({ checks: [...good().checks, { name: "merge-gate", state: "pending" }] })).merge).toBe(true);
     const long = verdict(good({ drift: { update: true, reasons: ["x".repeat(400)] } }));
     expect(inWords(long, "on").title.length).toBeLessThanOrEqual(200);
+  });
+});
+
+describe("a red main (D-298)", () => {
+  const shards = (name = "e2e full", state = "success") => [...good().checks, { name: `${name} 1/2`, state: "success" }, { name: `${name} 2/2`, state }];
+  const tip = { update: false, reasons: [], behind: 0 };
+  const red = { mainCi: "failure", checks: shards(), drift: tip };
+  const RED = "wait: main's newest finished CI run is failure";
+
+  it("doesn't hold up a pull request that passed everything on top of main", () => {
+    expect(verdict(good(red))).toMatchObject({ merge: true, full: true, reasons: [] });
+    expect(verdict(good({ ...red, mainCi: "running again" })).merge).toBe(true);
+  });
+
+  it.each<[string, Partial<GateInput>]>([
+    ["is behind main", { drift: { ...tip, behind: 1 } }],
+    ["ran some areas of the browser suite", { checks: shards("e2e full books+comics") }],
+    ["ran only the core projects", { checks: shards("e2e core") }],
+    ["didn't run it on this head: an earlier run stood in (D-145)", { checks: good().checks }],
+    ["can't be compared with main", { drift: null }],
+  ])("holds up one that %s", (_, over) => {
+    expect(text({ ...red, ...over })).toContain(RED);
+  });
+
+  it("still asks all the rest of it", () => {
+    for (const over of [{ review: { state: "none" as const } }, { openThreads: 1 }, { unreviewed: UNREVIEWED_LIMIT }, { checks: shards("e2e full", "failure") }]) {
+      expect(verdict(good({ ...red, ...over })).merge).toBe(false);
+    }
+    expect(verdict(good({ ...red, checks: shards("e2e full", "failure") })).full).toBeUndefined();
+  });
+
+  const fix = (over: Partial<GateInput> = {}): Partial<GateInput> => ({ ...red, pr: { ...good().pr, title: "fix: main", branch: "fix/main-77" }, tasks: [], files: ["test/e2e/plan-sheet.spec.ts", "src/lib/plan.ts"], ...over });
+
+  it("lets its fix merge itself without a task, up to level 2", () => {
+    expect(verdict(good(fix()))).toMatchObject({ merge: true, level: 2 });
+    expect(text(fix({ drift: { ...tip, behind: 2 } }))).toBe(RED);
+  });
+
+  it.each<[string, Partial<GateInput>, string]>([
+    ["a screen", { files: ["src/app/books/page.tsx"] }, "owner: it fixes main and is level 3; a fix merges itself up to level 2"],
+    ["a weaker test", { weakened: ["test/a.test.ts"] }, "owner: it takes a test out of `test/a.test.ts`, or makes one check less"],
+    ["a green main", { mainCi: "success" }, "owner: it finishes no task, so no merge level was approved for it"],
+    ["another branch", { pr: { ...good().pr, branch: "fix/main-menu" } }, "owner: it finishes no task, so no merge level was approved for it"],
+    ["a fork", { pr: { ...good().pr, branch: "fix/main-77", sameRepo: false } }, "owner: it comes from a fork"],
+  ])("leaves the fix to the owner with %s", (_, over, reason) => {
+    expect(text(fix(over))).toBe(reason);
+  });
+
+  it("leaves a fix of the workflows or the dependencies to the owner", () => {
+    expect(text(fix({ files: [".github/workflows/ci.yml"] }))).toContain("owner: `.github/workflows/ci.yml`");
   });
 });
 

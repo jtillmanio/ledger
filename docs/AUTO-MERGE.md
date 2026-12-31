@@ -5,9 +5,9 @@ themselves (D-287). This file is the one home of these rules. `CLAUDE.md`,
 `.claude/rules/git.md` and `.claude/project/` point here. The owner's short guide
 to running a lane is [LANES.md](LANES.md).
 
-Two kinds of PR can merge themselves: a lane's task, which is most of this
-file, and a small dependency update ([Dependency updates](#dependency-updates),
-D-289).
+Three kinds of PR can merge themselves: a lane's task, which is most of this
+file, a small dependency update ([Dependency updates](#dependency-updates),
+D-289), and a small fix of a red `main` ([A red main](#a-red-main), D-298).
 
 **None of the lane rules apply unless both are true:**
 
@@ -73,7 +73,7 @@ names is *Owner merges*.
   `lane` or `merge`, an approved plan, and the status of any task but the PR's
   own.
 - A PR that doesn't finish exactly one task, named in its title (a small
-  update from Dependabot finishes none).
+  update from Dependabot and a fix of a red `main` finish none).
 - A new outside service or key. The owner sets the key up first; after that the
   task's usual level applies.
 - Any PR with the label `hold`.
@@ -100,8 +100,10 @@ All of these, on the PR's head commit:
 5. Every review thread is resolved. A session resolves a thread only after
    fixing what it says. If it disagrees, it leaves the thread open and asks.
 6. The branch is close enough to `main` (`npm run drift` says "merge as-is").
-7. `main`'s newest finished CI run passed, and fewer than **8** self-merged PRs
-   are waiting for the owner's look.
+7. `main`'s newest finished CI run passed, or this PR has shown that `main` is
+   green with it ([A red main](#a-red-main)). A failed run that is run again
+   counts as unfinished, and no older run stands in for it.
+8. Fewer than **8** self-merged PRs are waiting for the owner's look.
 
 Then it labels the PR `unreviewed` and merges exactly the commit it checked, so
 a push that lands in between stops the merge. That is why it doesn't use
@@ -134,7 +136,7 @@ what Dependabot says it did, and all of this has to hold:
 - **Every new version comes from npm's registry, is the file npm has for it, and
   is at least 7 days old.** A younger one waits, and merges once it is old
   enough. Dependabot's own `cooldown` isn't enough: it skips security updates.
-- Points 2, 3, 5, 6 and 7 above, as for any PR. It gets the `unreviewed` label
+- Points 2, 3, 5, 6, 7 and 8 above, as for any PR. It gets the `unreviewed` label
   too, so it is in the digest and counts toward the 8.
 
 **Claude doesn't review it.** GitHub gives a run that Dependabot starts none of
@@ -149,6 +151,33 @@ runs on in a PR of its own, so that it doesn't hold up the rest.
 **When it says "it needs main first":** Dependabot rebases by itself only on a
 conflict. Comment `@dependabot rebase` on the PR. Don't rebase it by hand: then
 the commits are no longer Dependabot's, and the owner merges it.
+
+## A red main
+
+While CI fails on `main`, no lane starts a task, and most PRs can't merge
+(D-298). Two kinds still can:
+
+- **A PR that shows `main` is green with it.** It holds `main`'s newest commit,
+  and every browser test passed on its own head, with every other check. That is
+  what `main` will be after the merge. All its other rules still hold. A PR that
+  ran only some areas, or leaned on an earlier run (D-145), shows nothing.
+- **The fix.** A PR from a branch `fix/main-<number of the failed run>` finishes
+  no task, so it has its own limits. While `main` is red it merges itself when it
+  passes as above, Claude has reviewed it, its level is 1 or 2, and it takes no
+  test out, skips none and drops no assertion. Anything else is the owner's
+  to merge. CI runs everything on each push to such a branch.
+
+A running lane does this by itself, one step at a time:
+
+1. It runs the failed jobs on `main` once more, in case it was a one-off.
+2. It then looks at its PR in hand. If that is ready and passed every browser
+   test, the lane rebases it on `main`, since it may hold the fix. If a check
+   fails there, the PR's session fixes it, as always.
+3. Otherwise a session on Opus finds the cause and opens the fix, before any
+   other work. If another lane or the owner already has such a PR open, the lane
+   leaves it to that one.
+4. It tells the owner and waits when no change here can fix it, when the fix was
+   closed, or when two fixes in a row left `main` red.
 
 ## The lanes
 
@@ -235,7 +264,7 @@ it in `depends_on`.
 
 **A lane stops when:**
 
-- `main` is red
+- `main` is red: it then fixes that first ([A red main](#a-red-main))
 - 8 self-merged PRs are `unreviewed`
 - a task is Blocked, and every other task in the lane depends on it
 
@@ -260,7 +289,7 @@ account does, and Claude's `gh` is the owner's account.
 | A question, or a Blocked task | What merged, with its screenshots |
 | A mockup or a level 4 plan to approve | Follow-ups and judgment calls |
 | A PR only the owner can merge, once it is ready | Waits for a usage limit under a day |
-| `main` is red, or 8 PRs are `unreviewed` | |
+| `main` is red and the lane can't fix it, or 8 PRs are `unreviewed` | |
 | A weekly usage limit has stopped a lane | |
 
 - An issue says what is blocked and what that holds up, asks one question with

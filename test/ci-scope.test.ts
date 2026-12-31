@@ -272,6 +272,24 @@ describe("e2eScope: how much of the browser suite a run checks (D-80)", () => {
     expect(e2eScope("pull_request", {})).toBe("full");
   });
 
+  it("a fix of a red main runs everything, whatever it changes: here nothing but its branch says so (D-298)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "ci-scope-"));
+    try {
+      const event = join(dir, "event.json");
+      const why = (ref: string) => {
+        writeFileSync(event, JSON.stringify({ pull_request: { ...pr(false).pull_request, head: { ref } } }));
+        return spawnSync(process.execPath, ["scripts/ci-scope.mjs", "--base", "HEAD"], {
+          encoding: "utf8",
+          env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: "", GITHUB_STEP_SUMMARY: "" },
+        }).stdout;
+      };
+      expect(why("fix/main-1")).toContain("full: it fixes a red main");
+      expect(why("fix/other")).not.toContain("red main");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("scripts/ci-scope.mjs writes the scope from the event payload to $GITHUB_OUTPUT", () => {
     const dir = mkdtempSync(join(tmpdir(), "ci-scope-"));
     try {
@@ -449,6 +467,10 @@ describe("areasForRun: what forces every area whatever the paths", () => {
 
   it("a PR whose diff could not be read selects every area", () => {
     expect(areasForRun("pull_request", pr(), null, SPECS).areas).toBeNull();
+    // A fix of a red main, by its branch (D-298).
+    const from = (ref: string) => ({ pull_request: { ...pr().pull_request, head: { ref } } });
+    expect(areasForRun("pull_request", from("fix/main-52921961843"), comics, SPECS).areas).toBeNull();
+    expect(areasForRun("pull_request", from("fix/main-menu"), comics, SPECS).areas).toEqual(["comics"]);
   });
 
   it("the shard label is the scope, then the areas when not every one", () => {

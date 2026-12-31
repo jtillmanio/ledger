@@ -16,7 +16,7 @@
 // gate runs.
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
-import { areasForRun, describeAreas, e2eLabel, e2eScope, greenFullRunToReuse, needsBrowserAndBuild } from "./lib/ci-scope.mjs";
+import { areasForRun, describeAreas, e2eLabel, e2eScope, fixesMain, greenFullRunToReuse, needsBrowserAndBuild } from "./lib/ci-scope.mjs";
 
 const argBase = process.argv.indexOf("--base");
 const base = argBase > 0 ? process.argv[argBase + 1] : null;
@@ -62,6 +62,7 @@ function decide() {
   const diff = git("diff", "--name-only", "--no-renames", `${base}...HEAD`);
   if (diff.status !== 0) return { full: true, files: null, why: `could not diff against ${base}, so the full gate runs` };
   const files = diff.stdout.split("\n").filter(Boolean);
+  if (fixesMain(event)) return { full: true, files, why: "it fixes a red main, so the full gate runs on every push (D-298)" };
   if (!needsBrowserAndBuild(files)) {
     return { full: false, files, why: `only backups, docs, Claude config or root markdown changed (${files.length} file(s)): skipping the browser suite and the build` };
   }

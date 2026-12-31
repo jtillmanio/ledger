@@ -54,6 +54,7 @@ export function workPrompt(task: Pick<LaneTask, "id" | "prompt">): string;
 export function resumePrompt(task: Pick<LaneTask, "id">, why: string): string;
 export function takeoverPrompt(task: Pick<LaneTask, "id" | "prompt">): string;
 export function answerPrompt(task: Pick<LaneTask, "id">, issue: number, text: string): string;
+export function fixMainPrompt(run: { id: number; head_sha?: string }, branch: string): string;
 export function fixPrompt(task: Pick<LaneTask, "id">, pr: number, reasons: Reason[], branch: string): string;
 export function newWatch(now: number): Watch;
 export function observe(watch: Watch, event: Record<string, unknown>, now: number): Watch;

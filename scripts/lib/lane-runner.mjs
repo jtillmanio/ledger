@@ -14,11 +14,13 @@
 // session made for a plan's or a drawing's PR.
 //
 // An upkeep job (`upkeep`, docs/UPKEEP.md) is held like a task whose PR only the
-// owner merges. It starts between two tasks, and it alone may end in "nothing".
+// owner merges. It starts between two tasks. So is a fix of a red main (`mends`,
+// D-298), which goes before everything else. These two may end in "nothing".
 import { randomUUID } from "node:crypto";
 import { ASK_LABEL, leaks, marker, markerOf, section, statusBody, ZONE } from "./lane-issues.mjs";
-import { MAX_FIXES, answerPrompt, asksToMeasure, backoff, brief, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, picksMerge, pickTask, planPrompt, prStep, replies, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
-import { LABELS, UNREVIEWED_LIMIT, mainConclusion } from "./merge-gate.mjs";
+import { MAX_FIXES, answerPrompt, asksToMeasure, backoff, brief, fixMainPrompt, fixPrompt, laneList, laneProgress, ownerApprovesPlan, pausing, picksMerge, pickTask, planPrompt, prStep, replies, resumePrompt, sharesSession, stopAsked, takeoverPrompt, workPrompt } from "./lane.mjs";
+import { FIX_MAIN } from "./ci-scope.mjs";
+import { LABELS, UNREVIEWED_LIMIT, mainRun } from "./merge-gate.mjs";
 import { UPKEEP_LANE } from "./upkeep-jobs.mjs";
 import { measureStep } from "./upkeep-measure.mjs";
 import { measuredPrompt, timesPrompt } from "./upkeep-prompts.mjs";
@@ -30,13 +32,17 @@ const POLL = 2 * MINUTE;
 const CHECK_IN = 20 * MINUTE;
 /** A task's notes on the Lanes issue: the latest and five before it. */
 const STEPS = 6;
+/** Fixes of main started one after another, with no green main between them, before the owner is told. */
+const MAX_MENDS = 2;
+/** How long GitHub may take to show the CI run of a merge, or of a run started again. */
+const SHOWS_UP = 10 * MINUTE;
 
 export const newState = (lane) => ({ lane, tasks: {}, skipped: [], finished: [], past: [], told: {}, last: null, comment: null });
 
 const when = (ms) => new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: ZONE }).format(new Date(ms));
 const limitNote = (until) => `Waiting for the usage limit to reset, ${when(until)}`;
 const spentNote = (ms) => (ms < MINUTE ? "" : `, ${ms < HOUR ? "" : `${Math.floor(ms / HOUR)}h `}${Math.floor((ms % HOUR) / MINUTE)}m on this task`);
-const working = (held) => (held.job === "plan" ? "Planning" : held.upkeep ? "Working" : "Building");
+const working = (held) => (held.job === "plan" ? "Planning" : held.mends ? "Fixing main" : held.upkeep ? "Working" : "Building");
 /** What a round of fixes is about: a failed check first. */
 const fixing = (reasons) => (reasons.some((r) => r.code === "red") ? "Fixing CI" : reasons.some((r) => r.code === "threads") ? "Fixing the review's findings" : "Bringing the PR up to date");
 const count = (held, what) => (held.tally = { ...held.tally, [what]: (held.tally?.[what] ?? 0) + 1 });
@@ -48,7 +54,7 @@ const bullets = (reasons) => reasons.map((r) => `- ${r.text}`).join("\n");
  * first. A plan's or a drawing's PR finishes none.
  */
 function mergeText(held, pr, reasons, deleted = []) {
-  const accepts = !reasons.some((r) => r.code === "no-task");
+  const accepts = !held.mends && !reasons.some((r) => r.code === "no-task");
   const body = (pr.body ?? "").replace(/<!--[\s\S]*?-->/g, "").replace(/^\s*(?:\d+\.|-)\s*$/gm, "");
   const waits = held.upkeep && section(body, "Tests to delete");
   const byHand = accepts && (section(body, "Manual verification (owner)") || section(body, "Manual verification"));
@@ -270,6 +276,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     held.summary = out.summary;
     step(held, out.summary);
     if (held.upkeep && out.outcome === "nothing") return finishJob(held, "nothing");
+    if (held.mends && out.outcome === "nothing") return dropMend(held, `its session found nothing to change here: ${out.summary}`);
     if (out.outcome === "planned") Object.assign(held, { planned: true, phase: "todo" });
     else if (out.outcome === "pr" || out.outcome === "owner-pr") {
       let pr = null;
@@ -324,6 +331,15 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
   }
 
   // ---- A held task -----------------------------------------------------------
+
+  /** Lets go of a fix of main that brought none. `why` is what the owner reads. */
+  function dropMend(held, why, sha = null) {
+    if (state.red) state.red.why = why;
+    say(`${held.title}: ${why}`);
+    io.setAside(held.on ?? held.branch);
+    io.leave(held.on ?? held.branch, sha);
+    release(held, false);
+  }
 
   /** Lets a task go: skipped by the owner, or finished. */
   function release(held, skipped) {
@@ -423,6 +439,12 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     io.leave(head.ref, head.sha);
     if (held.ask?.issue) close(held.ask.issue);
     held.ask = null;
+    // Main's own run on it takes a moment to show up. Until then the red one is still the newest.
+    if (state.red) state.red.merged = now();
+    if (held.mends) {
+      say(`#${held.pr} merged, which should turn main green`);
+      return release(held, false);
+    }
     if (held.upkeep) {
       say(`#${held.pr} merged`);
       state.finished.push({ id: held.id, pr: held.pr, at: new Date(now()).toISOString() });
@@ -453,9 +475,75 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
   }
 
   async function mainRed(why) {
-    await tell(`main-red.${today()}`, "main is red, so the lanes wait", `${why}. Nothing merges itself until \`main\`'s CI passes. The lanes go on by themselves then.`);
+    await tell(`main-red.${today()}`, "main is red, so the lanes wait", `${why}. The lanes go on by themselves once \`main\`'s CI passes.`);
     return "main is red";
   }
+
+  /** Main's CI now: its newest run that says something, and whether a newer one still runs. */
+  function mainNow() {
+    const runs = ["push", "schedule"].flatMap((event) => api(`${at}/actions/workflows/ci.yml/runs?branch=main&event=${event}&per_page=30`).workflow_runs);
+    const run = mainRun(runs, io.repo);
+    const running = runs.some((r) => r.status !== "completed" && r.id >= (run?.id ?? 0) && r.head_repository?.full_name === io.repo);
+    const green = run?.status === "completed" && run.conclusion === "success";
+    if (green && state.red) {
+      state.red = null;
+      save();
+    }
+    return { run, running, green };
+  }
+
+  /**
+   * What the lane does about a red main (D-298): what failed runs once more, in
+   * case it was a one-off. Then a PR in hand that is ready and passed every area
+   * is brought up to date, since it may hold the fix. Without one a session
+   * writes the fix. `ready` is the PR in hand, `ref` its branch and `full`
+   * whether it passed every area. Returns "again" when there is something to do
+   * at once, else why the lane waits.
+   */
+  async function mendMain({ run, running }, { ready = null, ref = null, full = false } = {}) {
+    if (running) return "main's CI is running";
+    if (!run) return mainRed("main has no finished CI run");
+    if (state.red?.run !== run.id) state.red = { run: run.id, fixes: state.red?.fixes ?? 0 };
+    const { red } = state;
+    save();
+    if (now() - Math.max(red.reran ?? 0, red.merged ?? 0) < SHOWS_UP) return "main's CI is about to run";
+    if (!red.reran && (run.run_attempt ?? 1) === 1) {
+      red.reran = now();
+      save();
+      try {
+        api(`${at}/actions/runs/${run.id}/rerun-failed-jobs`, { method: "POST" });
+        say(`main is red: what failed in run ${run.id} runs again`);
+      } catch (e) {
+        say(`Couldn't run ${run.id} again: ${e.message}`);
+      }
+      return "main is red, and what failed there runs once more";
+    }
+    const mender = Object.values(state.tasks).find((h) => h.mends);
+    if (ready && full && ref === ready.branch && io.rebase(ready)) {
+      step(ready, `Main is red and #${ready.pr} passed every test, so it now runs on top of main: if it passes there too, it can merge.`);
+      return `main is red, and #${ready.pr} is tested on top of it`;
+    }
+    if (mender && mender === ready) {
+      if (!full) return mainRed(`#${ready.pr} should fix main, but its CI didn't run every browser test`);
+      await fix(ready, [{ kind: "wait", code: "drift", text: "it needs main first, and git can't rebase it by itself" }], ref);
+      return "again";
+    }
+    if (mender) return mender.ask?.issue ? `main is red, and its fix waits for you in #${mender.ask.issue}` : "main is red, and its fix is under way";
+    const other = pages(`${at}/pulls?state=open`).find((p) => FIX_MAIN.test(p.head.ref) && p.head.repo?.full_name === io.repo);
+    if (other) return `main is red, and #${other.number} is there to fix it`;
+    if (red.tried) return mainRed(`CI run ${run.id} on main failed, and the lane couldn't fix it: ${red.why ?? "its fix was closed or skipped"}`);
+    if (red.fixes >= MAX_MENDS) return mainRed(`CI run ${run.id} on main failed, after ${red.fixes} fixes in a row that didn't turn it green`);
+    const branch = `fix/main-${run.id}`;
+    const held = {
+      id: `main-fix-${run.id}`, mends: run.id, title: "Fix main", status: "Ready", lane: state.lane, merge: "2", planStatus: "approved", dependsOn: [], branch,
+      taskModel: "opus", phase: "todo", fixes: 0, reviews: { count: 0, at: 0 }, prompt: fixMainPrompt(run, branch),
+    };
+    Object.assign(red, { tried: true, fixes: red.fixes + 1 });
+    state.tasks[held.id] = held;
+    save();
+    return "again";
+  }
+
   async function tooMany(why) {
     await tell(`unreviewed.${today()}`, "The lanes wait for your look", `${why}. Take the label \`unreviewed\` off the ones you've looked at, and the lanes go on.`);
     return "too many merged PRs wait for the owner's look";
@@ -487,6 +575,10 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     if (pr.state === "closed") {
       if (held.upkeep) {
         finishJob(held, "closed", pr.head.sha);
+        return true;
+      }
+      if (held.mends) {
+        dropMend(held, `its fix, #${held.pr}, was closed`, pr.head.sha);
         return true;
       }
       question(held, `#${held.pr} was closed without merging.\n\n1. Say what to change, and the task goes on\n2. Close this issue without a reply to skip the task`, "lost its PR");
@@ -537,9 +629,15 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
         held.ask.issue = await ask(held.ask);
         save();
         return true;
-      case "main-red":
-        checkIn(held, "Waiting for main to be green", `#${held.pr} is ready; ${await mainRed(next.why)}.`);
+      case "main-red": {
+        const main = mainNow();
+        const why = main.green ? "the merge gate looks again" : await mendMain(main, { ready: held, ref: pr.head.ref, full: verdict.full });
+        // The gate has the usual time to merge once main is green.
+        held.since = now();
+        if (why === "again") return true;
+        checkIn(held, "Waiting for main to be green", `#${held.pr} is ready; ${why}.`);
         return false;
+      }
       case "unreviewed":
         checkIn(held, "Waiting for you", `#${held.pr} is ready; ${await tooMany(next.why)}.`);
         return false;
@@ -589,11 +687,10 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     return mode === "on" ? null : `AUTO_MERGE is ${mode}`;
   }
 
-  /** Why no lane may start a task now (docs/AUTO-MERGE.md, "A lane stops when"), or null. */
+  /** Why no lane may start a task now (docs/AUTO-MERGE.md, "A lane stops when"), or null. "again": a red main gets its fix first. */
   async function heldUp() {
-    const runs = (event) => api(`${at}/actions/workflows/ci.yml/runs?branch=main&status=completed&event=${event}&per_page=30`).workflow_runs;
-    const main = mainConclusion([...runs("push"), ...runs("schedule")], io.repo);
-    if (main !== "success") return mainRed(`main's newest finished CI run is ${main ?? "unknown"}`);
+    const main = mainNow();
+    if (!main.green) return mendMain(main);
     const waiting = pages(`${at}/issues?state=closed&labels=${LABELS.unreviewed}`).filter((i) => i.pull_request?.merged_at).length;
     return waiting >= UNREVIEWED_LIMIT ? tooMany(`${waiting} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`) : null;
   }
@@ -612,7 +709,10 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
       for (const held of off) finishJob(held, "switched-off");
       return "again";
     }
-    for (const held of inHand.length ? inHand : all) if (await look(held)) return "again";
+    // A fix of main goes before the task that waits for it, also when the owner has answered about it.
+    const mends = all.filter((h) => h.mends);
+    const rest = mends.some((h) => !isParked(h)) ? [] : inHand.length ? inHand : all;
+    for (const held of new Set([...mends, ...rest])) if (await look(held)) return "again";
     if (inHand.length) return "wait";
     if (one && state.finished.length > state.finishedBefore) return "one task was asked for";
     // One job at a time, one that waits for the owner included.
@@ -624,6 +724,7 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
     const next = upkeep ? null : pickTask(tasks, state.lane, new Set([...Object.keys(state.tasks), ...state.skipped]), level4Busy);
     if (upkeep || next) {
       const why = await heldUp();
+      if (why === "again") return "again";
       if (why) {
         checkIn(null, why.startsWith("main") ? "Waiting for main to be green" : "Waiting for you", `No task starts: ${why}.`);
         return "wait";

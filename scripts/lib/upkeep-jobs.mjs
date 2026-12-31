@@ -9,6 +9,7 @@
 // switched-off. What a lane didn't see end is looked up by its PR.
 import { section } from "./lane-issues.mjs";
 import { frontMatter } from "./merge-gate.mjs";
+import { patchLines as lines, testsTaken } from "./tests-taken.mjs";
 import { entriesOf, slowdownsOf, upkeepIssue } from "./upkeep-issue.mjs";
 import { MOST, MOST_TASKS, REPORTS, appPrompt, architecturePrompt, cleanupPrompt, debtPrompt, docsPrompt, lanesPrompt, speedPrompt } from "./upkeep-prompts.mjs";
 
@@ -86,24 +87,8 @@ export function cleanupWork(body, { dbFree }) {
 
 // ---- What a job's PR may not do ----------------------------------------------
 
-const TEST_FILE = /^test\/|^etl\/test_|\.test\.tsx?$/;
-const TEST_CASE = /^\s*(?:(?:it|test|describe)(?:\.\w+)*\s*\(|(?:async )?def test_)/;
-/** The lines a file's patch takes out (`-`) or puts in (`+`). */
-const lines = (file, sign) => (file.patch ?? "").split("\n").filter((l) => l.startsWith(sign)).map((l) => l.slice(1));
-
-/** The test files a PR deletes tests from, by GitHub's list of its files. A patch too big for GitHub to show counts. */
-export function testsTaken(files) {
-  return files.filter((f) => {
-    const was = f.previous_filename ?? f.filename;
-    if (!TEST_FILE.test(was)) return false;
-    if (f.status === "removed" || !TEST_FILE.test(f.filename)) return true;
-    const cases = (sign) => lines(f, sign).filter((l) => TEST_CASE.test(l)).length;
-    return f.patch === undefined ? f.deletions > 0 : cases("-") > cases("+");
-  }).map((f) => f.previous_filename ?? f.filename);
-}
-
 /** What the speed job never touches: what runs by itself with the owner's rights, or decides what may merge. */
-const GUARDED = /^scripts\/(?:lib\/)?(?:lane|merge-gate|upkeep|dependency-gate|claude-review|release|backup|preview|vercel|neon|calibre|db-refresh|testdb|sql)/;
+const GUARDED = /^scripts\/(?:lib\/)?(?:lane|merge-gate|upkeep|dependency-gate|tests-taken|claude-review|release|backup|preview|vercel|neon|calibre|db-refresh|testdb|sql)/;
 const TASK = /^docs\/tasks\/TASK-\d+-[\w.-]+\.md$/;
 const LISTS = ["docs/05-roadmap.md", "docs/06-tasklist.md"];
 

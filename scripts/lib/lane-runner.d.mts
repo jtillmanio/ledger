@@ -22,6 +22,8 @@ export type Held = Omit<LaneTask, "model"> & {
   /** The upkeep job this is, when it is no task. `answered`: the owner has replied about it. */
   upkeep?: string;
   answered?: boolean;
+  /** The failed run of main's CI it is to fix, when it is no task (D-298). */
+  mends?: number;
   /** The app speed job's page times, while they are measured, and what came of it when they weren't. */
   measure?: Measure | null;
   note?: string;
@@ -45,6 +47,12 @@ export type State = {
   told: Record<string, number>;
   last: { id: string; session: string; model: string; count: number } | null;
   comment: number | null;
+  /**
+   * What the lane did about a red main, until it is green: the failed run, when
+   * its jobs were run again, whether it got a fix and why that didn't work, the
+   * fixes started since main was last green, and when something last merged.
+   */
+  red?: { run: number; fixes: number; reran?: number; tried?: boolean; why?: string; merged?: number } | null;
   started?: number;
   finishedBefore?: number;
 };
@@ -67,7 +75,7 @@ export type Io = {
   leave(branch: string, sha: string | null): void;
   /** Commits what a job left uncommitted, so that the worktree is free for the next task. */
   setAside(branch: string): void;
-  judge(pr: number): { merge: boolean; reasons: Reason[] };
+  judge(pr: number): { merge: boolean; reasons: Reason[]; full?: boolean };
   jobs: Jobs;
   /** Takes in the private note a session left: where it is on this PC now, or null. */
   privateNote(held: Held): string | null;

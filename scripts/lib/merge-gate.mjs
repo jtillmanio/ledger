@@ -5,7 +5,7 @@
 // Everything fails toward the owner: a path no rule names, a file that can't be
 // read and a check that can't be found all mean "not by itself".
 import { dependencyChange, notDependabots, releaseProblems } from "./dependency-gate.mjs";
-import { FULL_E2E_LABEL } from "./ci-scope.mjs";
+import { FIX_MAIN, FULL_E2E_LABEL, coveredAreas } from "./ci-scope.mjs";
 import { PREVIEW_CONTEXT, waitsForRoom } from "./preview-deploy.mjs";
 
 /** How many self-merged pull requests may wait for the owner's look. */
@@ -218,10 +218,22 @@ export function currentChecks(checkRuns, workflowRuns, labels = []) {
 
 // GitHub finds a workflow's runs by branch name, and a fork may name its branch
 // `main` or after a task. The next two keep only this repository's own runs.
-/** The conclusion of main's newest finished CI run, or null. A run that a newer push overtook is cancelled and says nothing. */
+/**
+ * Main's newest CI run that says something, or null. One that a newer push
+ * overtook is cancelled and says nothing, and one still on its first try doesn't
+ * yet. One that is run again counts from the start: it had failed, and an older
+ * green run mustn't speak for main meanwhile.
+ */
+export function mainRun(runs, repo) {
+  const own = runs.filter((r) => ["push", "schedule"].includes(r.event) && r.head_repository?.full_name === repo);
+  const says = own.filter((r) => r.run_attempt > 1 || (r.status === "completed" && r.conclusion !== "cancelled"));
+  return says.sort((a, b) => b.id - a.id)[0] ?? null;
+}
+/** What that run came to: GitHub's conclusion, "running again", or null without one. */
 export function mainConclusion(runs, repo) {
-  const own = runs.filter((r) => ["push", "schedule"].includes(r.event) && r.head_repository?.full_name === repo && r.status === "completed" && r.conclusion !== "cancelled");
-  return own.sort((a, b) => b.id - a.id)[0]?.conclusion ?? null;
+  const run = mainRun(runs, repo);
+  if (!run) return null;
+  return run.status === "completed" ? run.conclusion : "running again";
 }
 /** The newest run of Claude's review on a branch, or null. One that a label made skip itself is no review. */
 export function newestReview(runs, repo) {
@@ -264,6 +276,9 @@ export function statusCheck({ context, state, target_url: url = null }) {
   return { name: context, state: context === PREVIEW_CONTEXT && waitsForRoom({ state, url }) ? "limited" : state };
 }
 
+/** The highest level at which a fix for a red main merges itself (D-298). */
+const FIX_LEVEL = 2;
+
 /** Checks that must be there and green, by name. `review` is judged on its own. */
 const REQUIRED = ["check", PREVIEW_CONTEXT];
 const GREEN = new Set(["success", "neutral", "skipped"]);
@@ -272,7 +287,7 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  * The verdict on one pull request: `{ merge, level, reasons }`, each reason
  * `{ kind, text }`. Kind "owner" means it never merges by itself as it is;
  * "wait" means it may, once that has passed or been fixed.
- *   pr          { title, draft, base, sameRepo, labels }
+ *   pr          { title, draft, base, sameRepo, labels, branch }
  *   files       paths changed since the branch point, both names of a move
  *   migrations  { path, status, sql } for each drizzle/*.sql it touches
  *   views       etl/views.sql as { before, after }, or null when it isn't touched
@@ -283,16 +298,23 @@ const GREEN = new Set(["success", "neutral", "skipped"]);
  *               statusCheck) or anything else
  *   review      { state: "covers" | "running" | "failed" | "stale" | "none" }
  *   openThreads review threads not resolved
- *   drift       { update, reasons } from branch-drift.mjs, or null if unknown
- *   mainCi      the conclusion of main's newest finished CI run
+ *   drift       { update, reasons } from branch-drift.mjs and `behind`, how many
+ *               commits main has that it doesn't, or null if unknown
+ *   mainCi      what main's newest CI run came to (mainConclusion)
+ *   weakened    for a fix of a red main: the tests it takes out or weakens
  *   unreviewed  self-merged pull requests waiting for the owner's look
  *   dependabot  null, or for a pull request Dependabot opened (D-289):
  *               { on, commits, manifest, lock, published, now }. `on` is
  *               whether UPKEEP is on; the rest is dependency-gate.mjs's. It
  *               finishes no task and Claude can't review it (GitHub gives its
  *               runs no secret), so its own rules stand in for both.
+ *
+ * Green main or not (D-298): a pull request that holds main's tip and passed
+ * every area of the browser suite on it has shown that main is green with it.
+ * So a red main doesn't hold it up, and the one that fixes main can merge.
+ * `full` in the verdict: every area passed on this head.
  */
-export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed, dependabot = null }) {
+export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: ran, review, openThreads, drift, mainCi, unreviewed, weakened = [], dependabot = null }) {
   const reasons = [];
   // `code` is for the lane script, which acts on it (scripts/lib/lane.mjs prStep).
   const owner = (text) => reasons.push({ kind: "owner", code: "owner", text });
@@ -323,6 +345,11 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
     said.owner.forEach(owner);
     // The registry is only asked about a pull request that has passed the rest.
     if (reasons.length === 0) said.wait.forEach((text) => wait("release-age", text));
+  } else if (finishes.length === 0 && FIX_MAIN.test(pr.branch ?? "") && mainCi !== "success") {
+    // It finishes no task, so nobody approved a level for it: this one stands in.
+    const no = (text) => reasons.push({ kind: "owner", code: "no-task", text });
+    if (level > FIX_LEVEL) no(`it fixes main and is level ${level}; a fix merges itself up to level ${FIX_LEVEL}`);
+    for (const path of weakened) no(`it takes a test out of \`${path}\`, or makes one check less`);
   } else if (finishes.length === 0) {
     reasons.push({ kind: "owner", code: "no-task", text: "it finishes no task, so no merge level was approved for it" });
   } else if (finishes.length > 1) {
@@ -359,10 +386,11 @@ export function verdict({ pr, files, migrations, views, roadmap, tasks, checks: 
   if (openThreads > 0) wait("threads", `${openThreads} review thread${openThreads === 1 ? " is" : "s are"} open`);
   if (!drift) wait("no-drift", "the gate couldn't compare it with main");
   else if (drift.update) wait("drift", `it needs main first: ${drift.reasons.join("; ")}`);
-  if (mainCi !== "success") wait("main", `main's newest finished CI run is ${mainCi ?? "unknown"}`);
+  const full = !red.length && !pending.length && coveredAreas(byName.map((c) => ({ name: c.name, conclusion: c.state }))) === "every";
+  if (mainCi !== "success" && !(full && drift?.behind === 0)) wait("main", `main's newest finished CI run is ${mainCi ?? "unknown"}`);
   if (unreviewed >= UNREVIEWED_LIMIT) wait("unreviewed", `${unreviewed} merged pull requests are waiting for your look (limit ${UNREVIEWED_LIMIT})`);
 
-  return { merge: reasons.length === 0, level, reasons, ...(dependabot && { dependencies: true }) };
+  return { merge: reasons.length === 0, level, reasons, ...(full && { full }), ...(dependabot && { dependencies: true }) };
 }
 
 /** The verdict in words: a check run's title and summary. */

@@ -6,7 +6,8 @@ import { MAX_FIXES, laneProgress, newWatch, type Ending, type LaneTask, type Rea
 import { makeLane, newState, type Held, type Io, type State } from "../scripts/lib/lane-runner.mjs";
 import { issueBody, TITLE } from "../scripts/lib/upkeep-issue.mjs";
 import { PREVIEW_CONTEXT } from "../scripts/lib/preview-deploy.mjs";
-import { JOBS, UPKEEP_LANE, upkeepJobs, type PrFile, type Record as JobRecord } from "../scripts/lib/upkeep-jobs.mjs";
+import { JOBS, UPKEEP_LANE, upkeepJobs, type Record as JobRecord } from "../scripts/lib/upkeep-jobs.mjs";
+import type { PrFile } from "../scripts/lib/tests-taken.mjs";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -44,6 +45,10 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     kept: [] as string[],
     mode: "on",
     main: "success",
+    /** Main's newest CI run, its try and state, and what its second try comes to. */
+    mainRun: { id: 1, run_attempt: 1, status: "completed" },
+    again: "failure",
+    reruns: [] as number[],
     unreviewed: 0,
     level4: false,
     canRebase: true,
@@ -63,7 +68,11 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     onStart: (() => {}) as (workflow: string, inputs: Record<string, string>) => void,
     /** The gate's answer for a PR: its reasons, one list per look; the last one stays. */
     gate: new Map<number, Reason[][]>(),
+    /** The PRs that passed every area of the browser suite. */
+    full: new Set<number>(),
     onAsk: (() => {}) as (issue: Issue) => void,
+    /** After each wait: for a gate whose answer follows main. */
+    onMain: (() => {}) as () => void,
     now: () => clock,
     in: (ms: number, fn: () => void) => void later.push({ at: clock + ms, do: fn }),
     pr(number: number, held: { id: string; branch: string }, ref = held.branch) {
@@ -98,7 +107,16 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
       return void w.onStart(m[1]!, inputs);
     }
     if (at.startsWith("actions/workflows/lighthouse.yml/runs")) return { workflow_runs: structuredClone(w.lighthouse) };
-    if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ id: 1, event: "push", head_repository: { full_name: REPO }, status: "completed", conclusion: w.main }] : [] };
+    if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ event: "push", head_repository: { full_name: REPO }, head_sha: "main-sha", ...w.mainRun, conclusion: w.mainRun.status === "completed" ? w.main : null }] : [] };
+    if ((m = at.match(/^actions\/runs\/(\d+)\/rerun-failed-jobs$/)) && method === "POST") {
+      w.reruns.push(Number(m[1]));
+      w.mainRun = { ...w.mainRun, run_attempt: 2, status: "in_progress" };
+      w.in(20 * MIN, () => {
+        w.mainRun = { ...w.mainRun, status: "completed" };
+        w.main = w.again;
+      });
+      return null;
+    }
     if ((m = at.match(/^pulls\/(\d+)$/))) {
       const pr = w.prs.get(Number(m[1]));
       if (!pr) throw new Error("HTTP 404");
@@ -149,6 +167,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
         later.splice(later.indexOf(due), 1);
         due.do();
       }
+      w.onMain();
     },
     now: () => clock,
     save: (s) => void saved.push(JSON.stringify(s)),
@@ -194,7 +213,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
       const looks = w.gate.get(number) ?? [[]];
       const reasons = looks.length > 1 ? looks.shift()! : looks[0]!;
       if (!reasons.length) w.in(5 * MIN, () => w.merge(number));
-      return { merge: !reasons.length, reasons };
+      return { merge: !reasons.length, reasons, full: w.full.has(number) };
     },
     async runOnce(held, { prompt, model, resume, onTick }) {
       const next = sessions.shift();
@@ -717,22 +736,17 @@ describe("what stops a lane, or holds it up", () => {
     expect(w.runs).toEqual([]);
   });
 
-  it("starts nothing while main is red or 8 wait for the owner's look, says so once, and goes on after", async () => {
-    for (const [set, clear, title] of [
-      [(w: World) => (w.main = "failure"), (w: World) => (w.main = "success"), "main is red"],
-      [(w: World) => (w.unreviewed = 8), (w: World) => (w.unreviewed = 7), "wait for your look"],
-    ] as const) {
-      const w: World = world([task(1)], [(run, held) => {
-        expect(w.now()).toBeGreaterThan(START + 3 * HOUR);
-        w.pr(11, held);
-        return said("pr", 11);
-      }]);
-      set(w);
-      w.in(3 * HOUR, () => void clear(w));
-      await w.go();
-      expect(w.runs).toHaveLength(1);
-      expect(w.asks().filter((i) => i.title.includes(title))).toHaveLength(1);
-    }
+  it("starts nothing while 8 wait for the owner's look, says so once, and goes on after", async () => {
+    const w: World = world([task(1)], [(run, held) => {
+      expect(w.now()).toBeGreaterThan(START + 3 * HOUR);
+      w.pr(11, held);
+      return said("pr", 11);
+    }]);
+    w.unreviewed = 8;
+    w.in(3 * HOUR, () => void (w.unreviewed = 7));
+    await w.go();
+    expect(w.runs).toHaveLength(1);
+    expect(w.asks().filter((i) => i.title.includes("wait for your look"))).toHaveLength(1);
   });
 
   it("leaves a level 4 task alone while another lane has one", async () => {
@@ -751,6 +765,181 @@ describe("what stops a lane, or holds it up", () => {
     };
     await w.go();
     expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "TASK-3", "TASK-1", "TASK-2"]);
+  });
+});
+
+describe("a red main (D-298)", () => {
+  const FIX = "fix/main-1";
+  const red = (w: World, over: Partial<World> = {}) => Object.assign(w, { main: "failure" }, over);
+  /** A session that opens the fix as PR `n`. Its merge starts main's CI, which comes to `then` as run `id`. */
+  const fixes = (w: () => World, n: number, id = 2, then = "success", ...looks: Reason[][]): Say => (_, held) => {
+    w().pr(n, held);
+    w().gate.set(n, looks.length ? looks : [[]]);
+    const merge = w().merge.bind(w());
+    w().merge = (number, over) => {
+      merge(number, over);
+      if (number !== n) return;
+      w().in(MIN, () => void (w().mainRun = { id, run_attempt: 1, status: "in_progress" }));
+      w().in(20 * MIN, () => {
+        w().mainRun = { id, run_attempt: 1, status: "completed" };
+        w().main = then;
+        w().again = then;
+      });
+    };
+    return said("pr", n);
+  };
+
+  it("runs what failed once more first: a one-off costs no session and no word to the owner", async () => {
+    const w: World = red(world([task(1)], [opens(() => w, 11)]), { again: "success" });
+    await w.go();
+    expect(w.reruns).toEqual([1]);
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1"]);
+    expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+    expect(w.state.red).toBeNull();
+  });
+
+  it("fixes main in a session of its own before the next task, and counts it as no task", async () => {
+    const w: World = red(world([task(1)], [fixes(() => w, 21), opens(() => w, 11)]));
+    await w.go();
+    expect(w.reruns).toEqual([1]);
+    expect(w.runs.map((r) => [r.id, r.model])).toEqual([["main-fix-1", "opus"], ["TASK-1", "opus"]]);
+    expect(w.runs[0]!.prompt).toContain("gh run view 1 --log-failed");
+    expect(w.runs[0]!.prompt).toContain(FIX);
+    expect(w.entered).toEqual([FIX, "task/6.1-work"]);
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11]);
+    // Nothing for the owner to do.
+    expect(w.asks().map((i) => i.title)).toEqual(["Lane music has ended"]);
+  });
+
+  it("does the same for a PR in hand that only main holds up, which stays as it is and merges after", async () => {
+    const w: World = world([task(1)], [
+      (_, held) => {
+        w.pr(11, held);
+        red(w);
+        w.gate.set(11, [[wait("main", "main's newest finished CI run is failure")]]);
+        return said("pr", 11);
+      },
+      fixes(() => w, 21),
+    ]);
+    w.onMain = () => w.gate.set(11, w.main === "success" ? [[]] : [[wait("main")]]);
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "main-fix-1"]);
+    expect(w.rebased).toBe(0);
+    expect(w.prs.get(11)!.merged).toBe(true);
+    expect(w.state.finished.map((f) => f.pr)).toEqual([11]);
+  });
+
+  it("tests a ready PR that passed every area on top of main first, since it may hold the fix", async () => {
+    const w: World = world([task(1)], [(_, held) => {
+      w.pr(11, held);
+      red(w);
+      w.full.add(11);
+      return said("pr", 11);
+    }]);
+    // The gate lets it through once it holds main and passed there.
+    w.gate.set(11, [[wait("main")]]);
+    const rebase = w.io.rebase.bind(w.io);
+    w.io.rebase = (held) => {
+      w.gate.set(11, [[wait("pending")], [wait("pending")], []]);
+      return rebase(held);
+    };
+    await w.go();
+    expect(w.rebased).toBe(1);
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1"]);
+    expect(w.prs.get(11)!.merged).toBe(true);
+  });
+
+  it("starts a fix after all when git can't bring that PR up to date", async () => {
+    const w: World = world([task(1)], [(_, held) => {
+      w.pr(11, held);
+      red(w, { canRebase: false });
+      w.full.add(11);
+      return said("pr", 11);
+    }, fixes(() => w, 21)]);
+    w.onMain = () => w.gate.set(11, w.main === "success" ? [[]] : [[wait("main")]]);
+    w.gate.set(11, [[wait("main")]]);
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "main-fix-1"]);
+  });
+
+  it("brings its own fix up to date when main moved on, by itself or with a session", async () => {
+    for (const canRebase of [true, false]) {
+      const w: World = red(world([task(1)], [fixes(() => w, 21, 2, "success", [wait("main")], []), ...(canRebase ? [] : [said("pr", 21)]), opens(() => w, 11)]), { canRebase });
+      w.full.add(21);
+      await w.go();
+      expect(w.rebased).toBe(canRebase ? 1 : 0);
+      expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1", ...(canRebase ? [] : ["main-fix-1"]), "TASK-1"]);
+      if (!canRebase) expect(w.runs[1]!.prompt).toContain("it needs main first");
+    }
+  });
+
+  it("tells the owner when nothing here can fix it, and then only waits", async () => {
+    const w: World = red(world([task(1)], [said("nothing"), opens(() => w, 11)]));
+    w.in(9 * HOUR, () => void (w.main = "success"));
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1", "TASK-1"]);
+    expect(w.left).toContain(FIX);
+    const told = w.asks().filter((i) => i.title.includes("main is red"));
+    expect(told).toHaveLength(1);
+    expect(told[0]!.body).toContain("nothing summary");
+  });
+
+  it("stops after two fixes in a row that didn't turn it green", async () => {
+    const w: World = red(world([task(1)], [fixes(() => w, 21, 2, "failure"), fixes(() => w, 22, 3, "failure"), opens(() => w, 11)]));
+    w.in(20 * HOUR, () => void (w.main = "success"));
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1", "main-fix-2", "TASK-1"]);
+    expect(w.reruns).toEqual([1, 2, 3]);
+    expect(w.asks().find((i) => i.title.includes("main is red"))!.body).toContain("after 2 fixes in a row");
+  });
+
+  it("leaves it to a fix that is already open, from another lane or the owner", async () => {
+    const w: World = red(world([task(1)], [opens(() => w, 11)]));
+    w.pr(30, { id: "x", branch: "fix/main-9" });
+    w.in(9 * HOUR, () => void (w.main = "success"));
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1"]);
+    expect(w.said.join("\n")).toContain("#30 is there to fix it");
+  });
+
+  it("asks for the merge of a fix only the owner can merge, hears a reply about it, and says nothing of a task", async () => {
+    const w: World = world([task(1)], [
+      (_, held) => {
+        w.pr(11, held);
+        red(w);
+        w.gate.set(11, [[wait("main")]]);
+        return said("pr", 11);
+      },
+      fixes(() => w, 21, 2, "success", [ownerOnly]),
+      said("pr", 21),
+    ]);
+    w.onMain = () => w.gate.set(11, w.main === "success" ? [[]] : [[wait("main")]]);
+    w.onAsk = (issue) => {
+      if (!issue.title.includes("merge #21")) return;
+      if (w.runs.length === 2) w.in(MIN, () => w.comment(issue, "Use the Eastern day"));
+      else w.in(HOUR, () => w.merge(21));
+    };
+    await w.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["TASK-1", "main-fix-1", "main-fix-1"]);
+    expect(w.runs[2]!.prompt).toContain("Use the Eastern day");
+    const issue = w.asks().find((i) => i.title.includes("merge #21"))!;
+    expect(issue.body).toContain("#21 is ready, and only you can merge it");
+    expect(issue.body).not.toContain("accepts the task");
+    expect(w.prs.get(11)!.merged).toBe(true);
+  });
+
+  it("goes on where it was after a restart: no second run, no second fix", async () => {
+    const w: World = red(world([task(1)], [fixes(() => w, 21), opens(() => w, 11)]));
+    const lane = w.lane();
+    expect(await lane.turn()).toBe("wait");
+    w.mainRun = { id: 1, run_attempt: 2, status: "completed" };
+    const later: State = JSON.parse(w.saved.at(-1)!);
+    await w.io.sleep(HOUR);
+    expect(await w.lane(later).turn()).toBe("again");
+    expect(w.reruns).toEqual([1]);
+    expect(Object.keys(later.tasks)).toEqual(["main-fix-1"]);
+    expect(await w.lane(JSON.parse(w.saved.at(-1)!)).turn()).toBe("again");
+    expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1"]);
   });
 });
 

@@ -2,11 +2,12 @@
 // issue, what a job's PR may not do, and that looking changes nothing. How a lane runs one is in lane-runner.test.ts.
 import { describe, expect, it } from "vitest";
 import type { LaneTask } from "../scripts/lib/lane.mjs";
+import { testsTaken, testsWeakened, type PrFile } from "../scripts/lib/tests-taken.mjs";
 import type { Finding } from "../scripts/lib/upkeep-findings.mjs";
 import { entriesOf, issueBody, slowdownsOf, TITLE } from "../scripts/lib/upkeep-issue.mjs";
 import {
-  JOBS, cleanupWork, describeJobs, leftoversOf, notAllowed, splitDone, testsTaken, upkeepJobs,
-  type JobName, type JobsIo, type PrFile, type Record as JobRecord, type Run,
+  JOBS, cleanupWork, describeJobs, leftoversOf, notAllowed, splitDone, upkeepJobs,
+  type JobName, type JobsIo, type Record as JobRecord, type Run,
 } from "../scripts/lib/upkeep-jobs.mjs";
 import { MOST_TASKS, REPORTS, appPrompt, architecturePrompt, cleanupPrompt, debtPrompt, docsPrompt, lanesPrompt, speedPrompt } from "../scripts/lib/upkeep-prompts.mjs";
 
@@ -255,6 +256,26 @@ describe("what a job's PR may not do", () => {
     expect(testsTaken([file("test/a.test.ts"), file("test/b.test.ts", { patch: '@@\n-it("x", () => {\n+it("y", () => {' }), file("src/a.ts", { status: "removed" })])).toEqual([]);
     expect(cleanup(takes)).toHaveLength(6);
     expect(cleanup(takes, { answered: true })).toEqual([]);
+  });
+
+  it("a fix of main may not make a test check less either: skip it, or take an assertion out", () => {
+    const less = [
+      file("test/a.test.ts", { patch: '@@\n-it("x", () => {\n+it.skip("x", () => {' }),
+      file("test/e2e/b.spec.ts", { patch: "@@\n+  test.fixme();" }),
+      file("test/c.test.ts", { patch: "@@\n-  expect(a).toBe(1);\n-  expect.soft(b).toBe(2);\n+  expect(a).toBe(1);" }),
+      file("etl/test_d.py", { patch: "@@\n-        self.assertEqual(a, 1)" }),
+      file("test/e.test.ts", { patch: undefined, deletions: 0 }),
+      file("test/f.test.ts", { status: "removed" }),
+    ];
+    expect(testsTaken(less)).toEqual(["test/f.test.ts"]);
+    expect(testsWeakened(less).sort()).toEqual(["etl/test_d.py", "test/a.test.ts", "test/c.test.ts", "test/e.test.ts", "test/e2e/b.spec.ts", "test/f.test.ts"]);
+    // The change that turned main green on 31 December, a new test, a moved one and code.
+    expect(testsWeakened([
+      file("test/e2e/plan-sheet.spec.ts", { patch: "@@\n-const PACE = { minutes: 600 };\n+const PACE = { minutes: 1440 };" }),
+      file("test/g.test.ts", { patch: '@@\n+it("y", () => {\n+  expect(1).toBe(1);' }),
+      file("test/h.test.ts", { status: "renamed", previous_filename: "test/i.test.ts", patch: undefined, deletions: 0 }),
+      file("src/a.ts", { patch: "@@\n-expect(1)" }),
+    ])).toEqual([]);
   });
 
   it("cleanup stays out of src/db until the split is done, and out of the database always", () => {

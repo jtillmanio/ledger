@@ -102,7 +102,7 @@ export const OUTCOMES = ["planned", "pr", "owner-pr", "question", "blocked", "wa
 export const OUTCOME_SCHEMA = {
   type: "object",
   properties: {
-    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on. waiting: a command or subagent you started still runs, and you go on when it reports. nothing: only for an upkeep job, when nothing is worth a PR." },
+    outcome: { type: "string", enum: OUTCOMES, description: "planned: the checked plan is committed. pr: the task's PR is open and closed out. owner-pr: a PR only the owner can merge is open. question: one decision is the owner's. blocked: you can't go on. waiting: a command or subagent you started still runs, and you go on when it reports. nothing: only for an upkeep job, when nothing is worth a PR, and for a fix of main that no change here can make." },
     pr: { type: ["integer", "null"], description: "The PR's number, for pr and owner-pr" },
     summary: { type: "string", description: "One sentence for the owner's phone: what was done or what is needed" },
     question: { type: ["string", "null"], description: "For question, blocked and owner-pr, in Markdown: what is blocked and what it holds up, one question, numbered options, your recommendation, links. It is public: no secret, no personal detail" },
@@ -135,7 +135,18 @@ export function planPrompt(task) {
   return `Write the plan for ${task.id} and no code. Follow .claude/skills/implement-task/SKILL.md, Phase 0 (leave \`status\` as it is) and Phase 1 steps 1 to 3, with .claude/project/implement-task.md. The plan must stand on its own: another session, on another model, builds from it without your notes. ${gate}`;
 }
 
-/** An upkeep job has no task file, so it brings its own prompt (upkeep-jobs.mjs). */
+/** What the session that fixes a red `main` is told (D-298). `run` is main's failed CI run. */
+export const fixMainPrompt = (run, branch) => `CI on \`main\` is red. While it is, no lane starts a task and most pull requests can't merge. Your job is to make it green. This is no task: there is no task file, no roadmap entry and nothing to tick.
+
+1. Read what failed in run ${run.id}, on commit ${run.head_sha}: \`gh run view ${run.id} --log-failed\`. It failed twice, so it is no one-off. Compare with the last green run on \`main\`, and read what merged since. The cause may also be the day or the hour: a test that breaks on the last day of a month merged long ago.
+2. Find the cause and prove it: make the failure happen here, and see it pass with your change. Say so when it can't be made to happen here.
+3. Make the smallest change that removes the cause. If the code is wrong, fix the code, with a test that would have failed. If the test is wrong, fix it so that it checks the same thing on any day and on any machine.
+4. Never take out, skip or loosen a test, raise a limit or a timeout, or add a retry to get past the failure. If only that would help, or a revert of someone's merged work would, end with the outcome "question".
+5. Run /verify, then push the branch \`${branch}\` and open its PR, ready for review. Keep that branch's name: CI runs every browser test for it, and the merge gate knows by it that this PR fixes main. The PR says **What**, **Why** (the cause), **How it was verified**, **Judgment calls** and **Follow-ups**. End with the outcome "pr".
+
+If no change in this repo can fix it (a service is down, a key has run out), or \`main\` already holds the fix, change nothing and end with the outcome "nothing", with the reason as the summary.`;
+
+/** An upkeep job and a fix of main have no task file, so they bring their own prompt. */
 export const workPrompt = (task) => task.prompt ?? `/implement-task ${task.id} --unattended`;
 
 /** What a session that stopped half-way is told. */
