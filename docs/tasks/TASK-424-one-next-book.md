@@ -24,7 +24,7 @@ Whichever screen you ask, the next book of a series is the same one, and a count
 - Roadmap: `docs/05-roadmap.md` § 6.109 (M21; screen audit, batch AA). Feature F-45. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
 - **The finding**, SA-101 in `docs/review/screen-audit.md` § *Progress*, checked on `main` at `ef0dad9f`: `series_next` in `progressRows` (`src/db/progress-queries.ts`) puts a passed novella last; `seriesPage` (`src/db/grouping-queries.ts`) takes the first unread by position. The *read* and *total* of a completed or waiting series on Progress are `main_read` and `main_total`.
 - **One rule in one place:** the plan says where (a function or view in `etl/views.sql`, or one query fragment, as `test/query-fragments.test.ts` checks), so the two can't drift again.
-- **For the owner, at the plan gate: does *Series you've started* follow too?** It says *Mike* today. Its order (`started_series()`, `follow_queue`) also picks the book a finish offers next, so changing it changes what *Finished* suggests. It wasn't asked before; until it is, *Started* and the finish stay as they are.
+- *Settled by the owner, 2026-12-31 (D-296), so don't ask again:* *Series you've started* follows the same rule. It says *Mike* today. Its order (`started_series()`, `follow_queue`) also picks the book a finish offers next, so what *Finished* suggests changes with it, and the owner knows. The plan lists every reader of that order and gives each a test.
 - D-228 left the dashboard's *Or keep going* as it was: leave it.
 - 6.94 (TASK-405) settles the totals of *Started* and the series page. *main books* here is a different count, said in words beside it.
 - TASK-387 and TASK-388 change Progress's pieces: build on whichever is Done.
@@ -48,7 +48,7 @@ more when it has none.
 
 ## Out of scope
 
-- *Series you've started*, the finish's next book and *Or keep going*, unless the owner says so at the gate.
+- *Or keep going*'s own choice of what to show (D-228). The plan says whether the shared order reaches it, and asks if it does.
 - Universes and authors.
 
 ## Files likely touched

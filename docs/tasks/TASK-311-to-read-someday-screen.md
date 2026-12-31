@@ -1,6 +1,6 @@
 ---
 id: TASK-311
-title: 5.20 To read someday: the series and the books, on one list (3 of 4) — the screen
+title: 5.20 To read someday: the series and the books, on one list (3 of 3) — the screen
 status: Ready
 depends_on: [TASK-309, TASK-310]
 size: M
@@ -13,7 +13,7 @@ plan_status: none
 planned_at_commit:
 ---
 
-# TASK-311 — 5.20 To read someday: the series and the books, on one list (3 of 4) — the screen
+# TASK-311 — 5.20 To read someday: the series and the books, on one list (3 of 3) — the screen
 
 ## Goal
 
@@ -22,8 +22,9 @@ Your old To-Read tab is back as one list: the series you mean to start and the s
 ## Context
 
 - Roadmap: `docs/05-roadmap.md` § 5.20 (M17; owner intakes 2026-12-01 and 2026-12-04). Feature F-38. Its **Check:** is AC-1, verbatim; the owner agrees it by merging or edits it first.
-- **Split, 3 of 4.** TASK-309's frames settle where the list lives and how it looks: build those. TASK-310 has the read and the writes.
+- **Split, 3 of 3.** Its merge ticks 5.20. TASK-309's frames settle where the list lives and how it looks: build those. TASK-310 has the read and the writes.
 - **Reused:** the plan picker (`src/components/PlanPicker.tsx`, 2.3), the one-tap start (`src/components/StartBook.tsx`, 5.30), the row's cover and place line (`src/components/Cover.tsx`, `src/components/BookPlace.tsx`), and Add books as a sheet (`src/components/AddBooksButton.tsx`).
+- *Settled by the owner, 2026-12-31 (D-296), so don't ask again:* the list is a page of its own, `/books/to-read`, and its lines are ordered by hand. `src/components/ReorderList.tsx` has the drag, the keys and the announcements.
 - **A series line opens in place:** a disclosure button with its state and count in its name.
 - A new route needs its `loading.tsx` and `error.tsx`, and a row in the route table (`docs/02-architecture.md` § Routes and data access).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
@@ -36,9 +37,7 @@ Your old To-Read tab is back as one list: the series you mean to start and the s
 `npm test`: adding *First Law* by Joe Abercrombie
 puts one entry on the list and no `books` row; starting it puts *The
 Blade Itself* at Someday, removes the series' own entry, and lists the
-book under *First Law*; the import
-offers each `reason = series` row of a fixture `wishlist_review.csv`,
-and only the accepted ones are listed. A Someday book with no series is
+book under *First Law*. A Someday book with no series is
 listed on its own, two Someday books of one series are one line naming
 the series, and a book planned for 2027-Q1 or On deck is not listed. In
 the browser (0.11) at 390 and 1280px, the series line opens to its books
@@ -50,7 +49,7 @@ in series order, a book's *Plan…* opens 2.3's picker, and axe passes.
 
 ## Out of scope
 
-- Bringing the old list in (TASK-312).
+- Importing the old list: the owner adds those series by hand (D-296).
 - Filters by genre or length: the Library has them.
 
 ## Files likely touched

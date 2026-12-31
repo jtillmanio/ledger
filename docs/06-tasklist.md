@@ -553,7 +553,7 @@ with the task that first reads it.
 | ✅ | 5.17b → TASK-122, TASK-123 | Own it from Search and By hand | S | _From TASK-094 (PR #268)_ | 5.17 |
 | ✅ | 5.18 → TASK-130 | A Parked book stays out of the plan and the listen queue, through every undo | S | _From TASK-127 and TASK-111 (PR #304, PR #311); pulled ahead of 1.26 (D-172); Check proposed_ | 5.15 |
 | ✅ | 5.19 → TASK-308 | A series whose id isn't the slug of its name is reachable by hand | S | _From TASK-142 (PR #347); Check proposed_ | 5.9b |
-|  | 5.20 → TASK-309, TASK-310, TASK-311, TASK-312 | To read someday: the series and the books, on one list | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061), widened 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.9, 1.15 |
+|  | 5.20 → TASK-309, TASK-310, TASK-311 | To read someday: the series and the books, on one list | M | _Owner intake, 2026-12-01, at 1.26 (TASK-061), widened 2026-12-04 (D-210); not a cutover gate; Check proposed_ | 5.9, 1.15 |
 | ✅ | 5.21 → TASK-168 | The quarter and year you're in count only the time left | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.1, 2.10b |
 | ✅ | 5.22 → TASK-169 | The plan opens on the quarter you're in | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.3 |
 | ✅ | 5.23 → TASK-170 | The plan sheet finds a book by its series or universe | S | _Owner intake, 2026-12-01, at 1.26 (TASK-061); not a cutover gate; Check proposed_ | 2.10c |

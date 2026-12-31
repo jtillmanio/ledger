@@ -836,8 +836,8 @@ tidy it.
   stops importing `extract` (and pandas with it). Then delete the rest, its tests and
   its docs. Development becomes `db:refresh`, then `load:comics`. Needs question 7.
 - **Also touched:** `.claude/kit.json` and `.claude/settings.json` name these commands.
-- **Overlap:** TASK-312 reads `etl/data/wishlist_review.csv`, so keep that file until it
-  is done. TASK-265 changes the sync.
+- **Overlap:** the owner adds series by hand from `etl/data/wishlist_review.csv` (D-296),
+  so keep that file until they say they are done. TASK-265 changes the sync.
 
 ### TD-49: The bash loaders' live guard is weaker than the PowerShell one
 - **Where:** `etl/load.sh:18`, `etl/rebuild.sh:31`, `etl/load-comics.sh:31`
