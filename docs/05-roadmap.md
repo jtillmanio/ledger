@@ -9351,7 +9351,7 @@ it is converted.
     reports the book by name; a book stored as -700 says *Published 700 BC*, and
     *Le Morte d'Arthur* keeps 1485.
 
-- ☐ 6.104 **A failed save in the books catalog reads right** · S. From the screen
+- ☑ 6.104 **A failed save in the books catalog reads right** · S. From the screen
   audit (batch V: SA-28, SA-72, SA-76, `docs/review/screen-audit.md`). A failed
   rename says *Rename shelf is as it was*, a dropped connection shows the browser's
   own *Failed to fetch*, and a ranking that didn't save leaves *or* beside one

@@ -1,7 +1,7 @@
 ---
 id: TASK-416
 title: 6.104 A failed save in the books catalog reads right
-status: In progress
+status: Done
 depends_on: [TASK-372]
 size: S
 model: sonnet
@@ -31,16 +31,16 @@ When a save doesn't go through, the message says what happened in the app's own 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 with the connection dropped: renaming a shelf says the shelf's own name is as
 it was; *Use Hardcover's date* and *Remove* on *Coming out* say they couldn't
 reach the server; and in *Rank it*, after the last pick, no lone *or* is shown,
 while it saves or once it has failed.
-- [ ] AC-2: Given a refusal the server put into words, those words still show, on both controls.
-- [ ] AC-3: After a failed rename the shelf's old name shows, and *Retry* sends the new one.
-- [ ] AC-4: After a failed ranking, *Try again* saves the same place without asking the questions again.
-- [ ] AC-5: The messages meet the UX floor (`docs/04-design.md` § 10): announced once, readable at 360px; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a refusal the server put into words, those words still show, on both controls.
+- [x] AC-3: After a failed rename the shelf's old name shows, and *Retry* sends the new one.
+- [x] AC-4: After a failed ranking, *Try again* saves the same place without asking the questions again.
+- [x] AC-5: The messages meet the UX floor (`docs/04-design.md` § 10): announced once, readable at 360px; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -60,7 +60,9 @@ while it saves or once it has failed.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- (from the plan; written at close-out) `ThisOrThat` keeps the last pair on screen while a place saves and after it fails, and *Try again* sends the same place, so the song sorter needs nothing of its own for it. → `docs/tasks/TASK-236-song-sorter.md` § Context
+- `ThisOrThat` keeps the last pair on screen while a place saves and after it fails, and *Try again* sends the same place, so the song sorter needs nothing of its own for it. → `docs/tasks/TASK-236-song-sorter.md` § Context
+- At 360px some titles on *Coming out* break mid-word on rows with no message (seen in the browser walk on the development data). It is screen audit SA-36, and the task that fixes it needs to keep this task's rule for the line under *Got it*. → `docs/tasks/TASK-401-titles-get-the-width.md` § Context
+- The focus work on the books screens needs to know that the *Coming out* row's status line stays mounted, and that the sorter's cards and *Try again* no longer go away. → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 
 ## Plan
 
@@ -173,7 +175,7 @@ Run only these locally: `node scripts/test-files.mjs test/e2e/shelves.spec.ts te
 
 - A drawn toast or a resize could close or redraw something in the browser tests. If a state doesn't survive the resize, set it up again at that width; don't drop the width.
 - A fixed toast can make axe's `target-size` fail on something behind it (`helpers.ts` says so). If it does in `shelves.spec.ts`, run that one rule with `.toast-region` as `include`, and the others on the whole page.
-- `.tot-card[aria-disabled="true"]` has a *progress* cursor, so with a mouse the cards show it after a failure too. Left as it is: `globals.css` stays out of this.
+- `.tot-card[aria-disabled="true"]` has a *progress* cursor, so with a mouse the cards show it after a failure too. Left as it is: `globals.css` stays out of this (but see Revision 1, below, for one rule about another line).
 
 ### Judgment calls (for the PR)
 
@@ -194,6 +196,8 @@ Run only these locally: `node scripts/test-files.mjs test/e2e/shelves.spec.ts te
 _Filled by /implement-task. One line per round._
 
 - Tests before the change: 16 of the component tests failed for the reasons the plan gave; after it, 363 pass in the three files. Browser specs `6.104` (w390-light): 3 PASS.
+- Verify R1 PASS | Spec R1 APPROVE | Audit R1 PASS | UI R1 not run (the dev server hit its time limit) → R2 PASS | Close-out check APPROVE
+- The audit's note that *Try again* keeping its place was held by reading only: with `error &&` put back in its condition, "Try again sends the same place" fails on the button's identity; restored.
 
 ## Blocked
 
@@ -201,7 +205,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1

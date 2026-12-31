@@ -28,6 +28,7 @@ On the books screens, planning, finishing or moving one book after another needs
 - Use TASK-418's helper. A move made from a sheet also has the sheet's own return of focus: where the control that opened it has gone, the helper's target wins.
 - On the dashboard no row is left behind: focus goes to the bar's new main button, or the heading.
 - TASK-241 changes `ThumbBar.tsx`, TASK-311 `PlanPicker.tsx`, TASK-321 `CollectionList.tsx`, `BookStatus.tsx` and `Collection.tsx`.
+- *From TASK-416 (6.104, PR #746):* a *Coming out* row's line for a failed *Got it* or *Remove* (`GotIt.tsx`) is now always on the page (`role="status"`, `sr-only` while empty), so it is announced: keep it mounted. In *Rank it*, both cards and *Try again* stay through a save and a failure, so focus stays on the button pressed (`ThisOrThat.tsx`).
 
 ## Acceptance criteria
 
