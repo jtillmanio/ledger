@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type KeyboardEvent, type RefObject } from "react";
+import type { MarkUndo } from "@/lib/mark";
 
 /**
  * A button that goes away hands the keyboard's place on (6.106): when a press made with the keyboard takes its own
@@ -17,7 +18,7 @@ import { useLayoutEffect, useRef, type ComponentPropsWithoutRef, type KeyboardEv
 export type HandOnTo = {
   /** The rows' same control: drawn as `data-hand-on`. */
   kind: string;
-  /** Where focus goes when no row is left: selectors inside `main`, tried in order. */
+  /** Where focus goes when no row is left: selectors inside `main` (the page, for a control outside it), in order. */
   rest: string[];
 };
 
@@ -68,6 +69,12 @@ export function comesBack(id: string) {
   expected = held || (last === "key" && nothingFocused()) ? { id, held, until: Date.now() + 5000 } : null;
 }
 
+/** A mark's `undo`, with each Undo also sending focus back to the control with this id. */
+export const returning = (undo: MarkUndo, id: string): MarkUndo => ({
+  fail: undo.fail,
+  push: (e) => undo.push({ ...e, undo: async () => { await e.undo(); comesBack(id); } }),
+});
+
 /** Takes the focus `comesBack` promised, when the element is drawn or becomes `id`. */
 export function useArrival(id: string, ref: RefObject<HTMLElement | null>, selector?: string) {
   useLayoutEffect(() => {
@@ -84,7 +91,8 @@ export function useArrival(id: string, ref: RefObject<HTMLElement | null>, selec
   }, [id, ref, selector]);
 }
 
-function useHandOn<T extends HTMLElement>(id: string, to: HandOnTo) {
+/** The ref for a control that leaves, for a component that can't be drawn as one of the two below. */
+export function useHandOn<T extends HTMLElement>(id: string, to: HandOnTo) {
   const ref = useRef<T>(null);
   useArrival(id, ref);
   useLayoutEffect(() => {

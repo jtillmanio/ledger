@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 
 /** When the button turns green, and when the next label arrives (STYLE_GUIDE §14.3). */
 export const CONFIRM_MS = 120;
@@ -27,7 +27,7 @@ type Phase = "idle" | "press" | "confirm" | "next";
  * rest at once, so the green never outlasts the revert; the error toast
  * (1.8d) says what happened.
  */
-export default function MarkButton({ idle, done, onMark, disabled }: {
+export default function MarkButton({ idle, done, onMark, disabled, ref }: {
   /** The verb at rest: "Mark #141 read". */
   idle: string;
   /** What the confirmation reads: "✓ #141 read". */
@@ -36,6 +36,8 @@ export default function MarkButton({ idle, done, onMark, disabled }: {
   onMark: () => Promise<boolean> | boolean;
   /** Nothing to mark: the button stays, `aria-disabled`. */
   disabled?: boolean;
+  /** For a bar whose mark button can leave the page (6.106). */
+  ref?: Ref<HTMLButtonElement>;
 }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [shown, setShown] = useState({ idle, done });
@@ -69,6 +71,7 @@ export default function MarkButton({ idle, done, onMark, disabled }: {
   const text = phase === "press" ? shown.idle : phase === "confirm" ? shown.done : idle;
   return (
     <button
+      ref={ref}
       type="button"
       className="btn mark"
       data-state={phase}

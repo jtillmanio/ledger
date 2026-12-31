@@ -2,9 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { comesBack, HandOnButton, type HandOnTo } from "@/components/HandOn";
+import { HandOnButton, returning, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
-import type { MarkUndo } from "@/lib/mark";
 import { markWatched, type WatchMark } from "@/lib/watch-mark";
 
 /** The row's own mark: with no row left, the tab (a status screen) or the page's heading (the dashboard). */
@@ -23,10 +22,7 @@ export default function WatchMarkButton({ mark, className = "btn sec sm" }: { ma
   const held = useRef(false);
   const id = `mark:${"seasonId" in mark.target ? mark.target.seasonId : mark.target.titleId}`;
   // Undo brings the row back, or this row's own season: focus goes to it.
-  const back: MarkUndo = {
-    fail: undo.fail,
-    push: (e) => undo.push({ ...e, undo: async () => { await e.undo(); comesBack(id); } }),
-  };
+  const back = returning(undo, id);
   async function press() {
     if (held.current) return;
     held.current = true;

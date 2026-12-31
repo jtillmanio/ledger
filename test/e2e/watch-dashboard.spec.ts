@@ -222,6 +222,22 @@ test("an Also line marked with the keyboard hands focus to the page's heading, a
   await expect(also).toBeFocused();
 });
 
+// The bar below 1024px and the page header from there draw the same verb: each hands on for itself.
+for (const [width, verbs] of [[390, ".actionbar"], [1280, ".headverbs"]] as const) {
+  test(`marking the last title in Now from ${verbs} with the keyboard goes to the heading, and Undo returns (6.106, AC-1)`, ONCE, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/watch");
+    const mark = page.locator(verbs).getByRole("button", { name: "Mark S2 watched" });
+    await hydrated(mark);
+    await mark.focus();
+    await page.keyboard.press("Enter");
+    await expect(nowSlot(page).locator(".now-name")).toHaveText("Nothing under way");
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(mark).toBeFocused();
+  });
+}
+
 test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens its sheet (AC-3)", ONCE, async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`); });
