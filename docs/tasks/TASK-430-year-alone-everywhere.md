@@ -28,6 +28,7 @@ A book Hardcover knows only the year of reads as that year on every screen, and 
 - **For the plan gate:** does a year-alone book leave the *Coming out* and *Catch up* reasons altogether, or show there with the year (*Out 2027*)? The Check asks only that no reason calls it out or says *1 Jan*. Proposed: it leaves both, since it has no day to plan by.
 - The function changes with `CREATE OR REPLACE`, no column. Roadmap 6.80 may have moved the queries. Design: `design/mockups.html` § `releases` for how a year alone reads. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`.
 - *Settled in the lanes PR, so don't ask again:* a year-alone book leaves both reasons, *Coming out* and *Catch up*.
+- *From TASK-441 (6.83, PR #736):* the comment above `plan_sheet` in `etl/views.sql` (*What the planning sheet suggests…*) says `planSuggestions` reads the room left. That function is gone; `planRoom` reads it. Correct the comment while you edit the file.
 
 ## Acceptance criteria
 

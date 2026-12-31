@@ -1,7 +1,7 @@
 ---
 id: TASK-441
 title: 6.83 What the split's tests found is cleared up
-status: In progress
+status: Done
 depends_on: [TASK-380, TASK-385]
 size: M
 model: opus
@@ -30,17 +30,17 @@ A rule about books has one home, and no database function is kept only for its t
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test`: `test/query-fragments.test.ts` and `test/write-rules.test.ts` find each
 of the two rules in one declaration, or a test runs both copies over the same
 books and gets the same answers; the list of functions nothing calls holds only
 names whose comment gives the task or the owner's answer that keeps them; and
 no test's expected answer changes.
-- [ ] AC-2: Given a title differing only in case, two authors with one title, and a removed book, the check before an add and the add itself agree on every one.
-- [ ] AC-3: Given a book with an undated read, two reads on one day and a reread, the Library and the Calibre sync name the same latest read.
-- [ ] AC-4: Each test that called a function now gone calls what the app runs, with its expected values untouched; the PR lists old call and new call.
-- [ ] AC-5: The number of tests doesn't drop, bar a test that only proved a function now gone, each named in the PR.
+- [x] AC-2: Given a title differing only in case, two authors with one title, and a removed book, the check before an add and the add itself agree on every one.
+- [x] AC-3: Given a book with an undated read, two reads on one day and a reread, the Library and the Calibre sync name the same latest read.
+- [x] AC-4: Each test that called a function now gone calls what the app runs, with its expected values untouched; the PR lists old call and new call.
+- [x] AC-5: The number of tests doesn't drop, bar a test that only proved a function now gone, each named in the PR.
 
 ## Out of scope
 
@@ -61,6 +61,9 @@ no test's expected answer changes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The comment above `plan_sheet` in `etl/views.sql` still names `planSuggestions`, which is gone (`planRoom` does what it says). Editing that file would make this PR level 4 → docs/tasks/TASK-430-year-alone-everywhere.md § Context
+- `latestRead`, `readBefore` and `readSortsAfter` (`book-read-writes.ts`), `latestReadId` (`calibre-sync.ts`) and `bookReads` keep their own sort for the latest read → not tracked: the roadmap's rule is the join, and the comment on `latestRead` names each of them
 
 ## Plan
 
@@ -123,7 +126,12 @@ AC-2 and AC-3 pin behaviour that already holds, so they pass on the old code too
 
 ## Review log
 
-Plan check R1 CHANGES (5) → R2 PASS | Breaks: 5 of 5 failed their test, each put back | Verify R1 PASS (7,330 vitest, 446 ETL)
+- Plan check R1 CHANGES (5 points) → R2 PASS.
+- Breaks: 5 of 5 failed their test, each put back.
+- Verify R1 PASS (7,330 vitest, 20 skipped; Python 446) → R2 PASS on `d0fe5a7a`, after a final newline was put back.
+- Spec R1 APPROVE | Schema R1 APPROVE (2 minor: the comment on `latestRead` left out `latestReadId`, fixed; `etl/views.sql`'s comment, a follow-up) | Audit R1 PASS (7 breaks of its own, two of them on one side only) | ui-verifier: not applicable.
+- Verify R3 PASS, after the comment fix (the same counts).
+- Follow-ups check R1 APPROVE (minor: the note to TASK-430 named `plan_suggestions`; the comment is above `plan_sheet`, fixed).
 
 ## Blocked
 
@@ -131,7 +139,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

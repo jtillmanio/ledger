@@ -9066,7 +9066,7 @@ it is converted.
     rows before and after, in every sort order and both directions; and
     `src/db`'s shared modules import nothing from watch but its pieces.
 
-- ☐ 6.83 **What the split's tests found is cleared up** · S. From TASK-374 (6.79,
+- ☑ 6.83 **What the split's tests found is cleared up** · S. From TASK-374 (6.79,
   PR #657), whose tests read every `src/db` module for the first time. After 6.79
   and 6.80, so that no move PR changes a function. Two rules are written twice: the
   match of a title and an author to a book (`booksNamed` and `bookMatches`), and the
