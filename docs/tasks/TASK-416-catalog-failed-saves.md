@@ -1,7 +1,7 @@
 ---
 id: TASK-416
 title: 6.104 A failed save in the books catalog reads right
-status: Ready
+status: In progress
 depends_on: [TASK-372]
 size: S
 model: sonnet
@@ -185,9 +185,15 @@ Run only these locally: `node scripts/test-files.mjs test/e2e/shelves.spec.ts te
 
 - TASK-236 (songs, no plan yet): `ThisOrThat` keeps the last pair on screen while a place saves and after it fails, and *Try again* sends the same place, so songs need nothing of their own for it. → `docs/tasks/TASK-236-song-sorter.md` § Context, needs no approval
 
+### Revision 1 (in the build, 2026-12-31)
+
+`src/app/globals.css` joins the files, one rule below 768px: `.rel-got .row-sub` takes the buttons' width and adds none of its own. The 360px screenshot showed *Not removed: couldn't reach the server* widening the column to its 45% cap, so the row's title broke mid-word (*Dat / e / Typ / ed*). Any long refusal did that before this task, and AC-5 asks for the row to be readable at 360px. The releases browser test holds it: it failed at 144px against 111px of buttons, then passed. Still level 3.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Tests before the change: 16 of the component tests failed for the reasons the plan gave; after it, 363 pass in the three files. Browser specs `6.104` (w390-light): 3 PASS.
 
 ## Blocked
 

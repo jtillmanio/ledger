@@ -20,7 +20,8 @@ import ListLoading from "../../src/app/books/shelves/loading";
 import ShelfLoading from "../../src/app/books/shelves/[id]/loading";
 import { testSql, type TestSql } from "../db";
 import {
-  FEEL, FLOOR, FLOOR_MOTION, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour,
+  FEEL, FLOOR, FLOOR_MOTION, colouredWith, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot,
+  tokenColour,
 } from "./helpers";
 
 // Writes, and what it checks doesn't change with the width: runs once, in w390-light.
@@ -333,6 +334,53 @@ test("Remove from shelf: the floor with its toast shown (axe, contrast, nothing 
   await floor(page);
   await expect(toast).toBeVisible();
   await screenshot(page, info, "shelf-removed");
+});
+
+// Task 6.104 (TASK-416): the failed save's words, at each `ui.viewports` width in both themes. The toast is outside
+// main, so the floor is read off the page and the toast, not through floor().
+test("6.104: a rename that didn't save names the shelf, and Retry saves it", ONCE, async ({ page }, info) => {
+  test.slow(); // twelve rounds of checks and screenshots
+  const RENAMED = "E2E Sh Renamed";
+  const route = `**/api/shelves/${FIVE.id}`;
+  let sent = 0;
+  await page.route(route, (r) => { sent += 1; return r.abort(); });
+  await open(page, `/books/shelves/${FIVE.id}`);
+  const heading = page.getByRole("heading", { level: 1 });
+  const name = heading.getByRole("button");
+  await hydrated(name);
+  await name.click();
+  const field = page.getByRole("textbox", { name: "Rename shelf" });
+  await field.fill(RENAMED);
+  await field.press("Enter");
+
+  const toast = page.locator(".toast");
+  const said = `Couldn't save. ${FIVE.name} is as it was.`;
+  await expect(toast).toContainText(said);
+  await expect(heading).toHaveText(FIVE.name);
+  expect((await shelfRow(FIVE.id)).name).toBe(FIVE.name);
+
+  const retry = toast.getByRole("button", { name: "Retry" });
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    // The toast lasts 8 seconds: send again for a fresh one, then hover to hold it.
+    const before = sent;
+    await retry.click();
+    await expect.poll(() => sent).toBe(before + 1);
+    await expect(toast).toContainText(said);
+    await toast.hover();
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, AXE);
+      expect(await contrastFailures(page)).toEqual([]);
+      expect(await colouredWith(page, ".toast", "--danger")).toEqual([]);
+      await screenshot(page, info, `6.104-rename-${width}-${colorScheme}`);
+    }
+  }
+
+  await page.unroute(route);
+  await retry.click();
+  await expect.poll(async () => (await shelfRow(FIVE.id)).name).toBe(RENAMED);
 });
 
 test("Shelves is current in the nav on the list and on a shelf's page; + Add to shelf opens Add books with that shelf chosen (AC-4)", FLOOR, async ({ page }) => {

@@ -844,6 +844,46 @@ test("5.57 AC-4: Use Hardcover's date saves it as Hardcover's and moves the row,
   });
 });
 
+// Task 6.104 (TASK-416): a dropped connection reads in the app's words, at each `ui.viewports` width in both themes.
+test("6.104: Use Hardcover's date and Remove say they couldn't reach the server", ONCE, async ({ page }, info) => {
+  test.slow(); // twelve rounds of checks and screenshots
+  await withDates(async (sql) => {
+    await page.route("**/api/releases", (route) => route.abort());
+    await page.goto("/books/releases");
+    const row = rowOf(page, TYPED_TITLE);
+    const use = page.getByRole("button", { name: `Use Hardcover's date: ${TYPED_TITLE}` });
+    await hydrated(use);
+    await use.click();
+    await expect(row.locator('.rel-theirs [role="status"]')).toHaveText("Not saved: couldn't reach the server");
+    await more(page, TYPED_TITLE).click();
+    await page.getByRole("menuitem", { name: "Remove" }).click();
+    await expect(row.locator('.rel-got [role="status"]')).toHaveText("Not removed: couldn't reach the server");
+
+    await row.scrollIntoViewIfNeeded();
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      // On a phone Remove's line wraps under the buttons: a wider column would break the title mid-word.
+      if (width < 768) {
+        const [column, buttons] = [(await row.locator(".rel-got").boundingBox())!, (await row.locator(".rel-verbs").boundingBox())!];
+        expect(column.width).toBeLessThanOrEqual(buttons.width + 1);
+      }
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expectNoHorizontalScroll(page);
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page)).toEqual([]);
+        expect(await dangerIn(page)).toEqual([]);
+        await screenshot(page, info, `6.104-releases-${width}-${colorScheme}`);
+      }
+    }
+
+    // Nothing was written: the date is still yours, and the book is still here.
+    expect((await sql`SELECT release_date, source FROM releases WHERE book_id = ${CHECKED.typed}`)[0])
+      .toEqual({ release_date: "2097-05-04", source: "hand" });
+    expect(await removedAt(CHECKED.typed)).toBe(false);
+  });
+});
+
 test("5.57 AC-1, AC-6, 5.57b AC-5: a moved book's row reads was 4 May; a year alone has its own heading after its months; the typed one's offer and Check dates meet the floor: 44px on a phone, nothing red, axe and contrast", FEEL, async ({ page }, info) => {
   const least = (page.viewportSize()?.width ?? 0) < 768 ? 44 : 24;
   await withDates(async () => {
