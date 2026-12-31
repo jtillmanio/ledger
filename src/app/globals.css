@@ -2636,6 +2636,8 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .rel-got .row-sub{text-align:right;margin-top:0}
 .rel-row .menu .opt{min-height:44px}
 @media (min-width:768px){ .rel-got .btn{min-height:32px} .rel-row .menu .opt{min-height:36px} }
+/* On a phone a failed save's line wraps to the buttons' width: a wider column would break the title mid-word (6.104). */
+@media (max-width:767px){ .rel-got .row-sub{align-self:stretch;contain:inline-size} }
 /* *Add a book* (task 5.28): beside the heading, wrapping under it when the row is too narrow; 44px on a phone
    and 32px from the tablet up, as *Got it* is. The empty slate's is the same size. */
 .rel-head{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}

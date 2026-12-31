@@ -134,6 +134,8 @@ export function ShelfHeading({ shelfId, name }: { shelfId: string; name: string 
           label="Rename shelf"
           add={{ text: "Rename shelf" }}
           saved={(text) => `Renamed to ${text}`}
+          // *Rename shelf* is the field's name, not the thing that stayed: a failed rename names the shelf.
+          kept={(text) => text}
           multiline={false}
           required
           describedBy={hint}

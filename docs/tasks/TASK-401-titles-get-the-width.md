@@ -33,6 +33,7 @@ On a phone you can read every title in a list and tell two books by the same aut
 - A row that grows taller keeps its menu, its handle and its *Got it* where the thumb finds them now.
 - The skeletons draw these rows; TASK-330 and TASK-331 compare each to its page, so a row that gains a line changes its `loading.tsx` too.
 - TASK-237, TASK-321, TASK-371 and TASK-372 also change some of these files.
+- *From TASK-416 (6.104, PR #746):* on *Coming out*, a failed save's line under *Got it* wraps to the buttons' width below 768px (`globals.css`, `.rel-got .row-sub`), so it takes nothing from the title; the `6.104` test in `releases.spec.ts` holds it. Some titles there still break mid-word at 360px on rows with no message (seen on the development data), which is SA-36.
 - Rules: `.claude/rules/ui.md` (phone first); design `design/mockups.html` § `queue`, `releases`, `blist`, `shelves`: redraw the rows that change.
 
 ## Acceptance criteria

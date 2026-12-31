@@ -35,7 +35,7 @@ export class Refused extends Error {}
  * points its description at the element saying what it does (*Rename shelf*).
  */
 export default function InlineText({
-  value, label, add, save, saved, textClass = "", multiline = true, required = false, describedBy, maxLength = 10_000,
+  value, label, add, save, saved, kept, textClass = "", multiline = true, required = false, describedBy, maxLength = 10_000,
 }: {
   value: string | null;
   /** The field's name: *Note on Wizard and Glass*. */
@@ -45,6 +45,8 @@ export default function InlineText({
   save: TextSave;
   /** The toast's line: *Saved the note on Wizard and Glass*; or made from the text saved, *Renamed to Cozy*. */
   saved: string | ((text: string) => string);
+  /** What a failed save says stayed, made from the old text (a shelf's name); left out, it is `label`. */
+  kept?: (text: string) => string;
   textClass?: string;
   multiline?: boolean;
   /** An empty text is no text to save: the field closes with the old one (a shelf's name). */
@@ -96,8 +98,9 @@ export default function InlineText({
       router.refresh();
     } catch (e) {
       setShown(prior);
+      const stayed = kept && prior ? kept(prior) : label;
       if (e instanceof Refused) undo.notify(e.message);
-      else undo.fail({ label: `Couldn't save. ${label} is as it was.`, retry: () => void commit(text, prior) });
+      else undo.fail({ label: `Couldn't save. ${stayed} is as it was.`, retry: () => void commit(text, prior) });
     }
   }
 

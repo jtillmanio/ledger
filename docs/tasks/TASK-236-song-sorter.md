@@ -28,6 +28,7 @@ You can rank an album's songs by picking the one you like more of two, a few pic
 - **Resuming** (C14): reopening a half-ranked album shows how many are placed and goes on with the next unranked song; nothing placed is asked again.
 - New browser specs carry the `music` area.
 - Decisions: D-101, D-177 (MR-Q12). Design: C13, C14; mockup `thisorthat`; `design/STYLE_GUIDE.md` § 17.4 Music.
+- *From TASK-416 (6.104, PR #746):* `ThisOrThat` keeps the last pair on screen, unavailable, while a place saves and after it fails, and *Try again* sends the same place without asking again. Songs need nothing of their own for it.
 
 ## Acceptance criteria
 

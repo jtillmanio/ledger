@@ -16,7 +16,7 @@ import TopError from "../../src/app/books/top/error";
 import TopLoading from "../../src/app/books/top/loading";
 import TopEmpty from "../../src/components/TopEmpty";
 import { testSql, type TestSql } from "../db";
-import { FLOOR, atRest, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
+import { FLOOR, atRest, colouredWith, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
 // Writes or sets its own viewport: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -27,6 +27,8 @@ const AXE = [
   "aria-valid-attr-value", "aria-hidden-focus", "list", "listitem", "landmark-unique", "duplicate-id-aria",
   "target-size", "heading-order", "label", "select-name",
 ];
+// The sorter's sheet, checked on its own: the page under it has the headings and landmarks.
+const SHEET_AXE = AXE.filter((r) => r !== "landmark-unique" && r !== "heading-order" && r !== "select-name");
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const RANKED = Array.from({ length: 12 }, (_, i) => `e2e-top-${pad(i + 1)}`);
@@ -417,7 +419,6 @@ test("Skip writes no rank and leaves it under Not ranked yet, whose Rank it open
 });
 
 test("the sorter and the toast's Rank it meet the floor: 44px named buttons, the toast live above the sheet, axe, contrast, motion, screenshots (AC-5)", ONCE, async ({ page }, info) => {
-  const SHEET_AXE = AXE.filter((r) => r !== "landmark-unique" && r !== "heading-order" && r !== "select-name");
   // From the toast, on the phone: the chip is a 44px button; the toast stays live and uncovered above the
   // open sheet, whose buttons sit clear of it (D-63, D-144).
   await finish(page, FIN, `${SORT_YEAR}-05-10`);
@@ -490,6 +491,77 @@ test("the sorter and the toast's Rank it meet the floor: 44px named buttons, the
   await page.emulateMedia({ reducedMotion: "reduce" });
   await rankIt.click();
   expect(await fade()).toBe("none");
+});
+
+// Task 6.104 (TASK-416): a place that didn't save keeps the last pair and is sent again, not asked again; at each
+// `ui.viewports` width in both themes.
+test("6.104: a ranking that didn't save keeps both cards, and Try again saves it", ONCE, async ({ page }, info) => {
+  test.slow(); // twelve rounds of checks and screenshots
+  const route = "**/api/progress/book/rank";
+  // Each request waits to be let go, then drops.
+  let held: (() => void) | null = null;
+  await page.route(route, async (r) => {
+    await new Promise<void>((resolve) => { held = resolve; });
+    await r.abort();
+  });
+  const letGo = async () => {
+    await expect.poll(() => held !== null).toBe(true);
+    held!();
+    held = null;
+  };
+
+  await open(page, `/books/top?year=${SORT_YEAR}`);
+  const rankIt = rankItOn(page, SORT_UNRANKED);
+  await hydrated(rankIt);
+  await rankIt.click();
+  const su = sorter(page, SORT_UNRANKED);
+  const cards = pair(page, SORT_UNRANKED).getByRole("button");
+  // Worse than #2, then worse than #3: the place is 4th.
+  await expect(cards.nth(1)).toHaveAccessibleName(/#2$/);
+  await cards.nth(1).focus();
+  await page.keyboard.press("Enter");
+  await expect(cards.nth(1)).toHaveAccessibleName(/#3$/);
+  await page.keyboard.press("Enter");
+
+  const lastPair = async () => {
+    await expect(cards).toHaveCount(2);
+    await expect(su.locator(".tot-or")).toHaveCount(1);
+    await expect(cards.nth(1)).toHaveAccessibleName(/#3$/);
+  };
+  await expect(su.locator(".tot-count")).toHaveText("Saving…");
+  await lastPair();
+  await expect(cards.nth(1)).toBeFocused();
+  await letGo();
+  const failed = su.getByRole("alert");
+  await expect(failed).toContainText("That didn't save. Check your connection and try again.");
+  await lastPair();
+  await expect(cards.nth(1)).toBeFocused();
+
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, SHEET_AXE, ".sheet");
+      expect(await contrastFailures(page)).toEqual([]);
+      expect(await colouredWith(page, ".sheet", "--danger")).toEqual([]);
+      await screenshot(page, info, `6.104-ranking-${width}-${colorScheme}`);
+    }
+  }
+
+  const tryAgain = su.getByRole("button", { name: "Try again" });
+  await tryAgain.focus();
+  await page.keyboard.press("Enter");
+  await expect(su.locator(".tot-count")).toHaveText("Saving…");
+  await expect(tryAgain).toBeFocused();
+  await letGo();
+  await expect(failed).toBeVisible();
+  await expect(tryAgain).toBeFocused();
+
+  await page.unroute(route);
+  await page.keyboard.press("Enter");
+  await expect(su).toHaveCount(0);
+  await expect.poll(sorted).toEqual([...SORT_RANKED, SORT_UNRANKED].map((id, i) => `${id}:${i + 1}`));
 });
 
 // --- Task 3.5b, 3 of 3 (TASK-120; D-157): a Top books title opens the book's sheet ---

@@ -76,7 +76,7 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
         },
       });
     } catch (e) {
-      setProblem(`Not removed: ${e instanceof Error ? e.message : "couldn't reach the server"}`);
+      setProblem(`Not removed: ${(e as Error).message}`);
     } finally {
       setSaving(false);
     }
@@ -96,7 +96,8 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
             ⋯
           </Menu>
         </span>
-        {problem && <span className="row-sub" role="status">{problem}</span>}
+        {/* On the page before its words, so they are announced; `sr-only` while empty, so it takes no room. */}
+        <span className={problem ? "row-sub" : "sr-only"} role="status">{problem}</span>
       </span>
     </article>
   );

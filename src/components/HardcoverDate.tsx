@@ -51,7 +51,7 @@ export default function HardcoverDate({ bookId, title, yours, theirs, words }: {
         },
       });
     } catch (e) {
-      setProblem(`Not saved: ${e instanceof Error ? e.message : "couldn't reach the server"}`);
+      setProblem(`Not saved: ${(e as Error).message}`);
     } finally {
       setSaving(false);
     }

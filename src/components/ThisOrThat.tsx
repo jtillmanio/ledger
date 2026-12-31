@@ -40,8 +40,9 @@ type Props = {
  *
  * The sheet is the shared `Sheet` (focus on its heading, back to the opener on
  * any close, the undo toast live above it). Each pick keeps focus on the button
- * pressed and announces the next pair. Reduced motion leaves the swap
- * opacity-only (globals.css).
+ * pressed and announces the next pair. After the last pick the last pair stays,
+ * unavailable, while the place saves and after it fails (6.104). Reduced motion
+ * leaves the swap opacity-only (globals.css).
  */
 export default function ThisOrThat(props: Props) {
   return (
@@ -57,6 +58,10 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
   const [sort, setSort] = useState<Sort | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The ranked item the last pick asked about: its card stays once there is no next one.
+  const [asked, setAsked] = useState<number | null>(null);
+  // Once a save has failed, *Try again* stays while it tries, so keyboard focus stays in the sheet.
+  const [failedOnce, setFailedOnce] = useState(false);
 
   useEffect(() => {
     if (cancelled) close();
@@ -64,7 +69,7 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
 
   // The sort starts once the list is here.
   const s = sort ?? (ranked ? start(ranked.length) : null);
-  const at = s ? next(s) : null;
+  const at = s ? next(s) ?? asked : null;
   const other = at !== null && ranked ? ranked[at] : null;
   const bound = ranked ? maxPicks(ranked.length) : 0;
 
@@ -75,6 +80,7 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
       await place(rank);
     } catch {
       setError("That didn't save. Check your connection and try again.");
+      setFailedOnce(true);
       setSaving(false);
       return;
     }
@@ -84,11 +90,14 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
   function pick(said: Answer) {
     if (!s || saving || done(s)) return;
     const after = answer(s, said);
+    setAsked(next(s));
     setSort(after);
     if (after.rank) void settle(after.rank);
   }
 
   const busy = saving || undefined;
+  // With the picks done a card takes no press, whether the place is saving or failed to.
+  const settled = (s !== null && done(s)) || undefined;
   return (
     <div className="tot">
       {failed ? (
@@ -111,9 +120,13 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
         <>
           <p className="tot-ask" id={askId}>Which did you like more?</p>
           <div className="tot-pair" role="group" aria-labelledby={askId}>
-            <Card item={subject} tag={subjectTag} busy={busy} onPick={() => pick("new")} />
-            <span className="tot-or" aria-hidden="true">or</span>
-            {other && <Card item={other} tag={`#${at! + 1}`} mono busy={busy} onPick={() => pick("old")} />}
+            <Card item={subject} tag={subjectTag} busy={settled} onPick={() => pick("new")} />
+            {other && (
+              <>
+                <span className="tot-or" aria-hidden="true">or</span>
+                <Card item={other} tag={`#${at! + 1}`} mono busy={settled} onPick={() => pick("old")} />
+              </>
+            )}
           </div>
           {/* The pick under way, out of the most it can take: announced as the pair changes. */}
           <p className="tot-count mono" aria-live="polite">
@@ -126,7 +139,7 @@ function Sorter({ subject, subjectTag, ranked, failed, emptyLine, place, cancell
       )}
       <div className="btnrow tot-foot">
         {/* The answers stand: a placement that didn't save is sent again, not asked again. */}
-        {error && s?.rank && (
+        {failedOnce && s?.rank && (
           <button type="button" className="btn" aria-disabled={busy} onClick={() => { if (!saving) void settle(s.rank!); }}>
             Try again
           </button>

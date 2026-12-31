@@ -42,7 +42,7 @@ import QuarterPaceLine from "../src/components/QuarterPaceLine";
 import QueueButton from "../src/components/QueueButton";
 import { useRailDrag } from "../src/components/RailDrag";
 import { RankSorterProvider, useRankSorter, type RankOpen } from "../src/components/RankSorter";
-import { ShelfHeading } from "../src/components/ShelfBooks";
+import { ShelfDescription, ShelfHeading } from "../src/components/ShelfBooks";
 import StartedSeriesReview from "../src/components/StartedSeries";
 import TitleStatus from "../src/components/TitleStatus";
 import TopBooks, { type TopRow } from "../src/components/TopBooks";
@@ -1193,12 +1193,20 @@ describe("a book shelf itself", () => {
     await fill("#new-shelf-name", "Sagas");
     await press("Create");
   };
+  /** Types `text` in the open field and saves it with Enter. */
+  const enter = async (text: string) => {
+    await fill("textarea", text);
+    await act(async () => { document.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  };
   const rename = async () => {
     await show(<ShelfHeading shelfId="s" name="Epics" />);
     await press("Epics");
-    await fill("textarea", "Sagas");
-    await act(async () => { document.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+    await enter("Sagas");
   };
+  /** The heading's words: the shelf's name as the screen has it. */
+  const heading = () => document.querySelector("h1")?.textContent;
+  /** The body of the last request. */
+  const lastBody = () => String(vi.mocked(fetch).mock.calls.at(-1)?.[1]?.body);
   const remove = async () => {
     await show(<ShelfHeading shelfId="s" name="Epics" />);
     await press("More for Epics");
@@ -1231,8 +1239,41 @@ describe("a book shelf itself", () => {
   it.each<[string, Failure]>([...COULDNT, ["a 409 with no reason", [409]], ["a 404 with words", [404, { error: "internal words" }]]])("a rename: %s", async (_name, failure) => {
     writes.PATCH = failure;
     await rename();
-    await says("Couldn't save. Rename shelf is as it was.");
+    await says("Couldn't save. Epics is as it was.");
+    expect(heading()).toBe("Epics");
     expect(text()).not.toContain("internal words");
+  });
+
+  it("a second rename that fails names the shelf as it is now", async () => {
+    writes.PATCH = [200, { change: {} }];
+    await rename();
+    await says("Renamed to Sagas");
+    writes.PATCH = DROPPED;
+    await press("Sagas");
+    await enter("Tales");
+    // Nothing refreshes here, so the `name` prop is still the older one.
+    await says("Couldn't save. Sagas is as it was.");
+    expect(heading()).toBe("Sagas");
+  });
+
+  it("Retry sends the new name", async () => {
+    writes.PATCH = DROPPED;
+    await rename();
+    await says("Couldn't save. Epics is as it was.");
+    expect(heading()).toBe("Epics");
+    writes.PATCH = [200, { change: {} }];
+    await press("Retry");
+    await says("Renamed to Sagas");
+    expect(heading()).toBe("Sagas");
+    expect(lastBody()).toBe(JSON.stringify({ name: "Sagas" }));
+  });
+
+  it("a description keeps its label", async () => {
+    writes.PATCH = DROPPED;
+    await show(<ShelfDescription shelfId="s" name="Epics" description="Long ones" />);
+    await press("Description of Epics");
+    await enter("Longer ones");
+    await says("Couldn't save. Description of Epics is as it was.");
   });
 
   it.each(COULDNT)("a delete: %s", async (_name, failure) => {
@@ -1258,20 +1299,40 @@ describe("a book that is coming out", () => {
     ["a 400", [400, { error: "bad date" }], "bad date"],
     ["the server failed, saying why", [500, { error: "the date service is down" }], "the date service is down"],
     ["the server failed", [500], "the server refused it"],
-    ["the connection dropped", DROPPED, "Failed to fetch"],
+    ["the connection dropped", DROPPED, "couldn't reach the server"],
+    ["an answer that isn't JSON", [200, "<html>"], "couldn't reach the server"],
   ];
 
   it.each(failures)("Remove: %s", async (_name, failure, why) => {
     writes.DELETE = failure;
     await remove();
-    await reads('[role="status"]', `Not removed: ${why}`);
+    await reads('.rel-got [role="status"]', `Not removed: ${why}`);
     expect(text()).not.toContain("/api/releases");
+    expect(text()).not.toContain("Failed to fetch");
   });
 
   it.each(failures)("Use Hardcover's date: %s", async (_name, failure, why) => {
     writes.PATCH = failure;
     await useDate();
-    await reads('[role="status"]', `Not saved: ${why}`);
+    await reads('.rel-theirs [role="status"]', `Not saved: ${why}`);
+    expect(text()).not.toContain("Failed to fetch");
+  });
+
+  // A status region has to be on the page before its words for them to be announced.
+  it.each<[string, () => ReactNode, string, () => Promise<void>, string]>([
+    ["Remove's", () => <GotIt bookId="b" title="Dune">Dune</GotIt>, '.rel-got [role="status"]',
+      async () => { await press("More for Dune"); await press("Remove"); }, "Not removed: couldn't reach the server"],
+    ["Use Hardcover's date's", () => <HardcoverDate bookId="b" title="Dune" yours="2027-03-01" theirs="2027-04-01" words="April" />,
+      '.rel-theirs [role="status"]', () => press("Use Hardcover's date"), "Not saved: couldn't reach the server"],
+  ])("%s line is announced", async (_name, what, selector, go, line) => {
+    writes = { DELETE: DROPPED, PATCH: DROPPED };
+    await show(what());
+    const region = document.querySelector(selector);
+    expect(region).not.toBeNull();
+    expect(region!.textContent).toBe("");
+    await go();
+    await reads(selector, line);
+    expect(document.querySelector(selector)).toBe(region);
   });
 });
 
@@ -1300,6 +1361,52 @@ describe("ranking a book", () => {
     await sorter(PLACING);
     await press("Make it #1");
     await says(NOT_SAVED);
+  });
+
+  /** One ranked read, so one pick settles the place. */
+  const ONE: Partial<RankOpen> = { ...PLACING, ranked: [{ readId: 1, bookId: "b1", title: "Emma", sub: "", cover: null, pending: false, rank: 1 }] };
+  const cards = () => [...document.querySelectorAll<HTMLButtonElement>(".tot-card")];
+  const ors = () => document.querySelectorAll(".tot-or").length;
+  const pressCard = (at: number) => act(async () => { cards()[at].click(); });
+
+  it.each<[string, number]>([["the first card", 0], ["the second card", 1]])("the last pick on %s leaves no lone or", async (_name, at) => {
+    await sorter(ONE);
+    await says("Which did you like more?");
+    let drop!: (why: Error) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((_resolve, reject) => { drop = reject; })));
+    await pressCard(at);
+    await says("Saving…");
+    expect(cards()).toHaveLength(2);
+    expect(ors()).toBe(1);
+    await act(async () => { drop(new TypeError("Failed to fetch")); });
+    await says(NOT_SAVED);
+    expect(cards()).toHaveLength(2);
+    expect(ors()).toBe(1);
+    expect(cards()[1].textContent).toContain("#1");
+    expect(cards().map((card) => card.getAttribute("aria-disabled"))).toEqual(["true", "true"]);
+    expect(document.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  });
+
+  it("Try again sends the same place, asking nothing again", async () => {
+    const tryAgain = () => [...document.querySelectorAll("button")].find((b) => b.textContent === "Try again");
+    writes.POST = DROPPED;
+    await sorter(ONE);
+    await says("Which did you like more?");
+    await pressCard(1);
+    await says(NOT_SAVED);
+    // The picks are done: a card sends nothing more.
+    await pressCard(0);
+    await pressCard(1);
+    expect(sent).toHaveLength(1);
+    const button = tryAgain();
+    await press("Try again");
+    await says(NOT_SAVED);
+    expect(tryAgain()).toBe(button);
+    writes.POST = [200, { change: { readId: 7, year: YEAR, after: [{ readId: 7, rank: 2 }], left: [1, 7] } }];
+    await press("Try again");
+    await says("Ranked Dune");
+    const bodies = vi.mocked(fetch).mock.calls.map(([, init]) => String(init?.body));
+    expect(bodies).toEqual(Array(3).fill(JSON.stringify({ readId: 7, rank: 2 })));
   });
 });
 
