@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: books
 merge: owner
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4b67f350
 ---
 
 # TASK-320 — 5.52 A reread pass carries through a finish and Now
@@ -72,7 +72,47 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Planned on 2026-12-31 against `main` at `4b67f350`. The owner approves it by merging the PR that adds it, before any code._
+
+**What changes:** while a series is being reread, a finish treats the books still to reread as books left. So it follows nothing wider, and it puts the pass's next book On deck as a reread. Now names that same book, and a Parked one is passed over everywhere.
+
+**One reading of AC-1 to know about.** It says that after book 2 is *started and finished*, `booksInHand` names book 3. `booksInHand` lists only books you are reading now, so once book 2 is finished it has no line for S. The plan proves it at both moments: while book 2 is being read, `booksInHand` names book 3; once it is finished, `follow_next` names book 3 and book 3 is On deck. The words of the **Check:** aren't changed.
+
+**Steps**
+
+1. Write the tests below and see them fail.
+2. `etl/views.sql`: `reread_next` skips a Parked book as it skips a DNF one, so it agrees with `follow_queue`. The comments on both views change. No column changes, no migration. How many a pass holds (`pass_total`) doesn't change, so with only Parked books left `/progress` still says *Rereading* and names no next book.
+3. `src/db/follow-writes.ts`, one shared test, used as `leftAt` is: in a pass, a live book not DNF with no read finished on or after the pass's day is still left. A Parked one counts as left, so the finish doesn't widen past it.
+4. `followFinish`: a level with a pass (`reread_from` set, not *Not following*) uses that test. With none left the pass is over and today's rule applies. A pass on hold goes back to `reading`, as any follow does at a finish.
+5. `deckNext`, for a subseries or a series in a pass: the next is the first still to reread by position, skipping DNF and Parked, never the book just finished, and never one that isn't out.
+   - Read: placed as a reread (`reading_plan.reread`), and its status stays Read.
+   - To read, Unlisted or no status: placed as today.
+   - Being read, or nothing but Parked left: nothing is placed.
+   - Already planned as a reread anywhere: nothing is placed.
+6. `placeDecked`: the reread case takes the same locks in the same order (book, status row, plan), checks the book is still Read, then calls `placeInPlan` with its reread flag. The token's `prior` gains `"read"`.
+7. Taking it back: `stillDecked`, `undeck`, `takeBackDecked` and `undoTakeBack` handle a token whose `prior` is `"read"`. They touch only the reread row, leave the status and the row that says where the book was read, and refuse once the book has moved on. The finish's undo and `POST`/`DELETE /api/plan/decked` go through them. *Series you've started* never makes such a token, and its check keeps refusing one.
+8. `booksInHand` (`src/db/book-dashboard-queries.ts`): *Next in* also accepts a Read book when the follow is in a pass.
+9. `.claude/rules/schema.md` and its section in `docs/schema-notes.md`: the finish rule gains the pass. `docs/03-data-model.md`: the `reread_next` row.
+
+**Files not in the list above, and why:** `src/app/api/plan/decked/route.ts` (its comment, and what it accepts), `docs/schema-notes.md` and `docs/03-data-model.md` (the same rule), `test/books-dashboard.test.ts`, `test/progress-page.test.ts`, `test/e2e/on-deck-next.spec.ts`. `src/db/book-status-writes.ts` changes only if its undo needs the type.
+
+**Tests**
+
+- AC-1: `test/follows.test.ts`, "a finish in a pass keeps to the series" (U has no follow row, S is `reading`). `test/books-dashboard.test.ts`, "while book 2 is reread, Now names book 3". `test/follow-next.test.ts`, "with book 2 Parked, `reread_next` and `follow_next` both name book 3", and once book 2 is finished, `follow_next` names 3.
+- AC-2: `test/follows.test.ts`, "the pass's last book follows what it would with no pass".
+- AC-3: every existing test in `follows`, `follow-next`, `on-deck-next` and `books-dashboard` passes unedited.
+- AC-4: `test/progress-page.test.ts` and `test/books-dashboard.test.ts`, "only a Parked book left": still *Rereading*, no next on any of the three, and the row renders.
+- AC-5: `test/follows.test.ts`, "undoing a reread's finish puts both follows back", also with a pass that was on hold.
+- AC-6: `test/e2e/on-deck-next.spec.ts` or `books-dashboard.spec.ts`, whichever has the fixture: the line fits at 360px, the name is a link, axe passes; screenshots at each width.
+- AC-7: `test/on-deck-next.test.ts`, one test each: placed at the end tagged *Reread* and still Read; the chip takes it off and its Undo puts it back as a reread; the finish's undo takes it off; the row that says where it was read is untouched; already planned as a reread On deck, in a year and in a quarter places nothing.
+
+**Risks**
+
+- A finish dated before the pass's day doesn't count for the pass, so the book just finished could be offered again. Step 5 excludes it, with a test.
+- A book finished from On deck may still have its old On deck row. `placeInPlan` then places nothing, as the plan sheet does today. A test states it.
+- TASK-424 changes the order in `deckNext` for a series that isn't in a pass. A pass keeps position order. Whichever comes second builds on the first.
+
+**Size:** M, about 14 files. **Follow-ups:** none expected.
 
 ## Review log
 

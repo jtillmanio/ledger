@@ -14,6 +14,10 @@
     saved as `plan_status: checked`, which `--unattended` accepts here as it
     does `approved`. With no plan yet, write it and have it checked, then
     build. Level 4 and `merge: owner` still need `approved`.
+  - *A stale plan* (Phase 0, "stop and report `plan stale`"): in a lane, don't
+    stop yet. Have it checked again first, as `docs/AUTO-MERGE.md` § *How a
+    lane runs* says under **The plan** (D-297). It holds: log it, move
+    `planned_at_commit`, build. It has to change: outcome `question`.
   - *Close-out:* the task is set to `Done`, not `Review`, before
     `archive-done.ps1` runs, also when only the owner can merge it: their merge
     accepts it. Every check left to them goes in the PR body under *Manual

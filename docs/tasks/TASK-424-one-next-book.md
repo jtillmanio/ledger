@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: books
 merge: 4
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4b67f350
 ---
 
 # TASK-424 — 6.109 A series names one next book
@@ -67,7 +67,61 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Planned on 2026-12-31 against `main` at `4b67f350`. The owner approves it by merging the PR that adds it, before any code._
+
+**What changes:** the rule Progress uses today becomes the one order for a series: books by position, except that a novella you are past goes behind the main books still open. It moves into `etl/views.sql`, and every screen that names a series' next book reads it there.
+
+**Two views, nothing stored** (names may change)
+
+- `series_main_books`: per user and series, how many main books are listed, read, unread and open, how far you've read, whether the series is done, its main-book total and how many are missing. These are today's `series_main` and `series_facts` in `src/db/book-progress-queries.ts`, moved unchanged.
+- `series_order`: per user, series and live book, its place in the order. This is today's `series_next` order, moved unchanged. It ranks every live book, read or not, and each reader keeps choosing its own statuses.
+
+**Every reader of the order**
+
+| Reader | Today | After |
+|---|---|---|
+| Progress, `bookProgress` | the rule | the same, from the views |
+| A series' page, `seriesPage` | first unread by position | the shared order |
+| The Series list, `seriesList` | first unread by position | the shared order, so it still agrees with the page |
+| *Series you've started*, `started_series()` | first by position | the shared order |
+| What a finish puts On deck, `deckNext`, series level | first by position | the shared order |
+
+**Unchanged:** `follow_queue`, `follow_next` and `reread_next`, so *Or keep going* (D-228), Now's *Next in* and the plan sheet stay as they are. `deckNext`'s subseries level keeps its own positions. The list of books on a series' page stays in position order; only *Next up* moves.
+
+**When there is no next.** The page and the list say none today once books read reach the total. They take Progress's rule: none when every main book listed is read and the series is done. So a novella no longer fills in for an unread main book in the count, and a finished series with only a novella left names none on both.
+
+**Steps**
+
+1. Write the tests below and see them fail. Run `test/progress-page.test.ts` first: its novella tests are the rule's record and must pass unedited after step 2.
+2. `etl/views.sql`: add the two views before `started_series()`. `book-progress-queries.ts` reads them in place of its own named parts; no row changes.
+3. `started_series()`: `nexts` orders by the shared place. Same columns, no `DROP`.
+4. `seriesPage` and `seriesList` in `src/db/grouping-queries.ts`: the next book comes from the same statement as the page. In a reread pass still going on (`reading`, fewer reread than the pass holds) `seriesPage` names `reread_next`'s book, and none while that one is in hand, as Progress does. The list's sort is unchanged.
+5. `deckNext` in `src/db/follow-writes.ts`: the series level orders by the shared place. What it refuses to place is unchanged.
+6. *main books*: a new true-or-false field on `ProgressRow`, true for a series whose own section is waiting or completed and which has a novella listed. All three pieces (books, comics, watch) give the column, in the same place. `ProgressRows.tsx` prints *4 / 4 main books* when it is true, and exactly today's text when not.
+7. `design/mockups.html` § `progress`: one row with the words, then `npm run mockups:index`. `docs/03-data-model.md`: a row for each view.
+
+**Files not in the list above, and why:** `src/db/book-progress-queries.ts` (where the rule lives since 6.82), `src/db/comics-queries.ts` (`comicsProgress`) and `src/db/watch-progress-queries.ts` (one column each), `src/db/follow-writes.ts` (the finish, D-296), `design/mockups.html`, `design/mockups-index.md`, `docs/03-data-model.md`, and `test/fixtures/progress-recorded.json` only to add the new field.
+
+**Tests**
+
+- AC-1, `test/series-page.test.ts`: "past a novella, Progress, the page, the list and *Started* all name book 4"; "with book 4 read, all name the novella, or none once the series is done". `test/progress-page.test.ts` and `test/progress-rows.test.tsx`: *main books* on a waiting and a completed series with a novella; not on one without, nor on one in the middle.
+- AC-2, same file: "a novella not yet passed is next in its place".
+- AC-3, same file: "in a pass both name the pass's next, and none while it is in hand"; a paused pass is as with no pass.
+- AC-4, same file: one test each for a next book that is parked, in hand and not out, stating what each screen says. Write these against today's code first and record what it says; they must pass before and after.
+- The finish, `test/on-deck-next.test.ts`: "finishing book 3 with 1.5 unread puts book 4 On deck".
+- *Started*, `test/started-series.test.ts`: "a passed novella isn't the next book".
+- One home for the rule, `test/query-fragments.test.ts`: the novella rule's words are in `etl/views.sql` and in no `src/db` file.
+- AC-5: `test/query-budget.test.ts`, same counts, unedited.
+- AC-6: `test/e2e/progress.spec.ts`: the words fit at 360px and axe passes; screenshots at each width.
+- `test/follow-next.test.ts` passes unedited.
+
+**Risks**
+
+- The views run for every series on Progress and the list. Keep user and series in the window's partition so a filter reaches it, and compare the timing of both pages before and after on the test database.
+- A finish suggests a different book from today in the novella case. The owner agreed that (D-296).
+- TASK-405 changes `started_series()`'s total and TASK-320 changes `deckNext`: whichever comes second builds on the first.
+
+**Size:** M, about 14 files. **Follow-ups:** subseries keep plain position order; none is planned.
 
 ## Review log
 
