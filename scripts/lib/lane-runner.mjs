@@ -482,10 +482,12 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
   /** Main's CI now: its newest run that says something, and whether a newer one still runs. */
   function mainNow() {
     const runs = ["push", "schedule"].flatMap((event) => api(`${at}/actions/workflows/ci.yml/runs?branch=main&event=${event}&per_page=30`).workflow_runs);
+    const own = runs.filter((r) => r.head_repository?.full_name === io.repo);
     const run = mainRun(runs, io.repo);
-    const running = runs.some((r) => r.status !== "completed" && r.id >= (run?.id ?? 0) && r.head_repository?.full_name === io.repo);
+    const running = own.some((r) => r.status !== "completed" && r.id >= (run?.id ?? 0));
     const green = run?.status === "completed" && run.conclusion === "success";
-    if (green && state.red) {
+    // Green at any time since, also while this lane didn't look: the next red one is a new story.
+    if (state.red && own.some((r) => r.conclusion === "success" && r.id >= state.red.run)) {
       state.red = null;
       save();
     }

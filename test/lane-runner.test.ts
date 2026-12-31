@@ -48,6 +48,8 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     /** Main's newest CI run, its try and state, and what its second try comes to. */
     mainRun: { id: 1, run_attempt: 1, status: "completed" },
     again: "failure",
+    /** Main's green runs before that one. */
+    greens: [] as number[],
     reruns: [] as number[],
     unreviewed: 0,
     level4: false,
@@ -109,7 +111,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
       return void w.onStart(m[1]!, inputs);
     }
     if (at.startsWith("actions/workflows/lighthouse.yml/runs")) return { workflow_runs: structuredClone(w.lighthouse) };
-    if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ event: "push", head_repository: { full_name: REPO }, head_sha: "main-sha", ...w.mainRun, conclusion: w.mainRun.status === "completed" ? w.main : null }] : [] };
+    if (at.startsWith("actions/workflows/ci.yml/runs")) return { workflow_runs: at.includes("event=push") ? [{ event: "push", head_repository: { full_name: REPO }, head_sha: "main-sha", ...w.mainRun, conclusion: w.mainRun.status === "completed" ? w.main : null }, ...w.greens.map((id) => ({ id, event: "push", head_repository: { full_name: REPO }, status: "completed", conclusion: "success" }))] : [] };
     if ((m = at.match(/^actions\/runs\/(\d+)\/rerun-failed-jobs$/)) && method === "POST") {
       w.reruns.push(Number(m[1]));
       w.mainRun = { ...w.mainRun, run_attempt: 2, status: "in_progress" };
@@ -894,6 +896,15 @@ describe("a red main (D-298)", () => {
     expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1", "main-fix-2", "TASK-1"]);
     expect(w.reruns).toEqual([1, 2, 3]);
     expect(w.asks().find((i) => i.title.includes("main is red"))!.body).toContain("after 2 fixes in a row");
+  });
+
+  it("counts from the last green main, also one it didn't look at", async () => {
+    for (const greens of [[], [4]]) {
+      const w: World = red(world([task(1)], []), { greens, mainRun: { id: 5, run_attempt: 2, status: "completed" } });
+      w.state.red = { run: 3, fixes: 2, tried: true };
+      expect(await w.lane().turn()).toBe(greens.length ? "again" : "wait");
+      expect(Object.keys(w.state.tasks)).toEqual(greens.length ? ["main-fix-5"] : []);
+    }
   });
 
   it("leaves it to a fix that is already open, from another lane or the owner", async () => {
