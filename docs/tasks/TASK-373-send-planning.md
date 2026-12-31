@@ -1,7 +1,7 @@
 ---
 id: TASK-373
 title: 6.78 The browser sends a write one way (4 of 4) — planning
-status: Ready
+status: In progress
 depends_on: [TASK-372]
 size: M
 model: sonnet

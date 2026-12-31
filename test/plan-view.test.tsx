@@ -91,14 +91,30 @@ afterEach(() => {
 const flush = () => act(async () => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 });
-const draw = async () => {
+const draw = async (figures = FIGURES, target = TARGET) => {
   act(() => root.render(
     <UndoProvider>
-      <PlanSheetHost figures={FIGURES} initial={TARGET}><div /></PlanSheetHost>
+      <PlanSheetHost figures={figures} initial={target}><div /></PlanSheetHost>
     </UndoProvider>,
   ));
   await flush();
 };
+type Answer = () => Response;
+/** The reads as they are, and these answers, keyed "METHOD url", before them. */
+const answering = (answers: Record<string, Answer>) => {
+  const reads = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+  fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+    const answer = answers[`${init?.method ?? "GET"} ${url}`];
+    return answer ? answer() : reads(url, init);
+  });
+};
+const words = (status: number, error = "internal words"): Answer => () => Response.json({ error }, { status });
+const DROPPED: Answer = () => { throw new TypeError("Failed to fetch"); };
+const failed: Answer = () => new Response(null, { status: 500 });
+const click = async (el: HTMLElement) => { act(() => el.click()); await flush(); };
+/** The toast's two lines, the second null when it has none. */
+const toast = () => [".toast-label", ".toast-detail"].map((sel) => container.querySelector(sel)?.textContent ?? null);
+const undoToast = () => click(container.querySelector<HTMLElement>(".toast-undo")!);
 const sheet = () => container.querySelector<HTMLElement>("aside.plan-side")!;
 const sections = () => [...sheet().querySelectorAll("section.ps-group")].map((s) => s.getAttribute("data-reason"));
 const booksIn = (reason: string) => [...sheet().querySelectorAll(`section.ps-group[data-reason="${reason}"] li.ps-row`)]
@@ -302,6 +318,111 @@ describe("6.78: Put in that didn't save", () => {
   });
 });
 
+describe("6.78: Done planning", () => {
+  const DUE: PlanFigures = { ...FIGURES, due: TARGET };
+  const LEFT = () => Response.json({ quarter: "2027-Q1", into: TARGET, due: true, carried: [], decide: [] });
+  const done = () => click([...sheet().querySelectorAll("button")].find((b) => b.textContent?.startsWith("Done planning"))!);
+  const open = async (answers: Record<string, Answer>) => {
+    answering({ "GET /api/plan/close": LEFT, ...answers });
+    await draw(DUE);
+    await done();
+  };
+
+  it("a quarter that isn't open refuses in the route's words, and the sheet stays open", async () => {
+    await open({ "POST /api/plan/planned": () => Response.json({ error: "Q2 2027 opens 18 Mar.", reason: "closed" }, { status: 400 }) });
+    expect(sheet().querySelector('[role="alert"]')!.textContent).toBe("× Q2 2027 opens 18 Mar.");
+    expect(container.querySelector(".toast")).toBeNull();
+  });
+
+  it.each<[string, Answer]>([
+    ["a refusal with no words", () => Response.json({}, { status: 409 })], ["a 500", failed], ["a dropped connection", DROPPED],
+  ])("%s says it couldn't record it", async (_name, answer) => {
+    await open({ "POST /api/plan/planned": answer });
+    expect(sheet().querySelector('[role="alert"]')!.textContent).toBe("× Couldn’t record it.");
+    expect(container.querySelector(".toast")).toBeNull();
+  });
+
+  it("recorded, its Undo refused gives the route's reason", async () => {
+    await open({
+      "POST /api/plan/planned": () => Response.json({ ok: true, recorded: true }),
+      "DELETE /api/plan/planned": words(409, "It has changed since."),
+    });
+    expect(toast()[0]).toBe("Q2 2027 planned");
+    await undoToast();
+    expect(toast()).toEqual(["Couldn't undo Q2 2027 planned.", "It has changed since."]);
+  });
+
+  it("a second press records nothing and offers no Undo", async () => {
+    await open({ "POST /api/plan/planned": () => Response.json({ ok: true, recorded: false }) });
+    expect(toast()[0]).toBe("Q2 2027 was already planned");
+    expect(container.querySelector(".toast-undo")).toBeNull();
+  });
+});
+
+describe("6.78: Put in of a book that isn't on your list", () => {
+  const UNLISTED = { ...suggestion("u", "on_deck", "On deck", 1), unlisted: true };
+  const listed = (target: string) => ({
+    [`GET /api/plan/suggestions?target=${target}`]: () => Response.json({ suggestions: [UNLISTED], recommended: [], view: "by_reason" }),
+  });
+  const row = () => sheet().querySelector<HTMLElement>('li.ps-row[data-book="u"]')!;
+  const putIn = () => [...row().querySelectorAll("button")].find((b) => b.textContent?.startsWith("Put in"))!;
+
+  it.each<[string, Answer, string]>([
+    ["a 409", words(409), "× That book has already been moved."],
+    ["a 400", words(400), "× Couldn’t place it."],
+    ["a 500", failed, "× Couldn’t place it."],
+    ["a dropped connection", DROPPED, "× Couldn’t place it."],
+  ])("%s: its row says so in the screen's words and can be pressed again", async (_name, answer, says) => {
+    answering({ ...listed(TARGET), "POST /api/books": answer });
+    await draw();
+    await click(putIn());
+    expect(writes().map(([url, method]) => [url, method])).toEqual([["/api/books", "POST"]]);
+    expect(row().querySelector('[role="alert"]')!.textContent).toBe(says);
+    expect(putIn()).toBeTruthy();
+  });
+
+  /** A year's sheet, its Q1 chip: Q1 2027 is over by then, and takes books all the same. */
+  const pickQ1 = async (added: object[]) => {
+    answering({
+      ...listed("2027"),
+      "POST /api/books": () => Response.json({ destination: { kind: "period", period: "2027-Q1" }, created: [], added, statused: ["u"] }),
+      "DELETE /api/books": () => Response.json({ ok: true }),
+    });
+    await draw(FIGURES, "2027");
+    await click(row().querySelector<HTMLElement>('.ps-chip[data-to="2027-Q1"]')!);
+    expect(writes()).toEqual([["/api/books", "POST", { item: { use: "u" }, destination: { kind: "period", period: "2027-Q1" } }]]);
+  };
+
+  it("AC-3: moved into a quarter that is over, it says where it went, and its Undo takes it back", async () => {
+    await pickQ1([{ bookId: "u" }]);
+    expect(toast()[0]).toBe("Put in Q1 2027");
+    await undoToast();
+    expect(writes().at(-1)!.slice(0, 2)).toEqual(["/api/books", "DELETE"]);
+  });
+
+  it("AC-3: found planned there already, it says that", async () => {
+    await pickQ1([]);
+    expect(row().textContent).toContain("It’s already planned in Q1 2027, and it is on your to-read list now.");
+  });
+});
+
+describe("6.78: Accept as a stretch year, from the budget line", () => {
+  const over = (p: string, quarter: number | null) => ({ ...period(p, quarter), plannedWords: 900_000 });
+  const OVER: PlanFigures = { ...FIGURES, total: over("2027", null), quarters: [1, 2, 3, 4].map((n) => over(`2027-Q${n}`, n)) };
+
+  it("saved, its Undo refused gives the route's reason", async () => {
+    answering({
+      "POST /api/plan/rebalance": () => Response.json({ ok: true }),
+      "DELETE /api/plan/rebalance": words(409, "It has changed since."),
+    });
+    await draw(OVER);
+    await click([...sheet().querySelectorAll("button")].find((b) => b.textContent === "Accept as a stretch year")!);
+    expect(toast()[0]).toBe("2027 accepted as a stretch year");
+    await undoToast();
+    expect(toast()).toEqual(["Couldn't undo 2027 accepted as a stretch year.", "It has changed since."]);
+  });
+});
+
 describe("choosing a view (AC-3)", () => {
   it("redraws the sheet at once and keeps the choice through PATCH /api/settings { planView }", async () => {
     await draw();
@@ -334,6 +455,16 @@ describe("choosing a view (AC-3)", () => {
     expect(radio("By reason").checked).toBe(true);
     expect(sheet().querySelector('.ps-view [role="alert"]')).toBeNull();
   });
+
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it.each<[string, Answer]>([["a 400", words(400)], ["a dropped connection", DROPPED]])(
+    "a save that fails with %s says the same, and shows none of the server's words", async (_name, answer) => {
+      saving = answer;
+      await draw();
+      await choose("By reason");
+      expect(radio("Recommended").checked).toBe(true);
+      expect(sheet().querySelector('.ps-view [role="alert"]')!.textContent).toBe("× Couldn’t save the view. It’s back to Recommended.");
+    });
 
   it("a book put aside with Not now stays aside in the other view", async () => {
     await draw();

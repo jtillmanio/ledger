@@ -38,6 +38,7 @@ import PersonOtherWork from "../src/components/PersonOtherWork";
 import PlaceThem from "../src/components/PlaceThem";
 import PlanOpensSetting from "../src/components/PlanOpensSetting";
 import PlanPickerSheet from "../src/components/PlanPicker";
+import QuarterPaceLine from "../src/components/QuarterPaceLine";
 import QueueButton from "../src/components/QueueButton";
 import { useRailDrag } from "../src/components/RailDrag";
 import { RankSorterProvider, useRankSorter, type RankOpen } from "../src/components/RankSorter";
@@ -50,6 +51,7 @@ import WatchMarkButton from "../src/components/WatchMarkButton";
 import WatchSearch from "../src/components/WatchSearch";
 import { PutBack, ViewsRow, WatchViewsProvider } from "../src/components/WatchViews";
 import WhereToWatch, { RefreshWhereToWatch } from "../src/components/WhereToWatch";
+import YearDecision from "../src/components/YearDecision";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
 import { EMPTY_NOTE } from "../src/lib/inbox";
 import type { RailBook } from "../src/lib/plan-rail";
@@ -183,6 +185,22 @@ describe("an On deck row", () => {
     expect(text()).toContain("Couldn't plan Dune.");
     expect(text()).toContain("Retry");
   });
+});
+
+describe("a settled decision's own Undo", () => {
+  const decisions: [string, () => ReactNode][] = [
+    ["a stretch year", () => <YearDecision year={YEAR} state="settled" plannedWords={900_000} capacity={760_000} acceptedAt="2027-01-02" acceptedTotal={900_000} />],
+    ["a kept quarter", () => <QuarterPaceLine pace={{ period: "2027-Q1", left: 172_000, fits: 98_000, warn: true, kept: true }} />],
+  ];
+  const failures: [string, Failure][] = [["a 409", [409, { error: "internal words" }]], ["the server failed", [500]], ["the connection dropped", DROPPED]];
+  it.each(decisions.flatMap(([name, what]) => failures.map(([why, failure]) => ({ name, why, what, failure }))))(
+    "$name: $why", async ({ what, failure }) => {
+      writes.DELETE = failure;
+      await show(what());
+      await press("Undo");
+      expect(sent).toEqual(["DELETE /api/plan/rebalance"]);
+      expect(alert()).toBe("× Couldn't undo it.");
+    });
 });
 
 /** The plan rail's drag, on a block and the column it is dropped on: the whole rail needs a layout to drag in. */

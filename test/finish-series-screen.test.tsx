@@ -48,6 +48,7 @@ let container: HTMLDivElement;
 let root: Root;
 let onGet: () => Response;
 let onPost: () => Response;
+let onDelete: () => Response;
 let fetchMock: ReturnType<typeof vi.fn>;
 const onPlanned = vi.fn();
 const calls = (method: string) => fetchMock.mock.calls.filter(([, init]) => (init?.method ?? "GET") === method)
@@ -59,10 +60,11 @@ beforeEach(() => {
   root = createRoot(container);
   onGet = () => Response.json(answers(CHECK));
   onPost = () => Response.json({ ok: true, undo: { moves: ["m"] } });
+  onDelete = () => Response.json({ ok: true });
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url.startsWith("/api/plan/series")) return method === "POST" ? onPost() : onGet();
-    if (url === "/api/plan/draft" && method === "DELETE") return Response.json({ ok: true });
+    if (url === "/api/plan/draft" && method === "DELETE") return onDelete();
     if (url.startsWith("/api/plan/recipe?")) return Response.json({ slots: [], names: {}, fill: [] });
     if (url.startsWith("/api/plan/suggestions?")) {
       return Response.json({ suggestions: [suggestion, alone], recommended: [], view: "by_reason" });
@@ -222,6 +224,37 @@ describe("planning it", () => {
     await press("Try again");
     expect(put()).toBe("Put 2 in Q1 and 2 in 2027");
   });
+
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it("a quarter that isn't open refuses in the route's words", async () => {
+    onPost = () => Response.json({ error: "Q1 2027 opens 1 Jan.", reason: "closed" }, { status: 409 });
+    await draw();
+    await press("Put 2 in Q1 and 2 in 2027");
+    expect(text('[role="alert"]')).toBe("× Q1 2027 opens 1 Jan.");
+    expect(button("Look again")).toBeTruthy();
+    expect(onPlanned).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Response]>([
+    ["a 404", () => Response.json({ error: "internal words" }, { status: 404 })],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a save that fails with %s shows none of the server's words", async (_name, failure) => {
+    onPost = failure;
+    await draw();
+    await press("Put 2 in Q1 and 2 in 2027");
+    expect(text('[role="alert"]')).toBe("× Couldn’t plan them. Nothing was saved.");
+    expect(button("Look again")).toBeUndefined();
+    expect(onPlanned).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, number, string]>([
+    ["refused with a reason says it", 409, "× That series has changed."],
+    ["that is gone says the screen's own line", 404, "× Couldn’t load what’s left of the series."],
+  ])("a read %s", async (_name, status, line) => {
+    onGet = () => Response.json({ error: "That series has changed." }, { status });
+    await draw();
+    expect(text('[role="alert"]')).toBe(line);
+  });
 });
 
 describe("from the planning sheet", () => {
@@ -275,6 +308,17 @@ describe("from the planning sheet", () => {
     await flush();
     expect(calls("DELETE")).toHaveLength(1);
     expect(container.querySelector(".pd-added")).toBeNull();
+  });
+
+  it("the toast's Undo, refused, gives the route's reason", async () => {
+    onDelete = () => Response.json({ error: "It has moved since." }, { status: 409 });
+    await plan("2027-Q1");
+    await enter();
+    await press("Put 2 in Q1 and 2 in 2027");
+    act(() => container.querySelector<HTMLElement>(".toast-undo")!.click());
+    await flush();
+    expect(text(".toast-label")).toBe("Couldn't undo Planned 4 books.");
+    expect(text(".toast-detail")).toBe("It has moved since.");
   });
 
   it("a year's sheet plans into the last quarter open in it, and offers it only while one is", async () => {

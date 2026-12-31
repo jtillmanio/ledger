@@ -454,4 +454,39 @@ describe("the editor", () => {
     expect(button("Save recipe").getAttribute("aria-disabled")).toBeNull();
     expect(document.querySelector(".toast")).toBeNull();
   });
+
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it.each<[string, () => Response]>([
+    ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a save that fails with %s says the same, and shows none of the server's words", async (_name, failure) => {
+    answer = () => recipe(saved);
+    onWrite = failure;
+    await draw();
+    await edit();
+    await click(chip("A new author"));
+    await save();
+    expect(rows()).toEqual(["Long", "Short", "A new author"]);
+    expect(by('.pr-editor [role="alert"]')!.textContent).toBe("× Couldn’t save the recipe.");
+    expect(document.querySelector(".toast")).toBeNull();
+  });
+
+  it("Save's Undo, refused, gives the route's reason", async () => {
+    let now = recipe(saved);
+    answer = () => now;
+    onWrite = (_method, _url, body) => {
+      const { slots } = body as { slots: RecipeSlot[] };
+      const before = now.slots;
+      now = recipe(slots);
+      return Response.json({ ok: true, before, after: slots });
+    };
+    await draw();
+    await edit();
+    await choose("Long", "Remove");
+    await save();
+    onWrite = () => Response.json({ error: "The recipe has changed since." }, { status: 409 });
+    await undoToast();
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Couldn't undo Recipe saved.");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("The recipe has changed since.");
+  });
 });

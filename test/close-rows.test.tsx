@@ -7,6 +7,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import CarriedNotice from "../src/components/CarriedNotice";
 import CloseRows from "../src/components/CloseRows";
 import { UndoProvider } from "../src/components/Undo";
 
@@ -137,5 +138,76 @@ describe("the review's rows", () => {
     await draw();
     await press(button(row("e"), "Park"));
     expect(container.innerHTML).not.toMatch(/danger|#[0-9a-f]{3,6}\b/i);
+  });
+});
+
+// Task 6.78: the words each failure is said in, whatever sends the write.
+const FAILURES: [string, () => Response][] = [
+  ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+  ["a 409", () => Response.json({ error: "internal words" }, { status: 409 })],
+  ["a 500", () => new Response(null, { status: 500 })],
+  ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+];
+const lines = () => [container.querySelector(".toast-label"), container.querySelector(".toast-detail")].map((el) => el?.textContent ?? null);
+const pressToast = () => press(container.querySelector<HTMLButtonElement>(".toast-undo")!);
+
+describe("a decision that didn't save (6.78)", () => {
+  it.each(FAILURES)("%s says it couldn't save and keeps the buttons", async (_name, answer) => {
+    answers["POST /api/plan/close"] = answer;
+    await draw();
+    await press(button(row("e"), "Someday"));
+    expect(row("e").querySelector("[role=alert]")?.textContent).toBe("× Couldn’t save that.");
+    expect(button(row("e"), "Someday")).toBeTruthy();
+    expect(decided).not.toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it.each([["a move", "Next quarter", "DELETE /api/plan/close"], ["a park", "Park", "DELETE /api/progress/book"]])(
+    "the row's Undo of %s, refused, says it has moved since, and the row stays decided", async (_name, verb, route) => {
+      answers["POST /api/plan/close"] = () => Response.json({ ok: true, ...(verb === "Park" ? { change: CHANGE } : { move: MOVE }) });
+      answers[route] = () => Response.json({ error: "internal words" }, { status: 409 });
+      await draw();
+      await press(button(row("e"), verb));
+      await press(button(row("e"), "Undo"));
+      expect(row("e").querySelector("[role=alert]")?.textContent).toBe("× Couldn’t undo it: it has moved since.");
+      expect(row("e").hasAttribute("data-decided")).toBe(true);
+    });
+
+  it("the toast's Undo, refused, gives the route's reason", async () => {
+    answers["DELETE /api/plan/close"] = () => Response.json({ error: "It has moved since." }, { status: 409 });
+    await draw();
+    await press(button(row("e"), "Next quarter"));
+    await pressToast();
+    expect(lines()).toEqual(["Couldn't undo Put in Q1 2027.", "It has moved since."]);
+    expect(row("e").hasAttribute("data-decided")).toBe(true);
+  });
+});
+
+describe("the carried notice's Undo (6.78)", () => {
+  const MOVES = [MOVE];
+  const open = async () => {
+    router.replace.mockReset();
+    act(() => root.render(
+      <UndoProvider>
+        <CarriedNotice into="2027-Q1" moves={MOVES} />
+      </UndoProvider>,
+    ));
+    await flush();
+  };
+
+  it("sends the carry's moves back and loads the page with carrying off", async () => {
+    await open();
+    expect(lines()[0]).toBe("1 book carried into Q1 2027");
+    await pressToast();
+    expect(sent()).toEqual([["/api/plan/close", "DELETE", { moves: MOVES }]]);
+    expect(router.replace).toHaveBeenCalledWith(expect.stringMatching(/[?&]carry=off$/));
+  });
+
+  it("refused, it gives the route's reason and leaves the page", async () => {
+    answers["DELETE /api/plan/close"] = () => Response.json({ error: "It has moved since." }, { status: 409 });
+    await open();
+    await pressToast();
+    expect(lines()).toEqual(["Couldn't undo 1 book carried into Q1 2027.", "It has moved since."]);
+    expect(router.replace).not.toHaveBeenCalled();
   });
 });

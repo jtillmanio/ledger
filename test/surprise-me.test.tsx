@@ -337,6 +337,27 @@ describe("putting it in", () => {
     expect(focused()).toBe("Put in Q2: The Alpha Book");
   });
 
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it.each<[string, () => Response]>([
+    ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a write that fails with %s says the same, and shows none of the server's words", async (_name, failure) => {
+    onPut = failure;
+    await open();
+    await press("Put in Q2: The Alpha Book");
+    expect(alerts()).toEqual(["× Couldn’t place it."]);
+    expect(focused()).toBe("Put in Q2: The Alpha Book");
+  });
+
+  it("the toast's Undo, refused, gives the route's reason", async () => {
+    onTakeBack = () => Response.json({ error: "It has moved since." }, { status: 409 });
+    await open();
+    await press("Put in Q2: The Alpha Book");
+    await click(document.querySelector<HTMLElement>(".toast-undo")!);
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Couldn't undo Put in Q2 2027.");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("It has moved since.");
+  });
+
   it("once the card moves on, a book put in that the sheet lists nowhere is in Placed just now, with its Undo", async () => {
     await open();
     await press("Put in Q2: The Alpha Book");

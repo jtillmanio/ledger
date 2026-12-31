@@ -40,14 +40,17 @@ let container: HTMLDivElement;
 let root: Root;
 let answer: unknown;
 let posted: () => Response;
+let deleted: () => Response;
 const close = vi.fn();
-const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => (init?.method === "POST" ? posted() : Response.json(answer)));
+const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+  (init?.method === "POST" ? posted() : init?.method === "DELETE" ? deleted() : Response.json(answer)));
 
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   posted = () => Response.json({ ok: true, undo: { kind: "moves", moves: [] } });
+  deleted = () => Response.json({ ok: true });
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -240,6 +243,39 @@ describe.each([
     expect(alert()).toBe(`× ${words}`);
     expect(close).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  const reply = (status: number) => () => Response.json({ error: "internal words" }, { status });
+  const dropped = () => { throw new TypeError("Failed to fetch"); };
+
+  it.each<[string, () => Response]>([["a 400", reply(400)], ["a dropped connection", dropped]])(
+    "a move or a decision that fails with %s says its own words", async (_name, failure) => {
+      await open(body, payload());
+      posted = failure;
+      await press("on_deck");
+      expect(alert()).toBe("× Couldn't do that.");
+      await press(decide);
+      expect(alert()).toBe(`× ${words}`);
+      expect(close).not.toHaveBeenCalled();
+    });
+
+  it("a 409 with words and no reason: only the year's move gives them, and only its Accept says the year fits", async () => {
+    await open(body, payload());
+    posted = reply(409);
+    await press("on_deck");
+    expect(alert()).toBe(body === "year" ? "× internal words" : "× Couldn't do that.");
+    await press(decide);
+    expect(alert()).toBe(body === "year" ? "× 2027 fits now. No action is needed." : `× ${words}`);
+  });
+
+  it("a move's Undo, refused, gives the route's reason", async () => {
+    await open(body, payload());
+    deleted = () => Response.json({ error: "It has moved since." }, { status: 409 });
+    await press("on_deck");
+    await act(async () => { document.querySelector<HTMLButtonElement>(".toast-undo")!.click(); });
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Couldn't undo Moved 1 book to On deck.");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("It has moved since.");
   });
 
   it("figures that can't be read offer only Close", async () => {
