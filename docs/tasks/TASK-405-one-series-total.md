@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: books
 merge: 4
-plan_status: none
-planned_at_commit:
+plan_status: approved
+planned_at_commit: 4b67f350
 ---
 
 # TASK-405 — 6.94 One total for a series
@@ -64,7 +64,34 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+_Planned on 2026-12-31 against `main` at `4b67f350`. The owner approves it by merging the PR that adds it, before any code._
+
+**What changes:** *Series you've started* takes a series' length from the same place its page does: the recorded total, else the live books counted. Nothing else about the list changes.
+
+**Steps**
+
+1. Add the tests below to `test/started-series.test.ts` and see AC-1, AC-2 and AC-4 fail.
+2. `etl/views.sql`, `started_series()`: the final SELECT returns `COALESCE(bs.total_books, c.total)` for `total`, the expression `series_progress` uses. `bs` is joined there already. The comment above the function says what `total` is now. Same columns, so `CREATE OR REPLACE` is enough: no `DROP FUNCTION`, no migration.
+3. `src/db/follow-queries.ts`: the type comment on `startedSeries`' `total` (*live books in all*) says the recorded total, else the live books.
+4. `docs/03-data-model.md`, the `started_series(p_today)` row, if it says how `total` is counted.
+
+**Who reads `total`** (grepped): only `startedSeries`, which `StartedSeries.tsx` prints as *read 1 of 5*. `startedSeriesCount` and `stillStarted` don't. Which series are listed, their groups and their next book come from other columns.
+
+**The words stay:** the series' page already says how many books are missing, so `StartedSeries.tsx` isn't touched.
+
+**Files:** `etl/views.sql`, `test/started-series.test.ts`; and `src/db/follow-queries.ts` and `docs/03-data-model.md`, not in the list above, for a comment and a sentence each.
+
+**Tests**, in `test/started-series.test.ts`
+
+- AC-1: "a recorded total of 5 with 3 listed and 1 read is 1 of 5 on *Started*, the page and *Finish this series*", and the same with no recorded total, 1 of 3. A second test sets a recorded total on some listed series and expects the same series, in the same groups and order, as without it.
+- AC-2: "a recorded total below the books listed": *Started* says what `seriesPage` says.
+- AC-3: "a soft-deleted book is in neither number", with and without a recorded total.
+- AC-4: "every listed series has `series_progress`' read and total", over the file's whole fixture.
+- `test/views-real-data.test.ts` runs as it is.
+
+**Risk:** a recorded total can be lower than the books read, so a row could say *read 4 of 3*, as the page does today. Correcting a recorded total is out of scope.
+
+**Size:** 4 files. **Follow-ups:** none expected.
 
 ## Review log
 

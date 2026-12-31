@@ -202,6 +202,23 @@ the top:
   approves its plan first. The session opens a PR that changes only the task
   file and sets `plan_status: approved`. The merge gate leaves that PR to the
   owner, so merging it is the approval. A drawing is approved the same way.
+- **An approved plan is checked again when the code under it has moved, not
+  approved again** (D-297). The plan is behind when a file it lists has changed
+  since `planned_at_commit`, or a *From* note was added to the task since. The
+  session then gives the plan, those changes and those notes to an agent on
+  Opus that didn't write the plan. The agent asks whether every step can still
+  be done as written, and whether the plan would still do what the owner
+  approved.
+  - **It holds:** the session writes one line in the Review log (the old and new
+    commit, what changed, why the plan holds), moves `planned_at_commit` to the
+    commit checked, and builds without asking. Lines that moved, a renamed
+    helper and another task's unrelated edit are no reason to stop.
+  - **It has to change:** the session stops with the outcome `question`. That
+    is so when behaviour, a choice the plan made, the schema, the level or an
+    acceptance criterion would differ, or a file well outside the plan is
+    needed. When in doubt, it asks.
+  - A `checked` plan is checked again the same way. One that no longer holds is
+    rewritten and checked as a new one, since the owner never approved it.
 
 **Done.** Every lane task is set to `Done` in its close-out commit, so it is
 `Done` on `main` exactly when it has merged, and the next task can start. That
