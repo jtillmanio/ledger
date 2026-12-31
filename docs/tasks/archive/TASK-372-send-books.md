@@ -1,7 +1,7 @@
 ---
 id: TASK-372
 title: 6.78 The browser sends a write one way (3 of 4) — books
-status: In progress
+status: Done
 depends_on: [TASK-371]
 size: M
 model: sonnet
@@ -40,13 +40,13 @@ Every write from a books screen is sent the one way.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part takes its files off the named list):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part takes its files off the named list):
 `npm test`: `send` answers a 400, 404 and 409 with the route's reason and throws
 on a 500 and on a dropped connection; a test fails when a component outside
 its named list builds a JSON write itself, and that list is empty at the end;
 and the component tests pass with their expected messages unchanged.
-- [ ] AC-2: No file listed below is on the test's named list.
-- [ ] AC-3: A book add refused because the book is already there shows the message it shows today.
+- [x] AC-2: No file listed below is on the test's named list.
+- [x] AC-3: A book add refused because the book is already there shows the message it shows today.
 
 ## Out of scope
 
@@ -68,6 +68,12 @@ and the component tests pass with their expected messages unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- For the planning part: `send` takes `PUT`, and which traps held → docs/tasks/TASK-373-send-planning.md § Context
+- An add refused because its quarter isn't open yet is worded as a book or shelf that no longer exists, on three screens → docs/review/tech-debt.md § TD-31
+- A status button's refused write with a reason (400) shows nothing: the reason is drawn only under an open date control, as before this task → docs/review/tech-debt.md § `src/components`: more on earlier findings
+- Roadmap 6.78 isn't ticked here → not tracked: TASK-373 holds the whole Check and ticks it
+- The browser test at `test/e2e/plan-sheet.spec.ts:1323` fails on `main` too, probably from today's date (not confirmed) → not tracked: a red `main` stops the lane and is raised to the owner (`docs/AUTO-MERGE.md`)
 
 ## Plan
 
@@ -216,6 +222,12 @@ Read each line in its source before typing it: some are shortened here, and some
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2026-12-31, an agent that didn't write it): the per-file table, files, level, `closed` follow-up and audit claim passed; four fixes to the tests asked for (the right request for `BookStatus`'s own write; a `withNote` break that can't survive; rows for a book's name and for a copy refused with a 404) and four notes. All taken.
+- Verify R1 PASS (2026-12-31): tsc, lint, `test:no-e2e` (289 files, 7700 tests, 20 skipped). Each planned break failed its test and was put back.
+- Spec R1 APPROVE (PR #741); its note that no test held the On deck chip's refused-Undo reason got an assertion, seen to fail.
+- Audit R1 CHANGES REQUIRED (refusals no test reached: a releases Undo's 409, the add of several's statuses, a 404's words on a shelf rename and a copy) → tests added, each seen to fail → R2 PASS.
+- UI R1 PASS (phone-390, desktop-1280; development data left as found, soft-deleted test rows aside). The rank placement wasn't walked: its toast replaces the finish's Undo.
+- Verify R2 (2026-12-31, with the added cases): tsc and lint pass; `test:no-e2e` 7708 passed, 20 skipped, and one timeout in `plan-filters` while the browser walk ran; that file alone then passed 46 of 46. The timeout stops the chain before `test:views` and `test:etl`, so both ran by themselves afterwards: pass (446 ETL tests).
+- CI (PR #741): failed on `7ae105e8` and `9238e550`, each on one test, `test/e2e/plan-sheet.spec.ts:1323` (w390-light, a click timeout), with 187 others in that shard passing. It fails the same way on `main` at `4b67f350`, so it isn't this branch's.
 
 ## Blocked
 
@@ -223,7 +235,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2 (audit; spec and UI passed the first)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
