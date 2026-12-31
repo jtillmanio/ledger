@@ -1,4 +1,5 @@
 import type { Comment } from "./lane-issues.mjs";
+import type { Run } from "./lane-order.mjs";
 
 export type LaneTask = {
   id: string;
@@ -44,6 +45,11 @@ export function readLaneTasks(files: { name: string; text: string }[]): LaneTask
 export function ownerApprovesPlan(task: Pick<LaneTask, "merge" | "planStatus">): boolean;
 export function pickTask(tasks: LaneTask[], lane: string, held: Set<string>, level4Busy: boolean): LaneTask | null;
 export function laneList(tasks: LaneTask[], lane: string): (LaneTask & { waitsFor: string[] })[];
+export function cannotStart(left: (LaneTask & { waitsFor: string[] })[], skipped: string[]): string;
+export function isParked(held: { phase: string; ask?: { issue: number | null } | null }): boolean;
+export function isStop(why: string): boolean;
+export function ownerSaid(held: { phase: string }, comments: Comment[], owner: string, isClosed: () => boolean): { text: string; all: string[] } | "merge" | "skip" | null;
+export function stopWords(comments: Comment[], owner: string): { at: number; lane: string | null }[];
 export function sharesSession(task: Pick<LaneTask, "dependsOn" | "model">, last: { id: string; model: string; count: number } | null): boolean;
 export function laneProgress(input: { tasks: LaneTask[]; lane: string; inHand: boolean; parked: { id: string; issue: number; said: { text: string } | "merge" | "skip" | null }[]; merged: Set<string>; gone: Set<string> }): string;
 export function brief(text: string): string;
@@ -69,4 +75,4 @@ export function stopAsked(comments: Comment[], owner: string, lane: string, sinc
 export function sessionSettings(user: Settings, guard: string): Settings & { hooks: { PreToolUse: { matcher: string; hooks: Record<string, unknown>[] }[] }; permissions: { deny: string[] } };
 export function sessionEnv(env: Record<string, string | undefined>, options: { configDir: string | null; bash: string | null }): Record<string, string | undefined>;
 export function accountDir(name: string, dirs: string[]): string | null;
-export function parseArgs(argv: string[]): { lane: string | null; account: string; dryRun: boolean; one: boolean; job: string | null };
+export function parseArgs(argv: string[]): { lane: string | null; account: string; dryRun: boolean; one: boolean; job: string | null; next: boolean; run: Run | null };

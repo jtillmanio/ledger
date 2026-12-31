@@ -34,7 +34,8 @@ npm run release:dry-run     # a dry run of Release on the branch checked out and
                             # reads the live database and changes nothing live. Refuses main (START-HERE Step 13)
 node scripts/merge-gate.mjs # what the merge gate says of every open PR (docs/AUTO-MERGE.md), changing nothing;
                             # add a number for one PR
-npm run lane                # every lane, its tasks and what each waits for. `-- <lane>` runs one until it is done
+npm run lane                # every lane, its tasks and what each waits for. `-- <lane>` runs one until it is done,
+                            # `-- --next` all of them in the order of docs/AUTO-MERGE.md § The lanes
                             # (only while AUTO_MERGE is `on`; `--account 2`, `--one`, `--dry-run`): docs/AUTO-MERGE.md
                             # § The lane script. The owner's guide: docs/LANES.md. `-- --job <name>` does one upkeep
                             # job with no lane running (cleanup, docs, debt, speed, lanes, app or architecture);

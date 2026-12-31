@@ -120,7 +120,8 @@ overdue job when all of this holds. With no lane running, nothing starts.
 - Its days are up since its last start, and fewer than two jobs started in the
   last seven days, all seven counted together.
 - Its last PR isn't open any more.
-- No other lane is running, and the lane wasn't started with `--one`.
+- No other lane is running, and the lane wasn't started with `--one`. In a `--next`
+  run (D-299), no other lane holds a job either.
 - Cleanup has an entry it may take.
 - **The owner has started it by hand once, and that went well**: its PR merged, or
   it found nothing to change. Until then it never starts by itself.

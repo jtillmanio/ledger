@@ -181,25 +181,32 @@ A running lane does this by itself, one step at a time:
 
 ## The lanes
 
-Which tasks a lane holds is in their front matter. Start `pilot` first, alone.
-After it, two lanes run side by side, one per subscription, each column from
-the top:
+Which tasks a lane holds is in their front matter. `npm run lane -- --next`
+takes the lanes in this order (D-299, [The lane script](#the-lane-script)):
 
-| One subscription | The other |
-|---|---|
-| `split`: `writes.ts` and `queries.ts` taken apart | `shell`: the navigation, shared screens and loading skeletons |
-| `send`: how the browser sends a write, and what a button does after it | `music` |
-| `books` | `music`, to its end |
-| `calibre`, `comics`, `watch` | |
+1. `send`: how the browser sends a write, and what a button does after it
+2. `shell`: the navigation, shared screens and loading skeletons
+3. `books`
+4. `calibre`
+5. `comics`
+6. `watch`
+7. `music`
 
-- `split` comes before every lane that changes `src/db/`: it moves nearly every
-  function there. `shell` has two such tasks (TASK-414 and TASK-425); they
-  rebase on whatever part of `split` has merged.
+**To change the order, merge a small PR that moves the lines.** The script reads
+this list from `main` each time a lane ends, so nothing has to be started again.
+Each line starts with its number and the lane's name in backticks. A test checks
+that every name is a lane with tasks.
+
+Why one lane comes before another:
+
+- `split`, which took `writes.ts` and `queries.ts` apart, came before every lane
+  that changes `src/db/`: it moved nearly every function there. It is done.
 - `send` comes before `books`, `comics` and `watch`: it changes the same
   buttons.
-- `pilot` holds TASK-428, which stops two worktrees set up at once from sharing
-  a test database. It merges before a second lane starts.
-- A new task gets its lane from the files it changes, in the next lanes PR.
+- `pilot` came before all others. Its TASK-428 stops two worktrees set up at once
+  from sharing a test database. It is done.
+- A new task gets its lane from the files it changes, in the next lanes PR. A new
+  lane gets its line in the list in the same PR.
 
 ## How a lane runs
 
@@ -268,6 +275,9 @@ it in `depends_on`.
 - 8 self-merged PRs are `unreviewed`
 - a task is Blocked, and every other task in the lane depends on it
 
+In a `--next` run another lane goes on where one can
+([The lane script](#the-lane-script)).
+
 **A usage limit is a wait, not a stop.** The worktree and its commits stay. The
 lane goes on after the reset, in the same session if it can be resumed, else in
 a new one that works from the task file and the commits.
@@ -311,7 +321,8 @@ can start it hours late (on 2026-12-29 it ran twice all day):
 
 - Each lane keeps one comment there: the task in hand, its status (planning,
   building, running its checks, waiting for CI and review, fixing CI, waiting
-  for you, for the usage limit or for Vercel's, ended), the last sentences its
+  for you, for the usage limit or for Vercel's, waiting for its turn in a
+  `--next` run, ended), the last sentences its
   session wrote, and what the lane does next. It is edited in place, at most once
   a minute, so it notifies nobody. A sentence that looks like it holds something
   private is left out.
@@ -325,6 +336,8 @@ can start it hours late (on 2026-12-29 it ran twice all day):
   calls** part: what the session decided that the owner might have decided
   otherwise, or "None". No news, no digest.
 - The owner stops the lanes by commenting `stop` there, or `stop music` for one.
+  Both end a `--next` run when `music` is the lane it is in. Naming another lane
+  leaves that one out until the run is started again.
 
 ## The lane script
 
@@ -334,8 +347,38 @@ npm run lane -- music              # runs the lane until it is done or stopped
 npm run lane -- music --account 2  # on the second subscription
 npm run lane -- music --one        # stops after one task
 npm run lane -- music --dry-run    # what it would start
+npm run lane -- --next --account 2 # the lanes in the order above, one after another, in one window
+npm run lane -- --next --dry-run   # that order, how each lane stands and what would start
 npm run lane -- --job docs         # one upkeep job (docs/UPKEEP.md), with no lane running
 ```
+
+**`--next` runs the lanes in order** (D-299, `scripts/lib/lane-order.mjs`):
+
+- It starts the first lane on [the list](#the-lanes) that has work it can do, and
+  the next one when that lane has none left. A lane in the middle of a task goes
+  first, wherever it is on the list.
+- **A lane that waits only for the owner is left** while another has work. Its
+  tasks keep their state, branch and open question, so nothing is asked twice.
+  Once the owner has answered or merged, the run goes back to it, before the
+  lanes after it on the list. It changes lanes between two tasks, never during one.
+- **A lane whose tasks can't start** says why on the Lanes issue and is tried again
+  after the others.
+- With no work in any lane, it waits in one of them and looks every two minutes.
+  It ends when nothing is left at all, and says so in an issue.
+- **While 8 self-merged PRs are `unreviewed`** no lane starts a task, so a lane with
+  an answered task goes before one without.
+- **A stop ends the whole run:** `stop`, `stop` with the name of the lane it is in,
+  Ctrl+C, or `AUTO_MERGE` no longer `on`. One that comes while a lane hands over to
+  the next counts too.
+- A task the owner skipped stays skipped until the run is started again.
+- Before each lane it runs `git pull --ff-only` in the main folder, when that is on
+  `main`, and starts the lane as a new process: a merged change to the lane script
+  counts from the next lane on. If it can't pull, it says so and goes on with what
+  is there. What picks the lanes is read once, when the run starts.
+- A list that can't be read stops it from starting. During a run the last good
+  order stays. The owner gets an issue about that, about a name on the list with no
+  tasks, and about a lane that holds a task and isn't on the list.
+- At most one upkeep job is open over all its lanes.
 
 - **One lane per account, one terminal per lane.** The PC has to stay on and
   online. Stop it any time with Ctrl+C or a restart: the same command goes on

@@ -99,8 +99,8 @@ only through Release, which migrates the live database.
 
 **Finished:** the split of `src/db` (6.79, 6.80), the `split` lane's work, which
 came before every lane that changes `src/db/`.
-**Next:** `shell` and `send`, then `books`, `calibre`, `comics` and
-`watch`, with `music` beside them (`docs/AUTO-MERGE.md` § The lanes).
+**Next:** the lanes on the list in `docs/AUTO-MERGE.md` § The lanes, in that
+order (D-299).
 106 tasks are Ready.
 
 **No task files yet:** 2.1b and 3.5c for books; for comics M12, M13 with
