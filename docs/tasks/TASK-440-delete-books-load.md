@@ -27,7 +27,7 @@ The code that could only refill development from the frozen `Books.xlsx` is gone
 - **Size L, one PR:** nearly all of it is deletion, and half of it deleted would leave commands that point at nothing.
 - **What goes:** `extract_books` and what only it uses in `etl/extract.py`; the books half of `etl/calibre.py`; `etl/enrich_books.py`; `etl/load.ps1`, `etl/load.sh`, `etl/rebuild.ps1`, `etl/rebuild.sh`; the npm scripts `extract`, `enrich:books`, `calibre`, `seed` and `rebuild` with their bash twins; and their tests.
 - **What stays:** `npm run extract:comics`, `npm run load:comics` and their bash twin; the comics sidecars and their check; the Calibre sync; `db:refresh`. Development becomes `db:refresh`, then `load:comics`.
-- **`etl/data/wishlist_review.csv` stays** while TASK-312 isn't Done: it reads that file. `Books.xlsx` is protected and stays.
+- **`etl/data/wishlist_review.csv` stays** until the owner says they are done with it: they add its series by hand (D-296). `Books.xlsx` is protected and stays.
 - **It waits for TASK-415**, whose Check runs the books import that this deletes. **For the owner:** or cut that half from TASK-415 and let this go first.
 - **Names to clear:** `CLAUDE.md`, `README.md`, `docs/COMMANDS.md`, `docs/START-HERE.md`, `docs/SERVICES.md`, `docs/HANDOFF.md`, the numbered docs, `.claude/kit.json`, `.claude/rules/schema.md`, `.claude/project/schema-reviewer.md` and the deny rules in `.claude/settings.json`. **Ask at the plan gate** about the past: `docs/archive/`, Done tasks, `docs/review/` and ticked roadmap entries are history, and proposed to stay as they are.
 - `db:refresh` copies production, so the guards on production are kept as they are (hard rule 5). Rules: `.claude/rules/schema.md`.

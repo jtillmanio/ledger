@@ -25,9 +25,9 @@ A book Hardcover knows only the year of reads as that year on every screen, and 
 - **The rule's homes:** `isYearAlone`, `isReleased` and `releaseShort` in `src/lib/release-date.ts`, with `YEAR_ALONE` for SQL. In the views, `books_not_out` (`etl/views.sql`) already reads a year alone as not out until that year is over (D-280).
 - **What still reads it as a day**, checked on `main` at `43e31874`: the Collection (`src/db/collection-queries.ts`, the row's `release_date`, drawn by `CollectionList.tsx` with `releaseDay`); `seriesToFinish` (`src/db/plan-recipe-queries.ts`); and `plan_suggestions` in `etl/views.sql`, in three places: *Coming out*'s group 9, `new_book` for *Catch up*, and `catch_up`'s own check that the earlier book is out.
 - The Collection's row needs the date's source as well as the date, or it can't tell Hardcover's 1 January from yours.
-- **For the plan gate:** does a year-alone book leave the *Coming out* and *Catch up* reasons altogether, or show there with the year (*Out 2027*)? The Check asks only that no reason calls it out or says *1 Jan*. Proposed: it leaves both, since it has no day to plan by.
+- **The question was:** does a year-alone book leave the *Coming out* and *Catch up* reasons altogether, or show there with the year (*Out 2027*)? The Check asks only that no reason calls it out or says *1 Jan*. Proposed: it leaves both, since it has no day to plan by.
 - The function changes with `CREATE OR REPLACE`, no column. Roadmap 6.80 may have moved the queries. Design: `design/mockups.html` § `releases` for how a year alone reads. Rules: `.claude/rules/schema.md`, `.claude/rules/ui.md`.
-- *Settled in the lanes PR, so don't ask again:* a year-alone book leaves both reasons, *Coming out* and *Catch up*.
+- *Settled in the lanes PR, and again by the owner on 2026-12-31 (D-296), so don't ask again:* a year-alone book leaves both reasons, *Coming out* and *Catch up*.
 - *From TASK-441 (6.83, PR #736):* the comment above `plan_sheet` in `etl/views.sql` (*What the planning sheet suggests…*) says `planSuggestions` reads the room left. That function is gone; `planRoom` reads it. Correct the comment while you edit the file.
 
 ## Acceptance criteria

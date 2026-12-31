@@ -25,7 +25,7 @@ You can throw away a note you jotted, and get it back if you didn't mean to.
 - **The finding**, SA-95 in `docs/review/screen-audit.md` § *Inbox*, checked on `main` at `ef0dad9f`: a note's one button is *Resolve*, and `/api/inbox` has only POST.
 - **Storage:** `inbox.resolved_at` set, with `book_id`, `run_id`, `title_id` and `artist_id` all null. No schema change, and never a hard delete (hard rule 4). The comment above the table in `src/db/schema.ts` says what resolving means: add this case to it.
 - **Undo reopens only what this removed.** `reopenNote` in `src/db/inbox-writes.ts` already checks that the same thing resolved the note; a note removed and since resolved elsewhere must be refused.
-- **For the plan gate:** *Remove* is a grey text button beside *Resolve*, proposed. The rule that lets *Remove* be red (`.claude/rules/ui.md`) isn't needed here: the owner chose grey.
+- *Settled by the owner, 2026-12-31 (D-296), so don't ask again:* *Remove* is a grey text button beside *Resolve*. The rule that lets *Remove* be red (`.claude/rules/ui.md`) isn't needed here: the owner chose grey.
 - At 360px the note shares its row with both buttons: TASK-401 (6.91) puts *Resolve*'s choices on their own line. Whichever is second fits the first.
 - A write follows `src/db/write-base.ts` and the browser sends it as the other Inbox writes do; TASK-371 changes that, TASK-376 moves the inbox writes, and TASK-231 and TASK-263 change the page.
 - Design: `design/mockups.html` § `capture` draws only *Resolve*: draw *Remove* there in the same PR.

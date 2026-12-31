@@ -6160,24 +6160,23 @@ it is converted.
     are one line under the series' name (*Bloodsworn Saga · 3 books*) that
     opens to them in series order; a listed series with no book in the
     Ledger yet reads *No books added yet*. From any line a book can be
-    planned (2.3's picker) or started (5.30's verb). **Stop and ask at plan
-    time:** a page of its own (proposed `/books/to-read`, reached from the
-    books nav and from the Library's *To read → Someday*) or the Library's
-    Someday redrawn; and whether the list keeps an order of its own (the
-    tab's was by hand).
+    planned (2.3's picker) or started (5.30's verb). **Settled
+    (owner, 2026-12-31, D-296):** a page of its own, `/books/to-read`,
+    reached from the books nav and from the Library's *To read → Someday*,
+    in an order of its own set by hand, as the tab's was. So a line's place
+    is stored, a single book's too.
   - **Not drawn yet.** The mockup gains the list, at phone, tablet and
     desktop widths, before it is built; `design/mockups-index.md` lists it.
   - **A series you mean to start, before any book of it is in the Ledger.**
     Add one by its name and author, and see the list on its own: what's
     there, the order you'd take them in if any, and a way to start one
-    (book 1 to Someday or a plan level, through the add flows). **Stop and
-    ask at plan time** about the storage: a `series` row with no books and a
-    follow state, or a new table (no `user_id`, D-91; in
-    `src/db/export-tables.ts`).
-  - **Bring the old list in once, reviewed.** The `series` rows of
-    `etl/data/wishlist_review.csv` are offered for the owner to accept or
-    skip, each line resolved to a series by name and author. Nothing loads
-    without the owner's say.
+    (book 1 to Someday or a plan level, through the add flows). The
+    storage is Claude's choice, approved with its plan (D-296): a `series`
+    row with no books and a follow state, or a new table (no `user_id`,
+    D-91; in `src/db/export-tables.ts`).
+  - **The old list isn't imported** (owner, 2026-12-31, D-296: *no script,
+    I can do it by hand*). The owner adds the series they still want from
+    `etl/data/wishlist_review.csv` with the page's own *Add a series*.
   - A series already in the Ledger (a book of it there) is followed instead,
     as 1.15's follows do. A series' own entry leaves the list when its first
     book arrives; from then its Someday books hold its line.
@@ -6185,9 +6184,7 @@ it is converted.
     `npm test`: adding *First Law* by Joe Abercrombie
     puts one entry on the list and no `books` row; starting it puts *The
     Blade Itself* at Someday, removes the series' own entry, and lists the
-    book under *First Law*; the import
-    offers each `reason = series` row of a fixture `wishlist_review.csv`,
-    and only the accepted ones are listed. A Someday book with no series is
+    book under *First Law*. A Someday book with no series is
     listed on its own, two Someday books of one series are one line naming
     the series, and a book planned for 2027-Q1 or On deck is not listed. In
     the browser (0.11) at 390 and 1280px, the series line opens to its books

@@ -27,7 +27,8 @@ A series has one length, whichever screen you read it on.
 - The function keeps its columns, so `CREATE OR REPLACE` is enough: no migration and no `DROP FUNCTION`. The Release's views step takes it live.
 - The words may need care: *read 1 of 5* beside three listed books. The series page already says how many are missing; the plan says whether `StartedSeries.tsx` should.
 - **For the plan gate:** nothing else reads `started_series().total`; confirm by grep, and say so.
-- TASK-312 and TASK-372 change `StartedSeries.tsx`. Progress's *main books* count is roadmap 6.109.
+- *The owner agreed the change, 2026-12-31 (D-296).* No question is open; the plan still needs their approval.
+- TASK-372 changes `StartedSeries.tsx`. Progress's *main books* count is roadmap 6.109.
 - Rules: `.claude/rules/schema.md`, hard rules 2 and 4; `docs/03-data-model.md`.
 
 ## Acceptance criteria
