@@ -287,8 +287,8 @@ describe("how a session is started", () => {
     expect(() => accountDir("2", [...dirs, ".claude-Old-2"])).toThrow(/fits/);
   });
   it("reads its options, and refuses what it doesn't know", () => {
-    expect(parseArgs([])).toEqual({ lane: null, account: "", dryRun: false, one: false, job: null });
-    expect(parseArgs(["music", "--account", "2", "--one"])).toEqual({ lane: "music", account: "2", dryRun: false, one: true, job: null });
+    expect(parseArgs([])).toEqual({ lane: null, account: "", dryRun: false, one: false, job: null, next: false, run: null });
+    expect(parseArgs(["music", "--account", "2", "--one"])).toEqual({ lane: "music", account: "2", dryRun: false, one: true, job: null, next: false, run: null });
     expect(parseArgs(["music", "--job", "docs"])).toMatchObject({ lane: "music", job: "docs" });
     expect(parseArgs(["--job", "cleanup", "--dry-run"])).toMatchObject({ lane: null, job: "cleanup", dryRun: true });
     expect(parseArgs(["--job", "architecture"])).toMatchObject({ job: "architecture" });
@@ -297,6 +297,13 @@ describe("how a session is started", () => {
     expect(() => parseArgs(["music", "books"])).toThrow();
     expect(() => parseArgs(["--fast"])).toThrow();
     expect(() => parseArgs(["../x"])).toThrow();
+  });
+  it("--next takes its lanes from the list, so no lane, --one or --job goes with it", () => {
+    expect(parseArgs(["--next", "--account", "2", "--dry-run"])).toMatchObject({ next: true, lane: null, account: "2", dryRun: true });
+    for (const more of [["send"], ["--one"], ["--job", "docs"]]) expect(() => parseArgs(["--next", ...more]), more.join(" ")).toThrow(/docs\/AUTO-MERGE\.md/);
+    // How the run starts a lane.
+    const run = { started: 1, turns: [{ lane: "send", from: 2 }], order: ["send"] };
+    expect(parseArgs(["send", "--run", JSON.stringify(run)])).toMatchObject({ lane: "send", run });
   });
   it("the script itself lists the lanes and refuses an unknown option", () => {
     const r = spawnSync(process.execPath, ["scripts/lane.mjs", "--fast"], { encoding: "utf8" });

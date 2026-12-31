@@ -5,6 +5,7 @@
 //   npm run lane -- music --account 2    on the second subscription (the home folder's .claude-*2)
 //   npm run lane -- music --one          stops after one task
 //   npm run lane -- music --dry-run      says what it would start, and starts nothing
+//   npm run lane -- --next --account 2   the lanes of docs/AUTO-MERGE.md's list, one after another; --dry-run shows them
 //   npm run lane -- --job docs           does one upkeep job (docs/UPKEEP.md has all seven), with no lane running
 //   npm run lane -- music --job docs     the lane does that job first, then its tasks; --dry-run says what it would do
 //
@@ -14,7 +15,10 @@
 // restart) and the same command goes on from there. It never merges: the merge
 // gate does. Issues are opened through lane-issues.yml, so that GitHub notifies
 // the owner; the lane's comment on the Lanes issue is written with `gh`.
-import { spawn } from "node:child_process";
+//
+// `--next` runs each lane as a process of its own, with `--run`, from the main
+// checkout's copy of this file (D-299, scripts/lib/lane-order.mjs).
+import { fork, spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
@@ -25,8 +29,10 @@ import { LANES_LABEL, startDigest } from "./lib/lane-issues.mjs";
 import { startPreviews } from "./lib/preview-deploy.mjs";
 import { OUTCOME_SCHEMA, accountDir, ending, laneList, laneRules, newWatch, observe, overdue, ownerApprovesPlan, parseArgs, pickTask, readLaneTasks, sessionEnv, sessionSettings } from "./lib/lane.mjs";
 import { laneDigest, laneNumbers, tidyLogs } from "./lib/lane-digest.mjs";
-import { makeLane, newState } from "./lib/lane-runner.mjs";
+import { describeOrder, othersOf, readOrder, runOrder, surveyor, unreviewed } from "./lib/lane-order.mjs";
+import { beginLane, makeLane, newState } from "./lib/lane-runner.mjs";
 import { git, laneWorktree } from "./lib/lane-worktree.mjs";
+import { UNREVIEWED_LIMIT } from "./lib/merge-gate.mjs";
 import { UPKEEP_LANE, describeJobs, upkeepJobs } from "./lib/upkeep-jobs.mjs";
 import { PRIVATE_NOTE } from "./lib/upkeep-prompts.mjs";
 
@@ -189,6 +195,34 @@ const upkeep = (lane, repo, write = () => { throw new Error("a dry run writes no
     numbers: () => laneDigest(otherLanes("").filter((s) => s?.lane).map((s) => ({ lane: s.lane, numbers: laneNumbers(join(stateDir, s.lane)), past: s.past ?? [] })), Date.now()),
   });
 
+// ---- GitHub ------------------------------------------------------------------
+
+const autoMerge = (repo) => api(`repos/${repo}/actions/variables/AUTO_MERGE`).value;
+const findLanes = (repo) => pages(`repos/${repo}/issues?labels=${LANES_LABEL}&state=open&sort=created&direction=asc`).find((i) => !i.pull_request)?.number;
+const issueStarter = (repo) => (inputs) => api(`repos/${repo}/actions/workflows/lane-issues.yml/dispatches`, { method: "POST", body: { ref: "main", ...(inputs ? { inputs } : {}) } });
+
+/** The merge gate's own verdict, read-only. */
+function judge(pr) {
+  const r = run(process.execPath, [join(here, "merge-gate.mjs"), String(pr), "--json"], { cwd: root });
+  if (r.status !== 0) throw new Error(`the merge gate couldn't judge #${pr}: ${r.stderr.trim()}`);
+  return JSON.parse(r.stdout)[0];
+}
+
+/** Keeps a text for the owner that can't go on a public page. */
+function keep(key, text) {
+  const file = join(stateDir, `${key}.md`);
+  writeFileSync(file, text);
+  return file;
+}
+
+/** What looking at the lanes on the list takes (lane-order.mjs). It writes nothing. */
+const lookIo = (repo) => ({
+  repo, api, pages, judge, tasksOnMain, alive,
+  now: Date.now,
+  states: () => otherLanes("").filter((s) => s?.lane),
+  orderText: () => git(root, "show", "origin/main:docs/AUTO-MERGE.md"),
+});
+
 // ---- Commands ----------------------------------------------------------------
 
 function showUpkeep(lane, job) {
@@ -225,11 +259,76 @@ function signIn(name) {
   return account;
 }
 
-async function start({ lane, account: accountName, one, job }) {
+/** The repo, once AUTO_MERGE lets a lane run. */
+function mayRun() {
   const repo = repoName();
-  const mode = api(`repos/${repo}/actions/variables/AUTO_MERGE`).value;
+  const mode = autoMerge(repo);
   if (mode !== "on") throw new Error(`AUTO_MERGE is ${mode}. A lane runs only while it is on, and only the owner changes it (docs/AUTO-MERGE.md)`);
   mkdirSync(stateDir, { recursive: true });
+  return repo;
+}
+
+/** `--next`: the lanes on the list, one after another (D-299). */
+async function startNext({ account: accountName }) {
+  const repo = mayRun();
+  const account = signIn(accountName);
+  const running = otherLanes("").find((s) => alive(s) && s.account === account.name);
+  if (running) throw new Error(`the lane ${running.lane} already runs on this account. Stop it first (docs/LANES.md § Stopping)`);
+
+  let lane = null;
+  let stopping = false;
+  // Ctrl+C reaches the lane by itself: it saves its work and ends, and this follows.
+  process.on("SIGINT", () => {
+    stopping = true;
+    if (!lane) process.exit(130);
+  });
+  const why = await runOrder({
+    ...lookIo(repo), say, sleep, keep,
+    fetch: fetchMain,
+    startIssues: issueStarter(repo),
+    laneComments: () => {
+      const issue = findLanes(repo);
+      return issue ? pages(`repos/${repo}/issues/${issue}/comments`) : [];
+    },
+    freshen: () => {
+      const on = git(root, "rev-parse", "--abbrev-ref", "HEAD");
+      if (on !== "main") return `the main folder is on ${on === "HEAD" ? "no branch" : on}, not on main`;
+      const r = run("git", ["pull", "--ff-only", "--quiet"], { cwd: root });
+      return r.status === 0 ? null : `git pull --ff-only says: ${(r.stderr || r.stdout).trim().slice(0, 400)}`;
+    },
+    runLane: (name, about) =>
+      new Promise((ok, fail) => {
+        let end = {};
+        lane = fork(join(root, "scripts", "lane.mjs"), [name, "--account", accountName, "--run", JSON.stringify(about)], { cwd: root });
+        lane.on("message", (message) => (end = message));
+        lane.on("error", fail);
+        lane.on("exit", (code) => {
+          const from = lane;
+          lane = null;
+          const done = () => ok({ ...end, code: stopping ? 130 : code });
+          // Its last message may still be on the way when it has gone.
+          if (from.connected) from.once("disconnect", done);
+          else done();
+        });
+      }),
+  });
+  say(`The lanes have ended: ${why}`);
+  if (stopping) process.exitCode = 130;
+}
+
+/** `--next --dry-run`: the order, and what would start. It works beside a running lane. */
+function showNext(accountName) {
+  const io = lookIo(repoName());
+  const tasks = tasksOnMain();
+  const looks = surveyor(io)(readOrder(io.orderText()), { tasks });
+  console.log(describeOrder(looks, unreviewed(io) >= UNREVIEWED_LIMIT, tasks).join("\n"));
+  const account = accountDir(accountName, readdirSync(homedir())) ?? ".claude";
+  const running = io.states().find((s) => alive(s) && s.account === account);
+  if (running) console.log(`But the lane ${running.lane} runs on ${account} now, so \`--next\` refuses to start there until that has stopped.`);
+}
+
+async function start({ lane, account: accountName, one, job, run: order }) {
+  const repo = mayRun();
 
   const state = load(lane) ?? newState(lane);
   if (alive(state)) throw new Error(`the lane ${lane} already runs (process ${state.pid})`);
@@ -241,23 +340,20 @@ async function start({ lane, account: accountName, one, job }) {
     state.last = null;
     for (const held of Object.values(state.tasks)) Object.assign(held, { session: null, begun: false });
   }
-  // A skipped task gets another chance when the lane is started again.
-  Object.assign(state, { account: account.name, pid: process.pid, started: Date.now(), finishedBefore: state.finished.length, skipped: [] });
-  save(state);
+  save(beginLane(state, { account: account.name, pid: process.pid, now: Date.now(), run: order }));
   for (const name of [lane, ...otherLanes(lane).filter((s) => s?.lane && !alive(s)).map((s) => s.lane)]) tidy(name);
-  const startIssues = (inputs) => api(`repos/${repo}/actions/workflows/lane-issues.yml/dispatches`, { method: "POST", body: { ref: "main", ...(inputs ? { inputs } : {}) } });
+  const startIssues = issueStarter(repo);
   const askVercel = () => api(`repos/${repo}/actions/workflows/preview.yml/dispatches`, { method: "POST", body: { ref: "main" } });
   const beat = setInterval(() => {
     startDigest(state, Date.now(), startIssues);
     startPreviews(state, Date.now(), askVercel);
     save(state);
   }, MINUTE);
-  const findLanes = () => pages(`repos/${repo}/issues?labels=${LANES_LABEL}&state=open&sort=created&direction=asc`).find((i) => !i.pull_request)?.number;
-  let lanesIssue = findLanes();
+  let lanesIssue = findLanes(repo);
   if (!lanesIssue) startIssues();
   for (let i = 0; !lanesIssue && i < 36; i++) {
     await sleep(10 * SECOND);
-    lanesIssue = findLanes();
+    lanesIssue = findLanes(repo);
   }
   if (!lanesIssue) throw new Error("the Lanes issue didn't appear: see the runs of the Lane issues workflow");
   say(`Lane ${lane} on ${account.name}. Status: https://github.com/${repo}/issues/${lanesIssue}`);
@@ -267,8 +363,10 @@ async function start({ lane, account: accountName, one, job }) {
   const runner = makeLane(
     state,
     {
-      repo, api, pages, say, sleep, startIssues, tasksOnMain, save,
+      repo, api, pages, say, sleep, startIssues, tasksOnMain, save, keep, judge,
       now: Date.now,
+      others: order && othersOf(lookIo(repo), order),
+      jobElsewhere: () => otherLanes(lane).some((s) => Object.values(s?.tasks ?? {}).some((t) => t.upkeep)),
       fetch: fetchMain,
       enter: tree.enter,
       branch: tree.branch,
@@ -288,19 +386,8 @@ async function start({ lane, account: accountName, one, job }) {
       level4Busy: () => otherLanes(lane).some((s) => Object.values(s?.tasks ?? {}).some((t) => t.merge === "4")),
       // A lane that was stopped with a fix in hand doesn't hold this one up.
       mendingElsewhere: () => otherLanes(lane).find((s) => alive(s) && Object.values(s.tasks ?? {}).some((t) => t.mends))?.lane ?? null,
-      keep: (key, text) => {
-        const file = join(stateDir, `${key}.md`);
-        writeFileSync(file, text);
-        return file;
-      },
-      // The merge gate's own verdict, read-only.
-      judge: (pr) => {
-        const r = run(process.execPath, [join(here, "merge-gate.mjs"), String(pr), "--json"], { cwd: root });
-        if (r.status !== 0) throw new Error(`the merge gate couldn't judge #${pr}: ${r.stderr.trim()}`);
-        return JSON.parse(r.stdout)[0];
-      },
     },
-    { lanesIssue, one, job },
+    { lanesIssue, one, job, run: order },
   );
 
   const end = () => {
@@ -315,13 +402,21 @@ async function start({ lane, account: accountName, one, job }) {
     end();
     process.exit(130);
   });
-  await runner.go();
+  const why = await runner.go();
   end();
+  // To `--next`, which picks the lane after this one.
+  process.send?.({ why, did: runner.did() });
 }
 
 try {
   const opts = parseArgs(process.argv.slice(2));
-  if (opts.dryRun || (!opts.lane && !opts.job)) {
+  if (opts.next) {
+    if (!opts.dryRun) await startNext(opts);
+    else {
+      fetchMain();
+      showNext(opts.account);
+    }
+  } else if (opts.dryRun || (!opts.lane && !opts.job)) {
     fetchMain();
     if (opts.lane || !opts.job) show(opts.lane);
     showUpkeep(opts.lane ?? (opts.job && UPKEEP_LANE), opts.job);

@@ -77,14 +77,15 @@ const plain = (text) => quiet(text).replaceAll("<", "&lt;");
 
 /**
  * One lane's comment on the Lanes issue. `state` is `running` until the lane
- * script ends, then `stopped`; `status` says what it does now. `steps` are the
- * task's notes, `{ at, text }`, oldest first: the last one is the latest.
+ * script ends, then `stopped`, or `waiting` when `--next` comes back to it;
+ * `status` says what it does now. `steps` are the task's notes, `{ at, text }`,
+ * oldest first: the last one is the latest. `next`: it was started by `--next`.
  */
-export function statusBody({ lane, state, at, task = "", status = "", steps = [], progress = "" }) {
+export function statusBody({ lane, state, at, next = false, task = "", status = "", steps = [], progress = "" }) {
   const line = (name, text) => (text ? [`**${name}:** ${plain(text)}`] : []);
   const earlier = steps.slice(0, -1).reverse();
   return [
-    marker("lane", JSON.stringify({ lane, state, at })),
+    marker("lane", JSON.stringify({ lane, state, at, ...(next && { next }) })),
     `### ${lane}: ${state}`,
     ...line("Now", task),
     ...line("Status", status),
@@ -110,7 +111,7 @@ export function laneStatuses(comments, owner) {
     }
     if (typeof status.lane !== "string" || Number.isNaN(Date.parse(status.at))) continue;
     const held = newest.get(status.lane);
-    if (!held || Date.parse(status.at) > Date.parse(held.at)) newest.set(status.lane, { lane: status.lane, state: status.state, at: status.at, id: c.id });
+    if (!held || Date.parse(status.at) > Date.parse(held.at)) newest.set(status.lane, { lane: status.lane, state: status.state, at: status.at, id: c.id, ...(status.next === true && { next: true }) });
   }
   return [...newest.values()];
 }
@@ -121,11 +122,11 @@ export function staleLanes(statuses, now) {
 }
 
 /** The alert for a quiet lane. Its key holds the last check-in, so each silence is told once. */
-export function staleAsk({ lane, at }) {
+export function staleAsk({ lane, at, next = false }) {
   return {
     key: `quiet.${lane}.${Date.parse(at)}`,
     title: `Lane ${lane} has gone quiet`,
-    text: `The **${lane}** lane last checked in more than ${STALE_HOURS} hours ago. The PC is off, restarted or offline, or the lane script crashed.\n\nIts work is safe in its worktree. When you're at the PC, start it again:\n\n\`\`\`\nnpm run lane -- ${lane}\n\`\`\``,
+    text: `The **${lane}** lane last checked in more than ${STALE_HOURS} hours ago. The PC is off, restarted or offline, or the lane script crashed.\n\nIts work is safe in its worktree. When you're at the PC, start it again, with the same \`--account\` as before if you used one:\n\n\`\`\`\nnpm run lane -- ${next ? "--next" : lane}\n\`\`\``,
     reply: false,
   };
 }

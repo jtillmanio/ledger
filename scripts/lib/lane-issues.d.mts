@@ -6,7 +6,7 @@ export const DIGEST_HOUR: number;
 export const STALE_HOURS: number;
 
 export type Comment = { id: number; body: string | null; created_at: string; user: { login: string; type: string } | null };
-export type LaneStatus = { lane: string; state: string; at: string; id: number };
+export type LaneStatus = { lane: string; state: string; at: string; id: number; next?: boolean };
 export type Ask = { key: string; title: string; text: string; reply: boolean };
 export type Merged = { number: number; title: string; body: string | null };
 
@@ -15,10 +15,10 @@ export function markerOf(body: string | null, kind: string): string | null;
 export function leaks(text: string): string[];
 export function quiet(text: string): string;
 export function askBody(ask: { owner: string; key: string; text: string; reply: boolean }): string;
-export function statusBody(status: { lane: string; state: string; at: string; task?: string; status?: string; steps?: { at: number; text: string }[]; progress?: string }): string;
+export function statusBody(status: { lane: string; state: string; at: string; next?: boolean; task?: string; status?: string; steps?: { at: number; text: string }[]; progress?: string }): string;
 export function laneStatuses(comments: Comment[], owner: string): LaneStatus[];
 export function staleLanes(statuses: LaneStatus[], now: number): LaneStatus[];
-export function staleAsk(status: { lane: string; at: string }): Ask;
+export function staleAsk(status: { lane: string; at: string; next?: boolean }): Ask;
 export function localTime(now: number): { date: string; hour: number };
 export function digests(comments: Comment[]): { date: string; at: string }[];
 export function digestDue(now: number, sent: { date: string; at: string }[]): boolean;

@@ -60,6 +60,16 @@ export function laneList(tasks, lane) {
     .map((t) => ({ ...t, waitsFor: t.dependsOn.filter((d) => byId.get(d)?.status !== "Done") }));
 }
 
+/** Why none of these tasks (from laneList) can start now, when pickTask found none. */
+export const cannotStart = (left, skipped) =>
+  left.map((t) => `${t.id} ${skipped.includes(t.id) ? "was skipped" : t.waitsFor.length ? `waits for ${t.waitsFor.join(", ")}` : t.status === "Ready" ? "waits for another lane's level 4 task" : `is ${t.status}`}`).join("; ");
+
+/** Whether a held task waits for the owner, so that the lane may take another one. */
+export const isParked = (held) => held.phase === "asking" || (held.phase === "pr" && Boolean(held.ask?.issue));
+
+/** Whether a lane ended because the owner stops everything, and not because it ran out of work. */
+export const isStop = (why) => /^(the owner commented|AUTO_MERGE is)/.test(why);
+
 /** Whether `task` goes on in the session that finished `last`: it builds on it, on the same model, and the chain isn't full. */
 export const sharesSession = (task, last) => Boolean(last && task.dependsOn.includes(last.id) && task.model === last.model && last.count < CHAIN);
 
@@ -270,14 +280,31 @@ export const picksMerge = (text) => /^(?:(?:option )?1|(?:please )?merge(?: it| 
 /** Whether a reply asks for the app speed job's page times. */
 export const asksToMeasure = (text) => /^(?:(?:option )?3|(?:please )?measure(?: it| again)?)[.!)]*$/i.test(text.trim());
 
-/** Whether the owner asked this lane to stop, on the Lanes issue, after it started. */
-export function stopAsked(comments, owner, lane, since) {
-  return byOwner(comments, owner).some((c) => {
-    if (Date.parse(c.created_at) <= since || markerOf(c.body, "lane")) return false;
+/**
+ * The owner's answer on a held task's issue, from its comments: its text, "skip"
+ * when they closed it without one, or null. "merge": on a PR's issue they only
+ * picked the merge, which is theirs to do on GitHub.
+ */
+export function ownerSaid(held, comments, owner, isClosed) {
+  const all = replies(comments, owner);
+  const rest = held.phase === "pr" ? all.filter((text) => !picksMerge(text)) : all;
+  if (rest.length) return { text: rest.join("\n\n"), all: rest };
+  if (all.length) return "merge";
+  return isClosed() ? "skip" : null;
+}
+
+/** The owner's `stop` comments on the Lanes issue: when, and which lane each names. Null is all of them. */
+export function stopWords(comments, owner) {
+  return byOwner(comments, owner).flatMap((c) => {
+    if (markerOf(c.body, "lane")) return [];
     const words = (c.body ?? "").trim().toLowerCase().replace(/[.!]$/, "").split(/\s+/);
-    return words[0] === "stop" && (words.length === 1 || (words.length === 2 && [lane, "all"].includes(words[1])));
+    if (words[0] !== "stop" || words.length > 2) return [];
+    return [{ at: Date.parse(c.created_at), lane: !words[1] || words[1] === "all" ? null : words[1] }];
   });
 }
+
+/** Whether the owner asked this lane to stop, on the Lanes issue, after it started. */
+export const stopAsked = (comments, owner, lane, since) => stopWords(comments, owner).some((s) => s.at > since && (!s.lane || s.lane === lane));
 
 // ---- How a session is started ------------------------------------------------
 
@@ -331,12 +358,15 @@ export function accountDir(name, dirs) {
 }
 
 export function parseArgs(argv) {
-  const opts = { lane: null, account: "", dryRun: false, one: false, job: null };
+  const opts = { lane: null, account: "", dryRun: false, one: false, job: null, next: false, run: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--account") opts.account = argv[++i] ?? "";
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--one") opts.one = true;
+    else if (a === "--next") opts.next = true;
+    // Not for the owner: how `--next` starts a lane (lane-order.mjs).
+    else if (a === "--run") opts.run = JSON.parse(argv[++i] ?? "null");
     else if (a === "--job") {
       opts.job = argv[++i] ?? "";
       if (!Object.hasOwn(JOBS, opts.job)) throw new Error(`"${opts.job}" is no upkeep job: ${Object.keys(JOBS).join(", ")}`);
@@ -346,5 +376,6 @@ export function parseArgs(argv) {
     else opts.lane = a;
   }
   if (opts.lane && !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(opts.lane)) throw new Error(`"${opts.lane}" is no lane name`);
+  if (opts.next && (opts.lane || opts.one || opts.job)) throw new Error("--next takes its lanes from the list in docs/AUTO-MERGE.md, so it goes with --account and --dry-run only");
   return opts;
 }

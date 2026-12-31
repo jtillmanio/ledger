@@ -120,6 +120,13 @@ describe("the lanes' check-ins", () => {
     expect(key("2026-12-28T10:00:00Z")).not.toBe(key("2026-12-28T11:00:00Z"));
     expect(staleAsk({ lane: "music", at: "2026-12-28T10:00:00Z" })).toMatchObject({ reply: false });
   });
+
+  it("a silent lane of an ordered run is started again with --next, any other by its name", () => {
+    const body = statusBody({ lane: "send", state: "running", at: "2026-12-28T10:00:00Z", next: true });
+    const [silent] = staleLanes(laneStatuses([comment(body)], OWNER), now);
+    expect(staleAsk(silent!).text).toContain("npm run lane -- --next");
+    expect(staleAsk({ lane: "send", at: "2026-12-28T10:00:00Z" }).text).toContain("npm run lane -- send");
+  });
 });
 
 describe("the daily digest", () => {

@@ -1,5 +1,6 @@
 import type { Jobs } from "./upkeep-jobs.mjs";
 import type { Measure } from "./upkeep-measure.mjs";
+import type { Look, Run } from "./lane-order.mjs";
 import type { Ending, LaneTask, Reason, Watch } from "./lane.mjs";
 
 export type Held = Omit<LaneTask, "model"> & {
@@ -55,6 +56,8 @@ export type State = {
   red?: { run: number; fixes: number; reran?: number; tried?: boolean; why?: string; merged?: number } | null;
   started?: number;
   finishedBefore?: number;
+  /** The `--next` run it was last started in (its `started`), or null. */
+  run?: number | null;
 };
 export type Io = {
   repo: string;
@@ -79,13 +82,19 @@ export type Io = {
   setAside(branch: string): void;
   judge(pr: number): { merge: boolean; reasons: Reason[]; full?: boolean };
   jobs: Jobs;
+  /** In a run: the lanes on the list as they are now, without those the owner stopped, and whether another one holds an upkeep job. */
+  others?(stopped: Set<string>): Look[];
+  jobElsewhere?(): boolean;
   /** Takes in the private note a session left: where it is on this PC now, or null. */
   privateNote(held: Held): string | null;
   runOnce(held: Held, run: { prompt: string; model: string; resume: boolean; onTick(watch: Watch): void }): Promise<Ending>;
 };
 
 export function newState(lane: string): State;
-export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean; job?: string | null }): {
+export function beginLane(state: State, start: { account: string; pid: number; now: number; run?: Run | null }): State;
+export function makeLane(state: State, io: Io, options: { lanesIssue: number; one?: boolean; job?: string | null; run?: Run | null }): {
+  /** Whether it did anything since it started. */
+  did(): boolean;
   go(): Promise<string>;
   turn(): Promise<string>;
   checkIn(held: Held | null, status: string, note?: string, laneState?: string): void;
