@@ -529,6 +529,9 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null } = {}
       return "again";
     }
     if (mender) return mender.ask?.issue ? `main is red, and its fix waits for you in #${mender.ask.issue}` : "main is red, and its fix is under way";
+    // Its session may take an hour before there is a PR to see.
+    const lane = io.mendingElsewhere();
+    if (lane) return `main is red, and the lane ${lane} is fixing it`;
     const other = pages(`${at}/pulls?state=open`).find((p) => FIX_MAIN.test(p.head.ref) && p.head.repo?.full_name === io.repo);
     if (other) return `main is red, and #${other.number} is there to fix it`;
     if (red.tried) return mainRed(`CI run ${run.id} on main failed, and the lane couldn't fix it: ${red.why ?? "its fix was closed or skipped"}`);

@@ -69,6 +69,8 @@ export type Io = {
   fetch(): void;
   tasksOnMain(): LaneTask[];
   level4Busy(): boolean;
+  /** The running lane, other than this one, that has a fix of main in hand (D-298), or null. */
+  mendingElsewhere(): string | null;
   enter(held: Held): void;
   branch(): string | null;
   rebase(held: Held): boolean;

@@ -174,8 +174,8 @@ A running lane does this by itself, one step at a time:
    test, the lane rebases it on `main`, since it may hold the fix. If a check
    fails there, the PR's session fixes it, as always.
 3. Otherwise a session on Opus finds the cause and opens the fix, before any
-   other work. If another lane or the owner already has such a PR open, the lane
-   leaves it to that one.
+   other work. If another running lane is already on it, or such a PR is open, the
+   lane leaves it to that one.
 4. It tells the owner and waits when no change here can fix it, when the fix was
    closed, or when two fixes in a row left `main` red.
 

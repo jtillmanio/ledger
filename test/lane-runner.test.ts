@@ -51,6 +51,8 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     reruns: [] as number[],
     unreviewed: 0,
     level4: false,
+    /** Another running lane that is fixing main. */
+    mending: null as string | null,
     canRebase: true,
     rebased: 0,
     down: 0,
@@ -186,6 +188,7 @@ function world(tasks: LaneTask[], sessions: Say[], lane = "music") {
     fetch: () => {},
     tasksOnMain: () => structuredClone(w.tasks),
     level4Busy: () => w.level4,
+    mendingElsewhere: () => w.mending,
     setAside: (branch) => void w.setAside.push(branch),
     privateNote: () => {
       const file = w.note_;
@@ -900,6 +903,20 @@ describe("a red main (D-298)", () => {
     await w.go();
     expect(w.runs.map((r) => r.id)).toEqual(["TASK-1"]);
     expect(w.said.join("\n")).toContain("#30 is there to fix it");
+  });
+
+  it("leaves it to another running lane that is on it, before there is a PR to see, and takes over when that one ends", async () => {
+    const w: World = red(world([task(1)], [fixes(() => w, 21), opens(() => w, 11)]), { mending: "books" });
+    w.in(3 * HOUR, () => void (w.mending = null));
+    const lane = w.lane();
+    for (let i = 0; i < 60; i++) {
+      expect(await lane.turn()).toBe("wait");
+      await w.io.sleep(2 * MIN);
+    }
+    expect(w.said.join("\n")).toContain("the lane books is fixing it");
+    expect(w.runs).toEqual([]);
+    await lane.go();
+    expect(w.runs.map((r) => r.id)).toEqual(["main-fix-1", "TASK-1"]);
   });
 
   it("asks for the merge of a fix only the owner can merge, hears a reply about it, and says nothing of a task", async () => {
