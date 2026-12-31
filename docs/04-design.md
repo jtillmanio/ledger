@@ -631,18 +631,18 @@ titles, hero names, story titles and completion lines.
 **Focus returns where it came from** (R1-11). A sheet or dialog returns focus to
 the control that opened it when it closes, by any route — confirm, Cancel, Esc
 or the back button. An intercepted route returns focus to the row link that led
-to it. A list keeps the keyboard's place too (6.106): when a press made with the
-keyboard takes its own row away, focus goes to the next row's same control, else
-to the one before, else to the list's heading or tab, and Undo returns it to the
-row that came back; a mouse or finger press moves no focus
-(`src/components/HandOn.tsx`). This is one behaviour in the shared sheet component, not eight
+to it. This is one behaviour in the shared sheet component, not eight
 per-screen fixes: 1.1, 1.3c, 1.3b, 1.4c, 1.8b, 2.1b, 2.3, 2.6 and 2.7 all open
 one. A sheet also traps Tab while open and is labelled by its own heading.
 Opening one puts focus on that heading (`tabindex="-1"`) and marks the page
 behind it `inert`, except the undo toast, which stays live above it (D-63);
 below 1024px, where the sheet rises from the bottom, its foot makes room for
 the toast, so the sheet's buttons are never under it (D-144); Esc and Back both dismiss (UX-N11). Sheets are solid
-`--overlay` over `--scrim`, never glass (SG §8).
+`--overlay` over `--scrim`, never glass (SG §8). A list keeps the keyboard's
+place too (6.106): when a press made with the keyboard takes its own row away,
+focus goes to the next row's same control, else to the one before, else to the
+list's heading or tab, and Undo returns it to the row that came back; a mouse or
+finger press moves no focus (`src/components/HandOn.tsx`).
 
 **Figures in the mockups are sample data** (D-7). `design/mockups.html` wins on
 layout, wording and behaviour — never on a number. Every count, cost, capacity

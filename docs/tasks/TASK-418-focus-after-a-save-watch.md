@@ -319,7 +319,8 @@ _Filled by /implement-task. One line per round._
 - Plan check, 2026-12-31, by an agent that didn't write it, at `73d8e9f5`: holds with corrections, all taken in. Undo from the toast when the row had already gone left focus on nothing; an Undo whose row never left could take focus later; two tests pass before the change; three facts about fixtures; one existing test to steady; the dashboard's bar became a follow-up.
 - Specs R1 101 PASS, 1 FAIL (watch-views, mouse *Put back*: the browser's scroll anchoring moved the page as the title came back above; the test turns it off, and the three mouse tests now also assert nothing has focus) → 5 PASS.
 - Guard tests proven: with the `:focus-visible` check and `oncePerPress` taken out, the three mouse tests and the held Enter one failed (4 of 4); restored.
-- Verify R1 PASS (tsc, lint, `test:no-e2e`).
+- Verify R1 PASS (tsc, lint, `test:no-e2e`). Pushed as e0eb09ee, PR #748.
+- Spec R1 CHANGES REQUIRED (the § 10 sentence sat mid-paragraph, against plan step 9) → moved to its end; docs only, so spec-reviewer isn't re-run for it.
 
 ## Blocked
 
