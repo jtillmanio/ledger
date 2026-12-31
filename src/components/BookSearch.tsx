@@ -19,6 +19,7 @@ import { formatWords, listenGlyph, placeTag, subParts } from "@/lib/format";
 import { queueable } from "@/lib/status-tabs";
 import type { HardcoverBook } from "@/lib/hardcover";
 import { releaseOf, type ReleaseValue } from "@/lib/release-date";
+import { send } from "@/lib/send";
 import { useSearch } from "@/lib/use-search";
 
 // Loaded on the first *Whole series* or *Everything by*, as the plan picker is: Add books opens on several
@@ -124,11 +125,9 @@ export default function BookSearch({
   }
 
   const search = useSearch<BookSearchAnswer>(async (query, signal) => {
-    const res = await fetch("/api/books/search", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }), signal,
-    });
+    const res = await send<BookSearchAnswer>("/api/books/search", "POST", { q: query }, { signal });
     if (!res.ok) throw new Error(String(res.status));
-    return await res.json() as BookSearchAnswer;
+    return res.body;
   }, {
     initialQuery,
     onSearch: () => setNaming(null),

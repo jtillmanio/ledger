@@ -1,7 +1,8 @@
 import type { FollowChip, UndoEntry } from "@/components/Undo";
 import type { FinishOffer, FollowPassCount, Grouping } from "@/db/follow-queries";
 import type { Decked, DeckedPrior, FollowKind, FollowState, FollowValue, OnDeck } from "@/db/follow-writes";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /**
  * Following from the client (task 2.2c, D-108; 2.2h, D-117): the *Follow…*
@@ -29,13 +30,9 @@ export type PassWrite = { reread: true } | { rereadFrom: string | null };
 export async function postFollow(
   kind: FollowKind, id: string, state: FollowValue | null, pass?: PassWrite,
 ): Promise<FollowAnswer> {
-  const res = await fetch("/api/follows", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ kind, id, state, ...pass }),
-  });
+  const res = await send<Partial<FollowAnswer>>("/api/follows", "POST", { kind, id, state, ...pass });
   if (!res.ok) throw new Error("follow failed");
-  const body = (await res.json()) as Partial<FollowAnswer>;
+  const { body } = res;
   return { prior: body.prior ?? null, priorFrom: body.priorFrom ?? null, pass: body.pass };
 }
 
@@ -128,20 +125,16 @@ export function deckChip(onDeck: OnDeck, decked: Decked, then?: () => void): Fol
   return {
     label: `On deck: ${onDeck.title}`, row: "deck",
     take: async () => {
-      const res = await fetch("/api/plan/decked", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ decked }),
-      });
+      const res = await send<{ decked: Decked }>("/api/plan/decked", "POST", { decked });
       if (!res.ok) throw new Error("take-back failed");
-      const { decked: taken } = (await res.json()) as { decked: Decked };
+      const { decked: taken } = res.body;
       then?.();
       return {
         label: `${onDeck.title}: off On deck`,
         detail: BACK[taken.prior ?? "none"],
         undo: async () => {
-          const back = await fetch("/api/plan/decked", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ decked: taken }),
-          });
-          if (!back.ok) throw await undoError(back);
+          const back = await send("/api/plan/decked", "DELETE", { decked: taken });
+          if (!back.ok) throw refusedUndo(back);
           then?.();
         },
       };

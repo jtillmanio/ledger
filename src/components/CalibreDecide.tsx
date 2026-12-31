@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send } from "@/lib/send";
 
 type Decision = "merge" | "separate";
 
@@ -27,10 +28,7 @@ export default function CalibreDecide({ calibreId, title, bookId, bookTitle, dec
     if (next === decision) return;
     setPending(next);
     try {
-      const res = await fetch("/api/calibre/decide", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ calibreId, decision: next, bookId: next === "merge" ? bookId : null }),
-      });
+      const res = await send("/api/calibre/decide", "POST", { calibreId, decision: next, bookId: next === "merge" ? bookId : null });
       if (!res.ok) throw new Error(String(res.status));
       setDecision(next);
     } catch {

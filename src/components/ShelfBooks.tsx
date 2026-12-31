@@ -10,7 +10,8 @@ import ReorderList, { type MoveResult, type ReorderRow } from "@/components/Reor
 import { useUndo } from "@/components/Undo";
 import type { ShelfRow } from "@/db/shelf-queries";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /**
  * A shelf's page, its client parts (task 5.1; TASK-095's routes). Every write
@@ -28,17 +29,12 @@ export const BOOK_SHELVES_API = "/api/shelves";
  */
 export async function shelfWrite(shelfId: string, body: unknown, api = BOOK_SHELVES_API): Promise<{ undo: () => Promise<void> }> {
   const call = async (b: unknown) => {
-    const res = await fetch(`${api}/${encodeURIComponent(shelfId)}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b),
-    });
+    const res = await send<{ change?: unknown }>(`${api}/${encodeURIComponent(shelfId)}`, "PATCH", b);
+    if (res.ok) return res.body;
+    if ((b as { undo?: unknown }).undo) throw refusedUndo(res);
     // A rename to a name another shelf has (task 5.49): the route's words, *You already have a shelf called X.*
-    if (res.status === 409 && !(b as { undo?: unknown }).undo) {
-      const { error } = await res.json().catch(() => ({ error: "" })) as { error?: string };
-      if (error) throw new Refused(error);
-    }
-    if ((b as { undo?: unknown }).undo && !res.ok) throw await undoError(res);
-    if (!res.ok) throw new Error(`shelf PATCH ${res.status}`);
-    return res.json() as Promise<{ change?: unknown }>;
+    if (res.status === 409 && res.error) throw new Refused(res.error);
+    throw new Error(`shelf PATCH ${res.status}`);
   };
   const { change } = await call(body);
   if (!change) throw new Error("shelf PATCH: no change");
@@ -162,15 +158,13 @@ function ShelfMenu({ shelfId, name }: { shelfId: string; name: string }) {
   const router = useRouter();
   const undo = useUndo();
   const url = `/api/shelves/${encodeURIComponent(shelfId)}`;
-  const send = (body: unknown) =>
-    fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
   async function remove() {
     let change: unknown;
     try {
-      const res = await send({ delete: true });
+      const res = await send<{ change: unknown }>(url, "PATCH", { delete: true });
       if (!res.ok) throw new Error(`shelf delete ${res.status}`);
-      ({ change } = await res.json() as { change: unknown });
+      ({ change } = res.body);
     } catch {
       undo.fail({ label: `Couldn't delete ${name}. It is as it was.`, retry: () => void remove() });
       return;
@@ -179,8 +173,8 @@ function ShelfMenu({ shelfId, name }: { shelfId: string; name: string }) {
     undo.push({
       label: `Deleted ${name}`,
       undo: async () => {
-        const res = await send({ undo: change });
-        if (!res.ok) throw await undoError(res);
+        const res = await send(url, "PATCH", { undo: change });
+        if (!res.ok) throw refusedUndo(res);
         router.push(`/books/shelves/${encodeURIComponent(shelfId)}`);
       },
     });

@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /**
  * The `sessionStorage` key that tells a shelf's page it was just made here (task 5.25): its heading then
@@ -78,24 +79,22 @@ export default function NewShelf({ primary = false, medium = "books" }: { primar
   async function create(name: string) {
     setBusy(true);
     try {
-      const res = await fetch(api, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }),
-      });
-      const body = await res.json().catch(() => ({})) as { shelf?: { id: string; name: string }; error?: string };
-      if (res.status === 409 || res.status === 400) {
-        setWhy(body.error ?? "That name can't be used.");
+      const res = await send<{ shelf?: { id: string; name: string } }>(api, "POST", { name });
+      if (!res.ok && (res.status === 409 || res.status === 400)) {
+        setWhy(res.error ?? "That name can't be used.");
         field.current?.focus();
         return;
       }
-      if (!res.ok || !body.shelf) throw new Error(`POST ${api} ${res.status}`);
-      const made = body.shelf;
+      const made = res.ok ? res.body.shelf : undefined;
+      if (!made) throw new Error(`POST ${api}: no shelf`);
       const page = shelfHref(made.id);
       undo.push({
         label: `Made ${made.name}`,
         detail: "a new shelf",
         undo: async () => {
-          const gone = await fetch(`${api}/${encodeURIComponent(made.id)}`, { method: "DELETE" });
-          if (!gone.ok) throw await undoError(gone);
+          // The route reads no body; `send` always sends JSON.
+          const gone = await send(`${api}/${encodeURIComponent(made.id)}`, "DELETE", {});
+          if (!gone.ok) throw refusedUndo(gone);
           if (window.location.pathname === page) router.replace(pages);
           else router.refresh();
         },

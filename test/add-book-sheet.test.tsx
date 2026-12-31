@@ -64,7 +64,7 @@ const answer = (over: Partial<BookSearchAnswer> = {}): BookSearchAnswer =>
   ({ query: "blade", status: "ok", library: [BLADE], hardcover: [SAKEY], offers: { series: [], authors: [] }, wordsPerPage: 275, ...over });
 
 /** What the series' or author's list answers, and what the add of several answers (task 5.55). */
-let listAnswer: () => Response;
+let listAnswer: () => Response | Promise<Response>;
 /** The book you have by the name typed over a result (task 5.56). */
 let matched: { id: string; title: string } | null;
 /** The author typed, as your library spells them; null when that is how they were typed. */
@@ -629,6 +629,86 @@ describe("Search (AC-2, AC-6)", () => {
     expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · read");
     expect(document.querySelector(".toast-undo")).toBeNull();
   });
+
+  // Task 6.78 (TASK-372 AC-3): an add that writes nothing says where the book already is, and offers no Undo.
+  it.each([
+    ["on the shelf", COSMERE, null, "already on Cosmere"],
+    ["owned", undefined, "Physical copy", "already owned on paper"],
+    ["wanted", undefined, "Want on paper", "already wanted on paper"],
+  ] as const)("a book already on the shelf, already owned or already wanted says which: %s", async (_name, target, choice, words) => {
+    added = { ...added, bookId: BLADE.id, reused: true, status: "read", created: [], added: [] };
+    await open(target);
+    if (choice) await click(chip(choice));
+    await search();
+    await click(resultButtons()[0]);
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Already in your library");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe(`The Blade Itself · ${words}`);
+    expect(document.querySelector(".toast-undo")).toBeNull();
+  });
+});
+
+// Task 6.78: the add's writes go through `send`. Each refusal, a 500 and a dropped connection keep their words, and a
+// refused Undo says the route's reason.
+describe("an add that doesn't save keeps its words (task 6.78)", () => {
+  /** What the next `method` of `route` answers: a response, or no answer at all. */
+  function answers(method: string, route: string, res: () => Response) {
+    const rest = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => (
+      url === route && init?.method === method ? res() : rest(url, init)));
+  }
+  const dropped = () => { throw new TypeError("Failed to fetch"); };
+  const refusal = (status: number) => () => Response.json({ error: "internal words" }, { status });
+  const failed = () => dialog()!.querySelector(".add-failed")?.textContent;
+
+  const cases: [string, () => Response, string][] = [
+    ["a 409 with no reason", refusal(409), "That book or shelf no longer exists. Search again."],
+    ["a 400", refusal(400), "Couldn't add it."],
+    ["a 500", refusal(500), "Couldn't add it."],
+    ["a dropped connection", dropped, "Couldn't add it."],
+  ];
+
+  it.each(cases)("from a search result: %s", async (_name, res, line) => {
+    await open();
+    await search();
+    answers("POST", "/api/books", res);
+    await click(resultButtons()[0]);
+    expect(failed()).toBe(`× ${line}`);
+    expect(document.querySelector(".toast-label")).toBeNull();
+  });
+
+  it.each(cases)("By hand: %s", async (_name, res, line) => {
+    await open();
+    await click(seg("By hand"));
+    await type(dialog()!.querySelector<HTMLInputElement>("#hand-title")!, "A Small Book");
+    await type(dialog()!.querySelector<HTMLInputElement>("#hand-author")!, "New Author");
+    answers("POST", "/api/books", res);
+    await submit(dialog()!.querySelector("form.byhand")!);
+    expect(failed()).toBe(`× ${line}`);
+    // Nothing is cleared: what was typed is still there to send again.
+    expect(dialog()!.querySelector<HTMLInputElement>("#hand-title")!.value).toBe("A Small Book");
+  });
+
+  it("an add's Undo, refused with a reason, shows it", async () => {
+    await open();
+    await search();
+    await click(resultButtons()[0]);
+    answers("DELETE", "/api/books", () => Response.json({ error: "It has changed since." }, { status: 409 }));
+    await click(document.querySelector(".toast-undo")!);
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(document.body.textContent).toContain("It has changed since.");
+    });
+    expect(document.body.textContent).toContain("Couldn't undo");
+  });
+
+  it.each<[string, () => Response]>([["a refusal", refusal(400)], ["a 500", refusal(500)], ["a dropped connection", dropped]])(
+    "a search: %s says it failed", async (_name, res) => {
+      searchAnswer = res;
+      await open();
+      await search();
+      expect(dialog()!.querySelector(".statusline.err")!.textContent).toContain("The search failed. Try again.");
+      expect(dialog()!.textContent).not.toContain("internal words");
+    });
 });
 
 describe("A library result names its universe and series (task 2.2l, D-134)", () => {
@@ -1439,6 +1519,48 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     expect(box(TBI).checked).toBe(true);
   });
 
+  // Task 6.78: the add of several goes through `send`; each refusal keeps its words.
+  it("several to a shelf name in use: the route's reason under the name, and nothing else", async () => {
+    await open();
+    await search();
+    await click(chip("Shelf…"));
+    await click(button("New shelf…")!);
+    await click(box(TBI));
+    await type(dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!, "Dark Tower");
+    bulkAnswer = () => Response.json({ reason: "taken", error: "You already have a shelf called Dark Tower." }, { status: 409 });
+    await click(addChosen());
+    expect(dialog()!.querySelector("#addto-new-why")!.textContent).toBe("! You already have a shelf called Dark Tower.");
+    expect(bar()!.querySelector('[role="alert"]')).toBeNull();
+    expect(box(TBI).checked).toBe(true);
+  });
+
+  it.each<[number, string]>([[400, "internal words"], [404, "Couldn't add them."]])(
+    "several refused with a %i says: %s", async (status, line) => {
+      await open();
+      await search();
+      await click(box(TBI));
+      bulkAnswer = () => Response.json({ error: "internal words" }, { status });
+      await click(addChosen());
+      const said = bar()!.querySelector('[role="alert"]')!.textContent;
+      expect(said).toContain(line);
+      expect(said!.includes("internal words")).toBe(status === 400);
+    });
+
+  it("leaving a list stops its request", async () => {
+    listAnswer = () => new Promise<Response>(() => {});
+    await open();
+    await search();
+    await click(button("Whole series: Lanterns")!);
+    const asked = () => fetchMock.mock.calls.filter(([u]) => u === "/api/books/search/list");
+    for (const until = Date.now() + 10_000; Date.now() < until && asked().length === 0;) {
+      await act(async () => { await new Promise((r) => setImmediate(r)); });
+    }
+    const signal = asked()[0][1].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await click(button("‹ Results")!);
+    expect(signal.aborted).toBe(true);
+  });
+
   it("a series opens on its heading, Select all is announced with its count, and going back returns to the series' button (AC-3)", async () => {
     await open();
     await search();
@@ -1557,6 +1679,18 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
       expect(wl.querySelector(".wl-row")).toBeNull();
       expect(button("Try again") !== undefined).toBe(status === "error");
     });
+
+  it.each<[string, () => Response]>([
+    ["refused", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["dropped", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a list %s is the same error, with nothing of the route's (task 6.78)", async (_name, res) => {
+    listAnswer = res;
+    await open();
+    await search();
+    await openList();
+    expect(dialog()!.querySelector(".wl .statusline.err")!.textContent).toContain("Hardcover didn't respond.");
+    expect(dialog()!.textContent).not.toContain("internal words");
+  });
 
   it("a list Hardcover fails is an error with Try again", async () => {
     listAnswer = () => new Response("down", { status: 500 });

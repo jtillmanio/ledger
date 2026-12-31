@@ -612,6 +612,10 @@ their own file; that is harmless.
   out the `reason` that the others send.
 - **Fix:** one function for the three, taking only the wording that differs on purpose.
 - **Overlap:** none.
+- **The screens too** (from PR #741, TASK-372): an add into a quarter that isn't open yet
+  is refused with `reason: "closed"` and words that say when it opens. A single add and a
+  paste say a book or shelf no longer exists, and a Parked book's *Plan…* says the book is
+  no longer in your library. The routes are right; the three screens drop the words.
 
 ### TD-32: Five pages run their main query twice
 - **Where:** the full pages of a book, an issue, a title, a season and a person:
@@ -796,6 +800,11 @@ already split into named functions.
 
 **One possible bug, not run:** `OwnedToggles.tsx:81` doesn't ignore a second press while
 the first is on its way, so two quick presses could be saved in the wrong order.
+
+**A refused status button shows nothing** (from PR #741, TASK-372; seen in a test):
+`BookStatus` draws the route's reason for a 400 only under an open date control, so a
+button's refusal, such as parking a book that has changed since the page was read, leaves
+the screen as it was with no line.
 
 **Not read in full:** the drawing halves of the largest files, most of `nav/`,
 `ReorderList`, `CollectionList`, `FranchiseTree`, `WatchPosition`, `WatchViewSheets`,

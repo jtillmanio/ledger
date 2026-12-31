@@ -30,6 +30,14 @@ Every write in the app is sent the one way, and a component that builds its own 
 - A closed quarter's refusal is put into words by `plan-open`. Keep them.
 - *From PR #738 (TASK-370, 6.78):* `refusal` (`plan-open`) now takes `send`'s refusal. `RebalanceSheet.tsx` still holds a `Response`, so it reads the body itself where it calls `refusal`: that goes when it calls `send`. Its own `send` hides the import. `undoError(res)` in `src/lib/undo-refusal.ts` goes once nothing holds a `Response`; `refusedUndo` stays.
 
+*From PR #741 (TASK-372, 6.78):*
+
+- `send` takes `PUT` too (`PlanRecipe` sends one).
+- A refusal doesn't throw, and TypeScript notices a missing `!res.ok` only where the body is read as its success type: not on an undo or a write whose answer is ignored.
+- A file's own `send` hides the import: rename it first. A 2xx that isn't JSON throws.
+- A helper that both reads and writes has to split: the `GET` stays a plain `fetch` with no `content-type` and no `JSON.stringify`, or the list still counts the file.
+- Tests the audit needed: a 500 case doesn't cover a refusal; for each status a file singles out, also give **another** status the route's words and check they don't show, or a widened condition passes.
+
 ## Acceptance criteria
 
 - [ ] AC-1 (roadmap **Check:**, verbatim; this part empties the named list):

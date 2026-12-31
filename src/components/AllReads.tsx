@@ -11,7 +11,8 @@ import WhichCopy, { asksWhich, copyWords, stillYours, type Audiobook } from "@/c
 import type { BookRead } from "@/db/book-detail-queries";
 import { startAfterFinish } from "@/lib/finish-date";
 import type { Precision } from "@/lib/format";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 type RedateArgs = {
   bookId: string;
@@ -43,19 +44,14 @@ function useRedate() {
   return useCallback(async ({
     bookId, readId, name, start, finish, silent, onSaved, onUndone,
   }: RedateArgs): Promise<{ refused: string } | { redated: true }> => {
-    const res = await fetch("/api/progress/book/read", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        bookId, readId, ...(start && { start: toChoice(start) }), ...(finish && { finish: toChoice(finish) }),
-      }),
+    const res = await send<{ redate: unknown }>("/api/progress/book/read", "POST", {
+      bookId, readId, ...(start && { start: toChoice(start) }), ...(finish && { finish: toChoice(finish) }),
     });
-    if (res.status === 400) {
-      const { error } = (await res.json()) as { error?: string };
-      return { refused: error ?? "the server refused it" };
+    if (!res.ok) {
+      if (res.status !== 400) throw new Error("re-date failed");
+      return { refused: res.error ?? "the server refused it" };
     }
-    if (!res.ok) throw new Error("re-date failed");
-    const { redate } = (await res.json()) as { redate: unknown };
+    const { redate } = res.body;
     onSaved?.();
     router.refresh();
     if (!silent) {
@@ -64,12 +60,8 @@ function useRedate() {
         detail: [start && `Started ${finishWords(start)}`, finish && `Finished ${finishWords(finish)}`]
           .filter(Boolean).join(" · "),
         undo: async () => {
-          const back = await fetch("/api/progress/book/read", {
-            method: "DELETE",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ redate }),
-          });
-          if (!back.ok) throw await undoError(back);
+          const back = await send("/api/progress/book/read", "DELETE", { redate });
+          if (!back.ok) throw refusedUndo(back);
           onUndone?.();
           router.refresh();
         },
@@ -102,24 +94,20 @@ function useSetCopy() {
   return useCallback(async ({
     bookId, readId, name, copyId, words, onChanged,
   }: CopyArgs): Promise<{ refused: string } | { copied: true }> => {
-    const send = (method: "PATCH" | "DELETE", body: unknown) => fetch("/api/progress/book/read", {
-      method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-    });
-    const res = await send("PATCH", { bookId, readId, copyId });
-    if (res.status === 400) {
-      const { error } = (await res.json()) as { error?: string };
-      return { refused: error ?? "the server refused it" };
+    const res = await send<{ copied: unknown }>("/api/progress/book/read", "PATCH", { bookId, readId, copyId });
+    if (!res.ok) {
+      if (res.status !== 400) throw new Error("copy failed");
+      return { refused: res.error ?? "the server refused it" };
     }
-    if (!res.ok) throw new Error("copy failed");
-    const { copied } = (await res.json()) as { copied: unknown };
+    const { copied } = res.body;
     onChanged();
     router.refresh();
     push({
       label: `${name}: copy changed`,
       detail: `Listened · ${words}`,
       undo: async () => {
-        const back = await send("DELETE", { copied });
-        if (!back.ok) throw await undoError(back);
+        const back = await send("/api/progress/book/read", "DELETE", { copied });
+        if (!back.ok) throw refusedUndo(back);
         onChanged();
         router.refresh();
       },
@@ -157,29 +145,22 @@ function useLogPastRead() {
   return useCallback(async ({
     bookId, name, start, finish, format, copyId, onSaved, onUndone,
   }: LogArgs): Promise<{ refused: string } | { logged: true }> => {
-    const res = await fetch("/api/progress/book/read", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ bookId, start: toChoice(start), finish: toChoice(finish), format, ...(copyId !== null && { copyId }) }),
+    const res = await send<{ logged: unknown }>("/api/progress/book/read", "PUT", {
+      bookId, start: toChoice(start), finish: toChoice(finish), format, ...(copyId !== null && { copyId }),
     });
-    if (res.status === 400 || res.status === 409) {
-      const { error } = (await res.json()) as { error?: string };
-      return { refused: error ?? "the server refused it" };
+    if (!res.ok) {
+      if (res.status !== 400 && res.status !== 409) throw new Error("past read failed");
+      return { refused: res.error ?? "the server refused it" };
     }
-    if (!res.ok) throw new Error("past read failed");
-    const { logged } = (await res.json()) as { logged: unknown };
+    const { logged } = res.body;
     onSaved();
     router.refresh();
     push({
       label: `${name}: past read added`,
       detail: `Finished ${finishWords(finish)}`,
       undo: async () => {
-        const back = await fetch("/api/progress/book/read", {
-          method: "DELETE",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ logged }),
-        });
-        if (!back.ok) throw await undoError(back);
+        const back = await send("/api/progress/book/read", "DELETE", { logged });
+        if (!back.ok) throw refusedUndo(back);
         onUndone();
         router.refresh();
       },
