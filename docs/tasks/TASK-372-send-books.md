@@ -1,7 +1,7 @@
 ---
 id: TASK-372
 title: 6.78 The browser sends a write one way (3 of 4) — books
-status: Ready
+status: In progress
 depends_on: [TASK-371]
 size: M
 model: sonnet

@@ -220,6 +220,30 @@ describe("the review (AC-3, AC-5)", () => {
     expect(onAdded).not.toHaveBeenCalled();
     expect(reason()).toBeNull();
   });
+
+  // Task 6.78: the confirm goes through `send`; each refusal and a dropped connection keep their words.
+  it.each<[string, () => Response, string]>([
+    ["a 409 with no reason", () => Response.json({}, { status: 409 }),
+      "× A selected book or shelf no longer exists. Review your list and try again."],
+    ["a 400", () => Response.json({ error: "internal words" }, { status: 400 }), "× Couldn't add them. Your lines are still here."],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }, "× Couldn't add them. Your lines are still here."],
+  ])("a confirm refused or dropped keeps its words: %s", async (_name, res, line) => {
+    await type("Golden Son - Pierce Brown");
+    await click(checkButton()!);
+    fetchMock.mockImplementationOnce(async () => res());
+    await click(confirmButton());
+    expect(container.querySelector('[role="alert"]')!.textContent).toBe(line);
+    expect(container.querySelector("textarea")!.value).toBe("Golden Son - Pierce Brown");
+    expect(onAdded).not.toHaveBeenCalled();
+  });
+
+  it("a refused check is the check's line (task 6.78)", async () => {
+    fetchMock.mockImplementationOnce(async () => Response.json({ error: "internal words" }, { status: 400 }));
+    await type("Golden Son - Pierce Brown");
+    await click(checkButton()!);
+    expect(container.querySelector(".neutral-error")!.textContent).toContain("Couldn't check your library. Your lines are still here.");
+    expect(container.textContent).not.toContain("internal words");
+  });
 });
 
 describe("Add to and undo (task 1.4c)", () => {

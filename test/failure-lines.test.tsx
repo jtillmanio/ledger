@@ -1,22 +1,34 @@
 // @vitest-environment happy-dom
 // Tasks 6.58 and 6.59 (TASK-347 AC-2, TASK-348 AC-2): five screens now share how they send a move or save a parked
 // row, and each keeps its own words when that fails. Rendered whole, so what is held is what you read: the picker,
-// *Place them*, an On deck row, and the parked review's book and title rows. Task 6.78 adds the watch and franchise writes.
+// *Place them*, an On deck row, and the parked review's book and title rows. Task 6.78 adds the watch, franchise and
+// books writes; the add and paste screens keep theirs in their own files.
 import { act, useRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddIssues from "../src/components/AddIssues";
 import AddToFranchise from "../src/components/AddToFranchise";
 import AddToTitleShelf from "../src/components/AddToTitleShelf";
+import AllReads, { AddPastRead } from "../src/components/AllReads";
+import BookName from "../src/components/BookName";
+import BookNote from "../src/components/BookNote";
+import BookPosition from "../src/components/BookPosition";
+import BookShelves from "../src/components/BookShelves";
+import BookStatus from "../src/components/BookStatus";
+import CalibreDecide from "../src/components/CalibreDecide";
 import Capture from "../src/components/Capture";
 import CheckNewSeasons from "../src/components/CheckNewSeasons";
 import FranchiseEdit from "../src/components/FranchiseEdit";
 import FranchiseTree from "../src/components/FranchiseTree";
+import GotIt from "../src/components/GotIt";
+import HardcoverDate from "../src/components/HardcoverDate";
 import RunSpine from "../src/components/IssueRow";
 import IssueSearch from "../src/components/IssueSearch";
 import MusicSearch from "../src/components/MusicSearch";
 import NewFranchise from "../src/components/NewFranchise";
+import NewShelf from "../src/components/NewShelf";
 import OnDeckRow from "../src/components/OnDeckRow";
+import OwnedToggles from "../src/components/OwnedToggles";
 import PaceSettings from "../src/components/PaceSettings";
 import ParkedDone from "../src/components/ParkedDone";
 import ParkedReviewSetting from "../src/components/ParkedReviewSetting";
@@ -28,17 +40,22 @@ import PlanOpensSetting from "../src/components/PlanOpensSetting";
 import PlanPickerSheet from "../src/components/PlanPicker";
 import QueueButton from "../src/components/QueueButton";
 import { useRailDrag } from "../src/components/RailDrag";
+import { RankSorterProvider, useRankSorter, type RankOpen } from "../src/components/RankSorter";
+import { ShelfHeading } from "../src/components/ShelfBooks";
+import StartedSeriesReview from "../src/components/StartedSeries";
 import TitleStatus from "../src/components/TitleStatus";
-import { UndoProvider } from "../src/components/Undo";
+import TopBooks, { type TopRow } from "../src/components/TopBooks";
+import { UndoProvider, useUndo, type OfferChip } from "../src/components/Undo";
 import WatchMarkButton from "../src/components/WatchMarkButton";
 import WatchSearch from "../src/components/WatchSearch";
 import { PutBack, ViewsRow, WatchViewsProvider } from "../src/components/WatchViews";
 import WhereToWatch, { RefreshWhereToWatch } from "../src/components/WhereToWatch";
+import { deckChip, offerChips } from "../src/lib/follow-offer";
 import { EMPTY_NOTE } from "../src/lib/inbox";
 import type { RailBook } from "../src/lib/plan-rail";
 import { nowMark } from "../src/lib/watch-mark";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,9 +90,16 @@ beforeEach(() => {
   root = createRoot(container);
   writes = {};
   sent = [];
+  const respond = (answer: Failure) => {
+    if (answer === "dropped") throw new TypeError("Failed to fetch");
+    if (typeof answer[1] === "string") return new Response(answer[1], { status: answer[0] });
+    return Response.json(answer[1] ?? {}, { status: answer[0] });
+  };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (method === "GET") {
+      if (writes[`GET ${url}`]) return respond(writes[`GET ${url}`]);
+      if (url === "/api/shelves") return Response.json({ shelves: [{ id: "s", name: "Epics" }] });
       if (url === "/api/watch/franchises") return Response.json({ franchises: FRANCHISES });
       if (url === "/api/watch/shelves") return Response.json({ shelves: [] });
       if (url.startsWith("/api/watch/person/")) return Response.json({ status: "ok", imageBase: "", results: [OTHER] });
@@ -90,9 +114,7 @@ beforeEach(() => {
     const dry = String(init?.body).includes('"dryRun":true');
     const answer = dry ? writes.dryRun : writes[`${method} ${url}`] ?? writes[method];
     if (answer === undefined) throw new Error(`unexpected ${method} ${url}`);
-    if (answer === "dropped") throw new TypeError("Failed to fetch");
-    if (typeof answer[1] === "string") return new Response(answer[1], { status: answer[0] });
-    return Response.json(answer[1] ?? {}, { status: answer[0] });
+    return respond(answer);
   }));
 });
 
@@ -221,6 +243,7 @@ describe("the parked review's book row", () => {
 
   it.each<[string, Failure, string]>([
     ["the book is gone", [409], "That book is no longer in your library."],
+    ["another refusal", [400, { error: "internal words" }], "Couldn't plan it."],
     ["the server failed", [500], "Couldn't plan it."],
     ["the connection dropped", DROPPED, "Couldn't plan it."],
   ])("Plan…: %s", async (_name, failure, says) => {
@@ -901,6 +924,498 @@ describe("an Undo refused says the route's reason", () => {
       await screen.follow();
       await press("Not for me: Foxtrot");
       await says("Foxtrot taken off");
+    }],
+  ])("%s", async (_name, go) => {
+    await go();
+    await press("Undo");
+    await says(REFUSED);
+    expect(text()).toContain("Couldn't undo");
+  });
+});
+
+// Task 6.78, the books screens.
+
+/** A status write's answer: no finish, so nothing to rank and no chips. */
+const STATUS_SAVED = { change: {}, start: { on: "2027-01-02", precision: "exact" }, finish: null, format: null, offer: null, note: null };
+const LISTEN = { id: 1, started_on: "2027-01-02", started_on_precision: "exact", finished_on: "2027-01-09", finished_on_precision: "exact", format: "audio", copy_id: null };
+const COPIES = [{ id: 1, name: "Full cast" }, { id: 2, name: "One voice" }];
+const SERIES = { series_id: "s1", name: "Cosmere", universe: null, universe_id: null, read: 1, total: 3, book_id: "b", title: "Elantris", words: 1000, estimated: false, unlisted: false, group: "this_year" };
+const ranked = (id: number, title: string): TopRow => ({
+  id: String(id), ordinal: id, title, readId: id, bookId: `b${id}`, rank: id, place: [], month: null, listened: false, cover: null, pending: false,
+});
+/** A reason the route gives, none, and the two ways to get no refusal at all, for a screen that says a 400's reason. */
+const reasonOr = (none: string, failed: string, said: (why: string) => string): [string, Failure, string][] => [
+  ["a reason", [400, { error: "it moved" }], said("it moved")],
+  ["no reason", [400], none],
+  ["another refusal", [404, { error: "internal words" }], failed],
+  ["the server failed", SERVER, failed],
+  ["the connection dropped", DROPPED, failed],
+];
+const NOT_SAVED = "That didn't save. Check your connection and try again.";
+const notSaved = reasonOr("Not saved: the server refused it.", NOT_SAVED, (why) => `Not saved: ${why}.`);
+
+const bookStatus = (status: string, started?: string) => show(
+  <BookStatus bookId="b" status={status} title="Dune" expanded menu={false} readCount={0}
+    {...(started && { startedOn: started, startPrecision: "exact" as const })} />,
+);
+const allReads = () => show(<AllReads id="reads" bookId="b" title="Dune" reads={[LISTEN as never]} copies={COPIES as never} onChanged={() => {}} />);
+const pastRead = () => show(<AddPastRead bookId="b" title="Dune" copies={[]} onClose={() => {}} onLogged={() => {}} onUndone={() => {}} />);
+const bookName = (names: object[] = []) => show(
+  <BookName bookId="b" title="Dune" author="Frank Herbert" authorId="a" names={names as never} cover={null}>{null}</BookName>,
+);
+
+/** Opens the sorter on a book read, as a finish's toast does; with `ranked` given, nothing loads. */
+function Sort(props: Partial<RankOpen>) {
+  const sorter = useRankSorter()!;
+  return (
+    <button type="button" onClick={(e) => sorter.open({
+      readId: 7, bookId: "b", title: "Dune", year: YEAR, tag: "Just finished", opener: e.currentTarget, ...props,
+    })}>Open the sorter</button>
+  );
+}
+const sorter = async (props: Partial<RankOpen> = {}) => {
+  media();
+  await show(<RankSorterProvider><Sort {...props} /></RankSorterProvider>);
+  await press("Open the sorter");
+};
+const PLACING: Partial<RankOpen> = { subject: { readId: 7, bookId: "b", title: "Dune", sub: "", cover: null, pending: false, rank: null }, ranked: [] };
+
+/** A toast that offers these chips, as a finish's does. */
+function Offering({ chips }: { chips: OfferChip[] }) {
+  const { push } = useUndo();
+  return <button type="button" onClick={() => push({ label: "Finished Dune", undo: async () => {}, offer: chips })}>Finish</button>;
+}
+const followChip = async () => {
+  await show(<Offering chips={offerChips({ now: [{ kind: "series", id: "s1", name: "Cosmere" }], done: [], take: [] } as never)} />);
+  await press("Finish");
+  await press("Stop following");
+};
+const onDeckChip = async () => {
+  await show(<Offering chips={[deckChip({ id: "b", title: "Dune" } as never, {} as never)]} />);
+  await press("Finish");
+  await press("Take off On deck");
+};
+
+describe("a book's status", () => {
+  it.each(notSaved)("a date saved: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await bookStatus("reading", "2027-01-02");
+    await press("Started ");
+    await click('input[value="none"]');
+    await press("Save");
+    await says(line);
+    expect(sent).toEqual(["POST /api/progress/book"]);
+    expect(text()).not.toContain("internal words");
+  });
+
+  // A status button opens no date control, and a 400's reason is drawn only under one: today nothing is said.
+  it("a status button refused with a 400 stays as it was, with no connection line", async () => {
+    writes.POST = [400, { error: "it moved" }];
+    await bookStatus("to_read");
+    await press("Reading");
+    expect(sent).toEqual(["POST /api/progress/book"]);
+    expect(document.querySelector(".status-toggle")!.textContent).toContain("Status: to read");
+    expect(text()).not.toContain(NOT_SAVED);
+  });
+
+  it.each(COULDNT)("a status button: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await bookStatus("to_read");
+    await press("Reading");
+    await says(NOT_SAVED);
+  });
+
+  it.each(notSaved)("the start picked just after Reading: %s", async (_name, failure, line) => {
+    writes = { "POST /api/progress/book": [200, STATUS_SAVED], "POST /api/progress/book/read": failure };
+    await bookStatus("to_read");
+    await press("Reading");
+    await vi.waitFor(async () => { await act(async () => {}); expect(document.querySelector('input[value="none"]')).not.toBeNull(); });
+    await click('input[value="none"]');
+    await press("Save");
+    await says(line);
+    expect(sent).toEqual(["POST /api/progress/book", "POST /api/progress/book/read"]);
+    expect(text()).not.toContain("internal words");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ["the server failed", SERVER], ["the connection dropped", DROPPED]])("why you stopped: %s", async (_name, failure) => {
+    writes = { "POST /api/progress/book": [200, STATUS_SAVED], "POST /api/progress/book/note": failure };
+    await bookStatus("reading");
+    await press("DNF");
+    await fill(".closing input, form input.txt, form input[type=\"text\"]", "Too long");
+    await press("Save");
+    await says("The reason didn't save.");
+    expect(text()).not.toContain("Reason saved");
+  });
+});
+
+describe("all reads", () => {
+  it.each(notSaved)("a re-date: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await allReads();
+    await press("Finished ");
+    await click('input[value="none"]');
+    await press("Save");
+    await says(line);
+  });
+
+  it.each(notSaved)("a copy: %s", async (_name, failure, line) => {
+    writes.PATCH = failure;
+    await allReads();
+    await press("Listened · ");
+    await click('input[value="1"]');
+    await press("Save");
+    await says(line);
+  });
+
+  it.each<[string, Failure, string]>([
+    ...notSaved,
+    ["a 409", [409, { error: "it isn't read" }], "Not saved: it isn't read."],
+    ["a 409 with no reason", [409], "Not saved: the server refused it."],
+  ])("a past read: %s", async (_name, failure, line) => {
+    writes.PUT = failure;
+    await pastRead();
+    await press("Save");
+    await says(line);
+    expect(sent).toEqual(["PUT /api/progress/book/read"]);
+  });
+});
+
+describe("a note and a position", () => {
+  const note = reasonOr("The note didn't save: the note was refused.", "The note didn't save. Check your connection and try again.", (why) => `The note didn't save: ${why}.`);
+  const position = reasonOr("The position didn't save: the position was refused.", "The position didn't save. Check your connection and try again.", (why) => `The position didn't save: ${why}.`);
+
+  it.each(note)("a note: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<BookNote bookId="b" title="Dune" note={null} />);
+    await press("Add a note");
+    await fill("textarea", "Lent out");
+    await press("Save");
+    await says(line);
+  });
+
+  it.each(position)("a position: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<BookPosition bookId="b" title="Dune" percent={null} />);
+    await press("Where are you");
+    await fill('input[type="number"]', "40");
+    await press("Save");
+    await says(line);
+  });
+});
+
+describe("a book's name", () => {
+  const edit = async () => {
+    await bookName();
+    await press("Edit title or author");
+    await fill("form.name-form input", "Dune Messiah");
+    await press("Save");
+  };
+  const keep = async () => {
+    await bookName([{ source: "hardcover", field: "title", theirs: "Dune: A Novel", hidden: false }]);
+    await press("Keep mine");
+  };
+  const GONE: Failure = [404, { error: "no such book" }];
+  const failures: [string, Failure][] = [["a refusal with no field", [400, { error: "internal words" }]], ["the server failed", SERVER], ["the connection dropped", DROPPED]];
+
+  it("a book that is gone says so, with no Retry", async () => {
+    writes.POST = GONE;
+    await edit();
+    await says("This book is no longer in your library.");
+    expect(text()).not.toContain("Retry");
+    expect(text()).not.toContain("no such book");
+  });
+
+  it.each(failures)("%s", async (_name, failure) => {
+    writes.POST = failure;
+    await edit();
+    await says("The name didn't save. Check your connection and try again.");
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+  });
+
+  it("Keep mine on a book that is gone says so", async () => {
+    writes.POST = GONE;
+    await keep();
+    await says("This book is no longer in your library.");
+  });
+
+  it.each(failures)("Keep mine: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await keep();
+    await says(NOT_SAVED);
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("a book's copies and shelves", () => {
+  const writesOf: [string, () => Promise<void>, string, string][] = [
+    ["a copy", async () => { await show(<OwnedToggles bookId="b" title="Dune" owned={[]} />); await press("I own it on paper"); }, '[aria-label="I own it on paper"]', "false"],
+    ["onto a shelf", async () => { await show(<BookShelves bookId="b" title="Dune" on={[]} />); await press("Epics"); }, "button.pp-chip", "false"],
+    ["off a shelf", async () => { await show(<BookShelves bookId="b" title="Dune" on={["s"]} />); await press("✓Epics"); }, "button.pp-chip", "true"],
+  ];
+
+  it.each(writesOf.flatMap(([name, go, control, back]) => COULDNT.map(([why, failure]) => ({ name, why, failure, go, control, back }))))(
+    "$name: $why", async ({ failure, go, control, back }) => {
+      writes = { POST: failure, PATCH: failure };
+      await go();
+      await says("Couldn't save Dune.");
+      expect(text()).toContain("Retry");
+      expect(document.querySelector(control)!.getAttribute("aria-pressed")).toBe(back);
+    });
+});
+
+describe("a book shelf itself", () => {
+  const make = async () => {
+    await show(<NewShelf />);
+    await press("+ New shelf");
+    await fill("#new-shelf-name", "Sagas");
+    await press("Create");
+  };
+  const rename = async () => {
+    await show(<ShelfHeading shelfId="s" name="Epics" />);
+    await press("Epics");
+    await fill("textarea", "Sagas");
+    await act(async () => { document.querySelector("textarea")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  };
+  const remove = async () => {
+    await show(<ShelfHeading shelfId="s" name="Epics" />);
+    await press("More for Epics");
+    await press("Delete shelf");
+  };
+
+  it.each<[string, Failure, string]>([
+    ["a name in use", [409, { error: "You already have a shelf called Sagas." }], "You already have a shelf called Sagas."],
+    ["a 409 with no reason", [409], "That name can't be used."],
+    ["a 400 with no reason", [400], "That name can't be used."],
+  ])("a new one: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await make();
+    await reads(".field-err", line);
+  });
+
+  it.each(COULDNT)("a new one: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await make();
+    await says("Couldn't make Sagas.");
+    expect(text()).toContain("Retry");
+  });
+
+  it("a rename to a name in use says the route's words", async () => {
+    writes.PATCH = [409, { error: "You already have a shelf called Sagas." }];
+    await rename();
+    await says("You already have a shelf called Sagas.");
+  });
+
+  it.each<[string, Failure]>([...COULDNT, ["a 409 with no reason", [409]]])("a rename: %s", async (_name, failure) => {
+    writes.PATCH = failure;
+    await rename();
+    await says("Couldn't save. Rename shelf is as it was.");
+  });
+
+  it.each(COULDNT)("a delete: %s", async (_name, failure) => {
+    writes.PATCH = failure;
+    await remove();
+    await says("Couldn't delete Epics. It is as it was.");
+  });
+});
+
+describe("a book that is coming out", () => {
+  const remove = async () => {
+    await show(<GotIt bookId="b" title="Dune">Dune</GotIt>);
+    await press("More for Dune");
+    await press("Remove");
+  };
+  const useDate = async () => {
+    await show(<HardcoverDate bookId="b" title="Dune" yours="2027-03-01" theirs="2027-04-01" words="April" />);
+    await press("Use Hardcover's date");
+  };
+  const failures: [string, Failure, string][] = [
+    ["a 404", [404, { error: "it is gone" }], "it is gone"],
+    ["a 409", [409, { error: "it moved" }], "it moved"],
+    ["a 400", [400, { error: "bad date" }], "bad date"],
+    ["the server failed, saying why", [500, { error: "the date service is down" }], "the date service is down"],
+    ["the server failed", [500], "the server refused it"],
+    ["the connection dropped", DROPPED, "Failed to fetch"],
+  ];
+
+  it.each(failures)("Remove: %s", async (_name, failure, why) => {
+    writes.DELETE = failure;
+    await remove();
+    await reads('[role="status"]', `Not removed: ${why}`);
+    expect(text()).not.toContain("/api/releases");
+  });
+
+  it.each(failures)("Use Hardcover's date: %s", async (_name, failure, why) => {
+    writes.PATCH = failure;
+    await useDate();
+    await reads('[role="status"]', `Not saved: ${why}`);
+  });
+});
+
+describe("ranking a book", () => {
+  const moveUp = async () => {
+    await show(<TopBooks rows={[ranked(1, "Dune"), ranked(2, "Emma")]} year={YEAR} />);
+    await press("More for Emma");
+    await press("Move up");
+  };
+
+  it.each<[string, Failure]>([...COULDNT, ["a 409", [409, { error: "internal words" }]]])("a move: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await moveUp();
+    await says("Couldn't move Emma. It's back where it was.");
+    expect(text()).not.toContain("internal words");
+  });
+
+  it.each(COULDNT)("the sorter's year: %s", async (_name, failure) => {
+    writes["GET /api/progress/book/rank?readId=7"] = failure;
+    await sorter();
+    await says(`Couldn't load ${YEAR}'s ranking.`);
+  });
+
+  it.each(COULDNT)("a placement: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await sorter(PLACING);
+    await press("Make it #1");
+    await says(NOT_SAVED);
+  });
+});
+
+describe("the started-series review", () => {
+  it.each<[string, Failure]>([["a 400", [400, { error: "internal words" }]], ["the server failed", SERVER], ["the connection dropped", DROPPED]])("%s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<StartedSeriesReview series={[SERIES as never]} />);
+    await press("On deck: Cosmere");
+    await reads(".started-problem", "Couldn't save that.");
+  });
+});
+
+describe("a Calibre decision", () => {
+  it.each<[string, Failure]>([["a 409", [409, { error: "internal words" }]], ["the server failed", SERVER], ["the connection dropped", DROPPED]])("%s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<CalibreDecide calibreId={1} title="Dune" bookId="b" bookTitle="Dune" decided={null} />);
+    await press("Merge");
+    await says("Couldn't save that. It is still waiting.");
+    expect(document.querySelectorAll('[aria-pressed="true"]')).toHaveLength(0);
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("a finish's chips", () => {
+  it.each(COULDNT)("a follow: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await followChip();
+    await says("Couldn't save");
+    expect(text()).toContain("Retry");
+  });
+
+  it.each(COULDNT)("On deck: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await onDeckChip();
+    await says("Couldn't save");
+    expect(text()).toContain("Retry");
+  });
+
+  it("a follow's Undo, refused with a reason, says only that it couldn't", async () => {
+    writes.POST = [200, { prior: "reading", priorFrom: null }];
+    await followChip();
+    await says("Not following Cosmere");
+    writes.POST = [409, { error: "internal words" }];
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("a books Undo refused says the route's reason", () => {
+  const refusal: Failure = [409, { error: REFUSED }];
+  it.each<[string, () => Promise<void>]>([
+    ["a book's name", async () => {
+      writes = { POST: [200, { change: { now: { authorId: "a" } } }], DELETE: refusal };
+      await bookName();
+      await press("Edit title or author");
+      await fill("form.name-form input", "Dune Messiah");
+      await press("Save");
+    }],
+    ["a book's status", async () => {
+      writes = { POST: [200, STATUS_SAVED], DELETE: refusal };
+      await bookStatus("to_read");
+      await press("Reading");
+    }],
+    ["a re-date", async () => {
+      writes = { POST: [200, { redate: {} }], DELETE: refusal };
+      await allReads();
+      await press("Finished ");
+      await click('input[value="none"]');
+      await press("Save");
+    }],
+    ["a copy", async () => {
+      writes = { PATCH: [200, { copied: {} }], DELETE: refusal };
+      await allReads();
+      await press("Listened · ");
+      await click('input[value="1"]');
+      await press("Save");
+    }],
+    ["a past read", async () => {
+      writes = { PUT: [200, { logged: {} }], DELETE: refusal };
+      await pastRead();
+      await press("Save");
+    }],
+    ["a note", async () => {
+      writes = { POST: [200, { change: { bookId: "b", prior: null, note: "Lent out" } }], DELETE: refusal };
+      await show(<BookNote bookId="b" title="Dune" note={null} />);
+      await press("Add a note");
+      await fill("textarea", "Lent out");
+      await press("Save");
+    }],
+    ["a position", async () => {
+      writes = { POST: [200, { change: { percent: 40, prior: null } }], DELETE: refusal };
+      await show(<BookPosition bookId="b" title="Dune" percent={null} />);
+      await press("Where are you");
+      await fill('input[type="number"]', "40");
+      await press("Save");
+    }],
+    ["a new shelf", async () => {
+      writes = { POST: [200, { shelf: { id: "s2", name: "Sagas" } }], DELETE: refusal };
+      await show(<NewShelf />);
+      await press("+ New shelf");
+      await fill("#new-shelf-name", "Sagas");
+      await press("Create");
+    }],
+    ["a book put on a shelf", async () => {
+      writes = { POST: [200, { added: ["b"] }], DELETE: refusal };
+      await show(<BookShelves bookId="b" title="Dune" on={[]} />);
+      await press("Epics");
+    }],
+    ["a book taken off a shelf", async () => {
+      writes.PATCH = [200, { change: {} }];
+      await show(<BookShelves bookId="b" title="Dune" on={["s"]} />);
+      await press("✓Epics");
+      await says("Removed from Epics");
+      writes.PATCH = refusal;
+    }],
+    ["a shelf's delete", async () => {
+      writes.PATCH = [200, { change: {} }];
+      await show(<ShelfHeading shelfId="s" name="Epics" />);
+      await press("More for Epics");
+      await press("Delete shelf");
+      await says("Deleted Epics");
+      writes.PATCH = refusal;
+    }],
+    ["a ranking move", async () => {
+      writes = { POST: [200, { change: { readId: 2, year: YEAR, after: [{ readId: 2, rank: 1 }], left: [] } }], DELETE: refusal };
+      await show(<TopBooks rows={[ranked(1, "Dune"), ranked(2, "Emma")]} year={YEAR} />);
+      await press("More for Emma");
+      await press("Move up");
+    }],
+    ["a placement", async () => {
+      writes = { POST: [200, { change: { readId: 7, year: YEAR, after: [{ readId: 7, rank: 1 }], left: [7] } }], DELETE: refusal };
+      await sorter(PLACING);
+      await press("Make it #1");
+    }],
+    ["a started series", async () => {
+      writes = { POST: [200, { undo: {} }], DELETE: refusal };
+      await show(<StartedSeriesReview series={[SERIES as never]} />);
+      await press("On deck: Cosmere");
     }],
   ])("%s", async (_name, go) => {
     await go();
