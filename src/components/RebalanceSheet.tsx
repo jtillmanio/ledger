@@ -7,7 +7,8 @@ import { useUndo } from "@/components/Undo";
 import type { QuarterRebalance, Rebalance } from "@/app/api/plan/rebalance/route";
 import { formatWords, quarterName } from "@/lib/format";
 import { opensLabel, refusal } from "@/lib/plan-open";
-import { undoError } from "@/lib/undo-refusal";
+import { type Refused, send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** What a peer posts: `next`, `on_deck`, `even` or `accept` (`POST /api/plan/rebalance`, TASK-066). */
 type Action = "next" | "on_deck" | "even" | "accept";
@@ -19,13 +20,12 @@ const n = (words: number) => k(words).slice(0, -1);
 const books = (count: number) => `${count} ${count === 1 ? "book" : "books"}`;
 
 /** One write to the route: a decision (`POST`) or its undo (`DELETE`). */
-const send = (method: "POST" | "DELETE", body: unknown) =>
-  fetch("/api/plan/rebalance", { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const rebalance = <T,>(method: "POST" | "DELETE", body: unknown) => send<T>("/api/plan/rebalance", method, body);
 
 /** A decision that moves no book: null when it saved, else the line to show, `fits` for a 409 when it has its own. */
 async function decide(method: "POST" | "DELETE", body: unknown, failed: string, fits = failed): Promise<string | null> {
   try {
-    const res = await send(method, body);
+    const res = await rebalance(method, body);
     return res.ok ? null : res.status === 409 ? fits : failed;
   } catch {
     return failed;
@@ -44,8 +44,8 @@ export const undoAccept = (year: number) => decide("DELETE", { undo: { kind: "ac
 
 /** The same from the toast's Undo: throws, a refusal carrying the route's reason (task 6.70). */
 export async function takeBackAccept(year: number): Promise<void> {
-  const res = await send("DELETE", { undo: { kind: "accept", year } });
-  if (!res.ok) throw await undoError(res);
+  const res = await rebalance("DELETE", { undo: { kind: "accept", year } });
+  if (!res.ok) throw refusedUndo(res);
 }
 
 /**
@@ -98,15 +98,15 @@ function useRebalance<T, A extends string>(query: string) {
   }
 
   /** A peer that moves books: it pushes its Undo as `label`, and `refused` words a refusal. */
-  async function move(body: unknown, label: string, refused: (res: Response) => Promise<string>): Promise<string | null> {
-    const res = await send("POST", body);
+  async function move(body: unknown, label: string, refused: (res: Refused) => string): Promise<string | null> {
+    const res = await rebalance<{ undo: unknown }>("POST", body);
     if (!res.ok) return refused(res);
-    const { undo } = await res.json() as { undo: unknown };
+    const { undo } = res.body;
     push({
       label,
       undo: async () => {
-        const back = await send("DELETE", { undo });
-        if (!back.ok) throw await undoError(back);
+        const back = await rebalance("DELETE", { undo });
+        if (!back.ok) throw refusedUndo(back);
         router.refresh();
       },
     });
@@ -201,7 +201,7 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
 
   const act = (action: QuarterAction) => press(action, () => (action === "keep" ? keepQuarterNow(period)
     : move({ action, period }, `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`,
-      async (res) => refusal({ status: res.status, body: await res.json().catch(() => ({})) }, FAILED))));
+      (res) => refusal(res, FAILED))));
 
   const peers: Peer<QuarterAction>[] = [
     {
@@ -278,8 +278,7 @@ export function RebalanceBody({ year }: { year: number }) {
       : quarters.every((q, i) => q.plannedWords === even[i]) ? "Nothing to move: the books left to read are as even as they go." : undefined);
 
   /** A year's 409 says why in its own words, whatever the reason. */
-  const refused = async (res: Response) =>
-    (res.status === 409 ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined) ?? FAILED;
+  const refused = (res: Refused) => (res.status === 409 ? res.error : null) ?? FAILED;
   const act = (action: Action) => press(action, () => (action === "accept" ? acceptYear(year)
     : move({ action, year }, action === "even" ? `Evened out ${year}’s quarters` : `Moved ${books(count)} to ${action === "next" ? next.year : "On deck"}`, refused)));
 

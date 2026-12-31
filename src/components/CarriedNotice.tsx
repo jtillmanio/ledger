@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { PlanMove } from "@/db/plan-writes";
 import { carriedLine } from "@/lib/quarter-close";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /**
  * The carried notice (task 5.35, TASK-214, D-210; mockup `bdash`): when a page's render has just carried the books in hand
@@ -24,10 +25,8 @@ export default function CarriedNotice({ into, moves }: { into: string; moves: Pl
     push({
       label: carriedLine(moves.length, into),
       undo: async () => {
-        const res = await fetch("/api/plan/close", {
-          method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ moves }),
-        });
-        if (!res.ok) throw await undoError(res);
+        const res = await send("/api/plan/close", "DELETE", { moves });
+        if (!res.ok) throw refusedUndo(res);
         const url = new URL(window.location.href);
         url.searchParams.set("carry", "off");
         router.replace(`${url.pathname}${url.search}`);

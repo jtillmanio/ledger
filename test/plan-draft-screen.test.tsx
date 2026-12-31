@@ -695,6 +695,41 @@ describe("Add these", () => {
     expect(books()).toEqual(["a", "b", "c"]);
   });
 
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it("a quarter closed since refuses in the route's words", async () => {
+    onAccept = () => refused("Q2 2027 opens 18 Mar.", "closed");
+    await draw();
+    await start();
+    await press("Add these 3");
+    expect(by('.pd [role="alert"]')!.textContent).toBe("× Q2 2027 opens 18 Mar.");
+    expect(books()).toEqual(["a", "b", "c"]);
+    // No book moved, so there is nothing to draft again without.
+    expect(button("Draft again")).toBeUndefined();
+  });
+
+  it.each<[string, () => Response]>([
+    ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a write that fails with %s keeps the draft and shows none of the server's words", async (_name, failure) => {
+    onAccept = failure;
+    await draw();
+    await start();
+    await press("Add these 3");
+    expect(by('.pd [role="alert"]')!.textContent).toBe("× Couldn’t add them. Nothing was saved.");
+    expect(books()).toEqual(["a", "b", "c"]);
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("the toast's Undo, refused, gives the route's reason", async () => {
+    onUndo = () => refused("It has moved since.", "changed");
+    await draw();
+    await start();
+    await press("Add these 3");
+    await click(document.querySelector<HTMLButtonElement>(".toast-undo")!);
+    expect(document.querySelector(".toast-label")!.textContent).toBe("Couldn't undo Added 3 books to Q2 2027.");
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("It has moved since.");
+  });
+
   it("an answer that lands after Not now changes nothing", async () => {
     let land: (d: QuarterDraft) => void = () => {};
     onDraft = () => new Promise<QuarterDraft>((r) => { land = r; });

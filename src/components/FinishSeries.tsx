@@ -8,13 +8,12 @@ import type { SeriesFinish } from "@/db/plan-recipe-queries";
 import { type FinishBook, type FinishTotal, finishTotal, moveLine, outOfOrder, type Split } from "@/lib/finish-series";
 import { positionText, quarterName } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";
-import { UndoRefused } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo, UndoRefused } from "@/lib/undo-refusal";
 
 type Series = { id: string; name: string };
 /** The books are in the plan: how many, and what takes them all back. */
 type OnPlanned = (count: number, undo: () => Promise<void>) => void;
-
-const JSON_HEADERS = { "content-type": "application/json" };
 
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
 /** *Beta*, *Beta and Delta*, *Beta, Delta and Zeta*. */
@@ -40,12 +39,11 @@ export function putWords(split: Split, period: string, year: string): string {
   return `Put ${halves.join(" and ")}`;
 }
 
-/** A refusal's own line, from a 409. */
-class Refused extends UndoRefused {}
+/** A read's answer. A 409 with a reason throws it as the refusal's own line, as a refused write does. */
 async function answer<T>(res: Response): Promise<T> {
   if (res.ok) return res.json() as Promise<T>;
   const body = res.status === 409 ? await res.json().catch(() => null) as { error?: string } | null : null;
-  if (body?.error) throw new Refused(body.error);
+  if (body?.error) throw new UndoRefused(body.error);
   throw new Error(String(res.status));
 }
 
@@ -79,7 +77,7 @@ export default function FinishSeries({ series, period, onPlanned }: { series: Se
         setFinish(got);
         setSplit(got.split);
       })
-      .catch((e) => { if (live) setFailed(e instanceof Refused ? e.message : "Couldn’t load what’s left of the series."); });
+      .catch((e) => { if (live) setFailed(e instanceof UndoRefused ? e.message : "Couldn’t load what’s left of the series."); });
     return () => { live = false; };
   }, [series.id, period, attempt]);
 
@@ -138,14 +136,15 @@ export default function FinishSeries({ series, period, onPlanned }: { series: Se
     setBusy(true);
     setRefused(null);
     try {
-      const { undo } = await fetch("/api/plan/series", {
-        method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ series: series.id, period, ...split }),
-      }).then((res) => answer<{ undo: unknown }>(res));
+      const res = await send<{ undo: unknown }>("/api/plan/series", "POST", { series: series.id, period, ...split });
+      if (!res.ok) throw refusedUndo(res);
+      const { undo } = res.body;
       onPlanned(split.quarter.length + split.year.length, async () => {
-        await fetch("/api/plan/draft", { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) }).then((res) => answer(res));
+        const back = await send("/api/plan/draft", "DELETE", { undo });
+        if (!back.ok) throw refusedUndo(back);
       });
     } catch (e) {
-      setRefused(e instanceof Refused ? { line: e.message, stale: true } : { line: "Couldn’t plan them. Nothing was saved.", stale: false });
+      setRefused(e instanceof UndoRefused ? { line: e.message, stale: true } : { line: "Couldn’t plan them. Nothing was saved.", stale: false });
       setBusy(false);
     }
   }

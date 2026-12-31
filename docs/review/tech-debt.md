@@ -616,6 +616,8 @@ their own file; that is harmless.
   is refused with `reason: "closed"` and words that say when it opens. A single add and a
   paste say a book or shelf no longer exists, and a Parked book's *Plan…* says the book is
   no longer in your library. The routes are right; the three screens drop the words.
+  A fourth (from PR #745, TASK-373): from a planning sheet left open, an Unlisted or Parked
+  book put into such a quarter says *That book has already been moved.*
 
 ### TD-32: Five pages run their main query twice
 - **Where:** the full pages of a book, an issue, a title, a season and a person:
@@ -722,6 +724,10 @@ expects one value.
   Convert the rest when their file is open anyway, not in a sweep.
 - **Overlap:** TASK-313 (`PlanSheet`), TASK-311 (`PlanPicker`), TASK-231 and 275
   (`WatchSearch`).
+- **Since** (from PR #745, TASK-373): every JSON write in the browser goes through `send`
+  (roadmap 6.78), and a plan move through one function (6.58). What is left is one shared
+  `/api/settings` save (`LookBack`, `PlanSheet`, `ParkedReviewSetting`, `useSettingsSave`)
+  and the watch, shelf, rank and quarter-close routes called from two or three places.
 
 ### TD-39: The add's undo is written out twice beside `undoAdd`
 - **Where:** `PlanSheet.tsx:1183-1199`, `BookShelves.tsx:17-35`; the shared one is in
@@ -731,6 +737,7 @@ expects one value.
   today, because neither screen makes those adds.
 - **Fix:** call `undoAdd` in both.
 - **Overlap:** TASK-313 (`PlanSheet`).
+- **Done:** roadmap 6.58 (TASK-347). Both call `undoAdd` (checked in PR #745, TASK-373).
 
 ### TD-40: The parked rows and the *Mark watched* button repeat their code
 - **Where:** `ParkedRow.tsx:63-74` and `ParkedTitleRow.tsx:42-53`, the same but for the

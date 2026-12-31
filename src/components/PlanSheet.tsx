@@ -27,9 +27,10 @@ import {
   hasPlanFilters, NO_PLAN_FILTERS, planFilterQuery, planFilterSentence, planFilterWords, type PlanFilters as PlanFilterSet,
 } from "@/lib/plan-filters";
 import { kWords } from "@/lib/plan-rail";
+import { send } from "@/lib/send";
 import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/settings";
 import { useSearch } from "@/lib/use-search";
-import { undoError } from "@/lib/undo-refusal";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 const FinishSeries = lazy(() => import("@/components/FinishSeries"));
 
@@ -290,9 +291,7 @@ function groupOrder(deckFirst: boolean): SuggestionReason[] {
 }
 
 async function saveView(view: PlanView) {
-  const res = await fetch("/api/settings", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ planView: view }),
-  });
+  const res = await send("/api/settings", "PATCH", { planView: view });
   if (!res.ok) throw new Error(`settings PATCH ${res.status}`);
 }
 
@@ -802,23 +801,17 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     setFinishing(true);
     setPlanning(null);
     try {
-      const res = await fetch("/api/plan/planned", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ period: target }),
-      });
+      const res = await send<{ recorded: boolean }>("/api/plan/planned", "POST", { period: target });
       if (!res.ok) {
-        const body = await res.json().catch(() => null) as { error?: string } | null;
-        setPlanning(body?.error ?? "Couldn’t record it.");
+        setPlanning(res.error ?? "Couldn’t record it.");
         return;
       }
-      const { recorded } = await res.json() as { recorded: boolean };
-      if (recorded) {
+      if (res.body.recorded) {
         push({
           label: `${periodName(target)} planned`,
           undo: async () => {
-            const back = await fetch("/api/plan/planned", {
-              method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ period: target }),
-            });
-            if (!back.ok) throw await undoError(back);
+            const back = await send("/api/plan/planned", "DELETE", { period: target });
+            if (!back.ok) throw refusedUndo(back);
             router.refresh();
           },
         });
@@ -1181,13 +1174,12 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
  */
 async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | "moved" | "already"> {
   if (s.unlisted || s.status === null || s.status === "parked") {
-    const res = await fetch("/api/books", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ item: { use: s.id }, destination: { kind: "period", period: to } }),
-    });
-    if (res.status === 409) return "moved";
-    if (!res.ok) throw new Error(String(res.status));
-    const entry = await res.json() as AddedEntry;
+    const res = await send<AddedEntry>("/api/books", "POST", { item: { use: s.id }, destination: { kind: "period", period: to } });
+    if (!res.ok) {
+      if (res.status === 409) return "moved";
+      throw new Error(String(res.status));
+    }
+    const entry = res.body;
     return entry.added.length === 0 ? "already" : () => undoAdd(entry);
   }
   const sent = await sendMove(s.id, s.period ?? "someday", to);
@@ -1201,19 +1193,15 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
  * the place, a book planned, started or removed since. The row's write above would plan an Unlisted one a second time.
  */
 async function writeDrawn(s: SheetBook, to: string): Promise<(() => Promise<void>) | { refused: string }> {
-  const headers = { "content-type": "application/json" };
-  const res = await fetch("/api/plan/draft", {
-    method: "POST", headers, body: JSON.stringify({ period: to, books: [{ id: s.id, reread: s.status === "read" }] }),
-  });
-  if (res.status === 409) {
-    const { error } = await res.json() as { error: string };
-    return { refused: error };
+  const res = await send<{ undo: unknown }>("/api/plan/draft", "POST", { period: to, books: [{ id: s.id, reread: s.status === "read" }] });
+  if (!res.ok) {
+    if (res.status === 409 && res.error) return { refused: res.error };
+    throw new Error(String(res.status));
   }
-  if (!res.ok) throw new Error(String(res.status));
-  const { undo } = await res.json() as { undo: unknown };
+  const { undo } = res.body;
   return async () => {
-    const back = await fetch("/api/plan/draft", { method: "DELETE", headers, body: JSON.stringify({ undo }) });
-    if (!back.ok) throw await undoError(back);
+    const back = await send("/api/plan/draft", "DELETE", { undo });
+    if (!back.ok) throw refusedUndo(back);
   };
 }
 

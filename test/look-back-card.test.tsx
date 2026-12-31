@@ -294,6 +294,29 @@ describe("choosing the pace (AC-4)", () => {
     expect(document.querySelector(".toast-undo")).toBeNull();
   });
 
+  // Task 6.78: the words each failure is said in, whatever sends the write.
+  it.each<[string, () => Response]>([
+    ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
+  ])("a save that fails with %s says the same, and shows none of the server's words", async (_name, failure) => {
+    saving = failure;
+    await draw();
+    await click(button("Plan at 31 minutes a day"));
+    expect(body().querySelector('[role="alert"]')!.textContent).toBe("× Couldn’t save your pace. It’s still 45.");
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect(document.querySelector(".toast-undo")).toBeNull();
+  });
+
+  it("an Undo that is refused says only that it couldn't", async () => {
+    await draw();
+    await click(button("Plan at 31 minutes a day"));
+    saving = () => Response.json({ error: "It has changed since." }, { status: 409 });
+    await click(document.querySelector<HTMLButtonElement>(".toast-undo")!);
+    expect(document.querySelector(".toast .toast-label")!.textContent).toBe("Couldn't undo Planning at 31 minutes a day.");
+    expect(document.querySelector(".toast .toast-detail")).toBeNull();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("Keep 45 changes no setting and folds the card", async () => {
     await draw();
     await click(button("Keep 45"));
