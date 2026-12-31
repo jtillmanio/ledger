@@ -64,7 +64,7 @@ const answer = (over: Partial<BookSearchAnswer> = {}): BookSearchAnswer =>
   ({ query: "blade", status: "ok", library: [BLADE], hardcover: [SAKEY], offers: { series: [], authors: [] }, wordsPerPage: 275, ...over });
 
 /** What the series' or author's list answers, and what the add of several answers (task 5.55). */
-let listAnswer: () => Response;
+let listAnswer: () => Response | Promise<Response>;
 /** The book you have by the name typed over a result (task 5.56). */
 let matched: { id: string; title: string } | null;
 /** The author typed, as your library spells them; null when that is how they were typed. */
@@ -1517,6 +1517,48 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     await click(addChosen());
     expect(bar()!.querySelector('[role="alert"]')!.textContent).toContain("The Blade Itself is no longer in your library.");
     expect(box(TBI).checked).toBe(true);
+  });
+
+  // Task 6.78: the add of several goes through `send`; each refusal keeps its words.
+  it("several to a shelf name in use: the route's reason under the name, and nothing else", async () => {
+    await open();
+    await search();
+    await click(chip("Shelf…"));
+    await click(button("New shelf…")!);
+    await click(box(TBI));
+    await type(dialog()!.querySelector<HTMLInputElement>("#addto-new-name")!, "Dark Tower");
+    bulkAnswer = () => Response.json({ reason: "taken", error: "You already have a shelf called Dark Tower." }, { status: 409 });
+    await click(addChosen());
+    expect(dialog()!.querySelector("#addto-new-why")!.textContent).toBe("! You already have a shelf called Dark Tower.");
+    expect(bar()!.querySelector('[role="alert"]')).toBeNull();
+    expect(box(TBI).checked).toBe(true);
+  });
+
+  it.each<[number, string]>([[400, "internal words"], [404, "Couldn't add them."]])(
+    "several refused with a %i says: %s", async (status, line) => {
+      await open();
+      await search();
+      await click(box(TBI));
+      bulkAnswer = () => Response.json({ error: "internal words" }, { status });
+      await click(addChosen());
+      const said = bar()!.querySelector('[role="alert"]')!.textContent;
+      expect(said).toContain(line);
+      expect(said!.includes("internal words")).toBe(status === 400);
+    });
+
+  it("leaving a list stops its request", async () => {
+    listAnswer = () => new Promise<Response>(() => {});
+    await open();
+    await search();
+    await click(button("Whole series: Lanterns")!);
+    const asked = () => fetchMock.mock.calls.filter(([u]) => u === "/api/books/search/list");
+    for (const until = Date.now() + 10_000; Date.now() < until && asked().length === 0;) {
+      await act(async () => { await new Promise((r) => setImmediate(r)); });
+    }
+    const signal = asked()[0][1].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await click(button("‹ Results")!);
+    expect(signal.aborted).toBe(true);
   });
 
   it("a series opens on its heading, Select all is announced with its count, and going back returns to the series' button (AC-3)", async () => {

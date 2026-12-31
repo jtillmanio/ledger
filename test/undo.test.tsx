@@ -1171,6 +1171,13 @@ describe("an undo that is refused says why", () => {
     await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: "That book is back already." }));
   });
 
+  it("a releases undo carries the reason a 409 gives, and none of a 500's words", async () => {
+    fetchMock.mockImplementationOnce(async () => answer(409, { error: "That book is on your list now." }));
+    await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: "That book is on your list now." }));
+    fetchMock.mockImplementationOnce(async () => answer(500, { error: "connect ECONNREFUSED" }));
+    await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "Error" }));
+  });
+
   it("shared undo helpers carry the reason a 409 gives, and nothing from a 500", async () => {
     const reason = "The shelf has changed since.";
     const undos: (() => Promise<unknown>)[] = [

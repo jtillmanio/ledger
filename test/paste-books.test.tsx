@@ -235,6 +235,8 @@ describe("the review (AC-3, AC-5)", () => {
     expect(container.querySelector('[role="alert"]')!.textContent).toBe(line);
     expect(container.querySelector("textarea")!.value).toBe("Golden Son - Pierce Brown");
     expect(onAdded).not.toHaveBeenCalled();
+    // Only the 409 drops the library's answers, so only it offers the check again.
+    expect(checkButton() !== null).toBe(line.includes("no longer exists"));
   });
 
   it("a refused check is the check's line (task 6.78)", async () => {

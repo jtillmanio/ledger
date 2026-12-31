@@ -1154,11 +1154,15 @@ describe("a book's copies and shelves", () => {
     ["off a shelf", async () => { await show(<BookShelves bookId="b" title="Dune" on={["s"]} />); await press("✓Epics"); }, "button.pp-chip", "true"],
   ];
 
-  it.each(writesOf.flatMap(([name, go, control, back]) => COULDNT.map(([why, failure]) => ({ name, why, failure, go, control, back }))))(
+  // Only a 409 carries the route's words here: a 404 that has some stays the screen's own line.
+  const refusals: [string, Failure][] = [...COULDNT, ["a 404 with words", [404, { error: "internal words" }]]];
+
+  it.each(writesOf.flatMap(([name, go, control, back]) => refusals.map(([why, failure]) => ({ name, why, failure, go, control, back }))))(
     "$name: $why", async ({ failure, go, control, back }) => {
       writes = { POST: failure, PATCH: failure };
       await go();
       await says("Couldn't save Dune.");
+      expect(text()).not.toContain("internal words");
       expect(text()).toContain("Retry");
       expect(document.querySelector(control)!.getAttribute("aria-pressed")).toBe(back);
     });
@@ -1206,10 +1210,11 @@ describe("a book shelf itself", () => {
     await says("You already have a shelf called Sagas.");
   });
 
-  it.each<[string, Failure]>([...COULDNT, ["a 409 with no reason", [409]]])("a rename: %s", async (_name, failure) => {
+  it.each<[string, Failure]>([...COULDNT, ["a 409 with no reason", [409]], ["a 404 with words", [404, { error: "internal words" }]]])("a rename: %s", async (_name, failure) => {
     writes.PATCH = failure;
     await rename();
     await says("Couldn't save. Rename shelf is as it was.");
+    expect(text()).not.toContain("internal words");
   });
 
   it.each(COULDNT)("a delete: %s", async (_name, failure) => {
