@@ -2,8 +2,12 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { HandOnButton, returning, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 import { markWatched, type WatchMark } from "@/lib/watch-mark";
+
+/** The row's own mark: with no row left, the tab (a status screen) or the page's heading (the dashboard). */
+const MARK: HandOnTo = { kind: "watch-mark", rest: ['[role="tab"][aria-selected="true"]', "h1"] };
 
 /**
  * A row's own mark: a status row's (task 8.8, TASK-198; frames B7, B15), and the dashboard's *Also* lines' (`WatchNow`): *Mark S4 watched* on a show under *Watching*, *Mark
@@ -16,21 +20,24 @@ export default function WatchMarkButton({ mark, className = "btn sec sm" }: { ma
   const undo = useUndo();
   const [busy, setBusy] = useState(false);
   const held = useRef(false);
+  const id = `mark:${"seasonId" in mark.target ? mark.target.seasonId : mark.target.titleId}`;
+  // Undo brings the row back, or this row's own season: focus goes to it.
+  const back = returning(undo, id);
   async function press() {
     if (held.current) return;
     held.current = true;
     setBusy(true);
     try {
-      await markWatched(mark, undo, () => router.refresh());
+      await markWatched(mark, back, () => router.refresh());
     } finally {
       held.current = false;
       setBusy(false);
     }
   }
   return (
-    <button type="button" className={className} aria-label={mark.name} aria-disabled={busy || undefined}
+    <HandOnButton focusId={id} to={MARK} className={className} aria-label={mark.name} aria-disabled={busy || undefined}
       onClick={() => void press()}>
       {mark.verb}
-    </button>
+    </HandOnButton>
   );
 }

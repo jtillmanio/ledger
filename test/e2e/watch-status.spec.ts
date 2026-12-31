@@ -10,7 +10,7 @@
 // once, at w390-light.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import WatchError from "../../src/app/watch/error";
 import StatusLoading from "../../src/app/watch/status/loading";
 import WatchStatusPanel from "../../src/components/WatchStatusPanel";
@@ -153,6 +153,84 @@ test("Mark S2 watched marks Andor's season 2 with an Undo toast, and Undo puts i
     WHERE season_id = ${`${ANDOR}-s2`} AND status = 'watched'`)).toEqual([{ n: 0 }]);
   expect(await db((sql) => sql`SELECT count(*)::int AS n FROM watch_events WHERE season_id = ${`${ANDOR}-s2`}`)).toEqual([{ n: 0 }]);
   await expect(row(page, ANDOR).locator(".row-sub")).toHaveText("S2 next · 1 of 3 seasons · Disney+");
+});
+
+// 6.106 (TASK-418): with the keyboard, a row that leaves hands focus to the next row's mark, else the one before,
+// else the tab; Undo gives it back.
+
+const markAndor = (page: Page, n: number) => row(page, ANDOR).getByRole("button", { name: `Mark S${n} watched, Andor` });
+const markSinners = (page: Page) => row(page, SINNERS).getByRole("button", { name: "Mark watched, Sinners" });
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+test("marking a season keeps focus on the row's button, and a row that leaves hands it to the row before; Undo returns it (6.106, AC-1)", ONCE, async ({ page }) => {
+  await page.goto("/watch/status");
+  await press(page, markAndor(page, 2));
+  await expect(markAndor(page, 3)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(markAndor(page, 2)).toBeFocused();
+
+  // Sinners leaves. The row after it, Severance, has no button, so focus goes to the one before.
+  await press(page, markSinners(page));
+  await expect(row(page, SINNERS)).toHaveCount(0);
+  await expect(markAndor(page, 2)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(markSinners(page)).toBeFocused();
+});
+
+test("the last button on In flight hands focus to the tab (6.106, AC-1)", ONCE, async ({ page }) => {
+  await db((sql) => sql`DELETE FROM titles WHERE id = ${ANDOR}`);
+  await page.goto("/watch/status");
+  await press(page, markSinners(page));
+  await expect(row(page, SINNERS)).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^In flight/ })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(markSinners(page)).toBeFocused();
+});
+
+test("a held Enter marks one row only (6.106)", ONCE, async ({ page }) => {
+  let posts = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/watch/status")) posts++; });
+  await page.goto("/watch/status");
+  await hydrated(markSinners(page));
+  await markSinners(page).focus();
+  await page.keyboard.down("Enter");
+  await expect(row(page, SINNERS)).toHaveCount(0);
+  // Still held: Playwright sends this as a repeat, onto the row focus moved to.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(markAndor(page, 2)).toBeFocused();
+  expect(posts).toBe(1);
+});
+
+test("a refused mark leaves focus on the button pressed (6.106, AC-3)", ONCE, async ({ page }) => {
+  await page.goto("/watch/status");
+  await page.route("**/api/watch/status", (route) => route.abort());
+  await press(page, markSinners(page));
+  await expect(page.locator(".toast")).toContainText("Sinners");
+  await expect(page.locator(".toast").getByRole("button", { name: "Retry" })).toBeVisible();
+  await expect(markSinners(page)).toBeFocused();
+});
+
+test("a mouse press on a row that leaves scrolls nothing and shows no focus ring (6.106, AC-4)", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto("/watch/status");
+  await hydrated(markSinners(page));
+  // A long tail, so losing a row can't move the page by itself.
+  await page.addStyleTag({ content: "main{padding-bottom:1200px}" });
+  await markSinners(page).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const at = await page.evaluate(() => scrollY);
+  await markSinners(page).click();
+  await expect(row(page, SINNERS)).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+  // Nothing takes focus, so nothing can show a ring.
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
 });
 
 /** Puts `markup` in place of `selector` once the page has hydrated: a state the shared database can't produce. */

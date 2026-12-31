@@ -7,7 +7,7 @@
 // empty and then holds exactly what was added (AC-4); rename and delete, each with its Undo; and the floor at every
 // width, light and dark (AC-5). The reads are test/watch-views.test.ts's (TASK-189), the writes its routes'. Each
 // test sets its own widths and themes, so each runs once, at w390-light.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
 import { contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
@@ -83,6 +83,13 @@ async function rowItem(page: Page, name: string, item: string) {
   await hydrated(more(page, name));
   await more(page, name).click();
   await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
+/** A press made with the keyboard. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
 }
 
 /** *Add to view…* on a row, then the view in its sheet. */
@@ -269,6 +276,108 @@ test("New view named Favourites shows its empty state until a title is added, th
   await toast(page).getByRole("button", { name: "Undo" }).click();
   await expect(page).toHaveURL(viewUrl("favourites"));
   await expect(titles(page)).toHaveText(["Tenet"]);
+});
+
+// 6.106 (TASK-418): with the keyboard, *Remove*, *Put back* and *Delete view* hand focus on, and Undo gives it back.
+
+/** Opens a ⋯ with Enter and chooses with the arrows: `locator.click()` is a mouse press, which moves no focus. */
+async function keyItem(page: Page, button: Locator, item: string) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  const entry = page.getByRole("menuitem", { name: item, exact: true });
+  const items = await page.getByRole("menuitem").count();
+  for (let i = 0; i < items && !(await entry.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("ArrowDown");
+  }
+  await expect(entry).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+const chip = (page: Page, name: string) => views(page).getByRole("link", { name, exact: true });
+const putBack = (page: Page, name: string) => removed(page).getByRole("button", { name: `Put back, ${name}` });
+
+test("Remove from this view hands focus to the next row's ⋯, then the view's chip; Put back to the other, then the chip; each Undo returns it (6.106, AC-1)", ONCE, async ({ page }) => {
+  await makeView("disney-animated", "Disney Animated", { kind: "movie", studio: STUDIO });
+  await page.goto(viewHref("disney-animated"));
+  await expect(titles(page)).toHaveText(["Frozen", "Moana"]);
+
+  await keyItem(page, more(page, "Frozen"), "Remove from this view");
+  await expect(titles(page)).toHaveText(["Moana"]);
+  await expect(more(page, "Moana")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(titles(page)).toHaveText(["Frozen", "Moana"]);
+  await expect(more(page, "Frozen")).toBeFocused();
+
+  // Both removed: the second is the only row left, so focus goes to the view's chip.
+  await keyItem(page, more(page, "Frozen"), "Remove from this view");
+  await expect(more(page, "Moana")).toBeFocused();
+  await keyItem(page, more(page, "Moana"), "Remove from this view");
+  await expect(page.locator(".view-empty")).toBeVisible();
+  await expect(chip(page, "Disney Animated")).toBeFocused();
+
+  await removed(page).locator("summary").click();
+  await press(page, putBack(page, "Frozen"));
+  await expect(titles(page)).toHaveText(["Frozen"]);
+  await expect(putBack(page, "Moana")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(putBack(page, "Frozen")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(titles(page)).toHaveText(["Frozen"]);
+  await expect(putBack(page, "Moana")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(removed(page)).toHaveCount(0);
+  await expect(chip(page, "Disney Animated")).toBeFocused();
+  // Its Undo draws *Removed* again, closed: focus is on its summary.
+  await page.keyboard.press("Control+z");
+  await expect(removed(page).locator("summary")).toBeFocused();
+});
+
+test("Delete view ends on All, and its Undo on the view's ⋯ (6.106, AC-1)", ONCE, async ({ page }) => {
+  await makeView("favourites", "Favourites", {});
+  await page.goto(viewHref("favourites"));
+  const options = page.getByRole("button", { name: "Options for Favourites", exact: true });
+  await keyItem(page, options, "Delete view");
+  await expect(page).toHaveURL(/\/watch\/list$/);
+  await expect(chip(page, "All")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(page).toHaveURL(viewUrl("favourites"));
+  await expect(options).toBeFocused();
+});
+
+test("a refused Remove or Put back leaves focus on what was pressed (6.106, AC-3)", ONCE, async ({ page }) => {
+  await makeView("disney-animated", "Disney Animated", { kind: "movie", studio: STUDIO });
+  await db((sql) => sql`INSERT INTO watch_view_titles (view_id, title_id, kind) VALUES ('disney-animated', ${MOANA}, 'removed')`);
+  await page.goto(viewHref("disney-animated"));
+  await page.route("**/api/watch/views/disney-animated", (route) => route.abort());
+  await keyItem(page, more(page, "Frozen"), "Remove from this view");
+  await expect(toast(page)).toContainText("Couldn't remove Frozen from Disney Animated.");
+  await expect(more(page, "Frozen")).toBeFocused();
+  await removed(page).locator("summary").click();
+  await press(page, putBack(page, "Moana"));
+  await expect(toast(page)).toContainText("Couldn't put Moana back.");
+  await expect(putBack(page, "Moana")).toBeFocused();
+});
+
+test("a mouse press on Put back scrolls nothing and shows no focus ring (6.106, AC-4)", ONCE, async ({ page }) => {
+  await makeView("disney-animated", "Disney Animated", { kind: "movie", studio: STUDIO });
+  await db((sql) => sql`INSERT INTO watch_view_titles (view_id, title_id, kind) VALUES
+    ('disney-animated', ${MOANA}, 'removed'), ('disney-animated', ${FROZEN}, 'removed')`);
+  await page.setViewportSize({ width: 390, height: 400 });
+  await page.goto(viewHref("disney-animated"));
+  await hydrated(more(page, "Moana").or(removed(page).locator("summary")).first());
+  await removed(page).locator("summary").click();
+  // A long tail, so losing a row can't move the page by itself. The title comes back into the list above, and the
+  // browser would scroll with it to keep what you see still: off, so that only a scroll of ours would show.
+  await page.addStyleTag({ content: "main{padding-bottom:1200px} *{overflow-anchor:none}" });
+  await putBack(page, "Frozen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await hydrated(putBack(page, "Frozen"));
+  const at = await page.evaluate(() => scrollY);
+  await putBack(page, "Frozen").click();
+  await expect(titles(page)).toHaveText(["Frozen"]);
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+  // Nothing takes focus, so nothing can show a ring.
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
 });
 
 test("the views meet the floor at every width, light and dark: the empty view and Removed drawn, every control real, named and ≥ 24px, axe and contrast clean (AC-5)", ONCE, async ({ page }, info) => {

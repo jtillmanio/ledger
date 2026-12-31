@@ -29,6 +29,8 @@ On the books screens, planning, finishing or moving one book after another needs
 - On the dashboard no row is left behind: focus goes to the bar's new main button, or the heading.
 - TASK-241 changes `ThumbBar.tsx`, TASK-311 `PlanPicker.tsx`, TASK-321 `CollectionList.tsx`, `BookStatus.tsx` and `Collection.tsx`.
 - *From TASK-416 (6.104, PR #746):* a *Coming out* row's line for a failed *Got it* or *Remove* (`GotIt.tsx`) is now always on the page (`role="status"`, `sr-only` while empty), so it is announced: keep it mounted. In *Rank it*, both cards and *Try again* stay through a save and a failure, so focus stays on the button pressed (`ThisOrThat.tsx`).
+- *From TASK-418 (6.106, PR #748):* the helper is `src/components/HandOn.tsx`. Draw a row's button as `HandOnButton`, or wrap a control that keeps its own ref in `HandOn`, with a `focusId` unique to the row and a `to` that is a module constant (`HandOnTo`: the `kind` the rows share, and `rest`, selectors inside `main` for when no row is left). Call `comesBack(focusId)` in the write's Undo once it is answered; a control that isn't a row takes it with `useArrival`. A heading named in `rest` needs `tabIndex={-1}`. A mouse or finger press moves nothing. In browser tests press with `focus()` and `keyboard.press` (`click()` is a mouse press); for a mouse test assert `document.activeElement` is the body, and set `overflow-anchor: none` where a row coming back above would move the page. *Finished it* on In flight already uses it (`FinishBook.tsx`).
+- *From TASK-418 (6.106, PR #748):* `ThumbBar.tsx`'s Watch mark (`WatchVerb`) takes the helper's `useHandOn` ref through `MarkButton`'s `ref`, with an id for the bar and one for the header. The books verbs still use `useRefocus`.
 
 ## Acceptance criteria
 

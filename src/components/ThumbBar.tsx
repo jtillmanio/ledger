@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BatchSheet, { type Upcoming } from "@/components/BatchSheet";
 import { initialFinish } from "@/components/FinishDate";
+import { returning, useHandOn, type HandOnTo } from "@/components/HandOn";
 import MarkButton from "@/components/MarkButton";
 import type { RangeChoice } from "@/components/RangeSheet";
 import { useUndo } from "@/components/Undo";
@@ -155,6 +156,21 @@ function StartVerb({ book }: { book: NextBook }) {
   );
 }
 
+/** The watch mark leaves with the last title in Now: focus goes to the page's heading (6.106). */
+const WATCH_VERB: HandOnTo = { kind: "watch-verb", rest: ["h1"] };
+
+/** *Mark S2 watched* on the watch dashboard. The bar and the header each draw one, so each has its own id. */
+function WatchVerb({ mark, where, refresh }: { mark: WatchMark; where: "bar" | "header"; refresh: () => void }) {
+  const undo = useUndo();
+  const id = `${WATCH_VERB.kind}:${where}`;
+  const el = useHandOn<HTMLButtonElement>(id, WATCH_VERB);
+  // MarkButton holds the label it was pressed with through its confirmation, as comics' does.
+  return (
+    <MarkButton ref={el} idle={mark.verb} done={`✓ ${mark.verb.replace(/^Mark /, "")}`}
+      onMark={() => markWatched(mark, returning(undo, id), refresh)} />
+  );
+}
+
 /**
  * One owner of the verbs for a screen, read by two places: the page header from
  * 1024px (`HeaderVerbs`) and the bottom bar below it (`ThumbBar`). Both are in
@@ -266,11 +282,7 @@ export function VerbsProvider({ config, refresh = () => {}, children }: {
         const { mark, start } = config;
         if (mark) {
           return {
-            // MarkButton holds the label it was pressed with through its confirmation, as comics' does.
-            primary: (
-              <MarkButton idle={mark.verb} done={`✓ ${mark.verb.replace(/^Mark /, "")}`}
-                onMark={() => markWatched(mark, undo, refresh)} />
-            ),
+            primary: <WatchVerb mark={mark} where={where} refresh={refresh} />,
             second: add(false),
             third: null,
           };

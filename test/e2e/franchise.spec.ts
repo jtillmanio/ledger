@@ -11,7 +11,7 @@
 // and dark. Each test sets its own widths and themes, so each runs once, at w390-light.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, test, type Page, type Route, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import FranchiseError from "../../src/app/watch/franchise/[id]/error";
 import FranchiseLoading from "../../src/app/watch/franchise/[id]/loading";
 import FranchisesError from "../../src/app/watch/franchises/error";
@@ -291,6 +291,8 @@ test("Edit order: move a title, place the unplaced one, nest the franchise, and 
   await expect(page.locator(".fr-list").first().locator(".rt")).toHaveText([ONE.name, TWO.name]);
   await toast(page).getByRole("button", { name: /Undo/ }).click();
   await expect.poll(() => heldBy(SAGA.id)).toEqual([[ONE.id, 1, 2], [TWO.id, 2, 1], [THREE.id, 3, null]]);
+  // The next press is taken once the page is read again (6.106), so wait for the screen too.
+  await expect(page.locator(".fr-list").first().locator(".rt")).toHaveText([TWO.name, ONE.name]);
 
   // *Place it* puts the unplaced one last in story order; its Undo unplaces it.
   await page.getByRole("button", { name: `Place ${THREE.name} in story order` }).first().click();
@@ -298,12 +300,217 @@ test("Edit order: move a title, place the unplaced one, nest the franchise, and 
   await expect(page.locator("[data-group=unplaced]")).toHaveCount(0);
   await toast(page).getByRole("button", { name: /Undo/ }).click();
   await expect.poll(() => heldBy(SAGA.id)).toEqual([[ONE.id, 1, 2], [TWO.id, 2, 1], [THREE.id, 3, null]]);
+  await expect(page.locator("[data-group=unplaced]")).toBeVisible();
 
   // Release order moves release ordinals.
   await page.getByRole("button", { name: "Release", exact: true }).click();
   await page.getByRole("button", { name: `Move ${THREE.name} up` }).click();
   await expect.poll(() => heldBy(SAGA.id)).toEqual([[ONE.id, 1, 2], [THREE.id, 2, null], [TWO.id, 3, 1]]);
 
+});
+
+// 6.106 (TASK-418): with the keyboard, a button that leaves with its row hands focus on, and Undo gives it back.
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator, key = "Enter") {
+  await button.focus();
+  await page.keyboard.press(key);
+}
+const verb = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const placeIt = (page: Page, name: string) => verb(page, `Place ${name} in story order`);
+const takeOut = (page: Page, name: string) => verb(page, `Take ${name} out of story order`);
+const removeIt = (page: Page, name: string) => verb(page, `Remove ${name} from ${SAGA.name}`);
+const heading = (page: Page) => page.getByRole("heading", { level: 1 });
+/** SHOW joins SAGA as its fourth title, unplaced in story order. */
+const fourth = () => db((sql) => sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES (${SAGA.id}, ${SHOW.id}, 4)`);
+/** The franchise writes the page has sent so far (an Undo is a POST, so it isn't counted). */
+function writes(page: Page) {
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.method() === "PATCH" && r.url().includes("/api/watch/franchises/")) sent.push(r.url()); });
+  return () => sent.length;
+}
+
+async function editing(page: Page, order: "release" | "chronological" = "release") {
+  await page.goto(`/watch/franchise/${SAGA.id}?order=${order}`);
+  const edit = page.getByRole("button", { name: "Edit order" });
+  await hydrated(edit);
+  await edit.click();
+  await expect(page.getByRole("button", { name: "Done" })).toHaveAttribute("aria-expanded", "true");
+}
+
+test("moving a title up three places takes three presses of ↑ Up and no Tab; at the top focus stays; Undo and ↓ Down keep it (6.106, AC-1, AC-2)", ONCE, async ({ page }) => {
+  await fourth();
+  await editing(page);
+  const sent = writes(page);
+  const up = verb(page, `Move ${SHOW.name} up`);
+  await up.focus();
+  for (const order of [
+    [ONE.name, TWO.name, SHOW.name, THREE.name], [ONE.name, SHOW.name, TWO.name, THREE.name], [SHOW.name, ONE.name, TWO.name, THREE.name],
+  ]) {
+    await page.keyboard.press("Enter");
+    await expect(names(page)).toHaveText(order);
+    await expect(up).toBeFocused();
+  }
+  // At the top the button can do nothing: the press writes nothing and focus stays on the row.
+  await expect(up).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Enter");
+  await expect(up).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(names(page)).toHaveText([ONE.name, SHOW.name, TWO.name, THREE.name]);
+  await expect(up).toBeFocused();
+  // Counted once the page has settled after the Undo: the three moves, and nothing for the press at the top.
+  expect(sent()).toBe(3);
+
+  const down = verb(page, `Move ${ONE.name} down`);
+  await press(page, down);
+  await expect(names(page)).toHaveText([SHOW.name, ONE.name, TWO.name, THREE.name]);
+  await expect(down).toBeFocused();
+});
+
+test("Place it hands focus to the next unplaced title, then the page's heading; Undo returns it (6.106, AC-1)", ONCE, async ({ page }) => {
+  await fourth();
+  await page.goto(`/watch/franchise/${SAGA.id}?order=chronological`);
+  await hydrated(page.getByRole("button", { name: "Chronological", exact: true }));
+  const unplaced = page.locator("[data-group=unplaced] .rt");
+
+  await press(page, placeIt(page, THREE.name));
+  await expect(unplaced).toHaveText([SHOW.name]);
+  await expect(placeIt(page, SHOW.name)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(unplaced).toHaveText([THREE.name, SHOW.name]);
+  await expect(placeIt(page, THREE.name)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(unplaced).toHaveText([SHOW.name]);
+  await expect(placeIt(page, SHOW.name)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-group=unplaced]")).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(placeIt(page, SHOW.name)).toBeFocused();
+
+  // Edit mode draws its own *Place it*, among the row's verbs, and it hands on the same way.
+  await page.getByRole("button", { name: "Edit order" }).click();
+  await expect(removeIt(page, SHOW.name)).toBeVisible();
+  await press(page, placeIt(page, SHOW.name));
+  await expect(page.locator("[data-group=unplaced]")).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
+});
+
+test("Unplace and Remove hand focus to the next row, the row before, then the heading; Undo returns it, from the toast too (6.106, AC-1)", ONCE, async ({ page }) => {
+  await fourth();
+  await editing(page, "chronological");
+  const story = page.locator(".fr-list").first().locator(".rt");
+  await expect(story).toHaveText([TWO.name, ONE.name]);
+  await press(page, takeOut(page, TWO.name));
+  await expect(story).toHaveText([ONE.name]);
+  await expect(takeOut(page, ONE.name)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(story).toHaveText([TWO.name, ONE.name]);
+  await expect(takeOut(page, TWO.name)).toBeFocused();
+
+  await page.getByRole("button", { name: "Release", exact: true }).click();
+  await expect(names(page)).toHaveText([ONE.name, TWO.name, THREE.name, SHOW.name]);
+  // Undo from the toast, reached with F6 once the row has gone: it hands focus back, and the row takes it.
+  await press(page, removeIt(page, ONE.name));
+  await expect(names(page)).toHaveText([TWO.name, THREE.name, SHOW.name]);
+  await expect(removeIt(page, TWO.name)).toBeFocused();
+  await page.keyboard.press("F6");
+  await expect(toast(page).getByRole("button", { name: "Undo" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText([ONE.name, TWO.name, THREE.name, SHOW.name]);
+  await expect(removeIt(page, ONE.name)).toBeFocused();
+
+  // And with F6 pressed before the row has gone: the page's read is held until focus is in the toast.
+  let release = () => {};
+  const read = new Promise<void>((done) => { release = done; });
+  await page.route(`**/watch/franchise/${SAGA.id}**`, async (route) => {
+    if (route.request().headers()["rsc"]) await read;
+    await route.fallback();
+  });
+  const sent = writes(page);
+  await press(page, removeIt(page, ONE.name));
+  await expect(toast(page)).toContainText(`Removed ${ONE.name}`);
+  // Until the page has been read again, a press on another row does nothing.
+  await expect(removeIt(page, TWO.name)).toHaveAttribute("aria-disabled", "true");
+  await press(page, removeIt(page, TWO.name));
+  await page.keyboard.press("F6");
+  await expect(toast(page).getByRole("button", { name: "Undo" })).toBeFocused();
+  release();
+  await expect(names(page)).toHaveText([TWO.name, THREE.name, SHOW.name]);
+  expect(sent()).toBe(1);
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText([ONE.name, TWO.name, THREE.name, SHOW.name]);
+  await expect(removeIt(page, ONE.name)).toBeFocused();
+  await page.unroute(`**/watch/franchise/${SAGA.id}**`);
+
+  // The last row hands to the one before; the only title's, to the heading over the empty slate.
+  await press(page, removeIt(page, SHOW.name));
+  await expect(names(page)).toHaveText([ONE.name, TWO.name, THREE.name]);
+  await expect(removeIt(page, THREE.name)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText([ONE.name, TWO.name]);
+  await expect(removeIt(page, TWO.name)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(names(page)).toHaveText([ONE.name]);
+  await expect(removeIt(page, ONE.name)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".slate")).toContainText("Nothing in this franchise yet");
+  await expect(heading(page)).toBeFocused();
+  // The tree is drawn again with edit mode off, so there is no Remove to go back to.
+  await page.keyboard.press("Control+z");
+  await expect(names(page)).toHaveText([ONE.name]);
+  await expect(heading(page)).toBeFocused();
+});
+
+test("a refused write leaves focus on the button pressed (6.106, AC-3)", ONCE, async ({ page }) => {
+  await editing(page);
+  await page.route(`**/api/watch/franchises/${SAGA.id}`, (route) => route.abort());
+  await press(page, removeIt(page, TWO.name));
+  await expect(toast(page)).toContainText(`Couldn't change ${TWO.name}. Nothing changed.`);
+  await expect(removeIt(page, TWO.name)).not.toHaveAttribute("aria-disabled", "true");
+  await expect(removeIt(page, TWO.name)).toBeFocused();
+});
+
+test("a mouse press on Remove scrolls nothing and shows no focus ring (6.106, AC-4)", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 400 });
+  await editing(page);
+  // A long tail, so losing a row can't move the page by itself.
+  await page.addStyleTag({ content: "main{padding-bottom:1200px}" });
+  await removeIt(page, TWO.name).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const at = await page.evaluate(() => scrollY);
+  await removeIt(page, TWO.name).click();
+  await expect(names(page)).toHaveText([ONE.name, THREE.name]);
+  await expect(removeIt(page, THREE.name)).not.toHaveAttribute("aria-disabled", "true");
+  expect(await page.evaluate(() => scrollY)).toBe(at);
+  // Nothing takes focus, so nothing can show a ring.
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+});
+
+test("a mouse press on a button that already shows the keyboard's ring moves focus to no other row (6.106, AC-4)", ONCE, async ({ page }) => {
+  await editing(page);
+  // Reached with the keyboard, so it shows a ring, then pressed with the mouse.
+  await page.keyboard.press("Shift");
+  await removeIt(page, TWO.name).focus();
+  expect(await removeIt(page, TWO.name).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  await removeIt(page, TWO.name).click();
+  await expect(names(page)).toHaveText([ONE.name, THREE.name]);
+  await expect(removeIt(page, THREE.name)).not.toHaveAttribute("aria-disabled", "true");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test("the focus a Remove hands on, drawn at every width (6.106, AC-6)", ONCE, async ({ page }, info) => {
+  for (const [width, height] of VIEWPORTS) {
+    await seed();
+    await page.setViewportSize({ width, height });
+    await editing(page);
+    await press(page, removeIt(page, ONE.name));
+    await expect(removeIt(page, TWO.name)).toBeFocused();
+    await expect(removeIt(page, TWO.name)).not.toHaveAttribute("aria-disabled", "true");
+    await expectNoHorizontalScroll(page);
+    await shots(page, info, `franchise-handed-on-${width}`);
+  }
 });
 
 test("a franchise nests under another from its own page, and shows there as a named group with its own count (AC-2)", ONCE, async ({ page }) => {
