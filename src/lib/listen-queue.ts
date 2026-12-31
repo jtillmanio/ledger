@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
+import { send } from "@/lib/send";
 import { LISTEN_NEXT } from "@/lib/status-tabs";
-import { undoError } from "@/lib/undo-refusal";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /**
  * The listen queue from the screen (task 5.14, F-59): one call to
@@ -13,12 +14,10 @@ import { undoError } from "@/lib/undo-refusal";
 
 /** One call; answers the body. Rejects when it didn't save. */
 export async function listenCall(method: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>) {
-  const res = await fetch("/api/listen-queue", {
-    method, headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-  });
+  const res = await send<{ position: number; added?: boolean; from?: number }>("/api/listen-queue", method, body);
   // Only an undo's reason is ever shown: a queue that didn't save says so in its own words.
-  if (!res.ok) throw await undoError(res);
-  return (await res.json()) as { position: number; added?: boolean; from?: number };
+  if (!res.ok) throw refusedUndo(res);
+  return res.body;
 }
 
 /**

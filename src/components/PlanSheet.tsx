@@ -1192,8 +1192,8 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
   }
   const sent = await sendMove(s.id, s.period ?? "someday", to);
   if (sent.ok) return () => undoMove(sent.move);
-  if (sent.res.status === 404) return "moved";
-  throw new Error(String(sent.res.status));
+  if (sent.status === 404) return "moved";
+  throw new Error(String(sent.status));
 }
 
 /**

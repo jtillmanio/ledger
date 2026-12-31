@@ -101,7 +101,7 @@ export function useRailDrag(root: RefObject<HTMLElement | null>, targets: DropTa
     try {
       const sent = await sendMove(book.id, book.period, to);
       if (!sent.ok) {
-        setSaid(await refusal(sent.res, FAILED));
+        setSaid(refusal(sent, FAILED));
         return;
       }
       setSaid("");

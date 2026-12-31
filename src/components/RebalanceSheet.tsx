@@ -200,7 +200,8 @@ export function QuarterRebalanceBody({ period }: { period: string }) {
   const opens = count && next.opensOn ? `Opens ${opensLabel(next.opensOn)}. ${nextName} takes no books until then.` : undefined;
 
   const act = (action: QuarterAction) => press(action, () => (action === "keep" ? keepQuarterNow(period)
-    : move({ action, period }, `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`, (res) => refusal(res, FAILED))));
+    : move({ action, period }, `Moved ${books(count)} to ${action === "next" ? nextName : "On deck"}`,
+      async (res) => refusal({ status: res.status, body: await res.json().catch(() => ({})) }, FAILED))));
 
   const peers: Peer<QuarterAction>[] = [
     {

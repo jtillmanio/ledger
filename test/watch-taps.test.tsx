@@ -102,6 +102,8 @@ async function press(el: Element | null | undefined) {
 }
 const text = (re: RegExp) => [...document.querySelectorAll("button")].find((b) => re.test(b.textContent ?? ""));
 const named = (name: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+/** The toast's lines. */
+const toast = () => [...document.querySelectorAll(".toast-label, .toast-detail")].map((n) => n.textContent);
 
 describe("Mark watched pressed twice (API-4)", () => {
   const mark = nowMark({ kind: "tv", id: "tv-1", name: "Andor", season_id: "tv-1-s1", season_number: 1 });
@@ -175,6 +177,64 @@ describe("a franchise's order with a title off the watchlist in it (WAT-1)", () 
     const story = (await franchises.franchiseDetail(id))!.own.filter((t) => t.chronology !== null).sort((a, b) => a.chronology! - b.chronology!);
     expect(story.map((t) => t.name)).toEqual(["A", "New"]);
   });
+
+  // The test audit's E3-franchise-verbs, with the rename and the add below.
+  it("Unplace takes the title out of the story order, and Undo puts it back", async () => {
+    const id = await make(["A", "B"], [], ["A", "B"]);
+    const story = async () => (await franchises.franchiseDetail(id))!.own.map((t) => [t.name, t.chronology]);
+    await edit(id, "chronological");
+    await press(named("Take A out of story order"));
+    expect(await story()).toEqual([["A", null], ["B", 1]]);
+    await press(text(/^Undo/));
+    expect(await story()).toEqual([["A", 1], ["B", 2]]);
+  });
+
+  it("Remove takes the title out of the franchise, and Undo puts it back where it was", async () => {
+    const id = await make(["A", "B", "C"], []);
+    await edit(id);
+    await press(named("Remove B from Saga"));
+    expect(await order(id)).toEqual(["A", "C"]);
+    await press(text(/^Undo/));
+    expect(await order(id)).toEqual(["A", "B", "C"]);
+  });
+
+  it("an Undo refused because the franchise changed since says the route's reason", async () => {
+    const id = await make(["A", "B", "C"], []);
+    await edit(id);
+    await press(named("Move A down"));
+    await call(`/api/watch/franchises/${id}`, "PATCH", { titleId: "movie-3", remove: true });
+    await press(text(/^Undo/));
+    expect(toast()).toEqual(["Couldn't undo Moved A down.", "Something has changed since."]);
+    expect(await order(id)).toEqual(["B", "A"]);
+  });
+});
+
+describe("Add to franchise… on a title's sheet", () => {
+  it("adds the title, and Undo takes it out again", async () => {
+    await film(sql, "movie-1", { name: "Dune", status: "to_watch" });
+    const id = (await call("/api/watch/franchises", "POST", { name: "Saga" })).id as string;
+    const held = async () => (await sql`SELECT title_id FROM franchise_titles WHERE franchise_id = ${id}`).map((r) => r.title_id);
+    const { default: AddToFranchise } = await import("../src/components/AddToFranchise");
+    await draw(<AddToFranchise titleId="movie-1" name="Dune" />);
+    await press(text(/^Add to franchise/));
+    await vi.waitFor(async () => { await act(async () => {}); expect(document.querySelector('input[type="radio"]')).not.toBeNull(); }, { timeout: 5000 });
+    await press(document.querySelector('input[type="radio"]'));
+    await press(text(/^Add to Saga$/));
+    expect(await held()).toEqual(["movie-1"]);
+    await press(text(/^Undo/));
+    expect(await held()).toEqual([]);
+  });
+});
+
+it("a watch mark's Undo, refused because the title changed since, says the route's reason", async () => {
+  await film(sql, "movie-1", { name: "Dune", status: "to_watch" });
+  await draw(<TitleStatus titleId="movie-1" kind="movie" name="Dune" status="to_watch" rating={null} watchedOn={null} seasons={[]} />);
+  await press(document.querySelector(".status-toggle"));
+  await press(text(/^Watched$/));
+  await call("/api/watch/status", "POST", { titleId: "movie-1", rating: 4 });
+  await press(text(/^Undo/));
+  expect(toast()).toEqual(["Couldn't undo Dune: watched.", "This title has changed since."]);
+  expect(await sql`SELECT id FROM watch_events`).toHaveLength(1);
 });
 
 describe("a franchise's Part of (WAT-3)", () => {
@@ -205,6 +265,19 @@ describe("a franchise's Part of (WAT-3)", () => {
     expect([await parent(), select().value]).toEqual(["parent", "parent"]);
     await press(text(/^Undo/));
     expect([await parent(), select().value]).toEqual([null, ""]);
+  });
+
+  it("a new name is saved, and Undo puts the old one back", async () => {
+    const name = async () => (await sql`SELECT name FROM franchises WHERE id = 'child'`)[0].name;
+    const field = document.querySelector<HTMLInputElement>(".fr-rename input")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Heir");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await press(text(/^Save name$/));
+    expect(await name()).toBe("Heir");
+    await press(text(/^Undo/));
+    expect(await name()).toBe("Child");
   });
 });
 

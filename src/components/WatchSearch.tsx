@@ -6,8 +6,9 @@ import type { WatchSearchAnswer, WatchSearchResult } from "@/app/api/watch/searc
 import Cover from "@/components/Cover";
 import type { Offer } from "@/db/franchise-writes";
 import { useUndo } from "@/components/Undo";
-import { franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+import { undoFranchiseChange } from "@/lib/franchise-client";
 import { FRANCHISES_API, franchiseHref } from "@/lib/franchises";
+import { send } from "@/lib/send";
 import { useSearch } from "@/lib/use-search";
 import { statusBadge } from "@/lib/watch-badge";
 import { undoError } from "@/lib/undo-refusal";
@@ -179,12 +180,12 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
     if (!one || one.done || taking) return;
     setTaking(r.id);
     try {
-      const res = await franchiseWrite(FRANCHISES_API, "POST", { fromTitle: one.titleId });
+      const res = await send<{ franchiseId: string; name: string; joined: boolean; change: unknown }>(FRANCHISES_API, "POST", { fromTitle: one.titleId });
       if (!res.ok) {
         notify(res.status === 429 ? "TMDB is busy. No franchise was made; try again in a moment." : `Couldn't ${one.offer.kind} the ${one.offer.name} franchise: ${res.error ?? "nothing changed"}.`);
         return;
       }
-      const { franchiseId, name, joined, change } = res.body as { franchiseId: string; name: string; joined: boolean; change: unknown };
+      const { franchiseId, name, joined, change } = res.body;
       setOffers((o) => ({ ...o, [r.id]: { ...one, done: { franchiseId, name, joined } } }));
       push({
         label: `${joined ? "Joined" : "Created"} ${name}`,

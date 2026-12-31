@@ -24,11 +24,13 @@ describe("what is sent", () => {
     ]);
   });
 
-  it("a refused move answers the response, for the screen to put in words; a dropped connection throws", async () => {
+  it("a refused move answers the route's words, for the screen to put in its own; a server error and a dropped connection throw", async () => {
     answers(409, { reason: "closed", error: "Q2 2027 opens 18 Mar." });
-    const sent = await sendMove("b1", "someday", "2027-Q2");
-    expect(sent.ok).toBe(false);
-    if (!sent.ok) expect([sent.res.status, await sent.res.json()]).toEqual([409, { reason: "closed", error: "Q2 2027 opens 18 Mar." }]);
+    expect(await sendMove("b1", "someday", "2027-Q2")).toEqual({
+      ok: false, status: 409, error: "Q2 2027 opens 18 Mar.", body: { reason: "closed", error: "Q2 2027 opens 18 Mar." },
+    });
+    answers(500);
+    await expect(sendMove("b1", "someday", "2027-Q2")).rejects.toThrow("500");
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     await expect(sendMove("b1", "someday", "2027-Q2")).rejects.toThrow("Failed to fetch");
   });
@@ -61,6 +63,9 @@ describe("no component writes its own", () => {
   });
 
   it("undoes an add only through undoAdd", () => {
-    expect(components.filter((c) => /fetch\("\/api\/books", \{\s*method: "DELETE"/.test(c.text)).map((c) => c.file)).toEqual([]);
+    const undoes = (text: string) => /fetch\("\/api\/books", \{\s*method: "DELETE"|send(<[^(]*>)?\(\s*"\/api\/books",\s*"DELETE"/.test(text);
+    expect(components.filter((c) => undoes(c.text)).map((c) => c.file)).toEqual([]);
+    expect(['fetch("/api/books", { method: "DELETE" })', 'send("/api/books", "DELETE", { entry })', 'send<{ a: 1 }>("/api/books", "DELETE", {})',
+      'send("/api/books", "POST", { item })'].map(undoes)).toEqual([true, true, true, false]);
   });
 });

@@ -4,7 +4,8 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import { RATINGS } from "@/lib/rating";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** What a status write names: a film's or show's title, or one season. */
 export type WatchTarget = { titleId: string } | { seasonId: string };
@@ -31,26 +32,21 @@ export function useWatchWrite() {
     setRefused(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/watch/status", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...target, ...fields }),
-      });
-      if (res.status === 400) {
-        const { error } = (await res.json()) as { error?: string };
-        setRefused(error ? `That wasn't saved: ${error}.` : "That wasn't saved.");
+      const res = await send<{ change: { appended: number | null } }>("/api/watch/status", "POST", { ...target, ...fields });
+      if (!res.ok) {
+        if (res.status !== 400) throw new Error(`status ${res.status}`);
+        setRefused(res.error ? `That wasn't saved: ${res.error}.` : "That wasn't saved.");
         return;
       }
-      if (!res.ok) throw new Error(`status ${res.status}`);
-      const { change } = (await res.json()) as { change: { appended: number | null } };
+      const { change } = res.body;
       refresh();
       // Already watched (a mark sent twice): nothing was written, and the first mark's Undo is the one to keep.
       if (fields.status === "watched" && change.appended === null) return;
       push({
         label,
         undo: async () => {
-          const back = await fetch("/api/watch/status", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change }),
-          });
-          if (!back.ok) throw await undoError(back);
+          const back = await send("/api/watch/status", "DELETE", { change });
+          if (!back.ok) throw refusedUndo(back);
           refresh();
         },
       });

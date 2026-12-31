@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import { MAX_FIELD } from "@/lib/book-parse";
-import { franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+import { undoFranchiseChange } from "@/lib/franchise-client";
 import { FRANCHISES_API, FRANCHISES_PATH, franchiseHref } from "@/lib/franchises";
+import { send } from "@/lib/send";
 
 /**
  * *+ New franchise* (task 8.5, TASK-194; F-52): a button that opens a name field with *Create* and *Cancel*,
@@ -44,7 +45,7 @@ export default function NewFranchise({ primary = false }: { primary?: boolean })
   async function create(name: string) {
     setBusy(true);
     try {
-      const res = await franchiseWrite(FRANCHISES_API, "POST", { name });
+      const res = await send(FRANCHISES_API, "POST", { name });
       if (!res.ok) {
         setWhy(res.error ?? "That name can't be used.");
         field.current?.focus();

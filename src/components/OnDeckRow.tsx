@@ -29,7 +29,7 @@ export default function OnDeckRow({ book, period, quarter }: { book: PlannedShel
     busy.current = true;
     try {
       const sent = await sendMove(book.id, "on_deck", period);
-      if (!sent.ok) throw new Error(String(sent.res.status));
+      if (!sent.ok) throw new Error(String(sent.status));
       router.refresh();
       push({
         label: `${book.title}: planned for ${quarter}`,

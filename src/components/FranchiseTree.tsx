@@ -7,8 +7,9 @@ import { bookInitials, RowCover } from "@/components/Cover";
 import FranchiseEdit from "@/components/FranchiseEdit";
 import { useUndo } from "@/components/Undo";
 import type { FranchiseChild, FranchiseTitle } from "@/db/franchise-queries";
-import { franchiseUrl, franchiseWrite, undoFranchiseChange } from "@/lib/franchise-client";
+import { franchiseUrl, undoFranchiseChange } from "@/lib/franchise-client";
 import { franchiseHref, franchiseTitleMeta } from "@/lib/franchises";
+import { send } from "@/lib/send";
 import { statusBadge } from "@/lib/watch-badge";
 
 /** A title's sheet (D-223), as `TitleRow`'s `titleHref`: not imported, since that file pulls in the status control. */
@@ -64,7 +65,7 @@ export default function FranchiseTree({ franchiseId, name, hasParent, own, serie
     if (busy) return;
     setBusy(true);
     try {
-      const res = await franchiseWrite(franchiseUrl(t.franchiseId), "PATCH", { titleId: t.id, ...verb.body });
+      const res = await send(franchiseUrl(t.franchiseId), "PATCH", { titleId: t.id, ...verb.body });
       if (!res.ok) {
         undo.notify(res.error ? `Couldn't change ${t.name}: ${res.error}` : `Couldn't change ${t.name}. Nothing changed.`);
         return;
