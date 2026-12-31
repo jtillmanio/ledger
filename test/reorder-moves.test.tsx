@@ -19,6 +19,7 @@ vi.mock("@/lib/auth", async (importOriginal) => ({
 const sql = testSql();
 let route: Record<string, (req: Request) => Promise<Response>>;
 let QueueList: typeof import("../src/components/QueueList").default;
+let QueueButton: typeof import("../src/components/QueueButton").default;
 let UndoProvider: typeof import("../src/components/Undo").UndoProvider;
 let appSql: { end: () => Promise<void> };
 let container: HTMLDivElement;
@@ -28,6 +29,7 @@ beforeAll(async () => {
   process.env.DATABASE_URL = requireTestUrl();
   route = await import("../src/app/api/queue/route") as never;
   QueueList = (await import("../src/components/QueueList")).default;
+  QueueButton = (await import("../src/components/QueueButton")).default;
   UndoProvider = (await import("../src/components/Undo")).UndoProvider;
   appSql = (await import("../src/db")).sql;
 });
@@ -131,4 +133,16 @@ it("a refresh that lands while a row is lifted is drawn once it is put back", as
   expect(shown()).toBe("ABCDE");
   await key("A", "Escape");
   expect(shown()).toBe("EDCBA");
+});
+
+// Test audit E3-queue-add-undo: the Undo after *+ Up next* takes the run off the queue again.
+it("the Undo after + Up next takes the run off again", async () => {
+  await sql`INSERT INTO runs (id, title) VALUES ('F', 'F')`;
+  const queued = async () => (await sql`SELECT run_id FROM run_queue WHERE run_id = 'F'`).length;
+  await act(async () => root.render(<UndoProvider><QueueButton runId="F" title="F" ordinal={null} /></UndoProvider>));
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Add F to Up next"]')!.click());
+  await settle();
+  expect(await queued()).toBe(1);
+  await undo();
+  expect(await queued()).toBe(0);
 });

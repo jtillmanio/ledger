@@ -1,7 +1,7 @@
 ---
 id: TASK-371
 title: 6.78 The browser sends a write one way (2 of 4) — watch, comics and the shell
-status: Ready
+status: In progress
 depends_on: [TASK-370]
 size: M
 model: sonnet
