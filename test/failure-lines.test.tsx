@@ -2,7 +2,7 @@
 // Tasks 6.58 and 6.59 (TASK-347 AC-2, TASK-348 AC-2): five screens now share how they send a move or save a parked
 // row, and each keeps its own words when that fails. Rendered whole, so what is held is what you read: the picker,
 // *Place them*, an On deck row, and the parked review's book and title rows. Task 6.78 adds the watch and franchise writes.
-import { act, type ReactNode } from "react";
+import { act, useRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AddToFranchise from "../src/components/AddToFranchise";
@@ -14,9 +14,11 @@ import ParkedRow from "../src/components/ParkedRow";
 import ParkedTitleRow from "../src/components/ParkedTitleRow";
 import PlaceThem from "../src/components/PlaceThem";
 import PlanPickerSheet from "../src/components/PlanPicker";
+import { useRailDrag } from "../src/components/RailDrag";
 import TitleStatus from "../src/components/TitleStatus";
 import { UndoProvider } from "../src/components/Undo";
 import WatchSearch from "../src/components/WatchSearch";
+import type { RailBook } from "../src/lib/plan-rail";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }));
 
@@ -135,6 +137,43 @@ describe("an On deck row", () => {
     expect(sent).toEqual(["POST /api/plan"]);
     expect(text()).toContain("Couldn't plan Dune.");
     expect(text()).toContain("Retry");
+  });
+});
+
+/** The plan rail's drag, on a block and the column it is dropped on: the whole rail needs a layout to drag in. */
+function Rail() {
+  const root = useRef<HTMLDivElement>(null);
+  const drag = useRailDrag(root, [{ period: "2027-Q2", quarter: 2, plannedWords: 0, capacity: 760_000 }]);
+  const book: RailBook = { id: "b", title: "Dune", words: 188_000, estimated: false, period: "2027-Q1", genres: [], status: "to_read" };
+  return (
+    <div ref={root}>
+      <button type="button" className="block" onPointerDown={(e) => drag.onPointerDown(e, book)}>Dune</button>
+      <div className="qcol" data-period="2027-Q2" />
+      {drag.layer}
+    </div>
+  );
+}
+
+describe("a drag on the plan rail", () => {
+  it.each<[string, Failure, string]>([
+    ["the book has moved", [404], "Couldn't move it."],
+    ["the quarter closed since", CLOSED, "Q2 2027 opens 18 Mar."],
+    ["the server failed", [500], "Couldn't move it."],
+    ["the connection dropped", DROPPED, "Couldn't move it."],
+  ])("%s", async (_name, failure, says) => {
+    writes.POST = failure;
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    await show(<Rail />);
+    document.querySelector(".qcol")!.getBoundingClientRect = () => new DOMRect(100, 0, 100, 100);
+    const point = (at: EventTarget, type: string, x: number) => act(async () => {
+      at.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: "mouse", clientX: x, clientY: 50 }));
+    });
+    await point(document.querySelector(".block")!, "pointerdown", 0);
+    await point(window, "pointermove", 150);
+    expect(document.querySelector(".dropdelta")!.textContent).toBe("Q2 +188k → 188k / 760k");
+    await point(window, "pointerup", 150);
+    expect(sent).toEqual(["POST /api/plan"]);
+    expect(document.querySelector(".dropdelta")!.textContent).toBe(says);
   });
 });
 
