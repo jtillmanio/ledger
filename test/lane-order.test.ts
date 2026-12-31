@@ -329,7 +329,7 @@ describe("a stop ends everything", () => {
     expect(r.states.get("send")!.tasks["TASK-1"]).toMatchObject({ phase: "pr", pr: 11 });
   });
 
-  it.each(["stop", "stop send"])("`%s` that arrives while one lane hands over to the next", async (body) => {
+  it.each(["stop", "stop send", "stop shell"])("`%s` that arrives while one lane hands over to the next", async (body) => {
     const r = two(() => {});
     // After the run's own look, and before the next lane's first one.
     r.between = (lane) => {

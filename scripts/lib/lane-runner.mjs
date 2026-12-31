@@ -665,7 +665,8 @@ export function makeLane(state, io, { lanesIssue, one = false, job = null, run =
     const comments = pages(`${at}/issues/${lanesIssue}/comments`);
     const stops = run && stopsOf(comments, owner, run);
     if (stops) stopped = stops.out;
-    if (stops ? stops.ends : stopAsked(comments, owner, state.lane, state.started)) return "the owner commented `stop`";
+    // One that names this lane from before it had the window came during the hand-over: the run starts no lane it knows is stopped.
+    if (stops ? stops.ends || stops.out.has(state.lane) : stopAsked(comments, owner, state.lane, state.started)) return "the owner commented `stop`";
     const mode = api(`${at}/actions/variables/AUTO_MERGE`).value;
     return mode === "on" ? null : `AUTO_MERGE is ${mode}`;
   }
