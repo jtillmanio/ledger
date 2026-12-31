@@ -241,6 +241,7 @@ describe.each([
     posted = () => new Response("", { status: 500 });
     await press(decide);
     expect(alert()).toBe(`× ${words}`);
+    expect(posts()).toEqual([{ ...sent, action: decide }]);
     expect(close).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
   });
@@ -276,6 +277,8 @@ describe.each([
     await act(async () => { document.querySelector<HTMLButtonElement>(".toast-undo")!.click(); });
     expect(document.querySelector(".toast-label")!.textContent).toBe("Couldn't undo Moved 1 book to On deck.");
     expect(document.querySelector(".toast-detail")!.textContent).toBe("It has moved since.");
+    const undone = fetchMock.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([, init]) => JSON.parse(String(init!.body)));
+    expect(undone).toEqual([{ undo: { kind: "moves", moves: [] } }]);
   });
 
   it("figures that can't be read offer only Close", async () => {

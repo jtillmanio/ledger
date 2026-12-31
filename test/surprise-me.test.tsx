@@ -340,6 +340,7 @@ describe("putting it in", () => {
   // Task 6.78: the words each failure is said in, whatever sends the write.
   it.each<[string, () => Response]>([
     ["a 400", () => Response.json({ error: "internal words" }, { status: 400 })],
+    ["a 409 with no reason", () => Response.json({}, { status: 409 })],
     ["a dropped connection", () => { throw new TypeError("Failed to fetch"); }],
   ])("a write that fails with %s says the same, and shows none of the server's words", async (_name, failure) => {
     onPut = failure;

@@ -703,6 +703,8 @@ describe("Add these", () => {
     await press("Add these 3");
     expect(by('.pd [role="alert"]')!.textContent).toBe("× Q2 2027 opens 18 Mar.");
     expect(books()).toEqual(["a", "b", "c"]);
+    // No book moved, so there is nothing to draft again without.
+    expect(button("Draft again")).toBeUndefined();
   });
 
   it.each<[string, () => Response]>([

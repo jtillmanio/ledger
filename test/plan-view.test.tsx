@@ -336,6 +336,7 @@ describe("6.78: Done planning", () => {
 
   it.each<[string, Answer]>([
     ["a refusal with no words", () => Response.json({}, { status: 409 })], ["a 500", failed], ["a dropped connection", DROPPED],
+    ["a 500 with words", () => Response.json({ error: "internal words" }, { status: 500 })],
   ])("%s says it couldn't record it", async (_name, answer) => {
     await open({ "POST /api/plan/planned": answer });
     expect(sheet().querySelector('[role="alert"]')!.textContent).toBe("× Couldn’t record it.");
@@ -350,6 +351,7 @@ describe("6.78: Done planning", () => {
     expect(toast()[0]).toBe("Q2 2027 planned");
     await undoToast();
     expect(toast()).toEqual(["Couldn't undo Q2 2027 planned.", "It has changed since."]);
+    expect(writes()).toEqual([["/api/plan/planned", "POST", { period: TARGET }], ["/api/plan/planned", "DELETE", { period: TARGET }]]);
   });
 
   it("a second press records nothing and offers no Undo", async () => {
@@ -369,6 +371,7 @@ describe("6.78: Put in of a book that isn't on your list", () => {
 
   it.each<[string, Answer, string]>([
     ["a 409", words(409), "× That book has already been moved."],
+    ["a 409 with no words", () => Response.json({}, { status: 409 }), "× That book has already been moved."],
     ["a 400", words(400), "× Couldn’t place it."],
     ["a 500", failed, "× Couldn’t place it."],
     ["a dropped connection", DROPPED, "× Couldn’t place it."],
@@ -420,6 +423,10 @@ describe("6.78: Accept as a stretch year, from the budget line", () => {
     expect(toast()[0]).toBe("2027 accepted as a stretch year");
     await undoToast();
     expect(toast()).toEqual(["Couldn't undo 2027 accepted as a stretch year.", "It has changed since."]);
+    expect(writes()).toEqual([
+      ["/api/plan/rebalance", "POST", { action: "accept", year: 2027 }],
+      ["/api/plan/rebalance", "DELETE", { undo: { kind: "accept", year: 2027 } }],
+    ]);
   });
 });
 
