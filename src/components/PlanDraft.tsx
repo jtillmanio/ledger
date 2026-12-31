@@ -8,7 +8,8 @@ import { fillPlaces, settle } from "@/lib/plan-draft";
 import { kWords } from "@/lib/plan-rail";
 import { PLAN_LENGTH_WORDS, type PlanLength } from "@/lib/plan-filters";
 import { slotWord } from "@/lib/plan-recipe";
-import { UndoRefused } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo, UndoRefused } from "@/lib/undo-refusal";
 
 /** How many further seeds *Reshuffle* tries before it swaps a pick instead: two seeds can give the same draft. */
 const SEED_TRIES = 4;
@@ -330,15 +331,20 @@ export function useQuarterDraft({ period, filterQuery, onAdded }: {
     writing.current = true;
     setAdding(true);
     show({ error: null, note: null });
-    const json = { "content-type": "application/json" };
     try {
-      const { undo } = await fetch("/api/plan/draft", {
-        method: "POST", headers: json,
-        body: JSON.stringify({ period, books: picks!.map((p) => ({ id: p.id, reread: p.reread })) }),
-      }).then((res) => answer<{ undo: unknown }>(res));
+      const res = await send<{ undo: unknown }>("/api/plan/draft", "POST", {
+        period, books: picks!.map((p) => ({ id: p.id, reread: p.reread })),
+      });
+      if (!res.ok) {
+        // A 409 says why, and names the books that moved.
+        const moved = res.body.books as { id: string }[] | undefined;
+        throw res.status === 409 && res.error ? new Refused(res.error, moved?.map((b) => b.id) ?? null) : new Error(`draft ${res.status}`);
+      }
+      const { undo } = res.body;
       close();
       onAdded(picks!.length, async () => {
-        await fetch("/api/plan/draft", { method: "DELETE", headers: json, body: JSON.stringify({ undo }) }).then((res) => answer(res));
+        const back = await send("/api/plan/draft", "DELETE", { undo });
+        if (!back.ok) throw refusedUndo(back);
       });
     } catch (e) {
       show({ error: e instanceof Refused ? { line: e.message, retry: false, changed: e.books }

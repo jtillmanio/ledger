@@ -7,13 +7,12 @@ import { quarterName } from "@/lib/format";
 import { foldedIn, listed, minutesADay, paceLine, writeFolded } from "@/lib/look-back";
 import { kWords } from "@/lib/plan-rail";
 import { quarterBefore } from "@/lib/quarter-close";
+import { send } from "@/lib/send";
 
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
 
 async function savePace(minutesPerDay: number) {
-  const res = await fetch("/api/settings", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ minutesPerDay }),
-  });
+  const res = await send("/api/settings", "PATCH", { minutesPerDay });
   if (!res.ok) throw new Error(`settings PATCH ${res.status}`);
 }
 

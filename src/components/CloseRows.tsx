@@ -7,7 +7,8 @@ import type { CloseBook } from "@/db/plan-queries";
 import type { CloseDecision } from "@/db/plan-quarter-writes";
 import type { PlanMove } from "@/db/plan-writes";
 import { quarterName } from "@/lib/format";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** The four verbs, in the order the review draws them, with how a decided row and its toast say each. */
 const VERBS: { to: CloseDecision; label: string }[] = [
@@ -18,8 +19,6 @@ const VERBS: { to: CloseDecision; label: string }[] = [
 ];
 
 type Taken = { to: CloseDecision; undo: () => Promise<void> };
-
-const json = { "content-type": "application/json" };
 
 /**
  * The books left in a quarter that has ended, each with four verbs (task 5.35, TASK-214, D-210; mockups `bdash` and `plan`):
@@ -61,22 +60,22 @@ export default function CloseRows({ books, into, quarter, onDecided, onUndone, r
     setBusy(b.id);
     setError(b.id, null);
     try {
-      const res = await fetch("/api/plan/close", { method: "POST", headers: json, body: JSON.stringify({ bookId: b.id, to }) });
-      if (res.status === 404) {
-        setError(b.id, "That book has already been decided.");
-        router.refresh();
-        return;
-      }
+      const res = await send<{ move?: PlanMove; change?: unknown }>("/api/plan/close", "POST", { bookId: b.id, to });
       if (!res.ok) {
-        setError(b.id, "Couldn’t save that.");
+        if (res.status === 404) {
+          setError(b.id, "That book has already been decided.");
+          router.refresh();
+        } else {
+          setError(b.id, "Couldn’t save that.");
+        }
         return;
       }
-      const answer = await res.json() as { move?: PlanMove; change?: unknown };
+      const answer = res.body;
       const undo = async () => {
         const back = answer.change !== undefined
-          ? await fetch("/api/progress/book", { method: "DELETE", headers: json, body: JSON.stringify({ change: answer.change }) })
-          : await fetch("/api/plan/close", { method: "DELETE", headers: json, body: JSON.stringify({ move: answer.move }) });
-        if (!back.ok) throw await undoError(back);
+          ? await send("/api/progress/book", "DELETE", { change: answer.change })
+          : await send("/api/plan/close", "DELETE", { move: answer.move });
+        if (!back.ok) throw refusedUndo(back);
       };
       setTaken((t) => ({ ...t, [b.id]: { to, undo } }));
       push({

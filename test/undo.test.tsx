@@ -9,7 +9,8 @@ import { UNDO_MS, UndoProvider, useUndo, type OfferChip, type UndoEntry } from "
 import { FollowOfferProvider, useFollowOffer } from "../src/components/FollowOffer";
 import RunSpine from "../src/components/IssueRow";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
-import { undoError } from "../src/lib/undo-refusal";
+import { send } from "../src/lib/send";
+import { refusedUndo } from "../src/lib/undo-refusal";
 import { undoFranchiseChange } from "../src/lib/franchise-client";
 import { listenCall } from "../src/lib/listen-queue";
 import { undoMove } from "../src/lib/plan-client";
@@ -1138,9 +1139,19 @@ describe("an undo that is refused says why", () => {
     await pressUndo();
   };
   const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+  /** What an Undo throws when its write is answered this: the refusal's error, or what `send` threw. */
+  const undoing = async (answered: Response): Promise<Error> => {
+    fetchMock.mockImplementationOnce(async () => answered);
+    try {
+      const back = await send("/api/x", "DELETE", {});
+      return back.ok ? new Error("it was not refused") : refusedUndo(back);
+    } catch (e) {
+      return e as Error;
+    }
+  };
 
   it("shows the route's reason under Couldn't undo, read once by a screen reader", async () => {
-    await refuse(await undoError(answer(409, { error: "The read has changed since." })));
+    await refuse(await undoing(answer(409, { error: "The read has changed since." })));
     expect(lines()).toEqual(["Couldn't undo x.", "The read has changed since."]);
     const live = container.querySelectorAll("[aria-live], [role=status], [role=alert]");
     expect(live).toHaveLength(1);
@@ -1148,17 +1159,17 @@ describe("an undo that is refused says why", () => {
   });
 
   it("says Couldn't undo once, though the route's sentence opens with it", async () => {
-    await refuse(await undoError(answer(409, { error: "Couldn't undo. Something has changed since." })));
+    await refuse(await undoing(answer(409, { error: "Couldn't undo. Something has changed since." })));
     expect(lines()).toEqual(["Couldn't undo x.", "Something has changed since."]);
   });
 
   it("shows the first line alone with no reason, no server or another status", async () => {
     for (const error of [
-      await undoError(answer(409, {})),
-      await undoError(answer(409, { error: "  " })),
-      await undoError(new Response("<html>", { status: 409 })),
-      await undoError(answer(500, { error: "connect ECONNREFUSED" })),
-      await undoError(answer(404, { error: "not found" })),
+      await undoing(answer(409, {})),
+      await undoing(answer(409, { error: "  " })),
+      await undoing(new Response("<html>", { status: 409 })),
+      await undoing(answer(500, { error: "connect ECONNREFUSED" })),
+      await undoing(answer(404, { error: "not found" })),
       new TypeError("Failed to fetch"),
     ]) {
       await refuse(error);

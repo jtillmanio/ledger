@@ -292,7 +292,7 @@ describe("written once (6.59, TD-40, TD-41)", () => {
 
   it("one list, one read, one write and one pressed button in the rebalance sheets", () => {
     const text = source("RebalanceSheet");
-    for (const part of ['className="rb-opts"', "fetch(`/api/plan/rebalance?", 'fetch("/api/plan/rebalance"', "setBusy(action)"]) {
+    for (const part of ['className="rb-opts"', "fetch(`/api/plan/rebalance?", 'send<T>("/api/plan/rebalance"', "setBusy(action)"]) {
       expect(times(text, part), part).toBe(1);
     }
   });

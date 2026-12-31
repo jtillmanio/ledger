@@ -1,5 +1,5 @@
 // Task 6.78 (AR-7, D-282): the browser sends a write one way, `send` (src/lib/send.ts). What it answers and when it
-// throws, over a real server on this machine; and that nothing but the named files still builds a write by hand.
+// throws, over a real server on this machine; and that no file still builds a write by hand: the list is empty.
 import { readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -144,16 +144,8 @@ describe("sendOutside", () => {
   });
 });
 
-/**
- * The files that still build a JSON write themselves, by the task that converts each. A file that is converted comes
- * off, and nothing is added: a new write calls `send`. TASK-373 empties it.
- */
-const STILL_BY_HAND = [
-  // TASK-373: planning
-  "src/components/CarriedNotice.tsx", "src/components/CloseRows.tsx", "src/components/FinishSeries.tsx",
-  "src/components/LookBack.tsx", "src/components/PlanDraft.tsx", "src/components/PlanRecipe.tsx",
-  "src/components/PlanSheet.tsx", "src/components/RebalanceSheet.tsx",
-];
+/** The files that may still build a JSON write themselves: none, and nothing is added. A new write calls `send`. */
+const STILL_BY_HAND: string[] = [];
 
 /** Not the browser's: the outside services the server calls, and `send` itself. */
 const NOT_A_SCREEN = ["hardcover", "metron", "musicbrainz", "tmdb", "send"].map((name) => `src/lib/${name}.ts`);
@@ -161,12 +153,22 @@ const NOT_A_SCREEN = ["hardcover", "metron", "musicbrainz", "tmdb", "send"].map(
 /** Whether a file builds a JSON request itself: it calls `fetch` and makes a JSON body, or names its type. */
 const buildsOne = (text: string) => /\bfetch\(/.test(text) && /JSON\.stringify\(|content-type/i.test(text);
 
+/** The names of the files among `sources` that build one. */
+const byHand = (sources: [file: string, text: string][]) => sources.filter(([, text]) => buildsOne(text)).map(([file]) => file).sort();
+
 describe("no file builds its own JSON write", () => {
-  it("but the ones still to change", () => {
+  it("and the list of the ones that do is empty", () => {
     const files = readdirSync("src", { recursive: true, encoding: "utf8" }).map((f) => `src/${f.replaceAll("\\", "/")}`)
       .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("src/app/api/") && !NOT_A_SCREEN.includes(f));
     expect(files.length).toBeGreaterThan(300);
-    expect(files.filter((f) => buildsOne(readFileSync(f, "utf8"))).sort()).toEqual([...STILL_BY_HAND].sort());
+    expect(byHand(files.map((f) => [f, readFileSync(f, "utf8")]))).toEqual(STILL_BY_HAND);
+  });
+
+  it("names a component that builds one", () => {
+    expect(byHand([
+      ["src/components/New.tsx", 'const res = await send("/api/x", "POST", { a });'],
+      ["src/components/Old.tsx", 'await fetch("/api/x", { method: "POST", body: JSON.stringify({ a }) });'],
+    ])).toEqual(["src/components/Old.tsx"]);
   });
 
   it.each([
