@@ -73,7 +73,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - An add refused because its quarter isn't open yet is worded as a book or shelf that no longer exists, on three screens → docs/review/tech-debt.md § TD-31
 - A status button's refused write with a reason (400) shows nothing: the reason is drawn only under an open date control, as before this task → docs/review/tech-debt.md § `src/components`: more on earlier findings
 - Roadmap 6.78 isn't ticked here → not tracked: TASK-373 holds the whole Check and ticks it
-- The browser test at `test/e2e/plan-sheet.spec.ts:1323` fails on `main` too, probably from today's date (not confirmed) → not tracked: a red `main` stops the lane and is raised to the owner (`docs/AUTO-MERGE.md`)
+- The browser test at `test/e2e/plan-sheet.spec.ts:1323` failed on `main` too, on the last day of a quarter → not tracked: fixed on this branch
 
 ## Plan
 
@@ -228,6 +228,7 @@ _Filled by /implement-task. One line per round._
 - UI R1 PASS (phone-390, desktop-1280; development data left as found, soft-deleted test rows aside). The rank placement wasn't walked: its toast replaces the finish's Undo.
 - Verify R2 (2026-12-31, with the added cases): tsc and lint pass; `test:no-e2e` 7708 passed, 20 skipped, and one timeout in `plan-filters` while the browser walk ran; that file alone then passed 46 of 46. The timeout stops the chain before `test:views` and `test:etl`, so both ran by themselves afterwards: pass (446 ETL tests).
 - CI (PR #741): failed on `7ae105e8` and `9238e550`, each on one test, `test/e2e/plan-sheet.spec.ts:1323` (w390-light, a click timeout), with 187 others in that shard passing. It fails the same way on `main` at `4b67f350`, so it isn't this branch's.
+- CI fix (2026-12-31, asked by the lane): the same test failed on `9bcaa57b`, and on `main` at `09b6f7dd`. Cause: the quarter you're in counts only its days left, so on its last day the spec's filler book was about 11k words, short enough to fill the recipe's Short slot before the test could. The spec's pace is raised so the filler is long on every day. A test fix only; no app code changed.
 
 ## Blocked
 

@@ -44,10 +44,11 @@ const id = (key: string) => `e2e-ps-${key}`;
 /** The room the target quarter has left once the filler is in. */
 const ROOM = 100_000;
 /**
- * The pace this file plans at: the quarter you're in counts only its days left (task 5.21), so at 600 minutes a day
- * (about 111k words a day) even its last day holds more than ROOM.
+ * The pace this file plans at. The quarter you're in counts only its days left (task 5.21), so the filler, what the
+ * quarter holds less ROOM, is shortest on its last day. At 1440 minutes a day (about 266k words) it is a long book even
+ * then: at 600 it was a short one, which filled the recipe's Short slot (task 5.60) before the test could.
  */
-const PACE = { minutes: 600, wpm: 185 };
+const PACE = { minutes: 1440, wpm: 185 };
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
