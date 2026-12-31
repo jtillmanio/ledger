@@ -1073,7 +1073,8 @@ describe("the finish toast's On deck chip (task 5.36, TASK-216, D-218)", () => {
     await expect(deckChip(onDeck, decked).take()).rejects.toThrow();
     const entry = await (async () => { fetchMock.mockResolvedValueOnce(answer("to_read")); return deckChip(onDeck, decked).take(); })();
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "moved" }), { status: 409 }));
-    await expect(entry.undo()).rejects.toThrow();
+    // The route's reason reaches the toast (task 6.70).
+    await expect(entry.undo()).rejects.toMatchObject({ name: "UndoRefused", message: "moved" });
   });
 
   it("takes the toast's one slot: every Now reading chip, the narrowest too, is behind +N, ahead of the rest", async () => {
