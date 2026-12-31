@@ -3,7 +3,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** A note write's answer from `POST /api/progress/book/note`: what `DELETE` takes back. */
 type NoteChange = { bookId: string; prior: string | null; note: string | null };
@@ -12,26 +13,17 @@ type NoteChange = { bookId: string; prior: string | null; note: string | null };
 class NoteRefused extends Error {}
 
 async function postNote(bookId: string, note: string): Promise<NoteChange> {
-  const res = await fetch("/api/progress/book/note", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ bookId, note }),
-  });
-  if (res.status === 400) {
-    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new NoteRefused(error ?? "the note was refused");
+  const res = await send<{ change: NoteChange }>("/api/progress/book/note", "POST", { bookId, note });
+  if (!res.ok) {
+    if (res.status === 400) throw new NoteRefused(res.error ?? "the note was refused");
+    throw new Error(`note failed: ${res.status}`);
   }
-  if (!res.ok) throw new Error(`note failed: ${res.status}`);
-  return ((await res.json()) as { change: NoteChange }).change;
+  return res.body.change;
 }
 
 async function undoNote(change: NoteChange): Promise<void> {
-  const res = await fetch("/api/progress/book/note", {
-    method: "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ change }),
-  });
-  if (!res.ok) throw await undoError(res);
+  const res = await send("/api/progress/book/note", "DELETE", { change });
+  if (!res.ok) throw refusedUndo(res);
 }
 
 /**

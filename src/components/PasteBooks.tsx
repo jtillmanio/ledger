@@ -9,6 +9,7 @@ import type { Destination } from "@/db/plan-writes";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
 import { bookKey, editBookLine, leftOut, MAX_LINES, parseBooks, type BookCells } from "@/lib/book-parse";
 import { buildBookReview, rowKey, type BookAnswer, type BookAnswers, type BookRow, type Choices } from "@/lib/book-review";
+import { send } from "@/lib/send";
 
 const API = "/api/books/bulk";
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
@@ -128,12 +129,9 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
     setChecking(true);
     setCheckFailed(false);
     try {
-      const res = await fetch(API, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lines: asked, dryRun: true }),
-      });
+      const res = await send<{ answers: BookAnswer[] }>(API, "POST", { lines: asked, dryRun: true });
       if (!res.ok) throw new Error(String(res.status));
-      const { answers: got } = await res.json() as { answers: BookAnswer[] };
+      const { answers: got } = res.body;
       setAnswers((prev) => {
         const next = new Map(prev);
         asked.forEach((l, i) => next.set(bookKey(l.title, l.author), got[i]));
@@ -155,21 +153,18 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
     setSaving(true);
     setFailed(null);
     try {
-      const res = await fetch(API, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: review.writes, destination: destinationOf(target) }),
-      });
-      if (res.status === 409) {
-        const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
+      const res = await send<AddedEntry>(API, "POST", { items: review.writes, destination: destinationOf(target) });
+      if (!res.ok) {
+        if (res.status !== 409) throw new Error(String(res.status));
         // A new shelf's name is in use (task 5.1): nothing was written, and the lines' answers still hold.
-        if (body.reason === "taken" && body.error) {
-          refused?.(body.error);
+        if (res.body.reason === "taken" && res.error) {
+          refused?.(res.error);
           setSaving(false);
           return;
         }
         // A line's series is the name of two of yours (task 5.19): nothing was written, and the answers still hold.
-        if (body.reason === "series" && body.error) {
-          setFailed(body.error);
+        if (res.body.reason === "series" && res.error) {
+          setFailed(res.error);
           setSaving(false);
           return;
         }
@@ -177,9 +172,8 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
         setAnswers(new Map());
         throw new Error("gone");
       }
-      if (!res.ok) throw new Error(String(res.status));
       // The answer names where the books went: a new shelf (task 5.1) is the shelf it made by then.
-      const { destination, created, added, statused, promoted, unparked, newShelf, got } = await res.json() as AddedEntry;
+      const { destination, created, added, statused, promoted, unparked, newShelf, got } = res.body;
       const entry: AddedEntry = { destination, created, added, statused, promoted, unparked, ...(newShelf && { newShelf }), ...(got && { got }) };
       const known = added.filter((id) => !created.includes(id)).length;
       const label = `${books(added.length)} added to ${where}`;

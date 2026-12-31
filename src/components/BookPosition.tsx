@@ -3,7 +3,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** A position write's answer from `POST /api/progress/book/position`: what `DELETE` takes back. */
 type PositionChange = { bookId: string; prior: number | null; percent: number | null };
@@ -14,26 +15,17 @@ class PositionRefused extends Error {}
 const BAD_NUMBER = "Type a whole number from 0 to 100.";
 
 async function postPosition(bookId: string, percent: number | null): Promise<PositionChange> {
-  const res = await fetch("/api/progress/book/position", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ bookId, percent }),
-  });
-  if (res.status === 400) {
-    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new PositionRefused(error ?? "the position was refused");
+  const res = await send<{ change: PositionChange }>("/api/progress/book/position", "POST", { bookId, percent });
+  if (!res.ok) {
+    if (res.status === 400) throw new PositionRefused(res.error ?? "the position was refused");
+    throw new Error(`position failed: ${res.status}`);
   }
-  if (!res.ok) throw new Error(`position failed: ${res.status}`);
-  return ((await res.json()) as { change: PositionChange }).change;
+  return res.body.change;
 }
 
 async function undoPosition(change: PositionChange): Promise<void> {
-  const res = await fetch("/api/progress/book/position", {
-    method: "DELETE",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ change }),
-  });
-  if (!res.ok) throw await undoError(res);
+  const res = await send("/api/progress/book/position", "DELETE", { change });
+  if (!res.ok) throw refusedUndo(res);
 }
 
 /** What the field holds as a position: a whole percent, null for an empty field, or undefined when it is neither. */

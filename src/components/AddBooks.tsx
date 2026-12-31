@@ -27,6 +27,7 @@ import type { HardcoverBook } from "@/lib/hardcover";
 import { collectionHref } from "@/lib/collection";
 import { useQueueListen } from "@/lib/listen-queue";
 import { NO_RELEASE, releaseOf, releaseWords, type ReleaseValue } from "@/lib/release-date";
+import { send } from "@/lib/send";
 
 // Loaded on the first *Year or quarter…*, as the Library row's *Plan for…* loads it: every page with an
 // Add button carries Add books, and none of them should carry the picker until it opens (perf budget).
@@ -325,27 +326,25 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
    * *Coming out*'s date for it, which the caller has made sure of; null for every other destination. A series the add
    * can't tell from another of its name (task 5.19) is `unsure`'s to say when given, else said as a failure is.
    */
-  async function send(
+  async function addOne(
     item: unknown, day: ReleaseDay | null, key?: string, goes: Target = target, unsure: (why: string) => void = setFailed,
   ): Promise<Added | null> {
     setFailed(null);
     // A new shelf needs its name (task 5.1): said under its field, sending nothing.
     if (unnamed(goes)) return null;
     try {
-      const res = await fetch("/api/books", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ item, destination: destinationOf(goes, day?.date, day?.source), ...(noteId !== null && { note: noteId }) }),
+      const res = await send<Added>("/api/books", "POST", {
+        item, destination: destinationOf(goes, day?.date, day?.source), ...(noteId !== null && { note: noteId }),
       });
-      if (res.status === 409) {
-        const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
+      if (!res.ok) {
+        if (res.status !== 409) throw new Error(String(res.status));
         // A new shelf's name in use (task 5.1) is the field's to say; nothing was written.
-        if (body.reason === "taken" && body.error) refuse(body.error);
-        else if (body.reason === "series" && body.error) unsure(body.error);
+        if (res.body.reason === "taken" && res.error) refuse(res.error);
+        else if (res.body.reason === "series" && res.error) unsure(res.error);
         else setFailed("That book or shelf no longer exists. Search again.");
         return null;
       }
-      if (!res.ok) throw new Error(String(res.status));
-      const result = await res.json() as Added;
+      const result = res.body;
       // A note is resolved once: later adds here are plain adds.
       setNoteId(null);
       // The add made its shelf (task 5.1): named as the write stores it.
@@ -373,7 +372,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     }
     setBusy(key);
     const item = pick.kind === "library" ? { use: pick.book.id } : { hardcover: hardcoverItem(pick.book) };
-    const result = await send(item, day, key, goes);
+    const result = await addOne(item, day, key, goes);
     setBusy(null);
     if (result) {
       setDating((now) => (now?.key === key ? null : now));
@@ -398,11 +397,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setChosenError(null);
     setChosen((now) => now.map((c) => (c.key === `hc:${id}` ? renamedChoice(c, typed) : c)));
     try {
-      const res = await fetch("/api/books/match", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: to.title, authors: to.authors }),
-      });
+      const res = await send<BookMatchAnswer>("/api/books/match", "POST", { title: to.title, authors: to.authors });
       if (!res.ok) return;
-      const { book: mine, author } = await res.json() as BookMatchAnswer;
+      const { book: mine, author } = res.body;
       // One left alone takes your library's spelling too, so the add finds your book.
       const found: TypedName = { ...typed, author: author ?? typed.author, mine };
       // Typed over again while this was out: that name asks for itself.
@@ -452,29 +449,24 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setChosenError(null);
     setFailed(null);
     try {
-      const res = await fetch("/api/books/bulk", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          picked: sent.map((c, i) => {
-            const day = days[i];
-            return day ? { ...c.item, releaseDate: day.date, ...(day.source && { releaseSource: day.source }) } : c.item;
-          }),
-          destination: destinationOf(goes),
-          ...(noteId !== null && { note: noteId }),
+      const res = await send<Extract<PickedResult, { ok: true }>>("/api/books/bulk", "POST", {
+        picked: sent.map((c, i) => {
+          const day = days[i];
+          return day ? { ...c.item, releaseDate: day.date, ...(day.source && { releaseSource: day.source }) } : c.item;
         }),
+        destination: destinationOf(goes),
+        ...(noteId !== null && { note: noteId }),
       });
-      if (res.status === 409 || res.status === 400) {
-        const body = await res.json().catch(() => ({})) as { reason?: string; error?: string };
+      if (!res.ok) {
+        if (res.status !== 409 && res.status !== 400) throw new Error(String(res.status));
         // A new shelf's name in use is the field's to say (task 5.1); the rest is the route's own words.
-        if (body.reason === "taken" && body.error) refuse(body.error);
-        else setChosenError(body.error ?? "Couldn't add them.");
+        if (res.body.reason === "taken" && res.error) refuse(res.error);
+        else setChosenError(res.error ?? "Couldn't add them.");
         return;
       }
-      if (!res.ok) throw new Error(String(res.status));
-      const result = await res.json() as Extract<PickedResult, { ok: true }>;
       // A note is resolved once: later adds here are plain adds.
       setNoteId(null);
-      addedSeveral(result, sent, goes);
+      addedSeveral(res.body, sent, goes);
     } catch {
       setChosenError("Couldn't add them.");
     } finally {
@@ -550,7 +542,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       return false;
     }
     let refused: HandRefused | null = null;
-    const result = await send({ hand: item }, day, undefined, target, (why) => { refused = { series: why }; });
+    const result = await addOne({ hand: item }, day, undefined, target, (why) => { refused = { series: why }; });
     return refused ?? result !== null;
   }
 

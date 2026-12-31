@@ -11,7 +11,8 @@ import type { AddedEntry } from "@/db/book-add-writes";
 import type { OwnedFormat } from "@/db/book-copy-writes";
 import type { ReleaseDay, ReleaseSource } from "@/db/book-release-writes";
 import type { Destination } from "@/db/plan-writes";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** `reading_settings.words_per_page`'s column default, for a user with no settings row (architecture § Metadata sources: pages × 275). */
 export const DEFAULT_WORDS_PER_PAGE = 275;
@@ -86,22 +87,19 @@ export const destinationOf = (t: Target, date: string | null = null, source: Rel
  */
 export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: string }) {
   const { destination, created, added, statused, promoted, unparked, newShelf, got, dates, restored } = entry;
-  const res = await fetch("/api/books", {
-    method: "DELETE", headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      destination, created, added, statused, ...(promoted?.length ? { promoted } : {}),
-      // A Parked book the add unparked goes back to Parked, on its day (task 5.15).
-      ...(unparked?.length ? { unparked } : {}), ...(newShelf && { newShelf: true }),
-      // A wanted copy the add made the one you own (task 5.54): its undo makes it wanted again.
-      ...(got?.length ? { got } : {}),
-      // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
-      ...(dates?.length ? { dates } : {}),
-      // A book the add brought back from *Remove* gets its old release again (task 5.7c).
-      ...(restored?.length ? { restored } : {}),
-      ...(note && { note }),
-    }),
+  const res = await send("/api/books", "DELETE", {
+    destination, created, added, statused, ...(promoted?.length ? { promoted } : {}),
+    // A Parked book the add unparked goes back to Parked, on its day (task 5.15).
+    ...(unparked?.length ? { unparked } : {}), ...(newShelf && { newShelf: true }),
+    // A wanted copy the add made the one you own (task 5.54): its undo makes it wanted again.
+    ...(got?.length ? { got } : {}),
+    // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
+    ...(dates?.length ? { dates } : {}),
+    // A book the add brought back from *Remove* gets its old release again (task 5.7c).
+    ...(restored?.length ? { restored } : {}),
+    ...(note && { note }),
   });
-  if (!res.ok) throw await undoError(res);
+  if (!res.ok) throw refusedUndo(res);
 }
 
 /**

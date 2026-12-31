@@ -16,6 +16,7 @@ import WhichCopy, { asksWhich, stillYours, type Audiobook } from "@/components/W
 import { startAfterFinish } from "@/lib/finish-date";
 import { listenGlyph, readWhen, type Precision } from "@/lib/format";
 import { parkable } from "@/lib/parked";
+import { send } from "@/lib/send";
 
 type Status = BookStatusName;
 type Finish = { on: string | null; precision: Precision };
@@ -491,16 +492,10 @@ export default function BookStatus({
       setFailed(false);
       setRefused(null);
       try {
-        const res = await fetch("/api/progress/book/read", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ bookId, readId: null, start: toChoice(editing.value) }),
-        });
-        if (res.status === 400) {
-          const { error } = (await res.json()) as { error?: string };
-          setRefused(`Not saved: ${error ?? "the server refused it"}.`);
-        } else if (!res.ok) {
-          throw new Error("re-date failed");
+        const res = await send("/api/progress/book/read", "POST", { bookId, readId: null, start: toChoice(editing.value) });
+        if (!res.ok) {
+          if (res.status !== 400) throw new Error("re-date failed");
+          setRefused(`Not saved: ${res.error ?? "the server refused it"}.`);
         } else {
           setSaved((s) => ({ ...s, start: day }));
           closeEditor();

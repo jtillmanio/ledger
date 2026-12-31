@@ -1073,7 +1073,8 @@ describe("the finish toast's On deck chip (task 5.36, TASK-216, D-218)", () => {
     await expect(deckChip(onDeck, decked).take()).rejects.toThrow();
     const entry = await (async () => { fetchMock.mockResolvedValueOnce(answer("to_read")); return deckChip(onDeck, decked).take(); })();
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: "moved" }), { status: 409 }));
-    await expect(entry.undo()).rejects.toThrow();
+    // The route's reason reaches the toast (task 6.70).
+    await expect(entry.undo()).rejects.toMatchObject({ name: "UndoRefused", message: "moved" });
   });
 
   it("takes the toast's one slot: every Now reading chip, the narrowest too, is behind +N, ahead of the rest", async () => {
@@ -1168,6 +1169,13 @@ describe("an undo that is refused says why", () => {
   it("a releases undo carries the reason a 404 gives too", async () => {
     fetchMock.mockImplementation(async () => answer(404, { error: "That book is back already." }));
     await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: "That book is back already." }));
+  });
+
+  it("a releases undo carries the reason a 409 gives, and none of a 500's words", async () => {
+    fetchMock.mockImplementationOnce(async () => answer(409, { error: "That book is on your list now." }));
+    await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "UndoRefused", message: "That book is on your list now." }));
+    fetchMock.mockImplementationOnce(async () => answer(500, { error: "connect ECONNREFUSED" }));
+    await expect(releasesCall("POST", {})).rejects.toEqual(expect.objectContaining({ name: "Error" }));
   });
 
   it("shared undo helpers carry the reason a 409 gives, and nothing from a 500", async () => {

@@ -10,7 +10,8 @@ import ReorderList, { type MoveResult, type ReorderRow } from "@/components/Reor
 import { bookHref } from "@/components/StatusBookRow";
 import type { RankChange } from "@/db/book-read-writes";
 import { partText, type PlacePart } from "@/lib/format";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** The first ten of a year's ranking are its top ten (D-101): read off the order, never stored. */
 export const TOP_TEN = 10;
@@ -35,11 +36,9 @@ export const TOP_HELP =
   "moving one up from Not ranked yet ranks it.";
 
 async function rankCall(method: "POST" | "DELETE", body: unknown) {
-  const res = await fetch("/api/progress/book/rank", {
-    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  if (!res.ok) throw await undoError(res);
-  return res.json() as Promise<{ change?: RankChange }>;
+  const res = await send<{ change?: RankChange }>("/api/progress/book/rank", method, body);
+  if (!res.ok) throw refusedUndo(res);
+  return res.body;
 }
 
 const sorterRead = (r: TopRow): SorterRead => ({

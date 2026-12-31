@@ -8,7 +8,8 @@ import type { StartedGroup, StartedSeries } from "@/db/follow-queries";
 import type { StartedReview } from "@/db/follow-writes";
 import type { PlacePart } from "@/lib/format";
 import { kWords } from "@/lib/plan-rail";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** The groups in page order, as `startedSeries` orders them, and their headings (task 5.37, D-218). */
 export const STARTED_GROUP_NAMES: [StartedGroup, string][] = [
@@ -19,7 +20,6 @@ export const STARTED_GROUP_NAMES: [StartedGroup, string][] = [
 export const ON_DECK_HREF = "/books/status?tab=next";
 
 const API = "/api/books/started";
-const JSON_HEADERS = { "content-type": "application/json" };
 const CHANGED = "Not saved: this series has changed since the list was read. Reload to see it.";
 const FAILED = "Couldn't save that.";
 
@@ -72,23 +72,20 @@ export default function StartedSeriesReview({ series }: { series: StartedSeries[
     setBusy(s.series_id);
     setProblem(null);
     try {
-      const res = await fetch(API, {
-        method: "POST", headers: JSON_HEADERS,
-        body: JSON.stringify({ seriesId: s.series_id, bookId: s.book_id, decision }),
-      });
+      const res = await send<{ undo: StartedReview }>(API, "POST", { seriesId: s.series_id, bookId: s.book_id, decision });
       if (!res.ok) {
         setProblem({ id: s.series_id, text: res.status === 409 ? CHANGED : FAILED });
         return;
       }
-      const { undo } = await res.json() as { undo: StartedReview };
+      const { undo } = res.body;
       handOffFocus(s.series_id);
       leave(s.series_id);
       push({
         label: decision === "on_deck" ? `${s.title} On deck` : `Skipped ${s.name}`,
         detail: decision === "on_deck" ? `${s.name} · now reading` : undefined,
         undo: async () => {
-          const r = await fetch(API, { method: "DELETE", headers: JSON_HEADERS, body: JSON.stringify({ undo }) });
-          if (!r.ok) throw await undoError(r);
+          const r = await send(API, "DELETE", { undo });
+          if (!r.ok) throw refusedUndo(r);
           back(s.series_id);
         },
       });

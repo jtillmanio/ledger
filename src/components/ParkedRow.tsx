@@ -9,6 +9,7 @@ import { useBookWrite } from "@/components/useBookWrite";
 import { KeptParked, useParkedRow } from "@/components/useParkedRow";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
 import type { AddBooksResult, AddedEntry } from "@/db/book-add-writes";
+import { send } from "@/lib/send";
 
 // The picker loads when Plan… is pressed, as it does from Add books and the Library's ⋯ (task 2.3).
 const PlanPickerBody = dynamic(() => import("@/components/PlanPicker").then((m) => m.PlanPickerBody), { ssr: false });
@@ -105,13 +106,11 @@ function PlanBody({ book, onPlanned, onUndone }: { book: ParkedRowBook; onPlanne
 
   async function plan(to: string): Promise<string | null> {
     try {
-      const res = await fetch("/api/books/bulk", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: [{ use: book.id }], destination: destinationOf(targetOf(to)) }),
+      const res = await send<Extract<AddBooksResult, { ok: true }>>("/api/books/bulk", "POST", {
+        items: [{ use: book.id }], destination: destinationOf(targetOf(to)),
       });
-      if (res.status === 409) return "That book is no longer in your library.";
-      if (!res.ok) return NOT_WRITTEN;
-      const result = await res.json() as Extract<AddBooksResult, { ok: true }>;
+      if (!res.ok) return res.status === 409 ? "That book is no longer in your library." : NOT_WRITTEN;
+      const result = res.body;
       if (result.created.length + result.added.length === 0) return NOT_WRITTEN;
       const entry: AddedEntry = {
         destination: result.destination, created: result.created, added: result.added, statused: result.statused,

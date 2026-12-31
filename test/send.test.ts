@@ -51,7 +51,7 @@ const thrown = async (sending: Promise<unknown>) => {
 };
 
 describe("send", () => {
-  it.each(["POST", "PATCH", "DELETE"] as const)("%s sends the JSON body and its header, and answers the route's body", async (method) => {
+  it.each(["POST", "PUT", "PATCH", "DELETE"] as const)("%s sends the JSON body and its header, and answers the route's body", async (method) => {
     answers(200, '{"change":{"id":7}}');
     expect(await send(url, method, { a: 1, b: null })).toEqual({ ok: true, body: { change: { id: 7 } } });
     expect(got).toEqual([{ method, type: "application/json", body: '{"a":1,"b":null}' }]);
@@ -149,14 +149,6 @@ describe("sendOutside", () => {
  * off, and nothing is added: a new write calls `send`. TASK-373 empties it.
  */
 const STILL_BY_HAND = [
-  // TASK-372: books
-  "src/components/AddBooks.tsx", "src/components/AllReads.tsx", "src/components/BookNote.tsx",
-  "src/components/BookPosition.tsx", "src/components/BookSearch.tsx", "src/components/BookShelves.tsx",
-  "src/components/BookStatus.tsx", "src/components/CalibreDecide.tsx", "src/components/NewShelf.tsx",
-  "src/components/OwnedToggles.tsx", "src/components/ParkedRow.tsx", "src/components/PasteBooks.tsx",
-  "src/components/RankSorter.tsx", "src/components/ShelfBooks.tsx", "src/components/StartedSeries.tsx",
-  "src/components/TopBooks.tsx", "src/components/WholeList.tsx", "src/components/releasesCall.ts",
-  "src/components/sendName.ts", "src/components/useBookWrite.ts", "src/lib/book-add.ts", "src/lib/follow-offer.ts",
   // TASK-373: planning
   "src/components/CarriedNotice.tsx", "src/components/CloseRows.tsx", "src/components/FinishSeries.tsx",
   "src/components/LookBack.tsx", "src/components/PlanDraft.tsx", "src/components/PlanRecipe.tsx",
