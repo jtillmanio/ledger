@@ -8,10 +8,10 @@ import type { Offer } from "@/db/franchise-writes";
 import { useUndo } from "@/components/Undo";
 import { undoFranchiseChange } from "@/lib/franchise-client";
 import { FRANCHISES_API, franchiseHref } from "@/lib/franchises";
-import { send } from "@/lib/send";
+import { send, sendOutside } from "@/lib/send";
 import { useSearch } from "@/lib/use-search";
 import { statusBadge } from "@/lib/watch-badge";
-import { undoError } from "@/lib/undo-refusal";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** What the search route answers: its rows, or TMDB's failure (the route's 429, 502 and 503 bodies). */
 type Answer =
@@ -76,11 +76,11 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
   const [saveFailed, setSaveFailed] = useState(false);
 
   const search = useSearch<Answer>(async (query, signal) => {
-    const res = await fetch("/api/watch/search", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q: query }), signal,
-    });
-    // TMDB's own failures answer as data; anything else (a 400, a dropped connection) is a failed request.
-    if (res.ok || res.status === 429 || res.status === 502 || res.status === 503) return await res.json() as Answer;
+    const res = await sendOutside<Answer>("/api/watch/search", "POST", { q: query }, { signal });
+    if (res.ok) return res.body;
+    // TMDB's own failures answer as data; anything else (a 400, a dropped connection) is a failed request. A gateway's
+    // own error page has no `status`: that is a failed request too, not TMDB's answer.
+    if ([429, 502, 503].includes(res.status) && typeof res.body.status === "string") return res.body as Answer;
     throw new Error(String(res.status));
   }, {
     initialQuery,
@@ -118,9 +118,7 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
     setSaving(true);
     setSaveFailed(false);
     try {
-      const res = await fetch("/api/inbox", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: kept, kind: "watch" }),
-      });
+      const res = await send("/api/inbox", "POST", { text: kept, kind: "watch" });
       if (!res.ok) throw new Error(String(res.status));
       setSaved(kept);
     } catch {
@@ -136,32 +134,30 @@ export default function WatchSearch({ initialQuery = "", note = null, first = fa
     const watchedThrough = r.kind === "tv" ? through[r.id] ?? 0 : 0;
     const sendNote = note !== null && !noteSent.current;
     try {
-      const res = await fetch("/api/watch/titles", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          kind: r.kind, tmdbId: r.tmdbId,
-          ...(watchedThrough > 0 && { watchedThrough }),
-          ...(sendNote && { note }),
-        }),
+      const res = await send<{
+        ok: boolean; titleId: string; name?: string; status?: Tracked["status"]; note?: number | null; change: unknown; offer?: Offer | null;
+      }>("/api/watch/titles", "POST", {
+        kind: r.kind, tmdbId: r.tmdbId,
+        ...(watchedThrough > 0 && { watchedThrough }),
+        ...(sendNote && { note }),
       });
-      const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.ok) {
-        const label = res.status === 429 ? "TMDB is busy. Nothing was added; try again in a moment."
+      if (!res.ok || !res.body.ok) {
+        const label = !res.ok && res.status === 429 ? "TMDB is busy. Nothing was added; try again in a moment."
           : `Couldn't add ${r.name}. Nothing was added.`;
         fail({ label, retry: () => void add(r) });
         return;
       }
+      const body = res.body;
       if (body.note != null) noteSent.current = true;
       setTracked((t) => ({ ...t, [r.id]: { titleId: body.titleId, status: body.status ?? null } }));
-      if (body.offer) setOffers((o) => ({ ...o, [r.id]: { titleId: body.titleId, offer: body.offer as Offer, done: null } }));
+      const { offer } = body;
+      if (offer) setOffers((o) => ({ ...o, [r.id]: { titleId: body.titleId, offer, done: null } }));
       push({
         label: `${body.name ?? r.name} added`,
         detail: watchedThrough > 0 ? `Watched through S${watchedThrough}` : undefined,
         undo: async () => {
-          const back = await fetch("/api/watch/titles", {
-            method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ change: body.change }),
-          });
-          if (!back.ok) throw await undoError(back);
+          const back = await send("/api/watch/titles", "DELETE", { change: body.change });
+          if (!back.ok) throw refusedUndo(back);
           if (body.note != null) noteSent.current = false;
           setTracked((t) => ({ ...t, [r.id]: null }));
           setOffers((o) => { const { [r.id]: _gone, ...rest } = o; void _gone; return rest; });

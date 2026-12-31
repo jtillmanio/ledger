@@ -179,3 +179,51 @@ it("Change date refreshes the run's own dates (COM-9)", async () => {
   expect(await storedAt(10)).toMatch(/^2026-05-10/);
   expect(router.refresh).toHaveBeenCalled();
 });
+
+// Task 6.78, AC-3: a mark and its Undo leave the whole row as it was, the date and its precision included.
+const progress = async (n: number) => [...await sql`
+  SELECT p.* FROM run_issues ri JOIN issue_progress p ON p.placement_id = ri.id WHERE ri.run_id = 'r' AND ri.sequence = ${n}`];
+const has = (n: number, at: string | null, precision: string) => sql`
+  INSERT INTO issue_progress (user_id, placement_id, completed_at, completed_at_precision)
+  SELECT ${USER}, id, ${at}, ${precision} FROM run_issues WHERE run_id = 'r' AND sequence = ${n}`;
+const undoIt = async () => {
+  await press([...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!);
+  await settle();
+};
+
+it.each<[string, string | null, string]>([
+  ["exact", "2025-03-02T17:00:00Z", "exact"],
+  ["approximate", "2024-01-01T05:00:00Z", "approximate"],
+  ["undated", null, "none"],
+])("a read taken off and put back by Undo is the same row, %s", async (_name, at, precision) => {
+  await has(3, at, precision);
+  await render();
+  const before = await progress(3);
+  expect(before).toHaveLength(1);
+  await press(box(3));
+  await settle();
+  expect(await progress(3)).toEqual([]);
+  await undoIt();
+  expect(await progress(3)).toEqual(before);
+});
+
+it("an issue marked read and undone has no row again", async () => {
+  await render();
+  await press(box(4));
+  await settle();
+  expect(await progress(4)).toHaveLength(1);
+  await undoIt();
+  expect(await progress(4)).toEqual([]);
+});
+
+it("Change date undone puts back the date and its precision", async () => {
+  await has(10, "2024-01-01T05:00:00Z", "approximate");
+  await render();
+  const before = await progress(10);
+  await press((await menu(10)).find((b) => b.textContent!.startsWith("Change"))!);
+  await press([...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((b) => b.textContent === "Save")!);
+  await settle();
+  expect((await progress(10))[0].completed_at_precision).not.toBe("approximate");
+  await undoIt();
+  expect(await progress(10)).toEqual(before);
+});

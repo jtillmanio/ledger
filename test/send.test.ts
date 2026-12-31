@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { send } from "@/lib/send";
+import { send, sendOutside } from "@/lib/send";
 
 let server: Server;
 let url: string;
@@ -116,18 +116,39 @@ describe("send", () => {
   });
 });
 
+// For a route that asks an outside service, whose 5xx says why (TMDB failing is a 502, no key a 503).
+describe("sendOutside", () => {
+  it.each([502, 503, 409])("answers a %i with its status and body", async (status) => {
+    answers(status, '{"status":"error","reason":"unconfigured"}');
+    expect(await sendOutside(url, "POST", {})).toEqual({
+      ok: false, status, error: null, body: { status: "error", reason: "unconfigured" },
+    });
+  });
+
+  it("answers a 2xx as send does", async () => {
+    answers(200, '{"ok":true}');
+    expect(await sendOutside(url, "POST", {})).toEqual({ ok: true, body: { ok: true } });
+  });
+
+  it("answers a 502 that isn't JSON with an empty body", async () => {
+    answers(502, "<html>Bad gateway</html>");
+    expect(await sendOutside(url, "POST", {})).toEqual({ ok: false, status: 502, error: null, body: {} });
+  });
+
+  it("throws on a dropped connection and an abort", async () => {
+    respond = (res) => res.destroy();
+    expect((await thrown(sendOutside(url, "POST", {}))).name).not.toBe("AbortError");
+    const before = new AbortController();
+    respond = () => before.abort();
+    expect((await thrown(sendOutside(url, "POST", {}, { signal: before.signal }))).name).toBe("AbortError");
+  });
+});
+
 /**
  * The files that still build a JSON write themselves, by the task that converts each. A file that is converted comes
  * off, and nothing is added: a new write calls `send`. TASK-373 empties it.
  */
 const STILL_BY_HAND = [
-  // TASK-371: watch, comics and the shell
-  "src/components/AddIssues.tsx", "src/components/AddToTitleShelf.tsx", "src/components/Capture.tsx",
-  "src/components/CheckNewSeasons.tsx", "src/components/IssueRow.tsx", "src/components/IssueSearch.tsx",
-  "src/components/MusicSearch.tsx", "src/components/ParkedDone.tsx", "src/components/ParkedReviewSetting.tsx",
-  "src/components/ParkedTitleRow.tsx", "src/components/PersonOtherWork.tsx", "src/components/QueueButton.tsx",
-  "src/components/WatchSearch.tsx", "src/components/WatchViews.tsx", "src/components/WhereToWatch.tsx",
-  "src/components/useSettingsSave.ts", "src/lib/mark.ts", "src/lib/watch-mark.ts",
   // TASK-372: books
   "src/components/AddBooks.tsx", "src/components/AllReads.tsx", "src/components/BookNote.tsx",
   "src/components/BookPosition.tsx", "src/components/BookSearch.tsx", "src/components/BookShelves.tsx",

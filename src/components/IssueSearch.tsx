@@ -4,6 +4,7 @@ import { useId, useImperativeHandle, useRef, type Ref } from "react";
 import type { SearchAnswer } from "@/app/api/metron/search/route";
 import Cover, { Pending } from "@/components/Cover";
 import { coverMonth, type SearchResult } from "@/lib/issue-search";
+import { send } from "@/lib/send";
 import { useSearch } from "@/lib/use-search";
 
 /** What Add issues can ask of the search. */
@@ -46,12 +47,9 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
   const input = useRef<HTMLInputElement>(null);
 
   const search = useSearch<SearchAnswer>(async (query, signal) => {
-    const res = await fetch("/api/metron/search", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ q: query, runId }), signal,
-    });
+    const res = await send<SearchAnswer>("/api/metron/search", "POST", { q: query, runId }, { signal });
     if (!res.ok) throw new Error(String(res.status));
-    return await res.json() as SearchAnswer;
+    return res.body;
   }, {
     initialQuery,
     onAnswer,

@@ -4,11 +4,10 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import { CADENCE_LABEL, PARKED_CADENCES, type ParkedCadence } from "@/lib/parked";
+import { send } from "@/lib/send";
 
 async function saveCadence(cadence: ParkedCadence) {
-  const res = await fetch("/api/settings", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ parkedReview: cadence }),
-  });
+  const res = await send("/api/settings", "PATCH", { parkedReview: cadence });
   if (!res.ok) throw new Error(`settings PATCH ${res.status}`);
 }
 

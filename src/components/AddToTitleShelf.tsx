@@ -3,12 +3,11 @@
 import { lazy, Suspense, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import type { Send } from "@/components/TitleShelfSheet";
+import { send } from "@/lib/send";
 import { TITLE_SHELVES_API, titlesWord } from "@/lib/title-shelves";
-import { undoError } from "@/lib/undo-refusal";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 const TitleShelfSheet = lazy(() => import("@/components/TitleShelfSheet"));
-
-const JSON_HEADERS = { "content-type": "application/json" };
 
 /** What the add answers (TASK-201): the change its Undo sends back, and the ids on the shelf already. */
 type Added = { change: { shelfId: string; name: string; created: boolean; added: string[] }; already?: string[] };
@@ -43,32 +42,32 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
       : `The ${titlesWord(n)} shown join the end of the shelf you pick, in this order. Titles already on it stay `
         + "where they are. A shelf is yours: unlike a saved view, it won't follow this filter.";
 
-  const send: Send = async (to) => {
-    let res: Response;
+  const add: Send = async (to) => {
     try {
-      res = await fetch(TITLE_SHELVES_API, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ titleIds, ...to }) });
+      const res = await send<Added>(TITLE_SHELVES_API, "POST", { titleIds, ...to });
+      if (!res.ok) {
+        if (res.status === 409 && res.body.reason === "taken") return { refused: res.error ?? "That name can't be used." };
+        return failed(to);
+      }
+      const { change, already = [] } = res.body;
+      const added = change.added.length;
+      undo.push({
+        label: added > 0 ? `Added ${titlesWord(added)} to ${change.name}` : `Nothing added to ${change.name}`,
+        detail: already.length > 0 ? `${already.length} already on it` : change.created ? "a new shelf" : undefined,
+        undo: async () => {
+          const back = await send(TITLE_SHELVES_API, "PATCH", { undo: change });
+          if (!back.ok) throw refusedUndo(back);
+        },
+      });
+      return null;
     } catch {
       return failed(to);
     }
-    const body = await res.json().catch(() => ({})) as Partial<Added> & { error?: string; reason?: string };
-    if (res.status === 409 && body.reason === "taken") return { refused: body.error ?? "That name can't be used." };
-    if (!res.ok || !body.change) return failed(to);
-    const { change, already = [] } = body as Added;
-    const added = change.added.length;
-    undo.push({
-      label: added > 0 ? `Added ${titlesWord(added)} to ${change.name}` : `Nothing added to ${change.name}`,
-      detail: already.length > 0 ? `${already.length} already on it` : change.created ? "a new shelf" : undefined,
-      undo: async () => {
-        const back = await fetch(TITLE_SHELVES_API, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify({ undo: change }) });
-        if (!back.ok) throw await undoError(back);
-      },
-    });
-    return null;
   };
 
   /** Any failure but a name in use: the picker closes and the toast says so, with *Retry* (R1-07). */
   function failed(to: { shelfId: string } | { newShelf: string }): null {
-    undo.fail({ label: "Couldn't add to the shelf. Nothing changed.", retry: () => void send(to) });
+    undo.fail({ label: "Couldn't add to the shelf. Nothing changed.", retry: () => void add(to) });
     return null;
   }
 
@@ -78,7 +77,7 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
       {opener && (
         <Suspense fallback={null}>
           <TitleShelfSheet heading={heading} caption={caption} count={n} opener={opener}
-            onClose={() => setOpener(null)} send={send} />
+            onClose={() => setOpener(null)} send={add} />
         </Suspense>
       )}
     </>

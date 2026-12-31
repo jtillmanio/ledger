@@ -345,6 +345,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/queue.spec.ts`; break at `src/components/QueueButton.tsx:48`
 - Evidence: untested: Undo after + Up next takes the run off again. With the break: 1 passed, 0 failed (baseline 1 passed).
 - Fix: Press Undo after + Up next and assert the queue row is gone.
+- Fixed: PR #739, test/reorder-moves.test.tsx "the Undo after + Up next takes the run off again"
 
 ### E3-year-counts
 

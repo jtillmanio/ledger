@@ -7,7 +7,8 @@ import Menu, { type MenuItem } from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 import type { ViewChange } from "@/db/watch-view-writes";
 import { WATCH_LIST_PATH, watchFilterHref, watchViewHref, type WatchFilter } from "@/lib/watch-filters";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 // The name field and the view picker load when one opens, as the toast's offer does (`ToastOffer`): the list's
 // own JS stays near its ceiling (docs/02-architecture.md, the perf budget).
@@ -28,25 +29,13 @@ export function WatchViewsProvider({ views, current, children }: Views & { child
   return <ViewsContext.Provider value={{ views, current }}>{children}</ViewsContext.Provider>;
 }
 
-/** What a view write answers (TASK-189's routes), or why it was refused. */
-type Answer = { ok: true; change: ViewChange } | { ok: false; status: number; error: string };
-
-async function send(url: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<Answer> {
-  const res = await fetch(url, {
-    method, headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const json = await res.json().catch(() => ({})) as { change?: ViewChange; error?: string };
-  if (res.ok && json.change) return { ok: true, change: json.change };
-  return { ok: false, status: res.status, error: json.error ?? `${method} ${url} ${res.status}` };
-}
+/** What a view write answers (TASK-189's routes). */
+type Made = { change: ViewChange };
 
 /** Puts back what a view write did (`POST /api/watch/views { undo }`): throws when it couldn't, so the toast says so. */
 async function undoChange(change: ViewChange) {
-  const res = await fetch("/api/watch/views", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ undo: change }),
-  });
-  if (!res.ok) throw await undoError(res);
+  const back = await send("/api/watch/views", "POST", { undo: change });
+  if (!back.ok) throw refusedUndo(back);
 }
 
 const viewPath = (id: string) => `/api/watch/views/${encodeURIComponent(id)}`;
@@ -77,19 +66,20 @@ export function ViewsRow({ views, current, filter, filtered }: {
   /** *Save view* or *New view*: answers the refusal's words for the field, or null once it is made. */
   async function create(name: string, filters: WatchFilter): Promise<string | null> {
     try {
-      const made = await send("/api/watch/views", "POST", { name, filters });
-      if (!made.ok) {
-        if (made.status === 409 || made.status === 400) return made.error;
-        throw new Error(made.error);
+      const res = await send<Made>("/api/watch/views", "POST", { name, filters });
+      if (!res.ok) {
+        if (res.error !== null && (res.status === 409 || res.status === 400)) return res.error;
+        throw new Error(String(res.status));
       }
-      if (made.change.kind !== "create") throw new Error("not a create");
-      const view = made.change.view;
+      const { change } = res.body;
+      if (change.kind !== "create") throw new Error("not a create");
+      const view = change.view;
       const back = current ? watchViewHref(current.id) : watchFilterHref(filter);
       undo.push({
         label: `${saving ? "Saved" : "Made"} ${view.name}`,
         detail: saving ? "a saved view" : "a new view, empty",
         undo: async () => {
-          await undoChange(made.change);
+          await undoChange(change);
           if (showing(view.id)) router.replace(back);
           else router.refresh();
         },
@@ -104,16 +94,17 @@ export function ViewsRow({ views, current, filter, filtered }: {
   async function rename(view: ViewName, name: string): Promise<string | null> {
     if (name === view.name) return null;
     try {
-      const done = await send(viewPath(view.id), "PATCH", { name });
-      if (!done.ok) {
-        if (done.status === 409 || done.status === 400) return done.error;
-        throw new Error(done.error);
+      const res = await send<Made>(viewPath(view.id), "PATCH", { name });
+      if (!res.ok) {
+        if (res.error !== null && (res.status === 409 || res.status === 400)) return res.error;
+        throw new Error(String(res.status));
       }
-      const after = done.change.kind === "rename" ? done.change.after : name;
+      const { change } = res.body;
+      const after = change.kind === "rename" ? change.after : name;
       undo.push({
         label: `Renamed ${view.name} to ${after}`,
         undo: async () => {
-          await undoChange(done.change);
+          await undoChange(change);
           router.refresh();
         },
       });
@@ -127,13 +118,15 @@ export function ViewsRow({ views, current, filter, filtered }: {
 
   async function remove(view: ViewName) {
     try {
-      const done = await send(viewPath(view.id), "DELETE");
-      if (!done.ok) throw new Error(done.error);
+      // The route reads no body.
+      const res = await send<Made>(viewPath(view.id), "DELETE", {});
+      if (!res.ok) throw new Error(String(res.status));
+      const { change } = res.body;
       undo.push({
         label: `Deleted ${view.name}`,
         detail: "no title changed",
         undo: async () => {
-          await undoChange(done.change);
+          await undoChange(change);
           router.push(watchViewHref(view.id));
         },
       });
@@ -205,12 +198,13 @@ function useTitleWrite() {
   return async function write(view: ViewName, titleId: string, verb: "add" | "remove" | "putBack", label: string, failed: string) {
     const go = async (): Promise<void> => {
       try {
-        const done = await send(viewPath(view.id), "PATCH", { titleId, [verb]: true });
-        if (!done.ok) throw new Error(done.error);
+        const res = await send<Made>(viewPath(view.id), "PATCH", { titleId, [verb]: true });
+        if (!res.ok) throw new Error(String(res.status));
+        const { change } = res.body;
         undo.push({
           label,
           undo: async () => {
-            await undoChange(done.change);
+            await undoChange(change);
             router.refresh();
           },
         });

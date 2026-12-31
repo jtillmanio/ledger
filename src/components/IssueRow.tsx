@@ -13,6 +13,7 @@ import { ThumbBar, VerbsProvider, type BarConfig } from "@/components/ThumbBar";
 import { useUndo } from "@/components/Undo";
 import { issueName, singleSeries } from "@/lib/format";
 import { markPlacement, markRangeRead, postProgress } from "@/lib/mark";
+import { send } from "@/lib/send";
 
 type Issue = {
   id: string; placement_id: number; sequence: number; label: string;
@@ -263,13 +264,10 @@ export default function RunSpine({
 
   /** *Change date…*: re-date one placement read here; resolves once it landed. */
   async function changeDate(issue: Issue, value: FinishValue) {
-    const res = await fetch("/api/progress/issue", {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ placementId: issue.placement_id, finish: toChoice(value) }),
-    });
+    const res = await send<{ prior: unknown }>("/api/progress/issue", "PATCH",
+      { placementId: issue.placement_id, finish: toChoice(value) });
     if (!res.ok) throw new Error("change date failed");
-    const { prior } = await res.json();
+    const { prior } = res.body;
     // The badge and the span line are the server's, dated by the read just moved.
     router.refresh();
     push({

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
 import { EMPTY_NOTE, KIND_CHOICES, MAX_NOTE, noteText, type Kind } from "@/lib/inbox";
+import { send } from "@/lib/send";
 
 /** The capture field's id: the empty inbox's *Write a note* focuses it. */
 export const CAPTURE_FIELD = "capture-text";
@@ -38,14 +39,12 @@ export default function Capture() {
     setError(null);
     setFailed(null);
     try {
-      const res = await fetch("/api/inbox", {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: note, kind }),
-      });
-      if (res.status === 400) {
-        setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? EMPTY_NOTE);
+      const res = await send("/api/inbox", "POST", { text: note, kind });
+      if (!res.ok) {
+        if (res.status !== 400) throw new Error(String(res.status));
+        setError(res.error ?? EMPTY_NOTE);
         return;
       }
-      if (!res.ok) throw new Error(String(res.status));
       setText("");
       setKind(null);
       notify("Saved to your inbox", note);

@@ -5,20 +5,38 @@
 import { act, useRef, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AddIssues from "../src/components/AddIssues";
 import AddToFranchise from "../src/components/AddToFranchise";
+import AddToTitleShelf from "../src/components/AddToTitleShelf";
+import Capture from "../src/components/Capture";
+import CheckNewSeasons from "../src/components/CheckNewSeasons";
 import FranchiseEdit from "../src/components/FranchiseEdit";
 import FranchiseTree from "../src/components/FranchiseTree";
+import RunSpine from "../src/components/IssueRow";
+import IssueSearch from "../src/components/IssueSearch";
+import MusicSearch from "../src/components/MusicSearch";
 import NewFranchise from "../src/components/NewFranchise";
 import OnDeckRow from "../src/components/OnDeckRow";
+import PaceSettings from "../src/components/PaceSettings";
+import ParkedDone from "../src/components/ParkedDone";
+import ParkedReviewSetting from "../src/components/ParkedReviewSetting";
 import ParkedRow from "../src/components/ParkedRow";
 import ParkedTitleRow from "../src/components/ParkedTitleRow";
+import PersonOtherWork from "../src/components/PersonOtherWork";
 import PlaceThem from "../src/components/PlaceThem";
+import PlanOpensSetting from "../src/components/PlanOpensSetting";
 import PlanPickerSheet from "../src/components/PlanPicker";
+import QueueButton from "../src/components/QueueButton";
 import { useRailDrag } from "../src/components/RailDrag";
 import TitleStatus from "../src/components/TitleStatus";
 import { UndoProvider } from "../src/components/Undo";
+import WatchMarkButton from "../src/components/WatchMarkButton";
 import WatchSearch from "../src/components/WatchSearch";
+import { PutBack, ViewsRow, WatchViewsProvider } from "../src/components/WatchViews";
+import WhereToWatch, { RefreshWhereToWatch } from "../src/components/WhereToWatch";
+import { EMPTY_NOTE } from "../src/lib/inbox";
 import type { RailBook } from "../src/lib/plan-rail";
+import { nowMark } from "../src/lib/watch-mark";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), prefetch: vi.fn() }) }));
 
@@ -38,8 +56,8 @@ const BOOK = {
 /** The franchises there are: *Saga*, and one it can be nested under. */
 const FRANCHISES = ["saga", "other"].map((id) => ({ id, name: id === "saga" ? "Saga" : "Other", parentId: null, parentName: null, titles: 1, nestable: true }));
 
-/** An answer to a write: a status and its body, or no answer at all. */
-type Failure = [status: number, body?: object] | "dropped";
+/** An answer to a write: a status and its body (a string is sent as it is), or no answer at all. */
+type Failure = [status: number, body?: object | string] | "dropped";
 const DROPPED = "dropped" as const;
 const CLOSED: Failure = [409, { reason: "closed", error: "Q2 2027 opens 18 Mar." }];
 
@@ -59,6 +77,8 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     if (method === "GET") {
       if (url === "/api/watch/franchises") return Response.json({ franchises: FRANCHISES });
+      if (url === "/api/watch/shelves") return Response.json({ shelves: [] });
+      if (url.startsWith("/api/watch/person/")) return Response.json({ status: "ok", imageBase: "", results: [OTHER] });
       const q = new URL(url, "http://x").searchParams;
       if (q.has("firstYear")) return Response.json({ years: Array.from({ length: 5 }, (_, i) => ({ year: period(String(Number(q.get("firstYear")) + i), null), quarters })) });
       if (q.has("unplaced")) return Response.json({ year: period(String(YEAR), null), quarters, books: [BOOK] });
@@ -66,9 +86,12 @@ beforeEach(() => {
       return Response.json({ book: { ...BOOK, status: "to_read", level: "someday", period: null, reread_period: null } });
     }
     sent.push(`${method} ${url}`);
-    const answer = writes[`${method} ${url}`] ?? writes[method];
+    // Add issues asks the catalog on the route it writes to: its dry run is answered apart.
+    const dry = String(init?.body).includes('"dryRun":true');
+    const answer = dry ? writes.dryRun : writes[`${method} ${url}`] ?? writes[method];
     if (answer === undefined) throw new Error(`unexpected ${method} ${url}`);
     if (answer === "dropped") throw new TypeError("Failed to fetch");
+    if (typeof answer[1] === "string") return new Response(answer[1], { status: answer[0] });
     return Response.json(answer[1] ?? {}, { status: answer[0] });
   }));
 });
@@ -352,4 +375,537 @@ it("an On deck row's Undo, refused, says the route's reason", async () => {
   await press("Undo");
   expect(sent).toEqual(["POST /api/plan", "DELETE /api/plan"]);
   expect(text()).toContain("Couldn't undo Dune: planned for Q1 2027.The book has moved since.");
+});
+
+// Task 6.78, the watch, comics and shell part: each screen keeps its words for a refusal, a 500 and a dropped
+// connection, and an Undo the route refuses says the reason only where it did before.
+
+/** The route's own words for a refused Undo. */
+const REFUSED = "It has changed since.";
+const SERVER: Failure = [500, { error: "internal words" }];
+/** A refusal, a server error and no answer: what gets a screen's one *couldn't* line. */
+const COULDNT: [string, Failure][] = [["a refusal", [404]], ["the server failed", SERVER], ["the connection dropped", DROPPED]];
+const OTHER = { id: "movie-2", tmdbId: 2, kind: "movie", name: "Dune", year: 1984, posterPath: null, role: "director" };
+const FOUND = { id: "movie-1", tmdbId: 1, kind: "movie", name: "Dune", year: 1984, posterPath: null, genres: [], seasons: null, tracked: null };
+const ARTIST = { mbid: "m1", name: "Genesis", disambiguation: "band", area: null, beginYear: null, followed: null };
+const FOLLOWED = {
+  ok: true, artistId: "a1", name: "Genesis", disambiguation: "band", created: true, state: "want", releaseTypes: ["studio"],
+  albums: [{ id: "al1", title: "Foxtrot", releaseType: "studio", releaseYear: 1972, status: "to_listen" }], note: null,
+  change: { artistId: "a1", before: null },
+};
+const ISSUE = {
+  id: "i1", placement_id: 1, sequence: 1, label: "Thor (1966) #1", type: "core", notes: null, completed: false,
+  read_elsewhere: [], read_elsewhere_when: null,
+};
+const VIEW = { id: "v1", name: "Sci-fi" };
+
+const says = (words: string) => vi.waitFor(async () => {
+  await act(async () => {});
+  expect(text()).toContain(words);
+}, { timeout: 5000 });
+/** The words of one element, once it has them. */
+const reads = (selector: string, words: string) => vi.waitFor(async () => {
+  await act(async () => {});
+  expect(document.querySelector(selector)?.textContent).toContain(words);
+}, { timeout: 5000 });
+async function fill(selector: string, value: string) {
+  await vi.waitFor(async () => { await act(async () => {}); expect(document.querySelector(selector)).not.toBeNull(); }, { timeout: 5000 });
+  const el = document.querySelector<HTMLInputElement>(selector)!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+const click = (selector: string) => act(async () => { document.querySelector<HTMLButtonElement>(selector)!.click(); });
+const media = () => vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }));
+
+const screen = {
+  shelf: async () => {
+    await show(<AddToTitleShelf titleIds={["movie-1"]} />);
+    await press("Add this one to a shelf…");
+    await fill(".shelf-picker input.txt", "Epics");
+    await press("Add 1 to Epics");
+  },
+  person: async () => {
+    await show(<PersonOtherWork personId="p" name="Nolan" />);
+    await press("Find their other work");
+    await press("Add Dune (1984)");
+  },
+  watchSearch: async (results: object[]) => {
+    writes["POST /api/watch/search"] = [200, { query: "Dune", status: "ok", imageBase: "", results }];
+    await show(<WatchSearch initialQuery="Dune" />);
+    await press("Search");
+  },
+  musicSearch: async (artists: object[]) => {
+    writes["POST /api/music/search"] = [200, { query: "Genesis", status: "ok", artists }];
+    await show(<MusicSearch initialQuery="Genesis" />);
+    await press("Search");
+  },
+  follow: async () => {
+    await screen.musicSearch([ARTIST]);
+    await press("Add Genesis (band)");
+  },
+  addIssues: async () => {
+    await show(<AddIssues initial={{ run: { id: "thor", title: "Thor" }, placements: [] }}
+      knownSeries={[{ title: "Thor", years: [1966] }]} runs={[{ id: "thor", title: "Thor" }]} />);
+    await press("Type it");
+    await fill("textarea", "Thor #400");
+  },
+  confirmIssues: async () => {
+    writes.dryRun = [200, { matches: [] }];
+    await screen.addIssues();
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(sent).toContain("POST /api/runs/thor/issues");
+      expect(document.querySelector(".review-status")?.textContent).toBe("");
+    }, { timeout: 5000 });
+    await press("Add 1 issue");
+  },
+  spine: async (completed = false) => {
+    media();
+    await show(<RunSpine runId="r" title="Thor" issues={[{ ...ISSUE, completed }] as never} />);
+  },
+  range: async () => {
+    media();
+    await show(<RunSpine runId="r" title="Thor" issues={[ISSUE, { ...ISSUE, id: "i2", placement_id: 2, sequence: 2, label: "Thor (1966) #2" }] as never} />);
+    await press("More for Thor (1966) #2");
+    await press("Mark everything through here");
+    await click('[role="dialog"] .btnrow .btn:not(.sec)');
+  },
+  markWatched: async () => {
+    await show(<WatchMarkButton mark={nowMark({ kind: "movie", id: "movie-1", name: "Dune", season_id: null, season_number: null })} />);
+    await press("Mark watched");
+  },
+  putBack: async () => {
+    await show(<WatchViewsProvider views={[VIEW]} current={VIEW}><PutBack titleId="movie-1" name="Dune" /></WatchViewsProvider>);
+    await press("Put back, Dune");
+  },
+  views: () => show(<ViewsRow views={[VIEW]} current={VIEW} filter={{}} filtered={false} />),
+  capture: async () => {
+    await show(<Capture />);
+    await fill("textarea", "Priest's Black Panther");
+    await press("Save");
+  },
+};
+
+describe("Add to a shelf", () => {
+  const LINE = "Couldn't add to the shelf. Nothing changed.";
+  it("a name in use says the reason in the sheet", async () => {
+    writes.POST = [409, { reason: "taken", error: "A shelf is called Epics already." }];
+    await screen.shelf();
+    await reads('[role="alert"]', "A shelf is called Epics already.");
+    expect(text()).not.toContain(LINE);
+  });
+
+  it.each<[string, Failure]>([...COULDNT, ["another 409", [409, { error: "internal words" }]]])("%s", async (_name, failure) => {
+    writes.POST = failure;
+    await screen.shelf();
+    await says(LINE);
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("Check for new seasons", () => {
+  it.each<[string, Failure, string]>([
+    ["TMDB's rate", [429, { retryIn: 7 }], "TMDB asked us to slow down. Try again in 7 s."],
+    ["no key", [503], "New seasons can't be checked: no TMDB key is set."],
+    ["TMDB failed", [502], "TMDB didn't answer. Try again."],
+    ["a refusal", [404], "TMDB didn't answer. Try again."],
+    ["the server failed", SERVER, "TMDB didn't answer. Try again."],
+    ["the connection dropped", DROPPED, "Couldn't reach the Ledger. Try again."],
+  ])("%s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<CheckNewSeasons shows={1} checkedAt={null} now="2027-01-02T12:00:00Z" />);
+    await press("Check now");
+    await reads(".seasons-msg", line);
+  });
+});
+
+describe("Where to watch", () => {
+  const cases: [string, Failure, string][] = [
+    ["TMDB's rate", [429, { retryIn: 7 }], "TMDB asked us to slow down. Try again in 7 s."],
+    ["no such title", [404], "TMDB doesn't know this title."],
+    ["no key", [503], "Where to watch can't be checked: no TMDB key is set."],
+    ["TMDB failed", [502], "TMDB didn't answer. Try again."],
+    ["another refusal", [400], "TMDB didn't answer. Try again."],
+    ["the server failed", SERVER, "TMDB didn't answer. Try again."],
+    ["the connection dropped", DROPPED, "Couldn't reach the Ledger. Try again."],
+  ];
+  it.each(cases)("the title's row: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<WhereToWatch titleId="movie-1" name="Dune" snapshot={{ checked_at: null, providers: [] }} now="2027-01-02T12:00:00Z" />);
+    await press("Check where to watch");
+    await reads(".where-msg", line);
+  });
+
+  it.each(cases)("the list's refresh: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<RefreshWhereToWatch titleIds={["movie-1"]} />);
+    await press("Refresh where to watch");
+    await reads(".where-msg", line);
+  });
+});
+
+describe("an add from a person's page or watch search", () => {
+  const adds = {
+    "a person's other work": () => screen.person(),
+    "watch search": async () => {
+      await screen.watchSearch([FOUND]);
+      await press("Add Dune (1984)");
+    },
+  };
+  const cases = Object.entries(adds).flatMap(([name, go]) => ([
+    ["TMDB is busy", [429], "TMDB is busy. Nothing was added; try again in a moment."],
+    ...COULDNT.map(([why, failure]) => [why, failure, "Couldn't add Dune. Nothing was added."]),
+  ] as [string, Failure, string][]).map(([why, failure, line]) => ({ name, why, failure, line, go })));
+
+  it.each(cases)("$name: $why", async ({ failure, line, go }) => {
+    writes["POST /api/watch/titles"] = failure;
+    await go();
+    await says(line);
+    expect(text()).toContain("Retry");
+  });
+});
+
+describe("the two searches", () => {
+  const busy = (who: string) => `${who} is busy. Retrying in 5s.`;
+  const failed = (who: string) => `${who} didn’t answer. Nothing was added.`;
+  const unset = (who: string) => `${who} isn’t set up. Nothing was added.`;
+  const cases: [string, Failure, (who: string) => string][] = [
+    ["rate limited", [429, { status: "rate_limited", retryIn: 5 }], busy],
+    ["it failed", [502, { status: "error", reason: "failed" }], failed],
+    ["no key", [503, { status: "error", reason: "unconfigured" }], unset],
+    ["a gateway's error page", [502, "<html>Bad gateway</html>"], failed],
+    ["a refusal", [400], failed],
+    ["the server failed", SERVER, failed],
+    ["the connection dropped", DROPPED, failed],
+  ];
+  it.each(cases)("watch: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<WatchSearch initialQuery="Dune" />);
+    await press("Search");
+    await says(line("TMDB"));
+  });
+
+  it.each(cases)("music: %s", async (_name, failure, line) => {
+    writes.POST = failure;
+    await show(<MusicSearch initialQuery="Genesis" />);
+    await press("Search");
+    await says(line("MusicBrainz"));
+  });
+
+  it.each<[string, Failure]>([["a refusal", [400]], ["the server failed", SERVER], ["the connection dropped", DROPPED]])("Save to inbox: %s", async (_name, failure) => {
+    writes["POST /api/inbox"] = failure;
+    await screen.watchSearch([]);
+    await press("Save to inbox");
+    await says("Couldn’t save it. Try again.");
+    act(() => root.unmount());
+    root = createRoot(container);
+    await screen.musicSearch([]);
+    await press("Save to inbox");
+    await says("Couldn’t save it. Try again.");
+    expect(sent.filter((s) => s === "POST /api/inbox")).toHaveLength(2);
+  });
+});
+
+describe("a music write", () => {
+  const cases = (failed: string, nothing: string): [string, Failure, string][] => [
+    ["MusicBrainz is busy", [429], `MusicBrainz is busy. ${nothing}; try again in a moment.`],
+    ...COULDNT.map(([why, failure]): [string, Failure, string] => [why, failure, `${failed}. ${nothing}.`]),
+  ];
+  it.each(cases("Couldn't add Genesis", "Nothing was added"))("Add: %s", async (_name, failure, line) => {
+    writes["POST /api/music/artists"] = failure;
+    await screen.follow();
+    await says(line);
+    expect(text()).toContain("Retry");
+  });
+
+  it.each(cases("Couldn't open Genesis", "Nothing changed"))("Open: %s", async (_name, failure, line) => {
+    writes["POST /api/music/artists"] = failure;
+    await screen.musicSearch([{ ...ARTIST, followed: { artistId: "a1", state: "want" } }]);
+    await press("Open Genesis (band)");
+    await says(line);
+  });
+
+  it.each(cases("Couldn't change what you keep of Genesis", "Nothing changed"))("a chip: %s", async (_name, failure, line) => {
+    writes["POST /api/music/artists"] = [200, FOLLOWED];
+    await screen.follow();
+    await says("Following Genesis");
+    writes["POST /api/music/artists"] = failure;
+    await press("EPs");
+    await says(line);
+  });
+
+  it.each<[string, Failure]>([...COULDNT, ["a 409", [409, { error: "internal words" }]]])("Not for me: %s", async (_name, failure) => {
+    writes["POST /api/music/artists"] = [200, FOLLOWED];
+    writes["POST /api/music/not-for-me"] = failure;
+    await screen.follow();
+    await press("Not for me: Foxtrot");
+    await says("Couldn't take Foxtrot off. Nothing changed.");
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("a comics write", () => {
+  it.each<[string, Failure]>([["a 400", [400, { error: "internal words" }]], ...COULDNT])("a mark: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await screen.spine();
+    await click("button.chk");
+    await says("That didn't save");
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+    expect(document.querySelector("button.chk")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("a mark's Undo, refused with a reason, says only that it couldn't, and the row stays read", async () => {
+    writes.POST = [200, { ok: true, prior: null }];
+    await screen.spine();
+    await click("button.chk");
+    await says("#1 read");
+    writes.POST = [409, { error: "internal words" }];
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+    expect(document.querySelector("button.chk")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400, { error: "internal words" }]], ...COULDNT])("a range: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await screen.range();
+    await reads('[role="dialog"] [role="alert"]', "That didn't save. Check your connection and try again.");
+    expect(text()).not.toContain("internal words");
+  });
+
+  it("a range's Undo, refused with a reason, says only that it couldn't, and the rows stay read", async () => {
+    writes = { POST: [200, { inserted: [1, 2], skipped: 0 }], DELETE: [409, { error: "internal words" }] };
+    await screen.range();
+    await says("2 issues marked read");
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+    expect([...document.querySelectorAll("button.chk")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ...COULDNT])("Change date: %s", async (_name, failure) => {
+    writes.PATCH = failure;
+    await screen.spine(true);
+    await press("More for Thor (1966) #1");
+    await press("Change date");
+    await press("Save");
+    await reads('[role="dialog"] [role="alert"]', "That didn't save. Check your connection and try again.");
+  });
+
+  it("Change date's Undo, refused with a reason, says only that it couldn't", async () => {
+    writes.PATCH = [200, { ok: true, prior: null }];
+    await screen.spine(true);
+    await press("More for Thor (1966) #1");
+    await press("Change date");
+    await press("Save");
+    await says("#1 read");
+    writes.POST = [409, { error: "internal words" }];
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+  });
+
+  it.each<[string, Failure]>([...COULDNT, ["a 409", [409, { error: "internal words" }]]])("Up next: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<QueueButton runId="r" title="Thor" ordinal={null} />);
+    await press("Add Thor to Up next");
+    await says("Couldn't add Thor to Up next.");
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ...COULDNT])("Add issues, the check: %s", async (_name, failure) => {
+    writes.dryRun = failure;
+    await screen.addIssues();
+    await says("Couldn't check your catalog. Your lines are still here.");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ...COULDNT])("Add issues, the confirm: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await screen.confirmIssues();
+    await says("Couldn't add them. Your lines are still here.");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ...COULDNT])("issue search: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<IssueSearch runId="thor" staged={new Set()} placed={new Set()} onToggle={() => {}} onAnswer={() => {}} onTypeInstead={() => {}} />);
+    await fill("#issue-q", "thor 1");
+    await press("Search");
+    await says("Metron didn't respond.");
+  });
+});
+
+describe("a watch view", () => {
+  const taken: Failure = [409, { error: "A view is called that already." }];
+  const make = async () => {
+    await show(<ViewsRow views={[]} current={null} filter={{}} filtered={false} />);
+    await press("+ New view");
+    await fill(".view-name input", "Epics");
+    await click('.view-name button[type="submit"]');
+  };
+  const rename = async () => {
+    await screen.views();
+    await press("Options for Sci-fi");
+    await press("Rename…");
+    await fill(".view-name input", "Epics");
+    await click('.view-name button[type="submit"]');
+  };
+
+  it.each<[string, () => Promise<void>]>([["make", make], ["rename", rename]])("%s: a name in use says the reason under the field", async (_name, go) => {
+    writes = { POST: taken, PATCH: taken };
+    await go();
+    await reads('.view-name [role="alert"]', "A view is called that already.");
+  });
+
+  it.each<[string, () => Promise<void>, string]>([["make", make, "Couldn't make Epics."], ["rename", rename, "Couldn't rename Sci-fi."]])(
+    "%s: refused with no reason, its own line and no request named", async (_name, go, line) => {
+      writes = { POST: [409], PATCH: [409] };
+      await go();
+      await says(line);
+      expect(text()).not.toContain("/api/watch/views");
+    });
+
+  const remove = async () => {
+    await screen.views();
+    await press("Options for Sci-fi");
+    await press("Delete view");
+  };
+  const writesOf: [string, () => Promise<void>, string][] = [
+    ["make", make, "Couldn't make Epics."],
+    ["rename", rename, "Couldn't rename Sci-fi."],
+    ["delete", remove, "Couldn't delete Sci-fi."],
+    ["a title", screen.putBack, "Couldn't put Dune back."],
+  ];
+  const failures: [string, Failure][] = [["a refusal", [404, { error: "no such view" }]], ["the server failed", SERVER], ["the connection dropped", DROPPED]];
+
+  it.each(writesOf.flatMap(([name, go, line]) => failures.map(([why, failure]) => ({ name, why, failure, go, line }))))(
+    "$name: $why", async ({ failure, go, line }) => {
+      writes = { POST: failure, PATCH: failure, DELETE: failure };
+      await go();
+      await says(line);
+      expect(text()).toContain("Retry");
+      expect(text()).not.toContain("no such view");
+    });
+});
+
+describe("a watch mark", () => {
+  it.each<[string, Failure]>([["a 400", [400]], ...COULDNT, ["a 409", [409, { error: "internal words" }]]])("%s", async (_name, failure) => {
+    writes.POST = failure;
+    await screen.markWatched();
+    await says("Dune watched didn't save");
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+  });
+});
+
+describe("the shell", () => {
+  it.each<[string, Failure, string, string]>([
+    ["a reason", [400, { error: "that is too long" }], ".field-err", "that is too long"],
+    ["no reason", [400], ".field-err", EMPTY_NOTE],
+    ["another refusal", [409, { error: "internal words" }], ".capture-failed", "Couldn't save it. Your note is still here."],
+    ["the server failed", SERVER, ".capture-failed", "Couldn't save it. Your note is still here."],
+    ["the connection dropped", DROPPED, ".capture-failed", "Couldn't save it. Your note is still here."],
+  ])("Capture: %s", async (_name, failure, where, line) => {
+    writes.POST = failure;
+    await screen.capture();
+    await reads(where, line);
+    expect(document.querySelector("textarea")!.value).toBe("Priest's Black Panther");
+  });
+
+  it.each(COULDNT)("the parked review's end: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<ParkedDone parked={2} />);
+    await press("Done reviewing");
+    await says("Couldn't record the review.");
+  });
+
+  it.each<[string, Failure]>([["a 400", [400]], ["the server failed", SERVER], ["the connection dropped", DROPPED]])("the parked cadence and reading pace: %s", async (_name, failure) => {
+    writes.PATCH = failure;
+    await show(<ParkedReviewSetting initial="quarterly" />);
+    await press("Monthly");
+    await says("Couldn't save Review parked items. It's back to what it was.");
+    expect([...document.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)).toEqual(["Quarterly"]);
+    act(() => root.unmount());
+    root = createRoot(container);
+    await show(<PaceSettings initial={{ minutesPerDay: 45, wordsPerMinute: 185, wordsPerPage: 275 }} year={YEAR} />);
+    await press("Increase minutes a day");
+    await says("Couldn't save your reading pace");
+    expect(document.querySelector("output")!.textContent).toBe("45");
+  });
+
+  it("a setting's Undo, refused with a reason, says only that it couldn't", async () => {
+    writes.PATCH = [200, {}];
+    await show(<PlanOpensSetting initial={5} />);
+    await press("Increase weeks before the next quarter");
+    await says("Undo");
+    writes.PATCH = [409, { error: "internal words" }];
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+    expect(document.querySelector("output")!.textContent).toBe("6");
+  });
+});
+
+describe("an Undo refused says the route's reason", () => {
+  const refusal: Failure = [409, { error: REFUSED }];
+  const CHANGE = [200, { ok: true, change: {} }] as Failure;
+  it.each<[string, () => Promise<void>]>([
+    ["add to a shelf", async () => {
+      writes = { POST: [200, { change: { shelfId: "s", name: "Epics", created: true, added: ["movie-1"] } }], PATCH: refusal };
+      await screen.shelf();
+    }],
+    ["a parked title", async () => {
+      writes = { POST: CHANGE, DELETE: refusal };
+      await show(<ParkedTitleRow title={{ id: "movie-1", kind: "movie", name: "Arrival", midWay: false }}>Arrival</ParkedTitleRow>);
+      await press("To watch: Arrival");
+    }],
+    ["a person's other work", async () => {
+      writes = { POST: [200, { ok: true, titleId: "movie-2", name: "Dune", change: {} }], DELETE: refusal };
+      await screen.person();
+    }],
+    ["an add from watch search", async () => {
+      writes = { "POST /api/watch/titles": [200, { ok: true, titleId: "movie-1", name: "Dune", status: "to_watch", change: {} }], DELETE: refusal };
+      await screen.watchSearch([FOUND]);
+      await press("Add Dune (1984)");
+    }],
+    ["a watch view", async () => {
+      writes = { PATCH: CHANGE, "POST /api/watch/views": refusal };
+      await screen.putBack();
+    }],
+    ["a watch mark", async () => {
+      writes = { POST: [200, { change: { appended: 1 } }], DELETE: refusal };
+      await screen.markWatched();
+    }],
+    ["add issues", async () => {
+      writes = {
+        POST: [200, { ok: true, after: 0, created: [1], restored: [], skipped: [], revived: [], context: { run: { id: "thor", title: "Thor" }, placements: [] }, note: null, rules: [] }],
+        DELETE: refusal,
+      };
+      await screen.confirmIssues();
+    }],
+    ["the parked review's end", async () => {
+      writes = { POST: CHANGE, DELETE: refusal };
+      await show(<ParkedDone parked={2} />);
+      await press("Done reviewing");
+    }],
+    ["a music follow", async () => {
+      writes = { "POST /api/music/artists": [200, FOLLOWED], DELETE: refusal };
+      await screen.follow();
+    }],
+    ["Not for me", async () => {
+      writes = { "POST /api/music/artists": [200, FOLLOWED], "POST /api/music/not-for-me": CHANGE, DELETE: refusal };
+      await screen.follow();
+      await press("Not for me: Foxtrot");
+      await says("Foxtrot taken off");
+    }],
+  ])("%s", async (_name, go) => {
+    await go();
+    await press("Undo");
+    await says(REFUSED);
+    expect(text()).toContain("Couldn't undo");
+  });
 });

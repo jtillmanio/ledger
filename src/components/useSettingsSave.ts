@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
+import { send } from "@/lib/send";
 
 const SAVE_AFTER_MS = 500;
 
+/** Nothing is awaited before the request is made: a save sent as the page goes must be out by then. */
 async function patch(body: object) {
-  const res = await fetch("/api/settings", {
-    method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true,
-  });
+  const res = await send("/api/settings", "PATCH", body, { keepalive: true });
   if (!res.ok) throw new Error(`settings PATCH ${res.status}`);
 }
 
@@ -71,7 +71,7 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
     .filter((k) => latest.current[k] !== due(k) || recheck(k));
 
   /** Sends what is unsent, in the same tick: the request is made before this returns. */
-  async function send() {
+  async function sendUnsent() {
     const keys = unsent();
     if (keys.length === 0) return;
     const save = ++count.current;
@@ -120,12 +120,12 @@ export function useSettingsSave<K extends string>(initial: Numbers<K>, { failed,
 
   function saveInTurn() {
     stopTimer();
-    queue.current = queue.current.then(send);
+    queue.current = queue.current.then(sendUnsent);
   }
 
   function saveNow() {
     stopTimer();
-    queue.current = Promise.all([queue.current, send()]);
+    queue.current = Promise.all([queue.current, sendUnsent()]);
   }
 
   function change(next: Partial<Numbers<K>>) {

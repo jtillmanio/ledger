@@ -7,6 +7,15 @@
 export type Refused = { ok: false; status: number; error: string | null; body: Record<string, unknown> };
 export type Answer<T> = { ok: true; body: T } | Refused;
 
+/** What `send` throws on a 5xx: a plain `Error` by name. Its message is internal; `answer` is what the route said. */
+class ServerFailed extends Error {
+  readonly answer: Refused;
+  constructor(message: string, answer: Refused) {
+    super(message);
+    this.answer = answer;
+  }
+}
+
 /**
  * One write. A refusal (400, 404, 409…) comes back as `ok: false`. A server error, a dropped connection and a 2xx that
  * isn't JSON throw, so a caller's one `catch` says *couldn't*, with a Retry. What they throw is internal: never show it.
@@ -20,12 +29,28 @@ export async function send<T = Record<string, unknown>>(
   const res = await fetch(url, {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal, keepalive,
   });
-  if (res.status >= 500) throw new Error(`${method} ${url} ${res.status}`);
   // Read before it is parsed: a connection that drops here, or an abort, isn't a body that says nothing.
   const text = await res.text();
   if (res.ok) return { ok: true, body: JSON.parse(text) as T };
   const said = fields(text);
-  return { ok: false, status: res.status, error: typeof said.error === "string" && said.error.trim() ? said.error : null, body: said };
+  const refused: Refused = {
+    ok: false, status: res.status, error: typeof said.error === "string" && said.error.trim() ? said.error : null, body: said,
+  };
+  if (res.status >= 500) throw new ServerFailed(`${method} ${url} ${res.status}`, refused);
+  return refused;
+}
+
+/**
+ * `send` for a route that asks an outside service, whose 5xx says why (TMDB failing is a 502, no key a 503): it comes
+ * back as a refusal too. Only a dropped connection and an answer that can't be read throw.
+ */
+export async function sendOutside<T = Record<string, unknown>>(...args: Parameters<typeof send>): Promise<Answer<T>> {
+  try {
+    return await send<T>(...args);
+  } catch (e) {
+    if (e instanceof ServerFailed) return e.answer;
+    throw e;
+  }
 }
 
 /** A refusal's fields; none when its body isn't a JSON object. */

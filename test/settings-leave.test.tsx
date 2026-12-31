@@ -104,6 +104,13 @@ describe.each(SETTINGS)("$name, as the page goes", ({ node, noun, key, start }) 
     expect(leave()).toEqual([{ [key]: 9 }]);
   });
 
+  // Task 6.78: without `keepalive` the browser drops the request with the page.
+  it("marks the save it sends so that it finishes as the page closes", () => {
+    press("Increase", noun);
+    leave();
+    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).keepalive)).toEqual([true]);
+  });
+
   it("sends nothing when nothing changed, or a second time for the same change", async () => {
     expect(leave()).toEqual([]);
     press("Increase", noun);

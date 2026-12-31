@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useUndo } from "@/components/Undo";
+import { sendOutside } from "@/lib/send";
 import {
   checkedWords, foundWords, nothingNew, SEASONS_BULK_LIMIT, seasonsFailureWords, type FoundShow,
 } from "@/lib/watch-seasons";
@@ -54,13 +55,6 @@ export default function CheckNewSeasons({ shows, checkedAt, now, titleIds, label
   const date = checkedWords(at, new Date(fresh && at === fresh ? fresh : now));
   const accessible = label === "Check now" ? `Check now for new seasons${name ? `, ${name}` : ""}` : undefined;
 
-  async function post(body: unknown): Promise<{ res: Response; json: Answer | null }> {
-    const res = await fetch("/api/watch/seasons", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-    });
-    return { res, json: (await res.json().catch(() => null)) as Answer | null };
-  }
-
   async function check() {
     if (held.current) return;
     held.current = true;
@@ -75,9 +69,15 @@ export default function CheckNewSeasons({ shows, checkedAt, now, titleIds, label
     let queue: string[] | null = titleIds ?? null;
     try {
       for (;;) {
-        const { res, json } = await post(queue === null ? {} : { titleIds: queue.slice(0, SEASONS_BULK_LIMIT) });
-        if (!res.ok || !json?.ok) {
-          setProblem(seasonsFailureWords(res.status, json?.retryIn));
+        const batch = queue === null ? {} : { titleIds: queue.slice(0, SEASONS_BULK_LIMIT) };
+        const res = await sendOutside<Answer>("/api/watch/seasons", "POST", batch);
+        if (!res.ok) {
+          setProblem(seasonsFailureWords(res.status, res.body.retryIn as number | undefined));
+          return;
+        }
+        const json = res.body;
+        if (!json.ok) {
+          setProblem(seasonsFailureWords(200, json.retryIn));
           return;
         }
         found.push(...json.found);
