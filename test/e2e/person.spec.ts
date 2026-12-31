@@ -187,6 +187,64 @@ test("Add these to a shelf… copies the page onto a new title shelf in page ord
   await expect.poll(onShelf).toEqual([]);
 });
 
+// 6.106 (TASK-418): with the keyboard, the search and each add hand focus on, and Undo gives it back.
+
+/** Two films they made that the watchlist lacks, the first credited in two roles. */
+const SECOND = { id: "movie-873105", tmdbId: 873105, name: "Sicario E2E", year: 2015 };
+const found = (r: typeof OTHER, role: string) =>
+  ({ id: r.id, role, kind: "movie", tmdbId: r.tmdbId, name: r.name, year: r.year, posterPath: null });
+const addOf = (page: Page, r: typeof OTHER, nth = 0) =>
+  page.locator(".person-other").getByRole("button", { name: `Add ${r.name} (${r.year})` }).nth(nth);
+const otherHeading = (page: Page) => page.getByRole("heading", { level: 2, name: "Their other work" });
+
+async function find(page: Page, results: unknown[]) {
+  await page.route(OTHER_API, (route) => json(route, 200, { status: "ok", imageBase: "https://image.tmdb.org/t/p/", results }));
+  await page.goto(href);
+  const button = page.getByRole("button", { name: "Find their other work" });
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+test("Find their other work hands focus to the first Add; each add to the next title's, then the heading; Undo returns it (6.106, AC-1)", ONCE, async ({ page }) => {
+  await page.route(ADD_API, (route) => json(route, 200, route.request().method() === "POST"
+    ? { ok: true, name: JSON.parse(route.request().postData()!).tmdbId === OTHER.tmdbId ? OTHER.name : SECOND.name, change: { stub: true } }
+    : { ok: true }));
+  // Enemy is listed twice, so both its rows leave at once.
+  await find(page, [found(OTHER, "director"), found(SECOND, "director"), found(OTHER, "cast")]);
+  await expect(addOf(page, OTHER)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(addOf(page, OTHER)).toHaveCount(0);
+  await expect(addOf(page, SECOND)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(addOf(page, OTHER)).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(addOf(page, SECOND)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".person-other .results")).toHaveCount(0);
+  await expect(otherHeading(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(addOf(page, SECOND)).toBeFocused();
+});
+
+test("a search that finds nothing hands focus to the heading (6.106, AC-1)", ONCE, async ({ page }) => {
+  await find(page, []);
+  await expect(page.locator(".person-other")).toContainText("is in your watchlist");
+  await expect(otherHeading(page)).toBeFocused();
+});
+
+test("a refused add leaves focus on the button pressed (6.106, AC-3)", ONCE, async ({ page }) => {
+  await page.route(ADD_API, (route) => route.abort());
+  await find(page, [found(OTHER, "director"), found(SECOND, "director")]);
+  await expect(addOf(page, OTHER)).toBeFocused();
+  await addOf(page, SECOND).focus();
+  await page.keyboard.press("Enter");
+  await expect(toast(page)).toContainText(`Couldn't add ${SECOND.name}. Nothing was added.`);
+  await expect(addOf(page, SECOND)).toBeFocused();
+});
+
 /** A screenshot in each theme: a test tagged `@at-` gets no second theme from `screenshot`, so the dark one is here. */
 async function shots(page: Page, info: TestInfo, name: string) {
   await screenshot(page, info, name);

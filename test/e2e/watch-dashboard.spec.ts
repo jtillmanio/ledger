@@ -207,6 +207,21 @@ test("an Also line's own mark marks its season, with Undo (AC-2)", ONCE, async (
     .toEqual([{ status: "watching" }]);
 });
 
+test("an Also line marked with the keyboard hands focus to the page's heading, and Undo returns it (6.106, AC-1)", ONCE, async ({ page }) => {
+  await db((sql) => sql`INSERT INTO season_status (season_id, status, started_on) VALUES (${`${ROBOT}-s2`}, 'watching', ${today()})`);
+  await page.goto("/watch");
+  await expect(nowSlot(page).locator(".now-name")).toHaveText("Mr. Robot");
+  const also = nowSlot(page).getByRole("button", { name: "Mark S2 watched, Andor" });
+  await hydrated(also);
+  await also.focus();
+  await page.keyboard.press("Enter");
+  // Andor's two seasons are watched, so its line goes, and there is no other.
+  await expect(also).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(also).toBeFocused();
+});
+
 test("Start S3 opens Lost's season 3 and writes nothing; a film's Start opens its sheet (AC-3)", ONCE, async ({ page }) => {
   const writes: string[] = [];
   page.on("request", (r) => { if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`); });

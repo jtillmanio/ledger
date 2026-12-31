@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import type { OtherWork, OtherWorkAnswer } from "@/app/api/watch/person/[id]/route";
 import Cover from "@/components/Cover";
+import { comesBack, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 import { send } from "@/lib/send";
 import { ROLES } from "@/lib/watch-person";
@@ -19,6 +20,11 @@ type Phase =
   | { phase: "error"; message: string };
 
 const rowName = (r: OtherWork) => (r.year ? `${r.name} (${r.year})` : r.name);
+
+// Where focus goes when a button here leaves (6.106): the heading, and after a search the first *Add*.
+const HEADING = ".person-other > h2";
+const ADD: HandOnTo = { kind: "other-add", rest: [HEADING] };
+const FIND: HandOnTo = { kind: "other-find", rest: [`.person-other [data-hand-on="${ADD.kind}"]`, HEADING] };
 
 /**
  * *Their other work* on a person's page (task 8.10, TASK-206; F-54, frame B31): a search you start. Nothing is asked
@@ -79,6 +85,7 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
         undo: async () => {
           const back = await send("/api/watch/titles", "DELETE", { change: body.change });
           if (!back.ok) throw refusedUndo(back);
+          comesBack(`other-add:${r.role}-${r.id}`);
           setAdded((s) => {
             const next = new Set(s);
             next.delete(r.id);
@@ -99,13 +106,13 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
 
   return (
     <section className="person-other" aria-labelledby={`${uid}h`}>
-      <h2 className="s" id={`${uid}h`}>Their other work</h2>
+      <h2 className="s" id={`${uid}h`} tabIndex={-1}>Their other work</h2>
       {state.phase !== "ok" && (
         <>
-          <button type="button" className="btn sec person-find" aria-disabled={pending ? true : undefined}
+          <HandOnButton focusId="other-find" to={FIND} className="btn sec person-find" aria-disabled={pending ? true : undefined}
             onClick={() => void find()}>
             {pending ? "Looking them up…" : state.phase === "error" ? "Try again" : "Find their other work"}
-          </button>
+          </HandOnButton>
           {state.phase === "idle" && (
             <p className="lede person-find-cap">
               A TMDB search for the films {name} directed or starred in and the shows they created, if they
@@ -150,8 +157,9 @@ export default function PersonOtherWork({ personId, name }: { personId: string; 
                     </span>
                   </div>
                   <div className="wact">
-                    <button type="button" className="btn sm res-add" aria-label={`Add ${rowName(r)}`}
-                      aria-disabled={busy !== null ? true : undefined} onClick={() => void add(r)}>Add</button>
+                    <HandOnButton focusId={`other-add:${r.role}-${r.id}`} to={ADD} className="btn sm res-add"
+                      aria-label={`Add ${rowName(r)}`} aria-disabled={busy !== null ? true : undefined}
+                      onClick={() => void add(r)}>Add</HandOnButton>
                   </div>
                 </li>
               ))}

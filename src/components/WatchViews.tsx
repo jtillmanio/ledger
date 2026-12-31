@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, lazy, Suspense, useContext, useState } from "react";
+import { createContext, lazy, Suspense, useContext, useRef, useState } from "react";
+import { comesBack, HandOn, HandOnButton, useArrival, type HandOnTo } from "@/components/HandOn";
 import Menu, { type MenuItem } from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 import type { ViewChange } from "@/db/watch-view-writes";
@@ -40,6 +41,11 @@ async function undoChange(change: ViewChange) {
 
 const viewPath = (id: string) => `/api/watch/views/${encodeURIComponent(id)}`;
 
+/** The open view's chip: where focus goes when a view's last row leaves (6.106). */
+const CHIP = '.view-chips [aria-current="true"]';
+const MORE: HandOnTo = { kind: "row-more", rest: [CHIP] };
+const PUT_BACK: HandOnTo = { kind: "put-back", rest: [CHIP] };
+
 /** Whether the page shows that view now. */
 const showing = (id: string) =>
   typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === id;
@@ -62,6 +68,9 @@ export function ViewsRow({ views, current, filter, filtered }: {
   const undo = useUndo();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const saving = filtered && !current;
+  // *Delete view* takes its ⋯ away: focus ends on *All*, and its Undo on the view's ⋯.
+  const row = useRef<HTMLDivElement>(null);
+  useArrival(current ? `view:${current.id}` : "views:all", row, current ? ".view-more" : '[aria-current="true"]');
 
   /** *Save view* or *New view*: answers the refusal's words for the field, or null once it is made. */
   async function create(name: string, filters: WatchFilter): Promise<string | null> {
@@ -127,9 +136,11 @@ export function ViewsRow({ views, current, filter, filtered }: {
         detail: "no title changed",
         undo: async () => {
           await undoChange(change);
+          comesBack(`view:${view.id}`);
           router.push(watchViewHref(view.id));
         },
       });
+      comesBack("views:all");
       router.push(WATCH_LIST_PATH);
     } catch {
       undo.fail({ label: `Couldn't delete ${view.name}.`, retry: () => void remove(view) });
@@ -142,7 +153,7 @@ export function ViewsRow({ views, current, filter, filtered }: {
   ] : [];
 
   return (
-    <div className="chips view-chips" role="group" aria-label="Saved views">
+    <div ref={row} className="chips view-chips" role="group" aria-label="Saved views">
       {/* All is the list as filtered now; from a view, the whole list. */}
       <Link href={current ? WATCH_LIST_PATH : watchFilterHref(filter)} prefetch={false} className="chip"
         aria-current={current ? undefined : "true"}>All</Link>
@@ -195,7 +206,9 @@ function afterSheet(go: () => void): null {
 function useTitleWrite() {
   const router = useRouter();
   const undo = useUndo();
-  return async function write(view: ViewName, titleId: string, verb: "add" | "remove" | "putBack", label: string, failed: string) {
+  /** `back`: the id of the control that left with its row, which the Undo gives focus back to. */
+  return async function write(view: ViewName, titleId: string, verb: "add" | "remove" | "putBack", label: string, failed: string,
+    back: string | null) {
     const go = async (): Promise<void> => {
       try {
         const res = await send<Made>(viewPath(view.id), "PATCH", { titleId, [verb]: true });
@@ -205,6 +218,7 @@ function useTitleWrite() {
           label,
           undo: async () => {
             await undoChange(change);
+            if (back) comesBack(back);
             router.refresh();
           },
         });
@@ -228,24 +242,26 @@ export function TitleViewMenu({ titleId, name }: { titleId: string; name: string
   const write = useTitleWrite();
   const [picking, setPicking] = useState<HTMLElement | null>(null);
   const others = views.filter((v) => v.id !== current?.id);
+  // *Remove* takes the row, and the ⋯ with it: the menu has focus on the ⋯ as it runs the item.
+  const focusId = `more:${current?.id ?? "list"}:${titleId}`;
   const items: MenuItem[] = [
     ...(others.length ? [{ label: "Add to view…", onSelect: (opener: HTMLButtonElement) => setPicking(opener) }] : []),
     ...(current ? [{
       label: "Remove from this view",
-      onSelect: () => void write(current, titleId, "remove", `Removed ${name} from ${current.name}`, `Couldn't remove ${name} from ${current.name}.`),
+      onSelect: () => void write(current, titleId, "remove", `Removed ${name} from ${current.name}`, `Couldn't remove ${name} from ${current.name}.`, focusId),
     }] : []),
   ];
   if (!items.length) return null;
   return (
-    <span className="row-more">
+    <HandOn focusId={focusId} to={MORE} className="row-more">
       <Menu label={`More for ${name}`} className="row-more-btn" items={items}>⋯</Menu>
       {picking && (
         <Suspense fallback={null}>
           <PickViewSheet title={name} views={others} opener={picking} onClose={() => setPicking(null)}
-            onPick={(view) => void write(view, titleId, "add", `Added ${name} to ${view.name}`, `Couldn't add ${name} to ${view.name}.`)} />
+            onPick={(view) => void write(view, titleId, "add", `Added ${name} to ${view.name}`, `Couldn't add ${name} to ${view.name}.`, null)} />
         </Suspense>
       )}
-    </span>
+    </HandOn>
   );
 }
 
@@ -254,10 +270,11 @@ export function PutBack({ titleId, name }: { titleId: string; name: string }) {
   const { current } = useContext(ViewsContext);
   const write = useTitleWrite();
   if (!current) return null;
+  const focusId = `put-back:${current.id}:${titleId}`;
   return (
-    <button type="button" className="btn sec put-back" aria-label={`Put back, ${name}`}
-      onClick={() => void write(current, titleId, "putBack", `Put ${name} back in ${current.name}`, `Couldn't put ${name} back.`)}>
+    <HandOnButton focusId={focusId} to={PUT_BACK} className="btn sec put-back" aria-label={`Put back, ${name}`}
+      onClick={() => void write(current, titleId, "putBack", `Put ${name} back in ${current.name}`, `Couldn't put ${name} back.`, focusId)}>
       Put back
-    </button>
+    </HandOnButton>
   );
 }

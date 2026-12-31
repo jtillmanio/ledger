@@ -71,7 +71,8 @@ export default async function FranchisePage({ params, searchParams }: Props) {
             ? <Link href={franchiseHref(d.parent.id)}>‹ {d.parent.name}</Link>
             : <Link href={FRANCHISES_PATH}>‹ Franchises</Link>}
         </p>
-        <h1 className="fr-title">
+        {/* Takes focus when the last row's button leaves (6.106). */}
+        <h1 className="fr-title" tabIndex={-1}>
           <span className="fr-swatch" style={{ background: `var(${hue})` }} aria-hidden="true" />
           <span>{d.name}</span>
         </h1>
