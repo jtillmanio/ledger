@@ -536,6 +536,7 @@ test.describe("Finished on In flight (2.2f)", () => {
     await toast.getByRole("button", { name: "Undo" }).click();
     // A mouse press, so no focus moves (6.106): the row is back.
     await expect(finish(page, "E2E Fin Alpha")).toBeVisible();
+    await expect(finish(page, "E2E Fin Alpha")).not.toBeFocused();
     expect(await reads("a")).toEqual([]);
     expect(await status("a")).toEqual({ status: "reading", started_on: "2026-01-15", finished_on: null });
     await expect.poll(() => counted(page, "In flight")).toBe(4);

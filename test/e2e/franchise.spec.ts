@@ -323,6 +323,12 @@ const removeIt = (page: Page, name: string) => verb(page, `Remove ${name} from $
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 /** SHOW joins SAGA as its fourth title, unplaced in story order. */
 const fourth = () => db((sql) => sql`INSERT INTO franchise_titles (franchise_id, title_id, release_ordinal) VALUES (${SAGA.id}, ${SHOW.id}, 4)`);
+/** The franchise writes the page has sent so far (an Undo is a POST, so it isn't counted). */
+function writes(page: Page) {
+  const sent: string[] = [];
+  page.on("request", (r) => { if (r.method() === "PATCH" && r.url().includes("/api/watch/franchises/")) sent.push(r.url()); });
+  return () => sent.length;
+}
 
 async function editing(page: Page, order: "release" | "chronological" = "release") {
   await page.goto(`/watch/franchise/${SAGA.id}?order=${order}`);
@@ -335,6 +341,7 @@ async function editing(page: Page, order: "release" | "chronological" = "release
 test("moving a title up three places takes three presses of ↑ Up and no Tab; at the top focus stays; Undo and ↓ Down keep it (6.106, AC-1, AC-2)", ONCE, async ({ page }) => {
   await fourth();
   await editing(page);
+  const sent = writes(page);
   const up = verb(page, `Move ${SHOW.name} up`);
   await up.focus();
   for (const order of [
@@ -346,13 +353,13 @@ test("moving a title up three places takes three presses of ↑ Up and no Tab; a
   }
   // At the top the button can do nothing: the press writes nothing and focus stays on the row.
   await expect(up).toHaveAttribute("aria-disabled", "true");
-  const top = await heldBy(SAGA.id);
   await page.keyboard.press("Enter");
   await expect(up).toBeFocused();
-  expect(await heldBy(SAGA.id)).toEqual(top);
   await page.keyboard.press("Control+z");
   await expect(names(page)).toHaveText([ONE.name, SHOW.name, TWO.name, THREE.name]);
   await expect(up).toBeFocused();
+  // Counted once the page has settled after the Undo: the three moves, and nothing for the press at the top.
+  expect(sent()).toBe(3);
 
   const down = verb(page, `Move ${ONE.name} down`);
   await press(page, down);
@@ -381,6 +388,13 @@ test("Place it hands focus to the next unplaced title, then the page's heading; 
   await expect(heading(page)).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(placeIt(page, SHOW.name)).toBeFocused();
+
+  // Edit mode draws its own *Place it*, among the row's verbs, and it hands on the same way.
+  await page.getByRole("button", { name: "Edit order" }).click();
+  await expect(removeIt(page, SHOW.name)).toBeVisible();
+  await press(page, placeIt(page, SHOW.name));
+  await expect(page.locator("[data-group=unplaced]")).toHaveCount(0);
+  await expect(heading(page)).toBeFocused();
 });
 
 test("Unplace and Remove hand focus to the next row, the row before, then the heading; Undo returns it, from the toast too (6.106, AC-1)", ONCE, async ({ page }) => {
@@ -414,12 +428,17 @@ test("Unplace and Remove hand focus to the next row, the row before, then the he
     if (route.request().headers()["rsc"]) await read;
     await route.fallback();
   });
+  const sent = writes(page);
   await press(page, removeIt(page, ONE.name));
   await expect(toast(page)).toContainText(`Removed ${ONE.name}`);
+  // Until the page has been read again, a press on another row does nothing.
+  await expect(removeIt(page, TWO.name)).toHaveAttribute("aria-disabled", "true");
+  await press(page, removeIt(page, TWO.name));
   await page.keyboard.press("F6");
   await expect(toast(page).getByRole("button", { name: "Undo" })).toBeFocused();
   release();
   await expect(names(page)).toHaveText([TWO.name, THREE.name, SHOW.name]);
+  expect(sent()).toBe(1);
   await page.keyboard.press("Enter");
   await expect(names(page)).toHaveText([ONE.name, TWO.name, THREE.name, SHOW.name]);
   await expect(removeIt(page, ONE.name)).toBeFocused();
