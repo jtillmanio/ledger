@@ -1,7 +1,7 @@
 ---
 id: TASK-371
 title: 6.78 The browser sends a write one way (2 of 4) — watch, comics and the shell
-status: In progress
+status: Done
 depends_on: [TASK-370]
 size: M
 model: sonnet
@@ -40,13 +40,13 @@ Watch, comics, capture and settings send their writes the one way.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim; this part takes its files off the named list):
+- [x] AC-1 (roadmap **Check:**, verbatim; this part takes its files off the named list):
 `npm test`: `send` answers a 400, 404 and 409 with the route's reason and throws
 on a 500 and on a dropped connection; a test fails when a component outside
 its named list builds a JSON write itself, and that list is empty at the end;
 and the component tests pass with their expected messages unchanged.
-- [ ] AC-2: No file listed below is on the test's named list.
-- [ ] AC-3: Marking an issue read and undoing it leaves the row exactly as it was, date and precision included.
+- [x] AC-2: No file listed below is on the test's named list.
+- [x] AC-3: Marking an issue read and undoing it leaves the row exactly as it was, date and precision included.
 
 ## Out of scope
 
@@ -68,6 +68,11 @@ and the component tests pass with their expected messages unchanged.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- For the books part: `sendOutside` exists, and which traps held → docs/tasks/TASK-372-send-books.md § Context
+- A run in flight that is queued reads *In Up next · #N* on its page, and the *Up next* tab doesn't list it → docs/tasks/TASK-391-comics-small-faults-lists.md § Context
+- Roadmap 6.78 isn't ticked here → not tracked: TASK-373 holds the whole Check and ticks it
+- Only the issue search has a test that its request carries the abort signal; the add-issues check and the watch and music searches pass the signal untested → not tracked: all four pass it, as they did before this task
 
 ## Plan
 
@@ -246,6 +251,8 @@ _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2026-12-30, an agent that didn't write it): files, level, `sendOutside` and the finding passed; three text fixes asked for (a refused setting must still throw; lines for a comics and a range mark refused with a 4xx; *Not for me* has no busy line) and seven notes. All taken.
 - Verify R1 PASS (2026-12-30): tsc, lint, `test:no-e2e` (289 files, 7550 tests, 20 skipped). Each planned break failed its test and was put back.
+- Spec R1 APPROVE (PR #739) | Audit R1 PASS (old source: only the `sendOutside` cases and the list fail) | UI R1 PASS (phone-390, desktop-1280; development data left as found). The audit named three gaps outside the ACs: two got tests (a view refused with no reason, a refused *Change date* Undo), each seen to fail; the third is in Follow-ups.
+- Verify R2 PASS (2026-12-30, with the three added cases): tsc, lint, `test:no-e2e` (289 files, 7553 tests, 20 skipped). Spec close-out check APPROVE.
 
 ## Blocked
 
@@ -253,7 +260,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (and the close-out check)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

@@ -696,6 +696,19 @@ describe("a comics write", () => {
     await reads('[role="dialog"] [role="alert"]', "That didn't save. Check your connection and try again.");
   });
 
+  it("Change date's Undo, refused with a reason, says only that it couldn't", async () => {
+    writes.PATCH = [200, { ok: true, prior: null }];
+    await screen.spine(true);
+    await press("More for Thor (1966) #1");
+    await press("Change date");
+    await press("Save");
+    await says("#1 read");
+    writes.POST = [409, { error: "internal words" }];
+    await press("Undo");
+    await says("Couldn't undo");
+    expect(text()).not.toContain("internal words");
+  });
+
   it.each<[string, Failure]>([...COULDNT, ["a 409", [409, { error: "internal words" }]]])("Up next: %s", async (_name, failure) => {
     writes.POST = failure;
     await show(<QueueButton runId="r" title="Thor" ordinal={null} />);
@@ -747,6 +760,14 @@ describe("a watch view", () => {
     await go();
     await reads('.view-name [role="alert"]', "A view is called that already.");
   });
+
+  it.each<[string, () => Promise<void>, string]>([["make", make, "Couldn't make Epics."], ["rename", rename, "Couldn't rename Sci-fi."]])(
+    "%s: refused with no reason, its own line and no request named", async (_name, go, line) => {
+      writes = { POST: [409], PATCH: [409] };
+      await go();
+      await says(line);
+      expect(text()).not.toContain("/api/watch/views");
+    });
 
   const remove = async () => {
     await screen.views();
