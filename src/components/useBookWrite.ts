@@ -10,7 +10,8 @@ import type { FinishOffer } from "@/db/follow-queries";
 import type { Decked, OnDeck } from "@/db/follow-writes";
 import { deckChip, offerChips } from "@/lib/follow-offer";
 import type { Precision } from "@/lib/format";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 /** `unlisted` (task 1.21, D-86) is shown and undone to, never chosen: no button sets it. `parked`
  * (task 5.15, D-105) is *Park*'s, put away on purpose. */
@@ -85,20 +86,15 @@ export function useBookWrite() {
   return useCallback(async ({
     bookId, status, name, was, detail, finish, start, copyId = null, onSaved, onUndone, refresh = true, action, onEnd,
   }: BookWriteArgs): Promise<{ refused: string } | { written: BookWritten; withNote: WithNote }> => {
-    const res = await fetch("/api/progress/book", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        bookId, status, ...(finish && { finish: toChoice(finish) }), ...(start && { start: toChoice(start) }),
-        ...(copyId !== null && { copyId }),
-      }),
+    const res = await send<BookWritten>("/api/progress/book", "POST", {
+      bookId, status, ...(finish && { finish: toChoice(finish) }), ...(start && { start: toChoice(start) }),
+      ...(copyId !== null && { copyId }),
     });
-    if (res.status === 400) {
-      const { error } = (await res.json()) as { error?: string };
-      return { refused: error ?? "the server refused it" };
+    if (!res.ok) {
+      if (res.status !== 400) throw new Error("status failed");
+      return { refused: res.error ?? "the server refused it" };
     }
-    if (!res.ok) throw new Error("status failed");
-    const written = (await res.json()) as BookWritten;
+    const written = res.body;
     onSaved?.(written);
     if (refresh) router.refresh();
     // *On deck: <title>* first, when the finish placed the series' next book: it takes the toast's one chip slot (task 5.36, D-218).
@@ -121,12 +117,8 @@ export function useBookWrite() {
     const label = `${name}: ${NAMES[status]}`;
     /** The status's undo, and with `note` the note written on top of it, in one request. */
     const undo = (note?: unknown) => async () => {
-      const back = await fetch("/api/progress/book", {
-        method: "DELETE",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ change: written.change, ...(note !== undefined && { note }) }),
-      });
-      if (!back.ok) throw await undoError(back);
+      const back = await send("/api/progress/book", "DELETE", { change: written.change, ...(note !== undefined && { note }) });
+      if (!back.ok) throw refusedUndo(back);
       // The read is gone: a sorter placing it closes, having written nothing, and so does its Follow… sheet.
       if (appended !== null) sorter?.cancel(appended);
       followOffer?.cancel(bookId);
@@ -143,13 +135,9 @@ export function useBookWrite() {
       onEnd,
     });
     const withNote: WithNote = async (text) => {
-      const res = await fetch("/api/progress/book/note", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ bookId, note: text }),
-      });
+      const res = await send<{ change: { note: string | null } }>("/api/progress/book/note", "POST", { bookId, note: text });
       if (!res.ok) throw new Error("note failed");
-      const { change: note } = (await res.json()) as { change: { note: string | null } };
+      const { change: note } = res.body;
       // One toast at a time: this entry replaces the status's, and its Undo takes back both.
       push({ label, detail: note.note === null ? "Reason cleared" : "Reason saved", undo: undo(note) });
     };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { CopyChange } from "@/db/book-copy-writes";
+import { send } from "@/lib/send";
 import { UndoRefused } from "@/lib/undo-refusal";
 
 /** A copy you can say you own (task 5.17, D-132). The ebook is Calibre's (`calibre_id`, D-90), never toggled. */
@@ -31,18 +32,11 @@ export class CopyRefused extends UndoRefused {}
 
 /** One write to `/api/books/owned` (tasks 5.17, 5.53), answering its body. Throws `CopyRefused` on a 409 with words, a plain error on any other failure. */
 export async function sendCopies<T>(method: "POST" | "PATCH", body: unknown): Promise<T> {
-  const res = await fetch("/api/books/owned", {
-    method,
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (res.status === 409) {
-    const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    // With no words it is a plain failure, so an Undo shows its first line alone (task 6.70).
-    if (error) throw new CopyRefused(error);
-  }
-  if (!res.ok) throw new Error(`copies failed: ${res.status}`);
-  return (await res.json()) as T;
+  const res = await send<T>("/api/books/owned", method, body);
+  if (res.ok) return res.body;
+  // With no words it is a plain failure, so an Undo shows its first line alone (task 6.70).
+  if (res.status === 409 && res.error) throw new CopyRefused(res.error);
+  throw new Error(`copies failed: ${res.status}`);
 }
 
 /** Take back one copy's write, by the change it answered. Rejects, changing nothing, when something moved on. */

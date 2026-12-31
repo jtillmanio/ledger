@@ -6,7 +6,8 @@ import type { SortItem } from "@/components/ThisOrThat";
 import { useUndo, type OfferChip } from "@/components/Undo";
 import type { SorterRead } from "@/app/api/progress/book/rank/route";
 import type { RankChange } from "@/db/book-read-writes";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 // The sheet loads only when it opens, so it adds nothing to a route's first load (the performance budget).
 const ThisOrThat = lazy(() => import("@/components/ThisOrThat"));
@@ -49,12 +50,19 @@ const item = (r: SorterRead): SortItem => ({
   id: r.readId !== null ? `r${r.readId}` : `b${r.bookId}`, title: r.title, sub: r.sub, cover: r.cover, pending: r.pending,
 });
 
-async function call(method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
-  const res = await fetch(url, {
-    method, ...(body !== undefined && { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  });
-  if (!res.ok) throw await undoError(res);
-  return res.json();
+const API = "/api/progress/book/rank";
+
+/** The read a finish made and its year's ranked reads. */
+async function load(readId: number) {
+  const res = await fetch(`${API}?readId=${readId}`);
+  if (!res.ok) throw new Error(`rank ${res.status}`);
+  return res.json() as Promise<{ read: SorterRead; ranked: SorterRead[] }>;
+}
+
+async function write(method: "POST" | "DELETE", body: unknown) {
+  const res = await send<{ change: RankChange }>(API, method, body);
+  if (!res.ok) throw refusedUndo(res);
+  return res.body;
 }
 
 /**
@@ -96,8 +104,8 @@ export function RankSorterProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!open || (open.subject && open.ranked) || open.readId === null) return;
     const { key, readId } = open;
-    call("GET", `/api/progress/book/rank?readId=${readId}`)
-      .then((body: { read: SorterRead; ranked: SorterRead[] }) => {
+    load(readId)
+      .then((body) => {
         if (current.current?.key === key) setLoaded({ key, subject: body.read, ranked: body.ranked });
       })
       .catch(() => {
@@ -119,13 +127,13 @@ export function RankSorterProvider({ children }: { children: React.ReactNode }) 
   async function place(rank: number) {
     const args = current.current!;
     const target = args.readId !== null ? { readId: args.readId } : { bookId: args.bookId };
-    const { change } = await call("POST", "/api/progress/book/rank", { ...target, rank }) as { change: RankChange };
+    const { change } = await write("POST", { ...target, rank });
     const now = change.after.find((r) => r.readId === change.readId)?.rank ?? rank;
     push({
       label: `Ranked ${args.title}`,
       detail: `rank ${now} of ${change.left.length} in ${change.year ?? args.year}`,
       undo: async () => {
-        await call("DELETE", "/api/progress/book/rank", { change });
+        await write("DELETE", { change });
         router.refresh();
       },
       offer: args.rest?.length ? args.rest : undefined,

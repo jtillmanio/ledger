@@ -24,7 +24,7 @@ class ServerFailed extends Error {
  * `keepalive` lets a save finish as the page closes.
  */
 export async function send<T = Record<string, unknown>>(
-  url: string, method: "POST" | "PATCH" | "DELETE", body: unknown, { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {},
+  url: string, method: "POST" | "PUT" | "PATCH" | "DELETE", body: unknown, { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {},
 ): Promise<Answer<T>> {
   const res = await fetch(url, {
     method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal, keepalive,
@@ -41,8 +41,9 @@ export async function send<T = Record<string, unknown>>(
 }
 
 /**
- * `send` for a route that asks an outside service, whose 5xx says why (TMDB failing is a 502, no key a 503): it comes
- * back as a refusal too. Only a dropped connection and an answer that can't be read throw.
+ * `send` for a route that asks an outside service, whose 5xx says why (TMDB failing is a 502, no key a 503), and for a
+ * screen that shows whatever the route said (`releasesCall`): a 5xx comes back as a refusal too. Only a dropped
+ * connection and an answer that can't be read throw.
  */
 export async function sendOutside<T = Record<string, unknown>>(...args: Parameters<typeof send>): Promise<Answer<T>> {
   try {

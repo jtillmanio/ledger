@@ -10,6 +10,7 @@ import { bookName, chosenOf, hadWords, selectable, type Chosen } from "@/lib/boo
 import { partText, placeParts } from "@/lib/format";
 import type { ListKind } from "@/lib/hardcover";
 import { releaseOf, type ReleaseValue } from "@/lib/release-date";
+import { send } from "@/lib/send";
 import { easternYear } from "@/lib/settings";
 
 /** What a search offers to open: a series or an author, by Hardcover's id. */
@@ -88,12 +89,9 @@ export default function WholeList({ what, level, target, releases, chosen, full,
       && !(next.phase === "done" && next.answer.status === "ok") ? now : next));
     void (async () => {
       try {
-        const res = await fetch("/api/books/search/list", {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ [what.kind]: what.id }), signal: request.signal,
-        });
+        const res = await send<BookListAnswer>("/api/books/search/list", "POST", { [what.kind]: what.id }, { signal: request.signal });
         if (!res.ok) throw new Error(String(res.status));
-        const answer = await res.json() as BookListAnswer;
+        const answer = res.body;
         if (request.signal.aborted) return;
         if (answer.status === "rate_limited") setLeft(answer.retryIn ?? 60);
         show({ phase: "done", answer });

@@ -6,11 +6,10 @@ import { useRouter } from "next/navigation";
 import { useUndo } from "@/components/Undo";
 import type { AddedEntry } from "@/db/book-add-writes";
 import { undoAdd } from "@/lib/book-add";
-import { undoError } from "@/lib/undo-refusal";
+import { send } from "@/lib/send";
+import { refusedUndo } from "@/lib/undo-refusal";
 
 type Shelf = { id: string; name: string };
-
-const JSON_HEADERS = { "content-type": "application/json" };
 
 /**
  * On a shelf through Add books' own write (`POST /api/books` with a shelf destination, task 1.4c): one
@@ -18,12 +17,9 @@ const JSON_HEADERS = { "content-type": "application/json" };
  * or null when the book was on the shelf already (another tab put it there): nothing written, nothing to undo.
  */
 async function putOn(bookId: string, shelfId: string): Promise<(() => Promise<void>) | null> {
-  const res = await fetch("/api/books", {
-    method: "POST", headers: JSON_HEADERS,
-    body: JSON.stringify({ item: { use: bookId }, destination: { kind: "shelf", shelfId } }),
-  });
+  const res = await send<AddedEntry>("/api/books", "POST", { item: { use: bookId }, destination: { kind: "shelf", shelfId } });
   if (!res.ok) throw new Error(`shelf add ${res.status}`);
-  const entry = await res.json() as AddedEntry;
+  const entry = res.body;
   return entry.added.length === 0 ? null : () => undoAdd(entry);
 }
 
@@ -34,11 +30,9 @@ async function putOn(bookId: string, shelfId: string): Promise<(() => Promise<vo
  */
 async function takeOff(bookId: string, shelfId: string): Promise<() => Promise<void>> {
   const call = async (body: unknown) => {
-    const res = await fetch(`/api/shelves/${encodeURIComponent(shelfId)}`, {
-      method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body),
-    });
-    if (!res.ok) throw await undoError(res);
-    return res.json() as Promise<{ change?: unknown }>;
+    const res = await send<{ change?: unknown }>(`/api/shelves/${encodeURIComponent(shelfId)}`, "PATCH", body);
+    if (!res.ok) throw refusedUndo(res);
+    return res.body;
   };
   const { change } = await call({ bookId, remove: true });
   if (!change) throw new Error("shelf PATCH: no change");
