@@ -488,6 +488,18 @@ test("a mouse press on Remove scrolls nothing and shows no focus ring (6.106, AC
   expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
 });
 
+test("a mouse press on a button that already shows the keyboard's ring moves focus to no other row (6.106, AC-4)", ONCE, async ({ page }) => {
+  await editing(page);
+  // Reached with the keyboard, so it shows a ring, then pressed with the mouse.
+  await page.keyboard.press("Shift");
+  await removeIt(page, TWO.name).focus();
+  expect(await removeIt(page, TWO.name).evaluate((el) => el.matches(":focus-visible"))).toBe(true);
+  await removeIt(page, TWO.name).click();
+  await expect(names(page)).toHaveText([ONE.name, THREE.name]);
+  await expect(removeIt(page, THREE.name)).not.toHaveAttribute("aria-disabled", "true");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
 test("the focus a Remove hands on, drawn at every width (6.106, AC-6)", ONCE, async ({ page }, info) => {
   for (const [width, height] of VIEWPORTS) {
     await seed();

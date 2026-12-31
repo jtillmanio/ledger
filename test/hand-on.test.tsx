@@ -17,6 +17,8 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  // The last press was a key's, unless a test says otherwise: the helper remembers it between tests.
+  document.dispatchEvent(new KeyboardEvent("keydown"));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -98,6 +100,14 @@ describe("a row's button that leaves with its row (AC-1, AC-5)", () => {
     el("#elsewhere").focus();
     await draw(list(["a"]));
     expect(focused()).toBe("Elsewhere");
+  });
+
+  it("moves nothing after a mouse or finger press, though the button still shows the keyboard's ring (AC-4)", async () => {
+    await draw(list(["a", "b"]));
+    el("#a").focus();
+    el("#a").dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await draw(list(["b"]));
+    expect(focused()).toBeNull();
   });
 
   it("works round a control that keeps its own ref, focusing the button inside", async () => {

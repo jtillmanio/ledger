@@ -36,10 +36,22 @@ export function places(peers: Iterable<HTMLElement>, left: HTMLElement): HTMLEle
   return [...after, ...before.reverse()];
 }
 
+/**
+ * What made the last press. A button already showing the keyboard's ring keeps `:focus-visible` through a mouse
+ * press, so the ring alone doesn't say. An Undo in the toast (F6) can also leave nothing focused, when the row that
+ * had focus before it is gone: focus still has to come back then, and only after a key.
+ */
+let last: "key" | "pointer" | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("keydown", () => { last = "key"; }, true);
+  document.addEventListener("pointerdown", () => { last = "pointer"; }, true);
+}
+
 /** What the keyboard is on: null after a mouse or finger press, or when nothing has focus. */
 function byKeyboard(): HTMLElement | null {
   const el = document.activeElement;
-  return el instanceof HTMLElement && el !== document.body && el.matches(":focus-visible") ? el : null;
+  if (last === "pointer" || !(el instanceof HTMLElement) || el === document.body) return null;
+  return el.matches(":focus-visible") ? el : null;
 }
 
 const nothingFocused = () => !document.activeElement || document.activeElement === document.body;
@@ -50,20 +62,10 @@ const nothingFocused = () => !document.activeElement || document.activeElement =
  */
 let expected: { id: string; held: HTMLElement | null; until: number } | null = null;
 
-/**
- * Whether the last press was a key's. An Undo in the toast (F6) can leave nothing focused, when the row that had
- * focus before it is gone: focus still has to come back then, and only then.
- */
-let keyed = false;
-if (typeof document !== "undefined") {
-  document.addEventListener("keydown", () => { keyed = true; }, true);
-  document.addEventListener("pointerdown", () => { keyed = false; }, true);
-}
-
 /** Call once an Undo has been answered, as the page is read again: the control with this id takes focus when drawn. */
 export function comesBack(id: string) {
   const held = byKeyboard();
-  expected = held || (keyed && nothingFocused()) ? { id, held, until: Date.now() + 5000 } : null;
+  expected = held || (last === "key" && nothingFocused()) ? { id, held, until: Date.now() + 5000 } : null;
 }
 
 /** Takes the focus `comesBack` promised, when the element is drawn or becomes `id`. */
