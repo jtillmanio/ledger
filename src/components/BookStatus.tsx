@@ -1,8 +1,9 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { useRouter } from "next/navigation";
-import { AllReadsToggle, ReadsFailed, useReads } from "@/components/useReads";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
+import { AllReadsToggle, useReads } from "@/components/useReads";
 import BookRowMenu, { MORE, type OwnedCopy } from "@/components/BookRowMenu";
 import { comesBack, oncePerPress, useHandOn, type HandOnTo } from "@/components/HandOn";
 import FinishDate, {
@@ -45,8 +46,8 @@ type Editing =
 /** The read list loads only when a row with several reads is open and *All reads* is pressed (task 1.17b),
  * so it adds nothing to the Library's or Now's first load (the performance budget). *Add a past read*'s
  * form (task 1.17c) comes from the same chunk, when it is pressed. */
-const AllReads = lazy(() => import("@/components/AllReads"));
-const AddPastRead = lazy(() => import("@/components/AllReads").then((m) => ({ default: m.AddPastRead })));
+const AllReads = sheetCode(() => import("@/components/AllReads"));
+const AddPastRead = sheetCode(async () => ({ default: (await import("@/components/AllReads")).AddPastRead }));
 
 const STATUSES: { status: Exclude<Status, "unlisted" | "parked">; label: string }[] = [
   { status: "to_read", label: "To read" },
@@ -214,6 +215,10 @@ export default function BookStatus({
   /** The server's reason for refusing a save (a 400), shown under the control. */
   const [refused, setRefused] = useState<string | null>(null);
   const [showReads, setShowReads] = useState(false);
+  /** *All reads* and *Add a past read*, once their code couldn't load (6.107). */
+  const [listFailed, setListFailed] = useState(false);
+  const [pastFailed, setPastFailed] = useState(false);
+  const allReadsButton = useRef<HTMLButtonElement>(null);
   /** The DNF's closing card (task 5.5): the note it opens on, and the write that saves the reason. */
   const [closing, setClosing] = useState<{ note: string | null; withNote: WithNote } | null>(null);
   const readButton = useRef<HTMLButtonElement>(null);
@@ -249,6 +254,15 @@ export default function BookStatus({
   const asksCopy = saved.status === "listening" && severalHeard;
   const listsReads = readTotal > 1
     || (readTotal === 1 && severalHeard && (reads ? reads[0].format === "audio" : saved.listened));
+  /** The list is open: not while its reads have nothing to show (6.107). */
+  const readsOpen = showReads && !(readsFailed && !reads);
+
+  /** *All reads*, or its line's *Retry*: whatever couldn't load is asked for again. */
+  function askReads() {
+    setListFailed(false);
+    if (listsReads) setShowReads(true);
+    if (readsFailed) void reload();
+  }
 
   // A refresh after a save brings the server's row back: keep it, not the last local guess.
   const props = { status, finishedOn, precision, startedOn, startPrecision, listened };
@@ -392,7 +406,16 @@ export default function BookStatus({
     }
   }
 
+  /** *Add a past read*, or its line's *Retry*. */
+  function addPast() {
+    setPastFailed(false);
+    setFailed(false);
+    setRefused(null);
+    setEditing({ kind: "past", opener: "past" });
+  }
+
   function edit(what: DateFor, opener: Opener) {
+    setPastFailed(false);
     setFailed(false);
     setRefused(null);
     const current = what === "start" ? saved.start : saved.status === "read" ? saved.finish : null;
@@ -417,6 +440,7 @@ export default function BookStatus({
    * `write`'s. */
   async function choose(next: Status, button: HTMLButtonElement, name = title, back?: string) {
     if (saving) return;
+    setPastFailed(false);
     if (closing) closeCard(false);
     if (next === "read") {
       editBoth();
@@ -590,6 +614,8 @@ export default function BookStatus({
           data-hand-on={to.kind} onKeyDown={oncePerPress}
           aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => {
             readTitle();
+            setListFailed(false);
+            setPastFailed(false);
             if (open && editing) closeEditor(false);
             if (open && closing) closeCard(false);
             setOpen((o) => !o);
@@ -658,33 +684,33 @@ export default function BookStatus({
             )}
             {/* A book read more than once lists every read (task 1.17b). */}
             {listsReads && (
-              <AllReadsToggle count={readTotal} open={showReads} listId={readsId}
-                onToggle={() => setShowReads((o) => !o)} />
+              <AllReadsToggle ref={allReadsButton} count={readTotal} open={readsOpen} listId={readsId}
+                onToggle={() => (readsOpen ? setShowReads(false) : askReads())} />
             )}
             {/* An earlier (or later) read of a book already Read (task 1.17c): the route takes Read books only. */}
             {saved.status === "read" && (
               <button type="button" ref={pastButton} className="btn sec sm" aria-expanded={editing?.kind === "past"}
-                onClick={() => {
-                  setFailed(false);
-                  setRefused(null);
-                  setEditing({ kind: "past", opener: "past" });
-                }}>
+                onClick={addPast}>
                 Add a past read
               </button>
             )}
           </p>
         )}
-        {dated && readsFailed && <ReadsFailed />}
+        {pastFailed && !editing && saved.status === "read" && (
+          <LoadFailed what="the past read form" to={pastButton} onRetry={addPast} />
+        )}
+        {/* One line for the reads and for the list's code: either way the reads can't be shown. */}
+        {dated && (readsFailed || (listFailed && !showReads)) && (
+          <LoadFailed what="this book's reads" to={listsReads ? allReadsButton : toggle} onRetry={askReads} />
+        )}
         {dated && reads && listsReads && showReads && (
-          <Suspense fallback={null}>
-            <AllReads id={readsId} bookId={bookId} title={title} reads={reads} copies={heard} onChanged={() => void reload()} />
-          </Suspense>
+          <AllReads id={readsId} bookId={bookId} title={title} reads={reads} copies={heard} onChanged={() => void reload()}
+            onFail={() => { setShowReads(false); setListFailed(true); }} />
         )}
         {editing?.kind === "past" && (
-          <Suspense fallback={null}>
-            <AddPastRead bookId={bookId} title={title} copies={heard} onClose={() => closeEditor()}
-              onLogged={() => { setShowReads(true); void reload(); }} onUndone={() => void reload()} />
-          </Suspense>
+          <AddPastRead bookId={bookId} title={title} copies={heard} onClose={() => closeEditor()}
+            onLogged={() => { setListFailed(false); setShowReads(true); void reload(); }} onUndone={() => void reload()}
+            onFail={() => { closeEditor(); setPastFailed(true); }} />
         )}
         {editing?.kind === "one" && (
           <>

@@ -9389,7 +9389,7 @@ it is converted.
     *Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
     of *Coming out* and *Collection*.
 
-- ☐ 6.107 **A sheet that can't load says so where you pressed** · M. From the screen
+- ☑ 6.107 **A sheet that can't load says so where you pressed** · M. From the screen
   audit (batch Y: SA-96, `docs/review/screen-audit.md`). A sheet's code is fetched
   when you press. With no connection the whole page goes, on some screens the whole
   app with it, and pressing again once you're back online takes it away again until

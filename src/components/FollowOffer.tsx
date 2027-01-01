@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { sheetCode } from "@/components/SheetCode";
 import { isFollowChip, useUndo, type FollowChip, type OfferChip, type SheetChip } from "@/components/Undo";
 import { toastShare } from "@/lib/follow-offer";
 
 // The sheet loads only when it opens, so it adds nothing to a route's first load (the performance budget).
-const FollowSheet = lazy(() => import("@/components/FollowSheet"));
+const FollowSheet = sheetCode(() => import("@/components/FollowSheet"));
 
 /** A finish's chips as the *Follow…* sheet holds them (task 6.24): what the toast doesn't show. */
 export type SheetOffer = {
@@ -26,6 +27,8 @@ type Open = {
   offer: OfferChip[];
   /** The sheet's share of them. */
   chips: FollowChip[];
+  /** Tells whoever asked that the sheet's code couldn't load (6.107). */
+  onFail: () => void;
 };
 
 type FollowOfferApi = {
@@ -73,12 +76,12 @@ export function FollowOfferProvider({ children }: { children: React.ReactNode })
 
   const chip = useCallback((bookId: string, title: string): SheetChip => ({
     row: "follow",
-    open: (opener, offer) => {
+    open: (opener, offer, onFail) => {
       // One sheet at a time (D-34): a second open while one shows is ignored.
       if (current.current) return;
       release.current = hold();
       show({
-        key: ++keys.current, bookId, title, opener, offer,
+        key: ++keys.current, bookId, title, opener, offer, onFail,
         chips: toastShare(offer.filter(isFollowChip)).hidden,
       });
     },
@@ -130,6 +133,14 @@ export function FollowOfferProvider({ children }: { children: React.ReactNode })
     }
   }, [letGo, show]);
 
+  /** No sheet came: let go of the pin and of `current`, as a close does, but move no focus. */
+  const onFail = useCallback(() => {
+    const was = current.current;
+    letGo();
+    show(null);
+    was?.onFail();
+  }, [letGo, show]);
+
   const api = useMemo(() => ({ chip, cancel }), [chip, cancel]);
   const offer = useMemo(() => (open ? { chips: open.chips, take, drop } : undefined), [open, take, drop]);
 
@@ -137,10 +148,8 @@ export function FollowOfferProvider({ children }: { children: React.ReactNode })
     <FollowOfferContext.Provider value={api}>
       {children}
       {open && (
-        <Suspense fallback={null}>
-          <FollowSheet key={open.key} bookId={open.bookId} title={open.title} opener={open.opener} onClose={onClose}
-            offer={offer} />
-        </Suspense>
+        <FollowSheet key={open.key} bookId={open.bookId} title={open.title} opener={open.opener} onClose={onClose}
+          offer={offer} onFail={onFail} />
       )}
     </FollowOfferContext.Provider>
   );

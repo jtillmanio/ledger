@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 
 /**
  * Code that is fetched when a control is pressed, and can be asked for again (6.107). `lazy` and `next/dynamic`
@@ -44,13 +44,19 @@ const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: "near
 
 /**
  * The line beside a control whose sheet couldn't load: neutral, a grey ×, never red. It brings itself into view.
- * *Retry* puts focus on the control (`to`) before the line goes, then opens again.
+ * *Retry* puts focus on the control (`to`, or a ref to it, read at the click) before the line goes, then opens again.
  */
-export function LoadFailed({ what, to, onRetry }: { what: string; to: HTMLElement; onRetry: () => void }) {
+export function LoadFailed({ what, to, onRetry }: {
+  what: string; to: HTMLElement | RefObject<HTMLElement | null>; onRetry: () => void;
+}) {
+  const retry = () => {
+    ("current" in to ? to.current : to)?.focus();
+    onRetry();
+  };
   return (
     <span ref={intoView} className="load-failed" role="status">
       <span><span aria-hidden="true">×</span> Couldn&apos;t load {what}.</span>
-      <button type="button" className="btn sec sm" onClick={() => { to.focus(); onRetry(); }}>Retry</button>
+      <button type="button" className="btn sec sm" onClick={retry}>Retry</button>
     </span>
   );
 }

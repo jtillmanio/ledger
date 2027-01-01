@@ -2006,6 +2006,11 @@ textarea.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (min-width:768px){ .load-failed .btn{min-height:32px} }
 /* It brings itself into view; in a sheet, clear of the 68px bar stuck to its foot, as .field-err does. */
 .sheet .load-failed{scroll-margin-bottom:calc(68px + 1rem + env(safe-area-inset-bottom,0px))}
+/* In a row of its own kind, the row wraps for it. A sheet's fields keep a long list from pushing the button down. */
+.detail .frow:has(> .load-failed),.rows .row.title-row:has(> .load-failed){flex-wrap:wrap}
+.detail .frow:has(> .load-failed) > .v{flex:1 1 0;min-width:0}
+/* A series' side is a column, where the line's 100% would be a height. */
+.sp-side > .load-failed{flex:none;align-self:stretch}
 /* In the phone's bar: between its buttons and the tab row, the bar taller by it. */
 .bar .load-failed,.bar .tabrow{order:1}
 .bar .load-failed{margin:0}
@@ -2835,6 +2840,10 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .qmeta .qwords{flex:none}
 .qrow .btn.sm{flex:0 0 auto;min-height:32px}
 .qrow .btn.sm:not(:focus-visible){box-shadow:none}
+/* A sheet that couldn't load (6.107): its line after the row's ⋯, on a line of its own, with a phone's 44px Retry. */
+.qrow:has(> .load-failed){flex-wrap:wrap}
+.qrow > .load-failed{order:1}
+@media (max-width:767px){ .qrow .load-failed .btn.sm{min-height:44px} }
 .drag{flex:0 0 auto;width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-md);
   background:none;color:var(--muted);font:inherit;font-size:1rem;letter-spacing:-.15em;cursor:grab;
   touch-action:none;-webkit-touch-callout:none;user-select:none}

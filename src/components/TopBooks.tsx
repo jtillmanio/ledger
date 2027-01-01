@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import BookPlace from "@/components/BookPlace";
 import Cover from "@/components/Cover";
 import { Headphones } from "@/components/nav/Icons";
 import { useRankSorter, type SorterRead } from "@/components/RankSorter";
 import ReorderList, { type MoveResult, type ReorderRow } from "@/components/ReorderList";
+import { LoadFailed } from "@/components/SheetCode";
 import { bookHref } from "@/components/StatusBookRow";
 import type { RankChange } from "@/db/book-read-writes";
 import { partText, type PlacePart } from "@/lib/format";
@@ -46,7 +48,13 @@ const sorterRead = (r: TopRow): SorterRead => ({
 });
 
 /** What a row draws between its handle and its menu: the cover with its rank, the title, the line; an unranked row's *Rank it*. */
-function Body({ r, rank }: { r: TopRow; rank?: (opener: HTMLElement) => void }) {
+function Body({ r, rank }: { r: TopRow; rank?: (opener: HTMLElement, onFail: () => void) => void }) {
+  /** *Rank it*, once the ranking couldn't load. */
+  const [failed, setFailed] = useState<HTMLElement | null>(null);
+  const open = rank && ((from: HTMLElement) => {
+    setFailed(null);
+    rank(from, () => setFailed(from));
+  });
   return (
     <>
       <span className="topcv">
@@ -67,11 +75,13 @@ function Body({ r, rank }: { r: TopRow; rank?: (opener: HTMLElement) => void }) 
         )}
       </span>
       {/* *Not ranked yet*'s control (task 3.4b, TASK-077): the same This or that as a finish's toast. */}
-      {rank && r.rank === null && (
-        <button type="button" className="btn sec sm toprank" onClick={(e) => rank(e.currentTarget)}>
+      {open && r.rank === null && (
+        <button type="button" className="btn sec sm toprank" onClick={(e) => open(e.currentTarget)}>
           Rank it<span className="sr-only">: {r.title}</span>
         </button>
       )}
+      {/* Gone with the button: the row lives on once the book is ranked, and an Undo draws the button anew. */}
+      {open && r.rank === null && failed?.isConnected && <LoadFailed what="the ranking" to={failed} onRetry={() => open(failed)} />}
     </>
   );
 }
@@ -93,9 +103,9 @@ export default function TopBooks({ rows, year }: { rows: TopRow[]; year: number 
   const unranked = rows.length - ranked;
 
   /** *Rank it*: This or that against the year's ranked reads as this page draws them. */
-  function rank(r: TopRow, opener: HTMLElement) {
+  function rank(r: TopRow, opener: HTMLElement, onFail: () => void) {
     sorter?.open({
-      readId: r.readId, bookId: r.bookId, title: r.title, year, tag: "Not ranked yet", opener,
+      readId: r.readId, bookId: r.bookId, title: r.title, year, tag: "Not ranked yet", opener, onFail,
       subject: sorterRead(r), ranked: rows.filter((x) => x.rank !== null).map(sorterRead),
     });
   }
@@ -133,7 +143,7 @@ export default function TopBooks({ rows, year }: { rows: TopRow[]; year: number 
       marker={marker}
       label={`Best of ${year}`}
       help={TOP_HELP}
-      renderBody={(r) => <Body r={r} rank={sorter ? (opener) => rank(r, opener) : undefined} />}
+      renderBody={(r) => <Body r={r} rank={sorter ? (opener, onFail) => rank(r, opener, onFail) : undefined} />}
     />
   );
 }

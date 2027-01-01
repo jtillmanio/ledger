@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNDO_MS, UndoProvider, useUndo, type OfferChip, type UndoEntry } from "../src/components/Undo";
 import { FollowOfferProvider, useFollowOffer } from "../src/components/FollowOffer";
+import { RankSorterProvider, useRankSorter } from "../src/components/RankSorter";
 import RunSpine from "../src/components/IssueRow";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
 import { send } from "../src/lib/send";
@@ -16,6 +17,19 @@ import { listenCall } from "../src/lib/listen-queue";
 import { undoMove } from "../src/lib/plan-client";
 import { shelfWrite } from "../src/components/ShelfBooks";
 import { releasesCall } from "../src/components/releasesCall";
+
+/** The two sheets a toast's chip opens (6.107): their modules fail to load while `down`. */
+const sheets = vi.hoisted(() => ({ down: false, asked: 0 }));
+vi.mock("../src/components/FollowSheet", async (importOriginal) => {
+  sheets.asked++;
+  if (sheets.down) throw new Error("offline");
+  return importOriginal();
+});
+vi.mock("../src/components/ThisOrThat", async (importOriginal) => {
+  sheets.asked++;
+  if (sheets.down) throw new Error("offline");
+  return importOriginal();
+});
 
 // The spine refreshes on leaving once something is marked: a test has no router of its own.
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -41,7 +55,16 @@ afterEach(() => {
   container.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  sheets.down = false;
 });
+
+/** With fake timers on, waits for `done`, running whatever the wait is on. */
+const shown = (done: () => unknown) => vi.waitFor(async () => {
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(done()).toBeTruthy();
+});
+/** What the toast says under a chip whose sheet couldn't load. */
+const missed = () => [...container.querySelectorAll(".toast-offer .toast-label")].map((n) => n.textContent);
 
 const toast = () => container.querySelector<HTMLElement>(".toast");
 const lines = () => [...container.querySelectorAll(".toast-label, .toast-detail")].map((n) => n.textContent);
@@ -522,7 +545,7 @@ describe("the finish's capped offer", () => {
     expect(toast()!.textContent).not.toContain("Keep going?");
     // +4 · Follow… opens the sheet with the toast's offer, itself the opener; it writes nothing.
     await act(async () => more()!.click());
-    expect(follow.open).toHaveBeenCalledExactlyOnceWith(more(), offer);
+    expect(follow.open).toHaveBeenCalledExactlyOnceWith(more(), offer, expect.any(Function));
     for (const c of chips) expect(c.take).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
     await pressUndo();
@@ -705,6 +728,31 @@ describe("Follow… from the finish's toast", () => {
     await settle(() => dialog()?.querySelector(".follow-rows") != null);
   }
 
+  // First of this describe: a sheet's code is kept once it has come, so no test after one that opens it could see it fail.
+  it("a Follow… sheet that can't load is said under its chip, asked again on the next press, and leaves the toast to go (6.107)", async () => {
+    vi.useFakeTimers();
+    sheets.down = true;
+    act(() => root.render(<UndoProvider><FollowOfferProvider><Finisher /></FollowOfferProvider></UndoProvider>));
+    await push();
+    await shown(more);
+    act(() => more()!.focus());
+    await act(async () => more()!.click());
+    await shown(() => missed().length);
+    expect(missed()).toEqual(["Couldn't load Follow."]);
+    expect(dialog()).toBeNull();
+    expect(undoButton()).toBeDefined();
+
+    // The provider let go of the sheet that never came, so the next press asks for its code again.
+    const asked = sheets.asked;
+    await act(async () => more()!.click());
+    await shown(() => sheets.asked > asked && missed().length);
+    // And of the toast's pin: once focus leaves the toast, it goes.
+    act(() => more()!.blur());
+    await act(async () => { await vi.advanceTimersByTimeAsync(UNDO_MS); });
+    expect(toast()).toBeNull();
+    expect(finishUndo).not.toHaveBeenCalled();
+  });
+
   it("opens the Follow… sheet with focus inside: the other follows under Now reading, the offers under Keep going? (AC-2, AC-5)", async () => {
     await openSheet();
     expect(dialog()!.querySelector("h2")!.textContent).toBe("The Well of Ascension");
@@ -817,6 +865,43 @@ describe("the finish's Rank it chip and the toast's pin", () => {
   const pins = () => container.querySelector("#pin")!.getAttribute("data-pins");
   const click = async (id: string) => act(async () => container.querySelector<HTMLButtonElement>(`#${id}`)!.click());
 
+  it("This or that that can't load is said under Rank it, asked again on the next press, and lets the pin go (6.107)", async () => {
+    vi.useFakeTimers();
+    sheets.down = true;
+    const undo = vi.fn(async () => {});
+    /** A finish as `useBookWrite` pushes one: its *Rank it* pins the toast and hands the sorter `onFail`. */
+    function Finisher() {
+      const { push, hold } = useUndo();
+      const sorter = useRankSorter()!;
+      const rank: OfferChip = {
+        label: "Rank it in 2026", row: "rank",
+        open: (opener, onFail) => sorter.open({
+          readId: null, bookId: "woa", title: "The Well of Ascension", year: 2026, tag: "Just finished", opener,
+          release: hold(), onFail,
+        }),
+      };
+      return <button type="button" id="push" onClick={() => push({ label: "read", undo, offer: [rank] })}>push</button>;
+    }
+    act(() => root.render(<UndoProvider><RankSorterProvider><Finisher /></RankSorterProvider></UndoProvider>));
+    await push();
+    const rank = () => chipButtons().find((b) => b.textContent === "Rank it in 2026")!;
+    await shown(rank);
+    act(() => rank().focus());
+    await act(async () => rank().click());
+    await shown(() => missed().length);
+    expect(missed()).toEqual(["Couldn't load the ranking."]);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+    // A sorter still holding the sheet that never came would ignore this press.
+    const asked = sheets.asked;
+    await act(async () => rank().click());
+    await shown(() => sheets.asked > asked && missed().length);
+    act(() => rank().blur());
+    await act(async () => { await vi.advanceTimersByTimeAsync(UNDO_MS); });
+    expect(toast()).toBeNull();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
   it("draws Rank it first, on a row of its own above Now reading; pressing it opens with itself as opener and writes nothing", async () => {
     const finishUndo = vi.fn(async () => {});
     const open = vi.fn();
@@ -832,7 +917,7 @@ describe("the finish's Rank it chip and the toast's pin", () => {
     const button = chipButtons()[0];
     expect(button.tagName).toBe("BUTTON");
     await act(async () => button.click());
-    expect(open).toHaveBeenCalledExactlyOnceWith(button);
+    expect(open).toHaveBeenCalledExactlyOnceWith(button, expect.any(Function));
     // Nothing was written or pushed: the finish's toast and its Undo are still the ones showing.
     expect(fetchMock).not.toHaveBeenCalled();
     expect(lines()).toEqual(["The Final Empire: read"]);

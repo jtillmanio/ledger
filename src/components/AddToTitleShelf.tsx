@@ -1,13 +1,14 @@
 "use client";
 
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { useUndo } from "@/components/Undo";
 import type { Send } from "@/components/TitleShelfSheet";
 import { send } from "@/lib/send";
 import { TITLE_SHELVES_API, titlesWord } from "@/lib/title-shelves";
 import { refusedUndo } from "@/lib/undo-refusal";
 
-const TitleShelfSheet = lazy(() => import("@/components/TitleShelfSheet"));
+const TitleShelfSheet = sheetCode(() => import("@/components/TitleShelfSheet"));
 
 /** What the add answers (TASK-201): the change its Undo sends back, and the ids on the shelf already. */
 type Added = { change: { shelfId: string; name: string; created: boolean; added: string[] }; already?: string[] };
@@ -30,6 +31,12 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
 }) {
   const undo = useUndo();
   const [opener, setOpener] = useState<HTMLElement | null>(null);
+  /** The button, once the picker couldn't load. */
+  const [missed, setMissed] = useState<HTMLElement | null>(null);
+  const open = (from: HTMLElement) => {
+    setMissed(null);
+    setOpener(from);
+  };
   const n = titleIds.length;
   // A filter can leave one title shown: *Add this one…*, never *Add these 1…*.
   const label = one ? "Add to shelf…" : n === 1 ? "Add this one to a shelf…" : `Add these ${n} to a shelf…`;
@@ -73,12 +80,11 @@ export default function AddToTitleShelf({ titleIds, one, className = "btn sec ad
 
   return (
     <>
-      <button type="button" className={className} onClick={(e) => setOpener(e.currentTarget)}>{label}</button>
+      <button type="button" className={className} onClick={(e) => open(e.currentTarget)}>{label}</button>
+      {missed && <LoadFailed what="your shelves" to={missed} onRetry={() => open(missed)} />}
       {opener && (
-        <Suspense fallback={null}>
-          <TitleShelfSheet heading={heading} caption={caption} count={n} opener={opener}
-            onClose={() => setOpener(null)} send={add} />
-        </Suspense>
+        <TitleShelfSheet heading={heading} caption={caption} count={n} opener={opener}
+          onClose={() => setOpener(null)} send={add} onFail={() => { setMissed(opener); setOpener(null); }} />
       )}
     </>
   );

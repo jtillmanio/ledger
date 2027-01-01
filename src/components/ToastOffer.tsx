@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { isFollowChip, type FollowChip, type OfferChip, type UndoEntry } from "@/components/Undo";
+import { isFollowChip, type FollowChip, type OfferChip, type RankChip, type SheetChip, type UndoEntry } from "@/components/Undo";
 import { toastShare } from "@/lib/follow-offer";
 
 /**
@@ -18,6 +18,20 @@ export function ChipText({ chip }: { chip: FollowChip }) {
       {chip.kind && <span className="toast-chip-kind"> · {chip.kind}</span>}
       {(chip.row === "now" || chip.row === "deck") && <span className="toast-chip-x" aria-hidden="true"> ×</span>}
     </>
+  );
+}
+
+/**
+ * Under a chip whose sheet couldn't load (6.107), as `Undo.tsx`'s `Offer` says of the chips themselves: the toast's
+ * region is the live one, so no role.
+ */
+function Missed({ what, busy, onRetry }: { what: string; busy: boolean; onRetry: () => void }) {
+  return (
+    <div className="toast-offer">
+      <span className="toast-label">Couldn&apos;t load {what}.</span>
+      <button type="button" className="toast-chip" aria-disabled={busy || undefined}
+        onClick={() => { if (!busy) onRetry(); }}>Retry</button>
+    </div>
   );
 }
 
@@ -51,6 +65,24 @@ export default function ToastOffer({ chips, push, fail, handBack, keepFocus }: {
   const nowId = useId();
   // A chip's write in flight: the chips wait for it.
   const [taking, setTaking] = useState(false);
+  // The chip whose sheet couldn't load, and which row it is in.
+  const [failed, setFailed] = useState<{ row: "rank" | "follow"; to: HTMLElement } | null>(null);
+
+  function openRank(chip: RankChip, to: HTMLElement) {
+    setFailed(null);
+    chip.open(to, () => setFailed({ row: "rank", to }));
+  }
+
+  function openSheet(chip: SheetChip, to: HTMLElement) {
+    setFailed(null);
+    chip.open(to, chips, () => setFailed({ row: "follow", to }));
+  }
+
+  // Focus goes to the chip first: a removed Retry fires no blur, and the toast would stay held.
+  function retry(to: HTMLElement, open: () => void) {
+    to.focus();
+    open();
+  }
 
   async function take(chip: FollowChip, button: HTMLElement) {
     if (taking) return;
@@ -82,11 +114,14 @@ export default function ToastOffer({ chips, push, fail, handBack, keepFocus }: {
         <div className="toast-offer toast-rank">
           {rank.map((chip) => (
             <button key={chip.label} type="button" className="toast-chip" aria-disabled={taking || undefined}
-              onClick={(e) => { if (!taking) chip.open(e.currentTarget); }}>
+              onClick={(e) => { if (!taking) openRank(chip, e.currentTarget); }}>
               {chip.label}
             </button>
           ))}
         </div>
+      )}
+      {failed?.row === "rank" && rank.length > 0 && (
+        <Missed what="the ranking" busy={taking} onRetry={() => retry(failed.to, () => openRank(rank[0], failed.to))} />
       )}
       {(kept || more) && (
         <div className="toast-offer toast-now" {...(kept?.row === "now" && { role: "group", "aria-labelledby": nowId })}>
@@ -99,11 +134,14 @@ export default function ToastOffer({ chips, push, fail, handBack, keepFocus }: {
           )}
           {more && (
             <button type="button" className="toast-chip toast-more" aria-haspopup="dialog" aria-disabled={taking || undefined}
-              onClick={(e) => { if (!taking) sheet.open(e.currentTarget, chips); }}>
+              onClick={(e) => { if (!taking) openSheet(sheet, e.currentTarget); }}>
               +{hidden.length} · Follow…
             </button>
           )}
         </div>
+      )}
+      {failed?.row === "follow" && more && (
+        <Missed what="Follow" busy={taking} onRetry={() => retry(failed.to, () => openSheet(sheet, failed.to))} />
       )}
     </>
   );

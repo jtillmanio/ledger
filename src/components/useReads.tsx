@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Ref } from "react";
 import type { Audiobook } from "@/components/WhichCopy";
 import type { BookRead } from "@/db/book-detail-queries";
 
@@ -18,9 +18,10 @@ export function useReads(bookId: string, active: boolean) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
+    // Before the fetch: the line goes while it is asked again, and a second failure is announced again (6.107).
+    setFailed(false);
     try {
       setLoaded(await fetchReads(bookId));
-      setFailed(false);
     } catch {
       setFailed(true);
     }
@@ -45,22 +46,13 @@ async function fetchReads(bookId: string): Promise<Loaded> {
 
 /** *All reads (n)*, in the date line: shown once a book has more than one read, or one listen whose
  * copy can be said (task 5.53). */
-export function AllReadsToggle({ count, open, onToggle, listId }: {
-  count: number; open: boolean; onToggle: () => void; listId: string;
+export function AllReadsToggle({ count, open, onToggle, listId, ref }: {
+  count: number; open: boolean; onToggle: () => void; listId: string; ref?: Ref<HTMLButtonElement>;
 }) {
   return (
-    <button type="button" className="btn sec sm" aria-expanded={open} aria-controls={open ? listId : undefined}
+    <button ref={ref} type="button" className="btn sec sm" aria-expanded={open} aria-controls={open ? listId : undefined}
       onClick={onToggle}>
       All reads ({count})
     </button>
-  );
-}
-
-/** A neutral line, a grey ×, when the reads could not be loaded: never `--danger`. */
-export function ReadsFailed() {
-  return (
-    <p className="small sheet-reason sheet-error" role="status">
-      <span aria-hidden="true">×</span> Couldn&apos;t load this book&apos;s reads.
-    </p>
   );
 }

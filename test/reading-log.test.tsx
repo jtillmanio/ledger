@@ -879,10 +879,16 @@ describe("the status control asks the dates (task 1.17b, D-131)", () => {
       vi.stubGlobal("fetch", async () => { throw new Error("offline"); });
       await expand();
       await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-      const line = container.querySelector(".sheet-error")!;
-      expect(line.textContent).toContain("Couldn't load this book's reads.");
-      expect(line.getAttribute("role")).toBe("status");
+      // The line every sheet that can't load has (6.107): the control has no version of its own.
+      const line = () => container.querySelector(".load-failed");
+      expect(line()!.textContent).toContain("Couldn't load this book's reads.");
+      expect(line()!.getAttribute("role")).toBe("status");
       vi.stubGlobal("fetch", real);
+      await click(button("Retry"));
+      await vi.waitFor(async () => {
+        await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+        expect(line()).toBeNull();
+      });
       const css = readFileSync("src/app/globals.css", "utf8");
       const rules = css.split("}").filter((r) => /\.(reads|read-item|read-name|read-dates|now-status|row-control)\b/.test(r));
       expect(rules.length).toBeGreaterThanOrEqual(4);

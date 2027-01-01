@@ -1,11 +1,12 @@
 // @area: shared
-// Task 6.107, 1 of 2 (TASK-421, SA-96): a sheet whose code can't be fetched says so where it was pressed. Each control
+// Task 6.107 (TASK-421, TASK-422, SA-96): a sheet whose code can't be fetched says so where it was pressed. Each control
 // that opens one is pressed for the first time with no connection, and most again with only their code's requests blocked.
 // The page stays as it was, focus is on the control, one neutral line beside it, in sight, offers *Retry*; once the
 // code can be fetched, *Retry* opens the sheet with no reload. Pressing the control again does the same: the controls
-// marked `opensBy: "press"` and the last two tests end with that. A finish's toast keeps its *Undo*. The browser's fetch of a chunk that failed is the
-// bundler's own, so this is proved on a production build: CI's shards, or `npm run test:e2e:build -- sheet-load`. The
-// helper's own test is test/sheet-code.test.tsx.
+// marked `opensBy: "press"` and the last two tests end with that. A finish's toast keeps its *Undo*, whether it is its
+// chips that can't load or a sheet one of them opens. The browser's fetch of a chunk that failed is the bundler's own,
+// so this is proved on a production build: CI's shards, or `npm run test:e2e:build -- sheet-load`. The helper's own test
+// is test/sheet-code.test.tsx.
 import { expect, test, type Locator, type Page, type Request, type TestInfo } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
@@ -38,6 +39,20 @@ const NEXT = [
   { id: `${P}small1`, title: "E2E Sl Small One", words: 40_000 },
   { id: `${P}small2`, title: "E2E Sl Small Two", words: 40_000 },
 ];
+/** The Cycle's second book, which *Finish this series* has left to plan. */
+const MORE = { id: `${P}more`, title: "E2E Sl Second" };
+/** Read twice, in years no other spec reads in, and not ranked. */
+const DONE = { id: `${P}done`, title: "E2E Sl Done" };
+const DONE_YEAR = 1972;
+/** Two films of a studio no other spec uses. */
+const STUDIO = "Ledger Sl Studio";
+const FILMS = [
+  { id: "movie-879801", tmdbId: 879801, name: "E2E Sl Film One" },
+  { id: "movie-879802", tmdbId: 879802, name: "E2E Sl Film Two" },
+];
+const SHELF = `${P}shelf`;
+const FRANCHISE = `${P}franchise`;
+const VIEWS = [{ id: `${P}view-a`, name: "E2E Sl Keepers" }, { id: `${P}view-b`, name: "E2E Sl Sunday" }];
 const DAY = today();
 const YEAR = Number(DAY.slice(0, 4)) + 1;
 const THIS_QUARTER = `${YEAR - 1}-Q${Math.floor((Number(DAY.slice(5, 7)) - 1) / 3) + 1}`;
@@ -52,6 +67,11 @@ async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
 }
 
 const clean = () => db(async (sql) => {
+  await sql`DELETE FROM watch_views WHERE id LIKE ${P + "%"}`;
+  await sql`DELETE FROM shelves WHERE id = ${SHELF}`;
+  await sql`DELETE FROM franchises WHERE id = ${FRANCHISE}`;
+  await sql`DELETE FROM titles WHERE id = ANY(${FILMS.map((f) => f.id)}::text[])`;
+  await sql`DELETE FROM read_events WHERE book_id LIKE ${P + "%"}`;
   await sql`DELETE FROM books WHERE id LIKE ${P + "%"}`;
   await sql`DELETE FROM series_follows WHERE series_id = ${SERIES}`;
   await sql`DELETE FROM author_follows WHERE author_id = ${AUTHOR}`;
@@ -75,6 +95,23 @@ test.beforeAll(async () => {
       await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal)
         VALUES (${E2E_USER}, ${b.id}, ${n === 0 ? THIS_QUARTER : `${YEAR}-Q1`}, ${n + 1})`;
     }
+    await sql`INSERT INTO books (id, title, author_id, series_id, series_position)
+      VALUES (${MORE.id}, ${MORE.title}, ${AUTHOR}, ${SERIES}, 2)`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${MORE.id}, 'to_read')`;
+    await sql`INSERT INTO books (id, title) VALUES (${DONE.id}, ${DONE.title})`;
+    await sql`INSERT INTO book_status (user_id, book_id, status, finished_on, finished_on_precision)
+      VALUES (${E2E_USER}, ${DONE.id}, 'read', ${`${DONE_YEAR}-05-10`}, 'exact')`;
+    for (const on of [`${DONE_YEAR - 1}-05-10`, `${DONE_YEAR}-05-10`]) {
+      await sql`INSERT INTO read_events (user_id, book_id, finished_on, finished_on_precision)
+        VALUES (${E2E_USER}, ${DONE.id}, ${on}, 'exact')`;
+    }
+    for (const f of FILMS) {
+      await sql`INSERT INTO titles (id, tmdb_id, kind, name, release_year, runtime, studios)
+        VALUES (${f.id}, ${f.tmdbId}, 'movie', ${f.name}, 2020, 100, ARRAY[${STUDIO}])`;
+    }
+    await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES (${SHELF}, 'E2E Sl Shelf', ${E2E_USER}, 'titles')`;
+    await sql`INSERT INTO franchises (id, name) VALUES (${FRANCHISE}, 'E2E Sl Franchise')`;
+    for (const v of VIEWS) await sql`INSERT INTO watch_views (id, name) VALUES (${v.id}, ${v.name})`;
   });
 });
 test.afterAll(clean);
@@ -116,6 +153,10 @@ type Control = {
   name: string; path: string; says: string;
   /** What must be done first, with everything reachable. */
   first?: (page: Page) => Promise<void>;
+  /** The dialogs up while it says so: the ones `first` left open. One with a `first`, unless said. */
+  dialogs?: number;
+  /** A step inside a sheet: another width draws the sheet anew, which asks for the code, and says so, again. */
+  redrawn?: boolean;
   /** Where focus is, and the line beside it. */
   control: (page: Page) => Locator;
   /** Pressing it, when that isn't one click on `control`. */
@@ -135,7 +176,48 @@ type Control = {
 
 const LIBRARY = "/books/list?q=E2E%20Sl%20Listed";
 const PLAN = `/books/plan?year=${YEAR}`;
+const DONE_ROW = `/books/list?q=${encodeURIComponent(DONE.title)}`;
+const WATCH = `/watch/list?studio=${encodeURIComponent(STUDIO)}`;
 const picker = (page: Page) => page.getByRole("dialog").locator(".pp");
+const named = (name: string | RegExp) => (page: Page) => page.getByRole("button", { name, exact: true });
+const dialog = (name: string | RegExp) => (page: Page) => page.getByRole("dialog", { name });
+const menuItem = (of: string, item: string) => async (page: Page) => {
+  await page.getByRole("button", { name: of, exact: true }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+};
+
+/** The Library's row of the Read book, opened: its reads are here, its list's code isn't. */
+async function openRow(page: Page) {
+  const toggle = page.locator(".book-row", { hasText: DONE.title }).locator(".status-toggle");
+  await hydrated(toggle);
+  await toggle.click();
+  await page.getByRole("button", { name: "All reads (2)" }).waitFor();
+}
+
+/** The first film's sheet over the watch list. */
+async function openFilm(page: Page) {
+  const film = page.getByRole("link", { name: FILMS[0].name, exact: true });
+  await hydrated(film);
+  await film.click();
+  await page.getByRole("button", { name: "Add to franchise…" }).waitFor();
+}
+
+/** This quarter's sheet, with its search answered: the match's ⋯ has *Finish this series*. */
+const planSheet = (page: Page) => page.getByRole("dialog");
+const match = (page: Page) => planSheet(page).getByRole("button", { name: `More for ${MORE.title}` });
+async function searchPlan(page: Page) {
+  await planSheet(page).getByRole("searchbox").fill(MORE.title);
+  await match(page).waitFor();
+}
+/** The whole way to the step each time: out of it if it is up, then the match's ⋯ and its item. */
+async function finishFromPlan(page: Page) {
+  const back = planSheet(page).getByRole("button", { name: "Back to planning" });
+  if (await back.count()) await back.click();
+  await planSheet(page).getByRole("searchbox").waitFor();
+  if (!(await match(page).count())) await searchPlan(page);
+  await match(page).click();
+  await page.getByRole("menuitem", { name: "Finish this series" }).click();
+}
 const CONTROLS: Control[] = [
   {
     name: "Parked's Plan…", look: "parked", path: "/parked", says: "the plan picker",
@@ -189,6 +271,54 @@ const CONTROLS: Control[] = [
   {
     name: "a quarter row's Move", look: "move", path: PLAN, says: "the plan picker",
     control: (page) => page.getByRole("button", { name: `Move ${NEXT[0].title}`, exact: true }), opened: picker,
+  },
+  // TASK-422's: Plan's step, a book, a series, the ranking and Watch.
+  {
+    name: "Finish this series in planning", look: "finish-step", redrawn: true,
+    path: `/books/plan?year=${YEAR - 1}&plan=${THIS_QUARTER}`, says: "what's left of the series", first: searchPlan,
+    control: (page) => page.locator("[data-sheet-heading]"), press: finishFromPlan, opened: (page) => page.locator(".fs"),
+  },
+  {
+    name: "a series page's Finish this series", look: "series", path: `/books/series/${SERIES}`,
+    says: "what's left of the series", control: named("Finish this series"), opened: dialog("Finish Sl Cycle"),
+  },
+  {
+    name: "a Library row's Add a past read", look: "reads", path: DONE_ROW, says: "the past read form", first: openRow,
+    dialogs: 0, control: named("Add a past read"), opened: (page) => page.locator(".past-read"),
+  },
+  {
+    name: "a Library row's All reads", opensBy: "press", path: DONE_ROW, says: "this book's reads", first: openRow,
+    dialogs: 0, control: named("All reads (2)"), opened: (page) => page.locator(".read-item"),
+  },
+  {
+    name: "Top books' Rank it", look: "top", path: `/books/top?year=${DONE_YEAR}`, says: "the ranking",
+    control: named(new RegExp(`^Rank it ?: ${DONE.title}$`)), opened: dialog(`Rank ${DONE.title} in ${DONE_YEAR}`),
+  },
+  {
+    name: "a film sheet's Add to shelf…", look: "film", path: WATCH, says: "your shelves", first: openFilm,
+    control: named("Add to shelf…"), opened: dialog(`Add ${FILMS[0].name} to a shelf`),
+  },
+  {
+    name: "a film sheet's Add to franchise…", path: WATCH, says: "your franchises", first: openFilm,
+    control: named("Add to franchise…"), opened: dialog(`Add ${FILMS[0].name} to a franchise`),
+  },
+  {
+    name: "the watch list's Add these 2 to a shelf…", look: "watch-list", opensBy: "press", path: WATCH,
+    says: "your shelves", control: named("Add these 2 to a shelf…"), opened: dialog(/ to a shelf$/),
+  },
+  {
+    name: "Save view", look: "views", path: WATCH, says: "the name field", control: named("Save view"),
+    opened: dialog("Save view"),
+  },
+  {
+    name: "a view's Rename…", opensBy: "press", path: `/watch/list?view=${VIEWS[0].id}`, says: "the name field",
+    control: named(`Options for ${VIEWS[0].name}`), press: menuItem(`Options for ${VIEWS[0].name}`, "Rename…"),
+    opened: dialog(`Rename ${VIEWS[0].name}`),
+  },
+  {
+    name: "a watch row's Add to view…", look: "film-row", path: WATCH, says: "your views",
+    control: named(`More for ${FILMS[0].name}`), press: menuItem(`More for ${FILMS[0].name}`, "Add to view…"),
+    opened: dialog(`Add ${FILMS[0].name} to a view`),
   },
 ];
 
@@ -246,7 +376,7 @@ test.describe("a control whose sheet can't load", () => {
         await expect(page.locator(".bar .tabrow")).toBeAttached();
         expect(page.url()).toBe(was.url);
         // Nothing it opened is left behind: only a sheet that was there already.
-        await expect(page.getByRole("dialog")).toHaveCount(c.first ? 1 : 0);
+        await expect(page.getByRole("dialog")).toHaveCount(c.dialogs ?? (c.first ? 1 : 0));
       };
 
       // As low as it goes, where a line under it is out of sight unless it brings itself in.
@@ -256,6 +386,10 @@ test.describe("a control whose sheet can't load", () => {
         await pressing(page, c);
         await saysSo();
         if (c.look) await meetsFloor(page, info, c.look);
+        if (c.redrawn) {
+          await page.locator(".sheet .load-failed").waitFor();
+          await saysSo();
+        }
       } finally {
         await page.context().setOffline(false);
       }
@@ -375,6 +509,61 @@ test("a finish's toast whose chips can't load says so, keeps its Undo, and Retry
   await expect(toast.getByRole("button", { name: "Undo" })).toBeFocused();
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect.poll(status).toBe("to_read");
+});
+
+test("a finish's toast whose chips can't open their sheets says so under each, keeps its Undo, and Retry opens them (6.107, AC-2, AC-5)", ONCE, async ({ page }, info) => {
+  test.slow();
+  const toast = page.locator(".toast");
+  const row = page.locator(".book-row", { hasText: LISTED.title });
+  const said = toast.locator(".toast-offer", { hasText: "Couldn't load" });
+  const rank = toast.getByRole("button", { name: /^Rank it in \d{4}$/ });
+  const more = toast.getByRole("button", { name: /Follow…$/ });
+  const undo = toast.getByRole("button", { name: "Undo" });
+
+  await page.goto(LIBRARY);
+  await hydrated(row.locator(".status-toggle"));
+  await row.locator(".status-toggle").click();
+  await row.getByRole("group", { name: `Status of ${LISTED.title}` }).getByRole("button", { name: "Read", exact: true }).click();
+  await row.getByRole("button", { name: "Save" }).click();
+  // The chips are here before anything is blocked: what can't load is the sheet each one opens.
+  await expect(rank).toBeVisible();
+  await expect(more).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await toast.hover();
+
+  await page.route(CODE, (route) => route.abort());
+  await rank.click();
+  await expect(said).toHaveText("Couldn't load the ranking.Retry");
+  await more.click();
+  // One at a time: the other chip's line replaces it.
+  await expect(said).toHaveText("Couldn't load Follow.Retry");
+  await expect(undo).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await toastSettled(page);
+  expect((await toast.getByRole("button", { name: "Retry" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expectNoAxeViolations(page, AXE, ".toast-region");
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await toast.hover();
+    await expectNoHorizontalScroll(page);
+    await looksRight(page, info, "toast-sheet", width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.unroute(CODE);
+  await toast.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByRole("dialog", { name: LISTED.title })).toBeVisible();
+  await expect(said).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await rank.click();
+  await expect(page.getByRole("dialog", { name: `Rank ${LISTED.title} in ${DAY.slice(0, 4)}` })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await undo.click();
+  await expect.poll(() => db(async (sql) => (await sql`SELECT status FROM book_status WHERE book_id = ${LISTED.id}`)[0].status))
+    .toBe("to_read");
 });
 
 test.describe("the line goes with what it was about", () => {

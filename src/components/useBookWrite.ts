@@ -110,8 +110,8 @@ export function useBookWrite() {
     const year = status === "read" && written.finish?.on ? Number(written.finish.on.slice(0, 4)) : null;
     const rank: RankChip[] = sorter && appended !== null && year !== null ? [{
       label: `Rank it in ${year}`, row: "rank",
-      open: (opener) => sorter.open({
-        readId: appended, bookId, title: name, year, tag: "Just finished", opener, rest: follows, release: hold(),
+      open: (opener, onFail) => sorter.open({
+        readId: appended, bookId, title: name, year, tag: "Just finished", opener, rest: follows, release: hold(), onFail,
       }),
     }] : [];
     const label = `${name}: ${NAMES[status]}`;
