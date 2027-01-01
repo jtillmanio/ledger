@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { HandOnButton, comesBack, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 import { send } from "@/lib/send";
@@ -43,7 +43,18 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
   // A refresh brings the server's ordinal; until it lands, the one the write answered.
   const shown = ordinal ?? at;
 
-  async function add(where: "end" | "top") {
+  // That refresh can draw the dashboard's first Up next card above the row. After a key press, keep the control
+  // focus was handed to on screen (6.106).
+  const byKey = useRef(false);
+  useLayoutEffect(() => {
+    if (ordinal === null || !byKey.current) return;
+    byKey.current = false;
+    const focused = document.activeElement;
+    if (focused?.matches("[data-hand-on]:focus-visible")) focused.scrollIntoView({ block: "nearest" });
+  }, [ordinal]);
+
+  async function add(where: "end" | "top", key: boolean) {
+    byKey.current = key;
     setBusy(true);
     try {
       const { ordinal: placed } = await queueCall("POST", { runId, at: where });
@@ -59,7 +70,7 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
       });
       router.refresh();
     } catch {
-      undo.fail({ label: `Couldn't add ${title} to Up next.`, retry: () => void add(where) });
+      undo.fail({ label: `Couldn't add ${title} to Up next.`, retry: () => void add(where, false) });
     } finally {
       setBusy(false);
     }
@@ -75,12 +86,12 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
   return (
     <span className="queue-verbs">
       <HandOnButton focusId={`${ADD.kind}:${runId}`} to={ADD} className="btn sec sm" aria-disabled={busy || undefined}
-                    aria-label={`Add ${title} to Up next`} onClick={() => !busy && void add("end")}>
+                    aria-label={`Add ${title} to Up next`} onClick={(e) => !busy && void add("end", e.detail === 0)}>
         + Up next
       </HandOnButton>
       {top && (
         <HandOnButton focusId={`${TOP.kind}:${runId}`} to={TOP} className="btn sec sm" aria-disabled={busy || undefined}
-                      aria-label={`Read ${title} next`} onClick={() => !busy && void add("top")}>
+                      aria-label={`Read ${title} next`} onClick={(e) => !busy && void add("top", e.detail === 0)}>
           Read next
         </HandOnButton>
       )}

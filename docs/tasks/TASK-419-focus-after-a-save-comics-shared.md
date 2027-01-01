@@ -268,6 +268,8 @@ Also run, unchanged: `test/hand-on.test.tsx`, `reorder-moves.test.tsx`, `add-iss
 
 The pictures showed no ring on the button focus was handed to: `.parked-verbs .btn` and `.queue-verbs .btn` set `box-shadow:none`, which switched the focus ring (`--focus-ring`) off since before this task. Both now reset the shadow only while not `:focus-visible` (`globals.css`, already in *Files*), and one assertion in each of `parked-review.spec.ts` and `queue.spec.ts` holds it (AC-5's UX floor). Seen to fail before.
 
+A second one, from the UI walk: on a phone's dashboard, queuing the first run draws the *Up next* card above the list (279px), which pushed the button focus had just been handed to off the screen. `QueueButton.tsx` scrolls it back into view when the page is read again, after a key press only. `queue.spec.ts` holds it; seen to fail before.
+
 ### Judgment calls (for the PR)
 
 - On a run's own page, *+ Up next* and *Read next* hand focus to the run's heading, as the Check says, and not to the *In Up next* link that takes their place.

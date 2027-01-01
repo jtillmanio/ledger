@@ -488,6 +488,28 @@ test.describe("the keyboard's place (6.106)", () => {
     }
   });
 
+  test("on a phone's dashboard the button focus is handed to stays on screen as the first Up next card is drawn (AC-5)", ONCE, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/comics");
+    const adds = page.locator(".dash-side .queue-verbs button");
+    await hydrated(adds.first());
+    const names = await namesOf(adds);
+    const [pressed, next] = [button(page, names[1]), button(page, names[2])];
+    // The pressed button low on the screen: the card drawn above is taller than what is left under the next one.
+    await pressed.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 560));
+    await pressed.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(".shelf .card")).toHaveCount(1);
+    await expect(next).toBeFocused();
+    await expect(next).toBeInViewport({ ratio: 1 });
+    // And clear of the toast, which rises 12px as it comes.
+    await expect.poll(async () => {
+      const [mine, toast] = [await next.boundingBox(), await page.locator(".toast").boundingBox()];
+      return mine!.y + mine!.height - toast!.y;
+    }, "how far the button reaches under the toast").toBeLessThanOrEqual(0);
+  });
+
   test("on a run's page, + Up next and Read next hand focus to the heading; Undo returns to the one pressed (AC-1)", ONCE, async ({ page }) => {
     const title = titleOf(ids[0]);
     for (const name of [`Add ${title} to Up next`, `Read ${title} next`]) {
