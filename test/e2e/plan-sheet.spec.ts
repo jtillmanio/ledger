@@ -1278,6 +1278,16 @@ async function enter(page: Page, control: Locator) {
   await page.keyboard.press("Enter");
 }
 
+// A `.pf-quiet` button's words are --brand-ink, which is also the fill a plain .btn hovers to.
+test("a quiet button keeps its words readable under the mouse, in both themes", { tag: "@floor" }, async ({ page }) => {
+  await seed();
+  const p = await open(page);
+  const make = p.getByRole("button", { name: "Make a recipe" });
+  await make.hover();
+  expect(await contrastFailures(page)).toEqual([]);
+  expect((await computedStyle(make, ["background-color"]))["background-color"]).toBe(await tokenColour(page, "--raise"));
+});
+
 test("5.60 AC-1 (browser): a recipe is made and changed by keyboard, an open slot sets the filters, and Esc closes the editor alone; nothing red, axe clean", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
   await seed();
   const p = await open(page);

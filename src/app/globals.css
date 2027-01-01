@@ -2017,6 +2017,7 @@ textarea.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .vcell-why{grid-column:1 / -1}
 .vm{font-size:.75rem;color:var(--muted);margin-top:.1875rem;line-height:1.45}
 .review .opts{margin-top:.5rem}
+.review .opts .opts{display:contents}   /* Search's radios, with Drop a button after the last of them (6.111) */
 .review .opts .opt{border-color:var(--faint-deco)}
 .review .switch{margin-top:.6875rem}
 .opts .opt.no:has(input:checked){background:var(--danger);border-color:var(--danger);color:var(--on-danger)}
@@ -2493,6 +2494,8 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
   .btn:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--brand-ink)}
   .btn.sec:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise);color:var(--ink)}
   .btn.dg:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--danger);color:var(--on-danger)}
+  /* its words are --brand-ink already, so a plain button's hover would hide them */
+  .btn.pf-quiet:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise)}
   .iconbtn:not([aria-disabled="true"]):hover{background:var(--sunk);color:var(--ink)}
   .chip:not([aria-disabled="true"]):not([aria-pressed="true"]):not([aria-current="true"]):hover{background:var(--raise);color:var(--ink)}
   .seg button:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise);color:var(--ink)}

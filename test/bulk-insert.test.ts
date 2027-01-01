@@ -482,6 +482,142 @@ describe("the undo (AC-5)", () => {
   });
 });
 
+// Task 6.111 (TASK-426, SA-104): an add at the end counts from the last issue still in the run.
+describe("adding at the end again (6.111)", () => {
+  const add = async (label: string, after: number | null = null) => (await post("thor", { labels: [label], after })).body;
+  const back = (done: { after: number; created: number[]; restored: unknown[]; revived: string[] }) => undo("thor", {
+    after: done.after, created: done.created, restored: done.restored, revived: done.revived,
+  });
+  /** The run as its page shows it: each live issue's number and label, in order. */
+  const live = async () => (await placementsOf("thor")).filter((p) => !p.deleted).map((p) => [p.sequence, p.label]);
+  const numberOf = async (label: string) => (await live()).find(([, l]) => l === label)?.[0];
+  /** What the page shows of the twelve, #330 to #341. */
+  const TWELVE = Array.from({ length: 12 }, (_, i) => [i + 1, thor(330 + i)]);
+  async function noneShared() {
+    const numbers = (await placementsOf("thor")).map((p) => p.sequence);
+    expect(new Set(numbers).size, `numbers ${numbers}`).toBe(numbers.length);
+  }
+
+  // `thor` cut to twelve issues: #342, number 13, was removed long ago.
+  const removeThirteenth = () => sql`UPDATE run_issues SET deleted_at = now() - interval '1 year'
+    WHERE run_id = 'thor' AND issue_id = 'thor-1966-342' RETURNING id`;
+  const cutToTwelve = () => sql`DELETE FROM run_issues WHERE run_id = 'thor' AND issue_id = 'thor-1966-342'`;
+
+  it("an issue added at the end of a 12-issue run, undone and added again is number 13 both times, and so is another one", async () => {
+    await cutToTwelve();
+    for (const label of [thor(400), thor(400), thor(401), thor(400)]) {
+      const done = await add(label);
+      expect(await numberOf(label), label).toBe(13);
+      await noneShared();
+      expect((await back(done)).status).toBe(200);
+      expect(await live()).toEqual(TWELVE);
+      await noneShared();
+    }
+    // Two at once, one of them taken back before: 13 and 14.
+    await post("thor", { labels: [thor(402), thor(401)], after: null });
+    expect((await live()).slice(12)).toEqual([[13, thor(402)], [14, thor(401)]]);
+    await noneShared();
+  });
+
+  it("a number 13 removed long ago doesn't hold its number, and undoing that removal puts its issue back", async () => {
+    const [{ id }] = await removeThirteenth();
+    const done = await add(thor(400));
+    expect(await numberOf(thor(400))).toBe(13);
+    await noneShared();
+
+    // A removal's undo makes the row live where it now is: after the new issue.
+    await sql`UPDATE run_issues SET deleted_at = NULL WHERE id = ${id}`;
+    expect(await live()).toEqual([...TWELVE, [13, thor(400)], [14, thor(342)]]);
+    await noneShared();
+
+    // Taking the new issue back closes the run up again.
+    expect((await back(done)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(342)]]);
+    await noneShared();
+  });
+
+  it("the issue removed long ago comes back through an add too, after the new one, on the row it had", async () => {
+    const [{ id }] = await removeThirteenth();
+    await add(thor(400));
+    const done = await add(thor(342));
+    expect(done.restored.map((r: { id: number }) => r.id)).toEqual([id]);
+    expect(await live()).toEqual([...TWELVE, [13, thor(400)], [14, thor(342)]]);
+    await noneShared();
+
+    expect((await back(done)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(400)]]);
+    await noneShared();
+  });
+
+  it("the undo of an add that brought a row back shares no number with an issue removed long ago, moved there since", async () => {
+    await removeThirteenth();
+    await back(await add(thor(400)));
+    // Both removed: #342 at 13, #400 at 14.
+    const again = await add(thor(400));
+    expect(again.restored[0].sequence).toBe(14);
+    await add(thor(401));
+    expect((await back(again)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(401)]]);
+    expect((await placementsOf("thor")).filter((p) => p.deleted).map((p) => [p.sequence, p.label]))
+      .toEqual([[14, thor(342)], [15, thor(400)]]);
+    await noneShared();
+  });
+
+  it("the undo of an add that brought a row back shares no number with an issue another tab added after it", async () => {
+    await cutToTwelve();
+    await back(await add(thor(400)));
+    const again = await add(thor(400));
+    expect(again.restored).toHaveLength(1);
+    const other = await add(thor(401));
+    expect(await live()).toEqual([...TWELVE, [13, thor(400)], [14, thor(401)]]);
+
+    expect((await back(again)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(401)]]);
+    await noneShared();
+    // The other tab's undo finds its issue moved, and refuses as it always has.
+    expect((await back(other)).status).toBe(409);
+  });
+
+  it("the same undo after the other tab took its issue back", async () => {
+    await cutToTwelve();
+    await back(await add(thor(400)));
+    const again = await add(thor(400));
+    expect((await back(await add(thor(401)))).status).toBe(200);
+    expect((await back(again)).status).toBe(200);
+    expect(await live()).toEqual(TWELVE);
+    await noneShared();
+  });
+
+  it("the same undo of two issues, one brought back and one new, after the other tab added two", async () => {
+    await cutToTwelve();
+    await back(await add(thor(400)));
+    const { body: both } = await post("thor", { labels: [thor(401), thor(400)], after: null });
+    expect([both.created.length, both.restored.length]).toEqual([1, 1]);
+    await post("thor", { labels: [thor(402), thor(403)], after: null });
+    expect((await back(both)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(402)], [14, thor(403)]]);
+    await noneShared();
+  });
+
+  it("an add in the middle and one at the start, with a removed row in the run, number as before", async () => {
+    await removeThirteenth();
+    const at336 = (await placementsOf("thor")).find((p) => p.label === thor(336))!;
+    await add(thor(400), at336.id);
+    expect((await live()).slice(6, 9)).toEqual([[7, thor(336)], [8, thor(400)], [9, thor(337)]]);
+    await add(thor(401), 0);
+    expect((await live()).slice(0, 2)).toEqual([[1, thor(401)], [2, thor(330)]]);
+    expect((await live()).map(([n]) => n)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+    await noneShared();
+  });
+
+  it("a run with nothing left in it starts at 1", async () => {
+    const done = (await post("empty", { labels: [thor(400), thor(401)], after: null })).body;
+    await undo("empty", { after: done.after, created: done.created, restored: done.restored });
+    await post("empty", { labels: [thor(402)], after: null });
+    expect((await placementsOf("empty")).filter((p) => !p.deleted).map((p) => [p.sequence, p.label])).toEqual([[1, thor(402)]]);
+  });
+});
+
 describe("the route", () => {
   it("answers GET with the run's placements, removed ones flagged, in order", async () => {
     await sql`UPDATE run_issues SET deleted_at = now() WHERE run_id = 'thor' AND issue_id = 'thor-1966-331'`;
