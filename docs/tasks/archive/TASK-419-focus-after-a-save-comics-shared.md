@@ -1,7 +1,7 @@
 ---
 id: TASK-419
 title: 6.106 A button that goes away hands the keyboard's place on (2 of 3) — comics, the Inbox and Parked
-status: In progress
+status: Done
 depends_on: [TASK-418, TASK-371]
 size: M
 model: sonnet
@@ -33,7 +33,7 @@ Deciding the last thing in a list leaves you at that list, not at the top of the
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on comics, the Inbox and Parked, TASK-418 and TASK-420 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on comics, the Inbox and Parked, TASK-418 and TASK-420 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), with the keyboard: after each press below, and after its
 *Undo*, focus is on the next row's same control, or on the list's heading or tab
@@ -43,10 +43,10 @@ adding a person's other work. Comics: *+ Up next* and *Read next*, and the last
 run off *Your queue*. Shared: the last row of the Inbox and of Parked. Books:
 *Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
 of *Coming out* and *Collection*.
-- [ ] AC-2: Closing the last book of a quarter from the Inbox and shutting the sheet leaves focus on *Capture*, the page's heading, or on the next row.
-- [ ] AC-3: Parking's *Undo* on an empty Parked page returns focus to the row that came back.
-- [ ] AC-4: After *Try again* on a failed issue search, focus is on the first result, or on the search box when it fails again.
-- [ ] AC-5: The headings show no focus ring for a mouse press, and the changed screens meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [x] AC-2: Closing the last book of a quarter from the Inbox and shutting the sheet leaves focus on *Capture*, the page's heading, or on the next row.
+- [x] AC-3: Parking's *Undo* on an empty Parked page returns focus to the row that came back.
+- [x] AC-4: After *Try again* on a failed issue search, focus is on the first result, or on the search box when it fails again.
+- [x] AC-5: The headings show no focus ring for a mouse press, and the changed screens meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -67,12 +67,13 @@ of *Coming out* and *Collection*.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-_Found while planning; place them at close-out, and drop one that turns out wrong:_
-
 - `test/headings-take-focus.test.ts` lists *Coming out* and *Collection* as waiting: take each out when its heading gets `tabIndex={-1}` → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - The last book off *Listen next* (`ListenNext.tsx`) leaves focus on nothing: pass `ReorderList`'s new `rest`, as `QueueList` does → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - *Retry* after a failed *Done reviewing* (`ParkedDone.tsx`) goes when pressed and takes the keyboard's place with it → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
-- Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm` (comics' *Start* in *Your queue* too), `.slot-head .btn` (the comics dashboard's *All N* too) and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws; write each as `:not(:focus-visible)`, as `.queue-verbs .btn` now is → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm`, `.slot-head .btn` and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- A page read again after a write can draw something above a list and push the handed-on button off a phone's screen → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- On a phone, *+ Up next* is 34px tall, where TASK-401's AC-3 takes it to be 44px already (seen in the UI walk) → `docs/tasks/TASK-401-titles-get-the-width.md` § Context
+- On a phone, a queue row's ⋯ is 32×32 and the search *Add* 34px tall (seen in the UI walk) → `docs/tasks/TASK-412-shared-small-faults.md` § Context
 
 ## Plan
 
@@ -285,6 +286,7 @@ A second one, from the UI walk: on a phone's dashboard, queuing the first run dr
 _Filled by /implement-task. One line per round._
 
 - 2026-12-31, plan check (an agent that didn't write the plan), against `a3601ddf`: holds with corrections. Settled in the text: *Plan…*'s sheet is taken off before its row leaves (a race lost focus in 6 of 48 runs); the toast test presses NEW's button; the Status mouse test turns scroll anchoring off; three "fails before" claims corrected; what the toast rule leaves out, and the mouse removal of the last queued run, are named as judgment calls. Level 3 holds; nothing on *Owner merges*; no question for the owner.
+- 2026-12-31, implementation. Verify R1 PASS (typecheck, lint, every suite but the browser one; four browser specs 58/58). Spec R1 APPROVE. Audit R1 PASS (its two gaps closed: *Pick it back up*'s Undo is now tested, and the toast test was seen to fail by 60px without its rule). UI R1 CHANGES (AC-5: phone dashboard, handed-on button off screen) → fixed → R2 APPROVE. Four browser specs 59/59 after the fix. Not walked by hand: the Inbox clause and AC-2 (no quarter to close in the development data) and Parked handing on to another row; the browser specs cover all three. The four other widths: the specs' own screenshots of each changed screen at all six widths, looked at here.
 
 ## Blocked
 
@@ -292,7 +294,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 2 (the UI walk)
+- First-pass AC FAILs: 1 (AC-5)
+- Plan revisions after approval: 2 (the focus ring; the dashboard scroll)
