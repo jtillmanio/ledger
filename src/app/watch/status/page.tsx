@@ -31,7 +31,7 @@ export default async function WatchStatus({ searchParams }: {
   const data = { inFlight, next, done, filter, seasons };
   return (
     <main>
-      <h1>Watch by status</h1>
+      <h1 tabIndex={-1}>Watch by status</h1>
       <StatusTabs base={WATCH_STATUS_PATH} tab={tab} counts={watchCounts(data)}>
         <WatchStatusPanel tab={tab} imageBase={DEFAULT_IMAGE_BASE} {...data} />
       </StatusTabs>

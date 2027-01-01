@@ -7,6 +7,9 @@ import { queueCall } from "@/components/QueueButton";
 import ReorderList from "@/components/ReorderList";
 import type { QueueRow } from "@/db/comics-queries";
 
+/** With the last run gone the list goes too: focus goes to the *Up next* tab (6.106). */
+const REST = ['[role="tab"][aria-selected="true"]'];
+
 /**
  * The reorderable Up next queue (task 1.10; mockup `queue`): the comics half of
  * `ReorderList`, the one queue row the dashboard's *Reorder* and the status
@@ -18,6 +21,7 @@ export default function QueueList({ rows }: { rows: QueueRow[] }) {
   return (
     <ReorderList
       rows={rows}
+      rest={REST}
       move={async (id, to) => { await queueCall("PATCH", { runId: id, to }); }}
       remove={{
         label: "Remove from Up next",

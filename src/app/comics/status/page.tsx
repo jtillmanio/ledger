@@ -33,7 +33,7 @@ export default async function ComicsStatus({ searchParams }: { searchParams: Pro
 
   return (
     <main>
-      <h1>Runs by status</h1>
+      <h1 tabIndex={-1}>Runs by status</h1>
       <StatusTabs
         base="/comics/status"
         tab={tab}

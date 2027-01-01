@@ -256,6 +256,60 @@ test("AC-3: the Inbox row is Close <quarter> with a Review button that opens the
   await expect(review).toBeFocused();
 });
 
+// 6.106 (TASK-419): closing the last book of a quarter from the Inbox takes the row away; focus is on the heading.
+
+const capture = (page: Page) => page.getByRole("heading", { level: 1, name: "Capture" });
+
+/** A press made with the keyboard: `locator.click()` is a mouse press. */
+async function pressKey(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** From the Inbox's row: both books left behind decided, and the sheet shut, each press made by `press`. */
+async function closeFromInbox(page: Page, press: (page: Page, button: Locator) => Promise<void>) {
+  await page.goto("/inbox");
+  await press(page, inboxRow(page).getByRole("button", { name: `Review ${ENDED_NAME}` }));
+  const sheet = panel(page);
+  await press(page, rowOf(sheet, "e").getByRole("button", { name: /^On deck/ }));
+  await expect(rowOf(sheet, "e").locator(".cl-done")).toContainText("✓ On deck");
+  await press(page, rowOf(sheet, "f").getByRole("button", { name: /^Someday/ }));
+  await expect(sheet.locator(".cl-none")).toHaveText("Nothing left to decide.");
+  await press(page, sheet.getByRole("button", { name: "Done" }));
+  await expect(sheet).toHaveCount(0);
+  await expect(inboxRow(page)).toHaveCount(0);
+}
+
+test("6.106 AC-2: closing the last book of a quarter from the Inbox leaves focus on Capture; Undo brings the row back and leaves focus there", { tag: "@at-w390-light" }, async ({ page }) => {
+  await seed(true);
+  await closeFromInbox(page, pressKey);
+  await expect(capture(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(inboxRow(page)).toHaveCount(1);
+  await expect(capture(page)).toBeFocused();
+});
+
+test("6.106 AC-5: the same with the mouse leaves focus on Capture with no ring", { tag: "@at-w390-light" }, async ({ page }) => {
+  await seed(true);
+  await closeFromInbox(page, async (_, button) => {
+    await hydrated(button);
+    await button.click();
+  });
+  await expect(capture(page)).toBeFocused();
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+});
+
+test("6.106 AC-5: Capture with the keyboard's place on it, at every width, light and dark", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await seed(true);
+    await page.setViewportSize({ width, height });
+    await closeFromInbox(page, pressKey);
+    await expect(capture(page)).toBeFocused();
+    await screenshot(page, info, `6.106-inbox-capture-${width}`);
+  }
+});
+
 for (const at of ["w390-light", "w1280-light"]) {
   test(`AC-4 (${at}): with Plan due for the quarter too, one line (Plan <quarter> · 2 left from ${FROM}) opens the plan sheet on Left from ${FROM} first; deciding E Next quarter adds E to the quarter's plan; the Inbox has one row, now 1 left`, { tag: `@at-${at}` }, async ({ page }) => {
     await seed(false);

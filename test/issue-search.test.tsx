@@ -391,6 +391,60 @@ describe("the API states (AC-4, AC-6)", () => {
     expect(groups()).toHaveLength(2);
   });
 
+  /** A failed search, then Try again pressed with the keyboard, its answer held back until the returned call. */
+  async function retryHeld(by: "key" | "pointer" = "key") {
+    answer = async () => new Response("{}", { status: 500 });
+    render();
+    await submit("thor 336-340");
+    let release!: (a: SearchAnswer) => void;
+    answer = () => new Promise((r) => { release = (a) => r(Response.json(a)); });
+    const again = buttonNamed("Try again");
+    again.focus();
+    // happy-dom's click() has `detail` 0, as a key's has; a mouse's is 1 and up.
+    document.dispatchEvent(by === "key" ? new KeyboardEvent("keydown", { key: "Enter" }) : new MouseEvent("pointerdown"));
+    await act(async () => { again.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: by === "key" ? 0 : 1 })); });
+    await flush();
+    return async (a: SearchAnswer) => {
+      await act(async () => release(a));
+      await flush();
+    };
+  }
+
+  it("after Try again the box has focus while the search is out, then the first result's Add (6.106)", async () => {
+    const release = await retryHeld();
+    expect(buttonNamed("Try again")).toBeUndefined();
+    expect(document.activeElement).toBe(input());
+    await release(OK);
+    // The first row is already in the run and has no Add, so the first Add is the second's.
+    expect(document.activeElement!.getAttribute("aria-label")).toBe(`Add ${thor(337)}`);
+  });
+
+  it("after Try again focus stays in the box when you type another search, or Metron says to wait (6.106)", async () => {
+    let release = await retryHeld();
+    // One more character, not typeQuery's retyping: a shorter query would end the search.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), "thor 336-3401");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await release(OK);
+    expect(container.querySelector(".res-add")).toBeTruthy();
+    expect(document.activeElement).toBe(input());
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    release = await retryHeld();
+    await release({ ...OK, status: "rate_limited", retryIn: 40, metron: [] });
+    expect(container.querySelector(".res-add")).toBeTruthy();
+    expect(document.activeElement).toBe(input());
+  });
+
+  it("a mouse press on Try again leaves the box you click into alone when the answer lands (6.106)", async () => {
+    const release = await retryHeld("pointer");
+    input().focus();
+    await release(OK);
+    expect(document.activeElement).toBe(input());
+  });
+
   it("Metron not set up here: says so, and the catalog's rows still show", async () => {
     answer = async () => Response.json({ ...OK, status: "error", unconfigured: true, metron: [] });
     render();

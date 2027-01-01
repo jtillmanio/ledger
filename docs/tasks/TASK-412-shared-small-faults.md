@@ -30,6 +30,7 @@ Settings, the Inbox and the lists' menus behave: focus stays, buttons stay reach
   - SA-57: the rule that makes an Inbox row's button 44px on a phone names four rows and leaves out `.parked-review`. Match them all, `.row.note`, not a fifth name.
   - SA-99: `Capture.tsx` clears `error` when the text changes, and not `failed`.
 - TASK-371 lists `Capture.tsx`; TASK-263 adds an Inbox row, which the SA-57 rule must also catch.
+- *From TASK-419 (6.106, PR #749):* the same fault as SA-57 on comics, seen in the UI walk on a phone: a queue row's ⋯ is 32×32, where the other lists' `.rowmenu-btn` is 44px, and an issue search's *Add* is 34px tall. Both are over the 24px floor and under the 44px asked of icon and primary buttons.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `settings`, `capture`.
 - *Settled in the lanes PR, so don't ask again:* SA-98: the row scrolls clear of the notice.
 

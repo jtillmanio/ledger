@@ -143,7 +143,7 @@ export default async function BooksStatus({ searchParams }: {
 
   return (
     <main>
-      <h1>Books by status</h1>
+      <h1 tabIndex={-1}>Books by status</h1>
       <StatusTabs
         base="/books/status"
         tab={tab}

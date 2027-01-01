@@ -56,7 +56,7 @@ export default async function Comics() {
       {/* From 1024px this is the sticky glass band that holds the verbs (STYLE_GUIDE §14.6). */}
       <header className="pagehead">
         <div className="titlerow">
-          <h1>Where you are</h1>
+          <h1 tabIndex={-1}>Where you are</h1>
           <span className="unit">sequence · issues</span>
         </div>
         <HeaderVerbs />

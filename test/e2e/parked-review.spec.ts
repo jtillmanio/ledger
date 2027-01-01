@@ -165,8 +165,8 @@ test("/parked lists the oldest parked first, each with its age; a book parked mi
   await pick.click();
   await expect(toast(page).locator(".toast-label")).toHaveText(`${MID.title}: reading`);
   await expect(row(page, MID.title)).toHaveCount(0);
-  // The next row's first verb has focus: it never falls to the body.
-  await expect(row(page, NEW.title).getByRole("button").first()).toBeFocused();
+  // A mouse press moves no focus (6.106).
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
   expect(await stored(MID.id)).toMatchObject({ status: "reading", parkedOn: null, started: MID.started });
 
   await page.goto("/books/status");
@@ -624,5 +624,205 @@ test("8.8 AC-2, AC-5: Park on a title's status control is grey and saves, with a
     expect(await titleRow(W_SHOW.id)).toEqual({ status: "parked", parkedOn: daysAgo(30), removed: false });
   } finally {
     await cleanTitles();
+  }
+});
+
+// --- 6.106 (TASK-419): with the keyboard, a row that leaves the review hands focus on; Undo gives it back ---
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  const undo = toast(page).getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+const verb = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const heading = (page: Page) => page.getByRole("heading", { level: 1, name: "Parked" });
+
+/** *Plan…* on NEW, all by the keyboard, through its sheet to *On deck*. */
+async function planOnDeck(page: Page) {
+  await press(page, verb(page, `Plan ${NEW.title}`));
+  const sheet = page.getByRole("dialog", { name: NEW.title });
+  await press(page, sheet.getByRole("button", { name: "On deck", exact: true }));
+  await press(page, sheet.getByRole("button", { name: "Add to On deck", exact: true }));
+}
+
+/** NEW is the only book left parked. */
+const onlyNew = () => db((sql) => sql`UPDATE book_status SET status = 'to_read', parked_on = NULL
+  WHERE user_id = ${E2E_USER} AND book_id IN (${OLD.id}, ${MID.id})`);
+const noneOfOurs = () => db((sql) => sql`UPDATE book_status SET status = 'to_read', parked_on = NULL
+  WHERE user_id = ${E2E_USER} AND book_id LIKE ${P + "%"}`);
+
+test("6.106 AC-1: a row that leaves hands focus to the next row's same button, the bottom row to the one above; Undo returns it", ONCE, async ({ page }) => {
+  await page.goto("/parked");
+
+  await press(page, verb(page, `Unlisted: ${OLD.title}`));
+  await expect(toast(page).locator(".toast-label")).toHaveText(`${OLD.title}: unlisted`);
+  await expect(row(page, OLD.title)).toHaveCount(0);
+  await expect(verb(page, `Unlisted: ${MID.title}`)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(verb(page, `Unlisted: ${OLD.title}`)).toBeFocused();
+
+  // *Pick it back up* is *Plan…*'s kind, and its Undo returns to it, not to *Unlisted*.
+  await press(page, verb(page, `Pick it back up: ${MID.title}`));
+  await expect(row(page, MID.title)).toHaveCount(0);
+  await expect(verb(page, `Plan ${NEW.title}`)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(verb(page, `Pick it back up: ${MID.title}`)).toBeFocused();
+
+  await press(page, verb(page, `Keep parked: ${NEW.title}`));
+  await expect(verb(page, `Keep parked: ${MID.title}`)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(verb(page, `Keep parked: ${NEW.title}`)).toBeFocused();
+
+  const planned = async () => {
+    await planOnDeck(page);
+    await expect(toast(page).locator(".toast-label")).toHaveText("Added to On deck");
+    await expect(row(page, NEW.title)).toHaveCount(0);
+    await expect(verb(page, `Pick it back up: ${MID.title}`)).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(verb(page, `Plan ${NEW.title}`)).toBeFocused();
+  };
+  await planned();
+  // Again with the add held back: the sheet closing and the row leaving must not land together, which shows only sometimes.
+  await page.route("**/api/books/bulk", async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  await planned();
+});
+
+test("6.106 AC-1: a held Enter decides one row only", ONCE, async ({ page }) => {
+  let posts = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/progress/book")) posts++; });
+  await page.goto("/parked");
+  const unlist = verb(page, `Unlisted: ${OLD.title}`);
+  await hydrated(unlist);
+  await unlist.focus();
+  await page.keyboard.down("Enter");
+  await expect(row(page, OLD.title)).toHaveCount(0);
+  // Still held: Playwright sends this as a repeat, onto the row focus moved to.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(verb(page, `Unlisted: ${MID.title}`)).toBeFocused();
+  await expect(page.locator(".parked-kept")).toHaveCount(0);
+  expect(posts).toBe(1);
+});
+
+test("6.106 AC-3, AC-1: the last row of Parked hands focus to the heading, Keep parked to Done reviewing; Undo returns it to the row", ONCE, async ({ page }) => {
+  await onlyNew();
+  expect(await parkedEverywhere(), "only NEW is parked").toBe(1);
+  await page.goto("/parked");
+  const unlist = verb(page, `Unlisted: ${NEW.title}`);
+
+  await press(page, unlist);
+  await expect(page.locator(".slate b")).toHaveText("Nothing parked.");
+  await expect(heading(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".slate").getByRole("link", { name: "Open the Library" })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(unlist).toBeFocused();
+
+  await press(page, unlist);
+  await expect(page.locator(".slate b")).toHaveText("Nothing parked.");
+  await undoByF6(page);
+  await expect(unlist).toBeFocused();
+
+  await planOnDeck(page);
+  await expect(page.locator(".slate b")).toHaveText("Nothing parked.");
+  await expect(heading(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(verb(page, `Plan ${NEW.title}`)).toBeFocused();
+
+  const keep = verb(page, `Keep parked: ${NEW.title}`);
+  await press(page, keep);
+  await expect(verb(page, "Done reviewing")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(keep).toBeFocused();
+});
+
+test("6.106 AC-3, AC-1: a film, the last thing parked, hands focus to the heading, and Undo returns it", ONCE, async ({ page }) => {
+  await cleanTitles();
+  await seedTitles();
+  try {
+    await noneOfOurs();
+    await parkTitle(W_FILM.id, "movie", W_FILM.parkedOn);
+    expect(await parkedEverywhere(), "only the film is parked").toBe(1);
+    await page.goto("/parked");
+    for (const name of [`To watch: ${W_FILM.name}`, `Off the watchlist: ${W_FILM.name}`]) {
+      await press(page, verb(page, name));
+      await expect(page.locator(".slate b")).toHaveText("Nothing parked.");
+      await expect(heading(page)).toBeFocused();
+      await page.keyboard.press("Control+z");
+      await expect(verb(page, name)).toBeFocused();
+    }
+  } finally {
+    await cleanTitles();
+  }
+});
+
+test("6.106 AC-1: a refused decision leaves focus on the button pressed", ONCE, async ({ page }) => {
+  await page.goto("/parked");
+  await page.route("**/api/progress/book", (route) => route.abort());
+  const unlist = verb(page, `Unlisted: ${NEW.title}`);
+  await press(page, unlist);
+  await expect(row(page, NEW.title).locator(".parked-problem")).toHaveText("Couldn't save that.");
+  await expect(unlist).toBeFocused();
+});
+
+test("6.106 AC-5: a mouse press on the last row moves no focus and shows no ring; the heading takes a press with no ring", ONCE, async ({ page }) => {
+  await onlyNew();
+  await page.goto("/parked");
+  const ring = () => page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null);
+  const unlist = verb(page, `Unlisted: ${NEW.title}`);
+  await hydrated(unlist);
+  await unlist.click();
+  await expect(page.locator(".slate b")).toHaveText("Nothing parked.");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await ring()).toBeNull();
+
+  await heading(page).click();
+  await expect(heading(page)).toBeFocused();
+  expect(await ring()).toBeNull();
+});
+
+test("6.106 AC-5: on a phone the button focus is handed to is scrolled clear of the toast", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/parked");
+  const mid = verb(page, `Keep parked: ${MID.title}`);
+  const newer = verb(page, `Keep parked: ${NEW.title}`);
+  await hydrated(newer);
+  await page.addStyleTag({ content: "main{padding-top:600px;padding-bottom:1200px}" });
+  // MID's button sits at the screen's foot, where the toast will rise; NEW's is below it, so folding NEW moves nothing above.
+  await mid.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().bottom - (window.innerHeight - 10)));
+  await newer.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+  await page.keyboard.press("Enter");
+  await expect(mid).toBeFocused();
+  await expect.poll(async () => {
+    const button = (await mid.boundingBox())!;
+    return button.y + button.height - (await toast(page).boundingBox())!.y;
+  }, "how far the button reaches under the toast").toBeLessThanOrEqual(0);
+});
+
+test("6.106 AC-5: the button focus is handed to, at every width, light and dark", ONCE, async ({ page }, info) => {
+  for (const [width, height] of VIEWPORTS) {
+    await reset();
+    await page.setViewportSize({ width, height });
+    await page.goto("/parked");
+    await press(page, verb(page, `Unlisted: ${OLD.title}`));
+    await expect(row(page, OLD.title)).toHaveCount(0);
+    await expect(verb(page, `Unlisted: ${MID.title}`)).toBeFocused();
+    // The place shows: a button's ring is its shadow (`--focus-ring`), which a row's own rule mustn't switch off.
+    await expect(verb(page, `Unlisted: ${MID.title}`)).not.toHaveCSS("box-shadow", "none");
+    await screenshot(page, info, `6.106-parked-handed-on-${width}`);
   }
 });

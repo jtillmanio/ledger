@@ -1,44 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { comesBack, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 
-/** The review's verb buttons, in page order, every group's: the next row's first verb, else *Done reviewing*, takes
- * focus when a row folds or leaves. */
-const VERBS = ".parked-row .parked-verbs button, .parked-done button";
+/**
+ * The rows' three kinds of verb, each handed on to the next row's same one (6.106, `HandOn.tsx`). *Keep parked*
+ * leaves *Done reviewing* drawn, so the last goes there; a decision on the last row takes *Done reviewing* too.
+ */
+export const KEEP: HandOnTo = { kind: "parked-keep", rest: [".parked-done button", "h1"] };
+export const BACK: HandOnTo = { kind: "parked-back", rest: ["h1"] };
+export const OFF: HandOnTo = { kind: "parked-off", rest: ["h1"] };
 
 /**
  * What every row of the parked review does (task 6.59), a book's (`ParkedRow`) or a title's (`ParkedTitleRow`): it
  * folds to *Kept parked*, leaves the review when something was decided and comes back on an Undo, saves one thing at
- * a time, says a failed save in a neutral line, and hands focus on so it never falls to the body.
+ * a time, and says a failed save in a neutral line.
  */
 export function useParkedRow(name: string) {
   const { push } = useUndo();
   const [state, setState] = useState<"open" | "kept" | "gone">("open");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const row = useRef<HTMLElement>(null);
 
-  /** The verb after this row's, else the one before, else the heading. */
-  function handOffFocus() {
-    const all = [...document.querySelectorAll<HTMLElement>(VERBS)];
-    const mine = all.filter((b) => row.current?.contains(b));
-    const next = mine.length ? all[all.indexOf(mine.at(-1)!) + 1] ?? all[all.indexOf(mine[0]) - 1] : undefined;
-    (next ?? document.querySelector<HTMLElement>("h1"))?.focus();
+  /** An Undo brings the row back, and focus to the verb pressed (`focusId`). */
+  function reopen(focusId: string) {
+    comesBack(focusId);
+    setState("open");
   }
 
-  const reopen = () => setState("open");
-
-  function leave() {
-    handOffFocus();
-    setState("gone");
-  }
+  const leave = () => setState("gone");
 
   /** *Keep parked* writes nothing: the toast's Undo unfolds the row. */
-  function keep() {
-    handOffFocus();
+  function keep(focusId: string) {
     setState("kept");
-    push({ label: "Kept parked", detail: name, undo: async () => reopen() });
+    push({ label: "Kept parked", detail: name, undo: async () => reopen(focusId) });
   }
 
   /** One write: `write` answers the line that says why it didn't save, or null. */
@@ -55,7 +51,7 @@ export function useParkedRow(name: string) {
     }
   }
 
-  return { state, busy, problem, row, keep, leave, reopen, save };
+  return { state, busy, problem, keep, leave, reopen, save };
 }
 
 /** A kept row, folded. */

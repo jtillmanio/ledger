@@ -76,7 +76,7 @@ export default async function WatchList({ searchParams }: { searchParams: Promis
       <main>
         <header className="pagehead">
           <div className="titlerow">
-            <h1>Watch</h1>
+            <h1 tabIndex={-1}>Watch</h1>
             {tracking ? <span className="unit">time · seasons</span> : <span className="small muted">Films and shows, by the season.</span>}
           </div>
           <HeaderVerbs />

@@ -648,6 +648,9 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 :root:has(.actionbar:focus-within){scroll-padding-bottom:0}
 :root:has(.title-page .season-foot){scroll-padding-bottom:calc(68px + 6px + env(safe-area-inset-bottom,0px))}
 :root:has(.title-page .season-foot:focus-within){scroll-padding-bottom:0}
+/* A control the keyboard's place is handed to (6.106) scrolls clear of the Undo toast too, not only of the bar
+   (--toast-clear is set by Undo.tsx only while a toast shows). */
+[data-hand-on]{scroll-margin-bottom:max(0px,calc(var(--toast-clear,0px) - var(--actionbar-h)))}
 /* A label that doesn't fit ends in an ellipsis; the button keeps the whole of it as its name. */
 .verb-text,.mark-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -2606,7 +2609,9 @@ h2.group-head{margin:2.25rem 0 .75rem}
 
 /* *+ Up next* / *Read next*, or *In Up next · #N* once queued. */
 .queue-verbs{display:inline-flex;gap:.5rem;flex-wrap:wrap}
-.queue-verbs .btn{min-height:32px;box-shadow:none}
+/* Flat at rest: the focused one keeps its shadow, which is the focus ring. */
+.queue-verbs .btn{min-height:32px}
+.queue-verbs .btn:not(:focus-visible){box-shadow:none}
 .queued{display:inline-flex;align-items:center;min-height:32px;font-size:.8125rem;color:var(--ink-2)}
 .queue-line{margin:.5rem 0 .75rem}
 /* A row's verb sits at its right, above the link's overlay, so the row keeps its
@@ -2726,7 +2731,8 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .rows .row.book-row.parked-row{flex-wrap:wrap;padding-right:0}
 .parked-row .rb{flex:1;min-width:0;overflow-wrap:anywhere}
 .parked-verbs{display:flex;flex-wrap:wrap;gap:.5rem;flex:1 0 100%;padding-left:calc(var(--cv-row-w) + .75rem)}
-.parked-verbs .btn{min-height:44px;box-shadow:none}
+.parked-verbs .btn{min-height:44px}
+.parked-verbs .btn:not(:focus-visible){box-shadow:none}   /* the shadow is the focus ring (6.106) */
 .parked-problem{flex:1 0 100%;padding-left:calc(var(--cv-row-w) + .75rem);margin-top:0}
 .rows .row.book-row.parked-kept{padding-right:0;color:var(--muted)}
 .parked-kept .row-title{color:var(--muted)}
