@@ -890,6 +890,19 @@ and notes where it went.
       until something starts CI again. Proposed: a cancelled run replaces nothing while another run of the same workflow
       and event on that commit isn't cancelled, with a test
       *after the switch:* it changes only how a PR merges itself; nothing in the final load depends on it
+- [ ] Add a roadmap item (next free ID in phase 6, with a **Check:** for you to agree): *Undo* pressed on a run's page,
+      after leaving Add issues, shows the issue gone at once (from TASK-427, 6.111, PR #755; TASK-426's open question).
+      The issue is taken back, but the page shows it until it is read again. The undo in `AddIssues.tsx` would call
+      `router.refresh()` once its page has gone, and never while it is open, since `pickRun` rewrites the address and a
+      refresh could lose the form. `test/metron-search.test.ts`, `test/review-table.test.tsx` and
+      `test/issue-search.test.tsx` draw the page with no router and would need one
+      *after the switch:* only what the screen shows until the next read; nothing in the final load depends on it
+- [ ] Add a roadmap item (next free 0.n): a new browser spec file doesn't fail the shard balance check (from TASK-427,
+      6.111, PR #755). A spec with no recorded time is planned at 15 s and priced at nothing by
+      `test/e2e-shards.test.ts`, and `test/e2e/add-again.spec.ts` has none yet: a second such file put ten shards 3.4%
+      over their mean, past the 3% allowed. Proposed: refresh `test/e2e/shard-times.json` from CI's recordings
+      (`npm run e2e:plan`), and have the test price an unrecorded spec as the plan does
+      *after the switch:* it changes only the tests; nothing in the final load depends on it
 
 ---
 

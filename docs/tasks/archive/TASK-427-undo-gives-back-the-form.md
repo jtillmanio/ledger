@@ -1,7 +1,7 @@
 ---
 id: TASK-427
 title: 6.111 Adding again after an Undo works as it did the first time (2 of 2) — the note, and what you typed
-status: In progress
+status: Done
 depends_on: [TASK-426, TASK-372, TASK-379]
 size: M
 model: sonnet
@@ -38,7 +38,7 @@ Taking back an add puts you where you were before it, ready to correct one thing
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on the note and what you typed, TASK-426 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on the note and what you typed, TASK-426 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), from a note's *Resolve*, in Add issues and in Add books:
 add, press *Undo*, and what you typed or chose is back; add again, and the
@@ -46,11 +46,11 @@ message says *inbox note resolved* and the note is gone from the Inbox; an issue
 added at the end of a 12-issue run, undone and added again is number 13 both
 times; a searched issue from a series not in the catalog asks *Add as a new
 series*, and its row doesn't say *✓ Added* until it is answered.
-- [ ] AC-2: Given ten pasted lines, one of them wrong, *Undo* shows all ten again and editing one and adding again adds the ten.
-- [ ] AC-3: Given new text typed before *Undo* is pressed, that text stays.
-- [ ] AC-4: Given a refused *Undo*, neither the form nor the note changes.
-- [ ] AC-5: Given several books added at once from a note, then *Undo* and one added alone, the note is resolved by that one.
-- [ ] AC-6: Both Adds meet the UX floor (`docs/04-design.md` § 10): what came back is announced once, and focus isn't moved; screenshots at each `ui.viewports` width.
+- [x] AC-2: Given ten pasted lines, one of them wrong, *Undo* shows all ten again and editing one and adding again adds the ten.
+- [x] AC-3: Given new text typed before *Undo* is pressed, that text stays.
+- [x] AC-4: Given a refused *Undo*, neither the form nor the note changes.
+- [x] AC-5: Given several books added at once from a note, then *Undo* and one added alone, the note is resolved by that one.
+- [x] AC-6: Both Adds meet the UX floor (`docs/04-design.md` § 10): what came back is announced once, and focus isn't moved; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -70,7 +70,8 @@ series*, and its row doesn't say *✓ Added* until it is answered.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- *Undo* pressed on the run's page, after leaving Add issues, takes the issue back but the page shows it until it is read again (TASK-426's open question). The undo in `AddIssues.tsx` would call `router.refresh()` once its page has gone, and never while it is open, since `pickRun` rewrites the address and a refresh could lose the form. `test/metron-search.test.ts`, `test/review-table.test.tsx` and `test/issue-search.test.tsx` draw the page with no router and would need one → `docs/05-roadmap.md` § Phase 6 (new) (proposed: written at close-out, with the next free ID)
+- *Undo* pressed on the run's page, after leaving Add issues, takes the issue back but the page shows it until it is read again (TASK-426's open question). The undo in `AddIssues.tsx` would call `router.refresh()` once its page has gone, and never while it is open, since `pickRun` rewrites the address and a refresh could lose the form. `test/metron-search.test.ts`, `test/review-table.test.tsx` and `test/issue-search.test.tsx` draw the page with no router and would need one → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups (queued: a new roadmap item carries a **Check:**, which only you merge)
+- A new browser spec file can fail the ten-shard balance check, since a spec with no recorded time is planned at 15 s and priced at nothing (`add-again.spec.ts` has none yet) → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups (queued)
 
 ## Plan
 
@@ -181,6 +182,8 @@ _Filled by /implement-task. One line per round._
 - Verify: R1 FAIL (1, the ten-shard balance: a second browser spec with no recorded time) → R2 PASS (7,919 vitest, 20 skipped; lint, types, views, ETL), with the changed browser specs passing
 - PR #755 opened. Spec R1 APPROVE (level 3, no `hold`), with one untested case noted: a choice made on *Search* before *Undo*. Its test is added to `test/inbox.test.tsx`. Its close-out note: a new roadmap item carries a **Check:**, which only the owner merges, so the follow-up is queued in the Owner checklist instead
 - Audit R1 PASS (all 19 changed unit tests and 9 browser tests fail without the change). Its one suggested test, Add books with another way of adding open at *Undo*, is added to `test/add-book-sheet.test.tsx`
+- UI R1 PASS at 390 and 1280 on the development app (By hand, two checked books, Add issues' two halves; no console errors). The note's *Resolve* round was skipped there, since a note can't be deleted in the app: the browser specs prove it. Seen, and left as it is: after *Undo*, Add issues' rows read *Restore — was removed*, which is what they are (TASK-426)
+- Close-out check APPROVE (follow-ups, ticks, level 3). Verify R3 PASS on the close-out tree (7,921 vitest, 20 skipped); the browser specs haven't changed since they passed
 
 ## Blocked
 
@@ -188,7 +191,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 1 (spec, audit, UI)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (where the books browser tests sit)

@@ -9439,7 +9439,7 @@ it is converted.
     with its text and kind; after a reload a removed note stays gone and a restored
     one is there; the note's row is still in the table; axe passes.
 
-- ☐ 6.111 **Adding again after an Undo works as it did the first time** · M. From the
+- ☑ 6.111 **Adding again after an Undo works as it did the first time** · M. From the
   screen audit (batch AC: SA-102, SA-103, SA-104, SA-105,
   `docs/review/screen-audit.md`; owner, 2026-12-27 for SA-103 and SA-105). *Undo* of
   an add takes back what was added, but not the rest: the note it came from is
