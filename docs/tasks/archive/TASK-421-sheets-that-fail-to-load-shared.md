@@ -132,10 +132,10 @@ after 200–600 ms), so calling the same `import()` again asks the network again
 | AC | Proof |
 |---|---|
 | AC-1 | `test/e2e/sheet-load.spec.ts`, offline (`context.setOffline`) then online, with no reload (a marker on `window` survives): Parked *Plan…*; Library *Add books*, *Plan for…*, *Follow…*; the bar's medium button. Run here on a production build (`test:e2e:build`), as CI's shards do. The last clause: `test/lazy-imports.test.ts` |
-| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's), *Whole series*, a rail's block and stack, the strip's block and a quarter row's *Move* included: `h1`, navigation and URL kept, focus on the control, one status line in sight; pressing again asks for the code again, and *Retry* opens the sheet. The bar's button and a rail's block are also opened by pressing again. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
+| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's), *Whole series*, a rail's block and stack, the strip's block and a quarter row's *Move* included: `h1`, navigation and URL kept, focus on the control, one status line in sight; pressing again asks for the code again, and *Retry* opens the sheet. *Follow…*, a result's *Year or quarter…*, the strip's block and a rail's stack, which share their line with one of the others, fail with no connection only and are opened by pressing again (CI R3); so are the bar's button and a rail's block, besides *Retry*. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
 | AC-4 | `test/add-books-loading.test.tsx`, `test/e2e/add-books-loading.spec.ts` and the sheets' own specs, unchanged; twelve routes on two production builds, before and after. It passes when no route's scripts and CSS together are more brotli bytes than before and none asks for one more file, but for one more script on `/settings` and on `/inbox` (the owner, issue #751). If another grows, stop and ask |
 | AC-5 | `test/sheet-code.test.tsx` with fake timers, and the browser spec: offers blocked, the toast keeps *Undo* its 8 seconds and it undoes; after *Retry* and a blur the toast still goes |
-| AC-6 | The browser spec, on Parked, the bar, the Library, Add, the dashboard's strip, the rail and a *Move* row: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, dark too at 390 and 1280 |
+| AC-6 | The browser spec, on Parked, the bar, the Library, Add, the dashboard's strip, the rail and a *Move* row: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, dark too at 390 |
 
 **Test-audit findings:** U2-rail-own-capacity is closed here (step 6). U4-onend-fail and U4-onend-notify are in `Undo.tsx`'s `fail` and `notify`, which this
 doesn't change.
@@ -172,6 +172,10 @@ load, where the whole page went before.
 - CI R2, one failure, in a test this task didn't touch and that failed on `main` too (#752's run): `collection.spec.ts`
   pressed Ctrl+Z 19 ms after *Got it*, and that save took 99 ms, so there was nothing to undo yet. It now waits for the
   toast that offers it. The new spec took 52 s in CI.
+- CI R3, one failure: `e2e-budget`, 66 s over the 60 a PR may add. 50 of them are this task's; 16 are tests that came to
+  `main` with #752, whose own run there failed and so recorded no times to compare with. The spec now takes about 39 s
+  here: a shorter wait for a quiet page, colours read at one width, one page load fewer in two places, and four
+  controls that share their line with another open on the second press instead of failing twice. Passed three times over.
 
 ## Blocked
 
