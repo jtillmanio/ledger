@@ -1,7 +1,7 @@
 ---
 id: TASK-422
 title: 6.107 A sheet that can't load says so where you pressed (2 of 2) — Plan, a book, series, ranking and Watch
-status: In progress
+status: Done
 depends_on: [TASK-421]
 size: M
 model: sonnet
@@ -35,17 +35,17 @@ Every sheet in the app survives a lost connection the same way.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves it for the sheets it names, and the test over the whole app):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves it for the sheets it names, and the test over the whole app):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), on a production build: with no connection, pressing each
 control that opens a sheet for the first time leaves the page as it was, says
 beside the control that it couldn't load, and offers *Retry*; back online,
 pressing it again, or *Retry*, opens the sheet with no reload; a test fails when
 a sheet's code is fetched any other way.
-- [ ] AC-2: With the chunk's request blocked, pressing each control named above leaves the page in place with a message and *Retry*; unblocked, it opens without a reload.
-- [ ] AC-3: `test/lazy-imports.test.ts` fails on any `lazy(` or `dynamic(` in `src/` outside the helper, and names the file.
-- [ ] AC-4: `BookStatus.tsx` has no way of its own left, and says what it said before.
-- [ ] AC-5: The messages meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [x] AC-2: With the chunk's request blocked, pressing each control named above leaves the page in place with a message and *Retry*; unblocked, it opens without a reload.
+- [x] AC-3: `test/lazy-imports.test.ts` fails on any `lazy(` or `dynamic(` in `src/` outside the helper, and names the file.
+- [x] AC-4: `BookStatus.tsx` has no way of its own left, and says what it said before.
+- [x] AC-5: The messages meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -64,6 +64,9 @@ a sheet's code is fetched any other way.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- No test presses the paths that take an old line away again (Top books after an Undo, a saved view's rename after the view
+  changes, a book's status after an edit). → not tracked: beyond the acceptance criteria; the test audit called them optional.
 
 ## Plan
 
@@ -244,6 +247,9 @@ spec's new time in `shard-times.json`. Run only this spec here; CI runs the rest
 - Sizes (production build, `df1e7d7d` against the finished code, brotli): all 15 routes ask for the same number of files
   and grow by 71 to 236 bytes (`/watch/person` the most), within the plan's 1,000. A route's file count can differ by one or
   two between runs of the same code (`/watch` 12 or 14, `/settings` 10 or 11): small error-screen files, prefetched or not.
+- Verify R1 FAIL(1: a throwaway spec of this session's, then deleted) → R2 PASS | Spec R1 APPROVE (one lost space, put
+  back) | Audit R1 PASS | UI R1 PASS at 390 and 1280 on the development data. It holds no film and no saved view, and a
+  finish's toast needs a write, so a series' sheet stood in for a film's; the browser spec presses the rest.
 
 ## Blocked
 
@@ -251,7 +257,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
