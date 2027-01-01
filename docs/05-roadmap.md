@@ -9084,7 +9084,7 @@ it is converted.
     names whose comment gives the task or the owner's answer that keeps them; and
     no test's expected answer changes.
 
-- ☐ 6.84 **A page that can't load, or isn't there, says so and can be tried again** · M.
+- ☑ 6.84 **A page that can't load, or isn't there, says so and can be tried again** · M.
   From the screen audit (batch A: SA-01, SA-02, SA-92,
   `docs/review/screen-audit.md`). *Try again* on all 27 error pages calls `reset`,
   which draws the failed answer again; Next's guide says `retry`, which asks for a

@@ -549,10 +549,10 @@ test("a shelf renamed in place on Enter, Esc cancelling; Delete shelf from its m
     expect(await shelfRow(FIVE.id)).toEqual({ name: RENAMED, deleted: false });
   });
 
-// The page streams behind its loading.tsx, so the status is sent before the lookup: the page is Next's not-found.
+// The page streams behind its loading.tsx, so the status is sent before the lookup: the page is the app's not-found page.
 test("a shelf that isn't one renders the not-found page", ONCE, async ({ page }) => {
   await page.goto("/books/shelves/e2e-sh-nope");
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.locator(".shelf-page")).toHaveCount(0);
 });
 

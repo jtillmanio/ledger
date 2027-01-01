@@ -641,6 +641,12 @@ export async function liveRun(runId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Whether `/comics/[runId]` has a run to draw: not soft-deleted. A placeholder counts, as its page is drawn (`liveRun` is Add's question). */
+export async function runExists(runId: string): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM runs WHERE id = ${runId} AND deleted_at IS NULL`;
+  return rows.length > 0;
+}
+
 /**
  * The run a comics note resolves against (task 1.4b; owner, 2026-10-09): the
  * one holding your most recent dated read, else the first live run by title.

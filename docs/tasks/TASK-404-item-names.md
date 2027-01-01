@@ -26,6 +26,7 @@ A tab open on one series, run, author, universe or shelf says which one.
 - **Pattern to follow:** `src/app/book/[id]/page.tsx`: `const read = cache(bookDetail)`, used by both `generateMetadata` and the page, so the name costs no second read (6.54). `test/detail-pages-once.test.ts` holds that for the pages it lists; add these.
 - `comics/[runId]` has several reads. The plan says which one gives the name and shows the page's query count doesn't grow (`test/query-budget.test.ts`).
 - An unknown or removed item says *Ledger* and is still not found, as a book's page does.
+- *From TASK-390 (6.84, PR #757):* a thrown `notFound()` now draws the app's own *Page not found* (`src/app/not-found.tsx`), but the tab's title still comes from the page that threw it where that page has one. On `next dev`, `/nope` and `/comics/<run>/nope` read *Page not found · Ledger*, `/comics/nope` reads *Ledger*, and `/comics/nope/add` reads *Add issues · Ledger* over the not-found page. A test for AC-2's unknown id can look for the heading *Page not found*. A direct load of a run also passes `src/app/comics/[runId]/layout.tsx`, which asks `runExists`.
 
 ## Acceptance criteria
 
