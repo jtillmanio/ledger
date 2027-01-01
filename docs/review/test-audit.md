@@ -423,6 +423,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/plan-rail.test.ts`, `test/plan-page.test.tsx`; break at `src/components/PlanRail.tsx:171`
 - Evidence: the rail's quarters all have near-equal capacity, so a column laid against Q1's would pass. With the break: 119 passed, 0 failed (baseline 119 passed).
 - Fix: Use quarters with clearly different capacities.
+- Fixed: PR #753, test/plan-rail.test.ts "hatches a later quarter's book past that quarter's rule, and none a smaller Q1 would have hatched"
 
 ### U2-sheet-deleted
 
