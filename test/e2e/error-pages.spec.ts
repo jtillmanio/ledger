@@ -3,8 +3,9 @@
 // real browser on the TEST database. A read is made to fail by a value in this spec's own rows that the read
 // can't work with, so no table or view is touched and no other spec can notice: `/parked` and `/books` multiply
 // a page count by the words per page, `/comics` takes the year of a cover date, the book's page takes a read's
-// start from its finish, and `/inbox` works out the day of its note. Then the app's own not-found page. The
-// press on every error page, and that every page has one, are test/error-pages.test.tsx.
+// start from its finish, `/inbox` works out the day of its note and `/settings` the day of the last Calibre
+// sync. Then the app's own not-found page. The press on every error page, and that every page has one, are
+// test/error-pages.test.tsx.
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
@@ -26,6 +27,8 @@ const READING = { id: "e2e-ep-reading", title: "E2E Ep Reading", pages: 300 };
 const RUN = "e2e-ep-run";
 const ISSUE = { id: "e2e-ep-issue", label: "E2E Ep (2001) #1", date: "2001-01-01" };
 const NOTE = "E2E Ep note";
+// A year Postgres holds and JavaScript can't. It stops `/books` too, so it never outlives its test.
+const SYNCED = "200000-01-01";
 
 async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -43,6 +46,7 @@ const clean = () =>
     await sql`DELETE FROM issues WHERE id = ${ISSUE.id}`;
     await sql`DELETE FROM books WHERE id IN (${BOOK.id}, ${READING.id})`;
     await sql`DELETE FROM inbox WHERE raw_text = ${NOTE}`;
+    await sql`DELETE FROM calibre_syncs WHERE ran_at = ${SYNCED}`;
   });
 const pages = (id: string, n: number) => db((sql) => sql`UPDATE books SET page_count = ${n} WHERE id = ${id}`);
 const finished = (day: string) => db((sql) => sql`UPDATE read_events SET finished_on = ${day} WHERE book_id = ${BOOK.id}`);
@@ -185,7 +189,7 @@ const COMICS = {
   bad: () => covered("infinity"),
   good: () => covered(ISSUE.date),
 };
-const DASHBOARDS = [
+const FAILING = [
   COMICS,
   {
     path: "/books",
@@ -201,9 +205,16 @@ const DASHBOARDS = [
     bad: () => db((sql) => sql`UPDATE inbox SET created_at = 'infinity' WHERE raw_text = ${NOTE}`),
     good: () => db((sql) => sql`UPDATE inbox SET created_at = now() WHERE raw_text = ${NOTE}`),
   },
+  {
+    path: "/settings",
+    line: "× Couldn't load your settings.",
+    heading: "Settings",
+    bad: () => db((sql) => sql`INSERT INTO calibre_syncs (ran_at, report) VALUES (${SYNCED}, '{}')`),
+    good: () => db((sql) => sql`DELETE FROM calibre_syncs WHERE ran_at = ${SYNCED}`),
+  },
 ];
 
-for (const { path, line: text, heading, bad, good } of DASHBOARDS) {
+for (const { path, line: text, heading, bad, good } of FAILING) {
   test(`${path} that can't load keeps the navigation, and Try again brings it back`, ONCE, async ({ page }, info) => {
     const documents = documentLoads(page);
     // Inside <main>: Next's route announcer is an alert too, and never goes.

@@ -163,7 +163,7 @@
  "w390-light|covers.spec.ts": 12500,
  "w390-light|dashboard-covers.spec.ts": 5800,
  "w390-light|dnf-reason.spec.ts": 6600,
- "w390-light|error-pages.spec.ts": 21000,
+ "w390-light|error-pages.spec.ts": 25000,
  "w390-light|focus-bars.spec.ts": 50000,
  "w390-light|follows.spec.ts": 20500,
  "w390-light|franchise.spec.ts": 33000,

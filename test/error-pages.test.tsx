@@ -77,7 +77,7 @@ describe("every error page", () => {
     expect(await press(Old)).toMatchObject({ retry: 0, reset: 1 });
   });
 
-  // The line names what didn't load. Settings has no browser test: nothing in its reads can be made to fail.
+  // The line names what didn't load.
   it.each([
     ["comics", "Comics"],
     ["books", "Books"],

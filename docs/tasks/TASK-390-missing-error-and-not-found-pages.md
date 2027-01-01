@@ -201,7 +201,7 @@ No frame in `design/mockups.html` changes: neither page is drawn there, and the 
 | AC-3, the parts | `test/not-found.test.tsx`: rendered to static markup with `next/link` as it is: one `<main>`, one `<h1>`, one `<a>`, `href="/"` |
 | AC-3, the layout | `test/run-layout.test.tsx`, with `next/headers`, `next/navigation` (`notFound` throws), `@/lib/auth` and `@/db/comics-queries` mocked: a missing run on a document load throws not found; with no `sec-fetch-dest` at all it is checked too; with `empty` `runExists` is never called; signed out, never called; an existing run gives the children; a read that fails gives the children; a read that never answers gives the children after 1 s (fake timers); `a%20b` is asked as `a b`. And `runExists` itself in `test/inbox.test.ts` |
 | AC-4 | The same spec, "with comics down, Books still opens": at 390, `/comics` failing, the button *Comics, switch medium*, then *Books* in the dialog *Switch medium*, and the `h1` is *Books*; at 1280, `/comics` failing again, the visible `a[href="/books"]`, and the same |
-| AC-5, the rest | `floor`'s background check and screenshots, at each of the six sizes in both themes, for the three error pages and the not-found page. Settings' error page has the same markup and classes, and is proved by vitest only: nothing in a row of the spec's own makes its read fail |
+| AC-5, the rest | `floor`'s background check and screenshots, at each of the six sizes in both themes, for the four error pages and the not-found page. Settings' read fails on a `calibre_syncs` row of the spec's own with `ran_at = '200000-01-01'`, a year Postgres holds and JavaScript can't (added at review: the plan first had this page in vitest only) |
 
 **Test-audit findings:** none. The only open one on a file changed here is `P30-issue-this-run` (`docs/review/test-audit.md`), on `issueDetail` in `src/db/comics-queries.ts`, which doesn't change.
 
@@ -225,7 +225,7 @@ No frame in `design/mockups.html` changes: neither page is drawn there, and the 
 - The not-found page's words: *Page not found*, *Nothing at this address*, *It may be mistyped, or what it showed was removed.*, *Go to the dashboard*.
 - Inbox's failure in the test comes from a date the page can't draw, not from the query.
 - On a phone, AC-4's way to Books is the top bar's medium button: the thumb bar is part of the dashboard that failed, and goes with it, as on Watch's error page.
-- Settings' error page has no browser test or screenshot: it is the same page with other words, and vitest checks those.
+- Settings' failure in the test comes from a Calibre sync dated in a year the page can't draw.
 
 ## Review log
 
@@ -234,6 +234,7 @@ _Filled by /implement-task. One line per round._
 - Plan check R1 (2027-01-01, an agent that didn't write it): CHANGES, one blocking (nothing asserted the page's own background) and five minor (how the error line is found, AC-4 on a phone, Settings proved by vitest only, a sentence in the architecture's cold starts, what "no second document" counts) → all six fixed in the plan; no step, file or test was added or dropped, so it wasn't checked again.
 - Build (2027-01-01): tests first, on the old code 7 vitest tests and two files failed, and 5 of the 7 browser tests (the other two are TASK-389's). After the change: tsc clean; 7 vitest files PASS (204 tests); `error-pages.spec.ts` 7 PASS on `next dev` and on a production build; the not-found tests of the six changed specs 7 PASS.
 - Verify R1 PASS (tsc, lint, `test:no-e2e`: 297 files, 7,973 tests).
+- Schema R1 APPROVE | Spec R1 CHANGES (AC-5: Settings' error page had no browser check) → `/settings` added to the spec (9 PASS); no file under `src/` changed.
 
 ## Blocked
 
