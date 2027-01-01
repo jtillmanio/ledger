@@ -68,8 +68,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function render() {
-  act(() => root.render(<UndoProvider><AddIssues initial={thorRun()} knownSeries={knownSeries} runs={runs} /></UndoProvider>));
+function render(series = knownSeries) {
+  act(() => root.render(<UndoProvider><AddIssues initial={thorRun()} knownSeries={series} runs={runs} /></UndoProvider>));
 }
 
 const searches = () => fetchMock.mock.calls.filter(([url]) => url === "/api/metron/search");
@@ -322,6 +322,18 @@ describe("results (AC-2, AC-3, AC-6)", () => {
       await submit("thor 336-340");
       await add(thor(338));
       expect(resultRow(thor(338))).toMatchObject({ text: "✓ Added", pressed: "true", tags: ["Metron"], about: null });
+    });
+
+    it("a label with no year, in a series of several volumes, waits for its volume year", async () => {
+      answer = waitingFor("Captain America #1");
+      render([...knownSeries, { title: "Captain America", years: [1968, 2004] }]);
+      await submit("captain america 1");
+      await add("Captain America #1");
+      expect(resultRow("Captain America #1")).toMatchObject({ text: "✓ Selected", about: "needs an answer: volume year" });
+      expect(options(chosenRows()[0])).toEqual(["1968", "2004"]);
+      await pick(chosenRows()[0], "2004");
+      expect(resultRow("Captain America #1")).toMatchObject({ text: "✓ Added", about: null });
+      expect(willBeAdded()).toBe("1 will be added");
     });
 
     it("a label the parser doesn't know says only that it needs an answer", async () => {

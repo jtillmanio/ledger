@@ -182,7 +182,7 @@ test("the waiting issue and its question meet the floor (AC-6)", FLOOR, async ({
   await screenshot(page, info, "6.111-add-issues-waiting");
 });
 
-test("the waiting issue, at every width, light and dark (AC-6)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+test("the waiting issue, at every width (AC-6)", { tag: "@at-w390-light" }, async ({ page }, info) => {
   await search(page);
   await add(page, NEW).click();
   await expect(asNew(page)).toBeVisible();

@@ -543,6 +543,24 @@ describe("adding at the end again (6.111)", () => {
     expect(done.restored.map((r: { id: number }) => r.id)).toEqual([id]);
     expect(await live()).toEqual([...TWELVE, [13, thor(400)], [14, thor(342)]]);
     await noneShared();
+
+    expect((await back(done)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(400)]]);
+    await noneShared();
+  });
+
+  it("the undo of an add that brought a row back shares no number with an issue removed long ago, moved there since", async () => {
+    await removeThirteenth();
+    await back(await add(thor(400)));
+    // Both removed: #342 at 13, #400 at 14.
+    const again = await add(thor(400));
+    expect(again.restored[0].sequence).toBe(14);
+    await add(thor(401));
+    expect((await back(again)).status).toBe(200);
+    expect(await live()).toEqual([...TWELVE, [13, thor(401)]]);
+    expect((await placementsOf("thor")).filter((p) => p.deleted).map((p) => [p.sequence, p.label]))
+      .toEqual([[14, thor(342)], [15, thor(400)]]);
+    await noneShared();
   });
 
   it("the undo of an add that brought a row back shares no number with an issue another tab added after it", async () => {
