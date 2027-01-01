@@ -7,6 +7,7 @@
 // build: CI's shards, or `npm run test:e2e:build -- sheet-load`. The helper's own test is test/sheet-code.test.tsx.
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
 import {
   contrastFailures, expectNoAxeViolations, expectNoDanger, expectNoHorizontalScroll, hydrated, screenshot, toastSettled,
@@ -28,6 +29,17 @@ const SERIES = `${P}series`;
 const PARKED = { id: `${P}parked`, title: "E2E Sl Parked" };
 const LISTED = { id: `${P}listed`, title: "E2E Sl Listed" };
 const FOUND = "E2E Sl Found";
+/** This quarter's, which the dashboard's strip draws. */
+const NOW = { id: `${P}now`, title: "E2E Sl Now", words: 120_000 };
+/** Next year's first quarter: a block, and two small books that are one stack. */
+const NEXT = [
+  { id: `${P}next`, title: "E2E Sl Next", words: 200_000 },
+  { id: `${P}small1`, title: "E2E Sl Small One", words: 40_000 },
+  { id: `${P}small2`, title: "E2E Sl Small Two", words: 40_000 },
+];
+const DAY = today();
+const YEAR = Number(DAY.slice(0, 4)) + 1;
+const THIS_QUARTER = `${YEAR - 1}-Q${Math.floor((Number(DAY.slice(5, 7)) - 1) / 3) + 1}`;
 
 async function db<T>(fn: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -56,6 +68,12 @@ test.beforeAll(async () => {
       VALUES (${LISTED.id}, ${LISTED.title}, ${AUTHOR}, ${SERIES}, 1)`;
     await sql`INSERT INTO book_status (user_id, book_id, status, parked_on) VALUES (${E2E_USER}, ${PARKED.id}, 'parked', '2026-08-01')`;
     await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${LISTED.id}, 'to_read')`;
+    for (const [n, b] of [NOW, ...NEXT].entries()) {
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${b.id}, ${b.title}, ${b.words}, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal)
+        VALUES (${E2E_USER}, ${b.id}, ${n === 0 ? THIS_QUARTER : `${YEAR}-Q1`}, ${n + 1})`;
+    }
   });
 });
 test.afterAll(clean);
@@ -106,6 +124,7 @@ type Control = {
 };
 
 const LIBRARY = "/books/list?q=E2E%20Sl%20Listed";
+const PLAN = `/books/plan?year=${YEAR}`;
 const picker = (page: Page) => page.getByRole("dialog").locator(".pp");
 const CONTROLS: Control[] = [
   {
@@ -143,6 +162,23 @@ const CONTROLS: Control[] = [
     name: "Whole series", path: LIBRARY, says: "Sl Saga", first: addBooks,
     control: (page) => page.getByRole("button", { name: "Whole series: Sl Saga" }),
     opened: (page) => page.locator(".wl-back"),
+  },
+  {
+    name: "a block of the dashboard's strip", path: "/books", says: "the plan picker",
+    control: (page) => page.locator(`.strip [data-book="${NOW.id}"]`), opened: picker,
+  },
+  {
+    name: "a block of the plan rail", path: PLAN, says: "the plan picker",
+    control: (page) => page.locator(`.planrail [data-book="${NEXT[0].id}"]`), opened: picker,
+  },
+  {
+    name: "a stack of the plan rail", path: PLAN, says: "the list of books",
+    control: (page) => page.locator(`.planrail [data-stack="${NEXT[1].id}"]`),
+    opened: (page) => page.getByRole("dialog").locator(`.rss-row[data-book="${NEXT[2].id}"]`),
+  },
+  {
+    name: "a quarter row's Move", path: PLAN, says: "the plan picker",
+    control: (page) => page.getByRole("button", { name: `Move ${NEXT[0].title}`, exact: true }), opened: picker,
   },
 ];
 
@@ -288,6 +324,12 @@ test.describe("the line meets the UX floor (AC-6)", () => {
       await expect(line(page)).toHaveCount(1);
       await CONTROLS[7].control(page).click();
     } },
+    strip: { on: "/books", lines: 1, press: (page) => CONTROLS[8].control(page).click() },
+    plan: { on: PLAN, lines: 2, press: async (page) => {
+      await CONTROLS[10].control(page).click();
+      await expect(line(page)).toHaveCount(1);
+      await CONTROLS[11].control(page).click();
+    } },
   };
 
   for (const [name, { on, press, lines }] of Object.entries(SHOWN)) {
@@ -329,6 +371,29 @@ test.describe("the line meets the UX floor (AC-6)", () => {
       expect(h1.y).toBeGreaterThanOrEqual(bar.y + bar.height);
     });
   }
+
+  test("the rail's line goes with the plan it was about, when its book is moved from the row", ONCE, async ({ page }) => {
+    const book = NEXT[0];
+    try {
+      await open(page, CONTROLS[9]);
+      await page.route(CODE, (route) => route.abort());
+      await CONTROLS[9].control(page).click();
+      await expect(line(page)).toHaveCount(1);
+      await page.unroute(CODE);
+      // Into the year's own lane, which takes a book whatever the day (D-210): its block is drawn anew there.
+      await CONTROLS[11].control(page).click();
+      const sheet = page.getByRole("dialog", { name: book.title });
+      await sheet.getByRole("button", { name: new RegExp(`^${YEAR}`) }).click();
+      await sheet.getByRole("group", { name: `Quarter of ${YEAR}` }).getByRole("button", { name: /^No quarter yet/ }).click();
+      await sheet.getByRole("button", { name: `Move to ${YEAR}`, exact: true }).click();
+      await expect(page.locator(`.qcol[data-period="${YEAR}"] [data-book="${book.id}"]`)).toBeVisible();
+      expect(await kept(page), "the same page, not a reload").toBe(true);
+      await expect(line(page)).toHaveCount(0);
+    } finally {
+      // Back, last in its quarter: the move closed the gap it left.
+      await db((sql) => sql`UPDATE reading_plan SET period = ${`${YEAR}-Q1`}, ordinal = 9 WHERE book_id = ${book.id}`);
+    }
+  });
 
   test("the bar's line goes when the page changes, and doesn't come back with it", ONCE, async ({ page }) => {
     await open(page, CONTROLS[4]);

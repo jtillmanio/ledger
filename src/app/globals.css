@@ -1429,7 +1429,7 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 .plan-open h2 .bdg{margin-left:auto}
 .plan-open h2:focus-visible{outline:2px solid transparent;box-shadow:var(--focus-ring);border-radius:var(--r-sm)}
 .plan-rows{list-style:none;margin:0;padding:0}
-.plan-row{position:relative;display:flex;align-items:center;gap:.75rem;padding:.625rem 0 .625rem .75rem;border-top:1px solid var(--rule)}
+.plan-row{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;padding:.625rem 0 .625rem .75rem;border-top:1px solid var(--rule)}
 .plan-row::before{content:"";position:absolute;left:0;top:.625rem;bottom:.625rem;width:3px;border-radius:var(--r-cell);
   background:var(--hue,var(--g8))}
 .plan-row .rb{min-width:0}

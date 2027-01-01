@@ -27,6 +27,7 @@ Losing the connection never takes away the page you were reading, and coming bac
 - **This task's files**, each with the sheet it opens: `ParkedRow.tsx` and `BookRowMenu.tsx` (plan, follow), `AddBooksButton.tsx`, `AddBooks.tsx` and `BookSearch.tsx` (Add, its plan picker, *Whole series*), `Undo.tsx` (the finish message's offers), `nav/MediaBar.tsx` (*Switch medium*).
 - **For the plan gate:** whether a failed fetch of a chunk can be asked for again in the same page at all. The bundler keeps its own memory of a failed chunk, so measure it on a production build before choosing the helper's shape.
 - Where the control is a menu item that closes, the message goes beside the menu's button. The finish message must keep its *Undo* whatever its offers do.
+- *From the owner, issue #751:* `PlanRail.tsx` and `PlanQuarterRows.tsx` are converted here, not in TASK-422, so that no page's first load grows (AC-4). `/settings` and `/inbox` may each ask for one more small script.
 - `test/lazy-imports.test.ts` already watches these imports. Roadmap 6.4 (offline) covers queued saves, not this. TASK-234, TASK-311, TASK-321, TASK-371 and TASK-372 change some of these files.
 
 ## Acceptance criteria
@@ -46,7 +47,7 @@ a sheet's code is fetched any other way.
 
 ## Out of scope
 
-- The other sheets (TASK-422).
+- The other sheets (TASK-422), but for the two Plan files the owner moved here (issue #751).
 - Pages opened as sheets by the router (a book, an issue, a film).
 - Working with no connection (roadmap 6.4).
 
@@ -98,12 +99,25 @@ after 200–600 ms), so calling the same `import()` again asks the network again
      no `role` of its own (the toast's region is the live one). Undo, the 8 seconds and the holds are untouched. The
      failure is a child component's state, so the next toast starts clean, and *Retry* moves focus to the toast's own
      *Undo* before its line goes: React fires no blur for a removed element, and the toast would stay held for good.
-3. CSS in `globals.css`: `.load-failed` and its places. Tokens only.
+   - `PlanRail.tsx` (a block, a `+N` stack; the owner, issue #751): the line right under the rail or the strip, which is
+     as near as a block 24px wide allows, *the plan picker* or *the list of books*. Nothing had opened (the sheet is
+     inside the fetched code), so focus is still on the block, and the rail's own way of finding focus after a move
+     isn't started. Another press clears the line, and so does any new plan (`books` changed: a year switch, a move, an
+     Undo), since the rail has no `key` and the block may be gone. Drawn at every width, on `/books` and `/books/plan`.
+   - `PlanQuarterRows.tsx` (*Move*): the line in the book's own row, under its title and *Move*; gone with that button
+     (`isConnected`), so a row that comes back in another quarter doesn't bring an old line with it.
+3. CSS in `globals.css`: `.load-failed` and its places. Tokens only. `.plan-row` wraps (`flex-wrap`), or the line would
+   run past its side.
 4. `test/lazy-imports.test.ts`: `lazy(`, `dynamic(` and a bare `import()` may appear in `src/components` and `src/app`
-   only through the helper, but for a named list: the ten files TASK-422 converts. TASK-422 empties the list.
-5. `docs/04-design.md` § 10: two sentences for the rule. A `*From PR*` note in TASK-422 with the pattern.
+   only through the helper, but for a named list: the eight files TASK-422 still converts. TASK-422 empties the list.
+5. `docs/04-design.md` § 10: two sentences for the rule. A `*From PR*` note in TASK-422 with the pattern, and that its
+   two Plan files are done.
+6. `U2-rail-own-capacity` (P2, on `PlanRail`): a test in `test/plan-rail.test.ts` with quarters of clearly different
+   capacities, where a column laid against Q1's would hatch the wrong book, and its `Fixed:` line.
 
 **Files** (+ marks one not in *Files likely touched*): `src/components/SheetCode.tsx` (new), the seven components,
++`src/components/PlanRail.tsx`, +`src/components/PlanQuarterRows.tsx` (the owner, issue #751), +`test/plan-rail.test.ts`,
++`docs/review/test-audit.md` (the finding),
 +`src/app/globals.css` (the line's look), `test/lazy-imports.test.ts`, +`test/sheet-code.test.tsx` (new),
 +`test/e2e/sheet-load.spec.ts` (new, `@area: shared`), +`docs/04-design.md` (the rule), +`docs/tasks/TASK-422-*.md`
 (a note in Context). No schema, route or dependency. Level 3.
@@ -115,12 +129,12 @@ after 200–600 ms), so calling the same `import()` again asks the network again
 | AC | Proof |
 |---|---|
 | AC-1 | `test/e2e/sheet-load.spec.ts`, offline (`context.setOffline`) then online, with no reload (a marker on `window` survives): Parked *Plan…*; Library *Add books*, *Plan for…*, *Follow…*; the bar's medium button. Run here on a production build (`test:e2e:build`), as CI's shards do. The last clause: `test/lazy-imports.test.ts` |
-| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's) and *Whole series* included: `h1`, navigation and URL kept, focus on the control, one status line; then opened by pressing again, and by *Retry*. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
-| AC-4 | `test/add-books-loading.test.tsx`, `test/e2e/add-books-loading.spec.ts` and the sheets' own specs, unchanged; twelve routes on two production builds, before and after. It passes when no route asks for one more script or stylesheet and no route's scripts and CSS together are more brotli bytes than before. If one grows, stop and ask |
+| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's), *Whole series*, a rail's block and stack, the strip's block and a quarter row's *Move* included: `h1`, navigation and URL kept, focus on the control, one status line; then opened by pressing again, and by *Retry*. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
+| AC-4 | `test/add-books-loading.test.tsx`, `test/e2e/add-books-loading.spec.ts` and the sheets' own specs, unchanged; twelve routes on two production builds, before and after. It passes when no route's scripts and CSS together are more brotli bytes than before and none asks for one more file, but for one more script on `/settings` and on `/inbox` (the owner, issue #751). If another grows, stop and ask |
 | AC-5 | `test/sheet-code.test.tsx` with fake timers, and the browser spec: offers blocked, the toast keeps *Undo* its 8 seconds and it undoes; after *Retry* and a blur the toast still goes |
-| AC-6 | The browser spec: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, light and dark |
+| AC-6 | The browser spec, on Parked, the bar, the Library, Add, the dashboard's strip, the rail and a *Move* row: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, light and dark |
 
-**Test-audit findings:** none. U4-onend-fail and U4-onend-notify are in `Undo.tsx`'s `fail` and `notify`, which this
+**Test-audit findings:** U2-rail-own-capacity is closed here (step 6). U4-onend-fail and U4-onend-notify are in `Undo.tsx`'s `fail` and `notify`, which this
 doesn't change.
 
 **Risks:** the shell carries the helper on every route (`Undo.tsx`, `MediaBar.tsx`); AC-4's measurement is the check. A
@@ -138,6 +152,11 @@ load, where the whole page went before.
   still load `next/dynamic` for `PlanRail.tsx` and `PlanQuarterRows.tsx` (TASK-422's) beside the helper. Tried and put
   back: converting those two here makes both pages smaller than before (686 and 641 bytes) and leaves no route bigger,
   but `/settings` and `/inbox` ask for one more script each. The plan says stop and ask → asked the owner.
+- The owner chose to convert those two here (issue #751). The plan is changed for it: steps 2, 4, 5 and 6, AC-4's pass rule.
+- Plan check of that change (an agent that didn't write it): CHANGES, three must-fixes (when the rail's line goes; the
+  quarter row wraps; AC-6 names the new places), all taken, with both optional points → checked.
+- AC-4 measured again with the two converted: all twelve routes are smaller (581 to 1,077 bytes) and none asks for one
+  more file, `/settings` and `/inbox` included.
 
 ## Blocked
 

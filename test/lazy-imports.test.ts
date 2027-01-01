@@ -74,8 +74,8 @@ export function reach(entries: string[]): Set<string> {
 describe("every sheet's code is fetched through sheetCode (task 6.107, AC-1)", () => {
   /** TASK-422 (6.107, 2 of 2) converts these and empties the list. */
   const NOT_YET = [
-    "AddToFranchise", "AddToTitleShelf", "BookStatus", "FinishSeriesButton", "FollowOffer", "PlanQuarterRows", "PlanRail",
-    "PlanSheet", "RankSorter", "WatchViews",
+    "AddToFranchise", "AddToTitleShelf", "BookStatus", "FinishSeriesButton", "FollowOffer", "PlanSheet", "RankSorter",
+    "WatchViews",
   ].map((name) => `src/components/${name}.tsx`);
 
   /** `lazy(`, `dynamic(`, and an `import()` outside a `sheetCode(…)` call, which each sheet's line starts with. */
