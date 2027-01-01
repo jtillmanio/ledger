@@ -1002,21 +1002,35 @@ test("6.106 AC-1: a Got it the server refuses keeps the row, says so, and focus 
 });
 
 test("6.106: a mouse press on Got it or Remove moves focus nowhere", ONCE, async ({ page }) => {
+  // Room below, so a page left shorter by the row can't move the scroll position by itself.
+  const room = "*{overflow-anchor:none} main{padding-bottom:1200px}";
+  const ring = () => page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null);
+  const scrolled = () => page.evaluate(() => window.scrollY);
   await page.goto("/books/releases");
+  await page.addStyleTag({ content: room });
   const first = gotIt(page, E2E_RELEASE_OUT_TITLE);
   await hydrated(first);
+  await first.scrollIntoViewIfNeeded();
+  let y = await scrolled();
   await first.click();
   await expect(rowTitles(page)).toHaveText([E2E_RELEASE_MONTH_TITLE]);
   await expect(page.locator(".toast")).toBeVisible();
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await ring()).toBeNull();
+  expect(await scrolled()).toBe(y);
 
   await page.reload();
+  await page.addStyleTag({ content: room });
   const trigger = more(page, E2E_RELEASE_MONTH_TITLE);
   await hydrated(trigger);
+  await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
+  y = await scrolled();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await ring()).toBeNull();
+  expect(await scrolled()).toBe(y);
 });
 
 test("6.106 AC-6: Coming out after a keyboard Got it, with a next row and with none, at each viewport width", ONCE, async ({ page }, info) => {

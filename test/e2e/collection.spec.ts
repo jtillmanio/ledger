@@ -316,13 +316,19 @@ test("6.106: a mouse press on Got it moves focus nowhere", ONCE, async ({ page }
   const s = saga(info);
   await withSecond(s, async (next) => {
     await page.goto("/books/collection");
+    // Room below, so a page left shorter by the row can't move the scroll position by itself.
+    await page.addStyleTag({ content: "*{overflow-anchor:none} main{padding-bottom:1200px}" });
     const first = got(page, s.books[3].title);
     await hydrated(first);
+    await first.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
     await first.click();
     await expect(page.locator(".toast")).toBeVisible();
     await expect(sagaHead(page, s.name)).toHaveCount(0);
     await expect(got(page, next.title)).toBeVisible();
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
   });
 });
 

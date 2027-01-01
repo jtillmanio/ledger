@@ -347,7 +347,7 @@ export default function BookStatus({
     next: Status, dates: Pick<BookWriteArgs, "finish" | "start" | "copyId"> = {}, name = title, hold = false,
     toast: Pick<BookWriteArgs, "detail" | "action" | "onEnd"> = {},
     /** The control an Undo gives focus back to, should the row have left. */
-    back = `${to.kind}:${bookId}`,
+    back = `${BADGE.kind}:${bookId}`,
   ): Promise<{ written: BookWritten; withNote: WithNote } | null> {
     setSaving(true);
     setFailed(false);

@@ -278,6 +278,14 @@ async function press(page: Page, button: Locator) {
   await page.keyboard.press("Enter");
 }
 
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  await expect(toast(page).first()).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(page.locator(".toast button:focus")).toHaveText("Undo");
+  await page.keyboard.press("Enter");
+}
+
 const more = (page: Page, title: string) => page.getByRole("button", { name: `More for ${title}`, exact: true });
 const park = (page: Page, title: string) => group(page, title).getByRole("button", { name: "Park", exact: true });
 const toRead = (q = "E2E Pk") => `/books/list?status=to_read&level=quarter&sort=plan&q=${encodeURIComponent(q)}`;
@@ -322,7 +330,7 @@ test("6.106 AC-1: the last row parked off a filtered list hands focus to the hea
   await parkByKeys(page, SECOND.title, "panel");
   await expect(titles(page)).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeFocused();
-  await page.keyboard.press("Control+z");
+  await undoByF6(page);
   await expect(badge(page, SECOND.title)).toBeFocused();
 
   await db((sql) => sql`UPDATE book_status SET status = 'to_read' WHERE user_id = ${E2E_USER} AND book_id = ${LISTENING.id}`);
@@ -335,6 +343,19 @@ test("6.106 AC-1: the last row parked off a filtered list hands focus to the hea
   await expect(page.getByRole("tab", { name: /^In flight/ })).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(reading).toBeFocused();
+});
+
+test("6.106 AC-1: parked from the book's own sheet, an Undo after the sheet has closed focuses the row's badge", ONCE, async ({ page }) => {
+  await page.goto(toRead());
+  await press(page, row(page, SECOND.title).getByRole("link", { name: SECOND.title, exact: true }));
+  const sheet = page.getByRole("dialog");
+  await press(page, sheet.getByRole("button", { name: "Park", exact: true }));
+  await expect(toast(page).locator(".toast-label")).toHaveText(`${SECOND.title}: parked`);
+  await expect(titles(page)).toHaveText([FIRST.title, THIRD.title]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(badge(page, SECOND.title)).toBeFocused();
 });
 
 test("6.106 AC-6: a mouse press on Park moves no focus, shows no ring and scrolls nothing", ONCE, async ({ page }) => {

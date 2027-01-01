@@ -1914,7 +1914,10 @@ test("6.106 AC-1: with nothing planned, Finished hands focus to Pick a book, and
   const done = verbs(page).getByRole("button", { name: `Finished ${HERO}` });
   await press(page, done);
   await expect(verbs(page).getByRole("link", { name: "Pick a book" })).toBeFocused();
-  await page.keyboard.press("Control+z");
+  // Undo by the other route: F6 to the toast's Undo (D-116).
+  await page.keyboard.press("F6");
+  await expect(page.locator(".toast button:focus")).toHaveText("Undo");
+  await page.keyboard.press("Enter");
   await expect(done).toBeFocused();
 });
 
