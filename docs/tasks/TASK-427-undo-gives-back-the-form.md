@@ -179,6 +179,7 @@ _Filled by /implement-task. One line per round._
 
 - Plan check (an agent that didn't write it): R1 CHANGES (lines put back would be read under the series rule the first add saved, so a second line's year could change unseen; refreshing the run's page went against the Context, now a follow-up; AC-3 and AC-4 tests that passed on the old code) → R2 PASS, with two small additions taken
 - Verify: R1 FAIL (1, the ten-shard balance: a second browser spec with no recorded time) → R2 PASS (7,919 vitest, 20 skipped; lint, types, views, ETL), with the changed browser specs passing
+- PR #755 opened. Spec R1 APPROVE (level 3, no `hold`), with one untested case noted: a choice made on *Search* before *Undo*. Its test is added to `test/inbox.test.tsx`. Its close-out note: a new roadmap item carries a **Check:**, which only the owner merges, so the follow-up is queued in the Owner checklist instead
 
 ## Blocked
 

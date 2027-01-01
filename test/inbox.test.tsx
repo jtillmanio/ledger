@@ -439,6 +439,17 @@ describe("Add issues, opened from a comics note (AC-3)", () => {
     expect(said()).toBe("Your selected issue is back.");
   });
 
+  it("an issue chosen on Search before Undo stays, alone, and the note still comes back (AC-3)", async () => {
+    await screen();
+    await chooseAndAdd(338);
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Add ${thor(339)}"]`)!.click());
+    await undoNow();
+    expect(container.querySelector(`[aria-label="Add ${thor(338)}"]`)!.getAttribute("aria-pressed")).not.toBe("true");
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>(".add-buttons button")].at(-1)!.click());
+    await flush();
+    expect(inserted()[1]).toMatchObject({ labels: [thor(339)], note: 3 });
+  });
+
   it("an add still out when Undo is pressed can't drop the note Undo gave back", async () => {
     await screen();
     await chooseAndAdd(338);
