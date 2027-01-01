@@ -1,11 +1,12 @@
 // @area: shared
 // Task 6.107, 1 of 2 (TASK-421, SA-96): a sheet whose code can't be fetched says so where it was pressed. Each control
-// that opens one is pressed for the first time twice over: with no connection, then with only its code's requests
-// blocked. The page stays as it was, focus is on the control, one neutral line beside it offers *Retry*; once the code
-// can be fetched, pressing the control again opens the sheet, and so does *Retry*, with no reload. A finish's toast
-// keeps its *Undo*. The browser's fetch of a chunk that failed is the bundler's own, so this is proved on a production
-// build: CI's shards, or `npm run test:e2e:build -- sheet-load`. The helper's own test is test/sheet-code.test.tsx.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+// that opens one is pressed for the first time with no connection, then again with only its code's requests blocked.
+// The page stays as it was, focus is on the control, one neutral line beside it, in sight, offers *Retry*; once the
+// code can be fetched, *Retry* opens the sheet with no reload. Pressing the control again does the same: the last two
+// tests end with that. A finish's toast keeps its *Undo*. The browser's fetch of a chunk that failed is the
+// bundler's own, so this is proved on a production build: CI's shards, or `npm run test:e2e:build -- sheet-load`. The
+// helper's own test is test/sheet-code.test.tsx.
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { testSql, type TestSql } from "../db";
@@ -108,7 +109,7 @@ async function addBooks(page: Page) {
   await page.getByRole("button", { name: "Add books", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Add books" });
   await sheet.getByLabel("Title or author").fill("found");
-  await expect(sheet.getByRole("listitem", { name: FOUND })).toBeVisible();
+  await sheet.getByRole("listitem", { name: FOUND }).waitFor();
 }
 
 type Control = {
@@ -121,6 +122,8 @@ type Control = {
   press?: (page: Page) => Promise<void>;
   /** Something only the opened sheet holds. */
   opened: (page: Page) => Locator;
+  /** One line of each place is looked at, at every width (AC-6): the name of its screenshots. */
+  look?: string;
 };
 
 const LIBRARY = "/books/list?q=E2E%20Sl%20Listed";
@@ -128,7 +131,7 @@ const PLAN = `/books/plan?year=${YEAR}`;
 const picker = (page: Page) => page.getByRole("dialog").locator(".pp");
 const CONTROLS: Control[] = [
   {
-    name: "Parked's Plan…", path: "/parked", says: "the plan picker",
+    name: "Parked's Plan…", look: "parked", path: "/parked", says: "the plan picker",
     control: (page) => page.getByRole("button", { name: `Plan ${PARKED.title}` }), opened: picker,
   },
   {
@@ -141,12 +144,12 @@ const CONTROLS: Control[] = [
     control: (page) => page.getByRole("button", { name: `More for ${LISTED.title}` }), press: fromMenu("Plan for…"), opened: picker,
   },
   {
-    name: "a Library row's Follow…", path: LIBRARY, says: "Follow",
+    name: "a Library row's Follow…", look: "library", path: LIBRARY, says: "Follow",
     control: (page) => page.getByRole("button", { name: `More for ${LISTED.title}` }), press: fromMenu("Follow…"),
     opened: (page) => page.getByRole("dialog", { name: LISTED.title }).getByRole("radiogroup").first(),
   },
   {
-    name: "the bar's medium button", path: LIBRARY, says: "the media list",
+    name: "the bar's medium button", look: "bar", path: LIBRARY, says: "the media list",
     control: (page) => page.getByRole("button", { name: /, switch medium$/ }),
     opened: (page) => page.getByRole("dialog", { name: "Switch medium" }).getByRole("link", { name: "Comics" }),
   },
@@ -155,7 +158,7 @@ const CONTROLS: Control[] = [
     control: (page) => page.getByRole("button", { name: "Year or quarter…", exact: true }), opened: picker,
   },
   {
-    name: "a result's Year or quarter…", path: LIBRARY, says: "the plan picker", first: addBooks,
+    name: "a result's Year or quarter…", look: "add", path: LIBRARY, says: "the plan picker", first: addBooks,
     control: (page) => page.getByRole("button", { name: `Year or quarter…: ${FOUND}` }), opened: picker,
   },
   {
@@ -164,7 +167,7 @@ const CONTROLS: Control[] = [
     opened: (page) => page.locator(".wl-back"),
   },
   {
-    name: "a block of the dashboard's strip", path: "/books", says: "the plan picker",
+    name: "a block of the dashboard's strip", look: "strip", path: "/books", says: "the plan picker",
     control: (page) => page.locator(`.strip [data-book="${NOW.id}"]`), opened: picker,
   },
   {
@@ -172,29 +175,26 @@ const CONTROLS: Control[] = [
     control: (page) => page.locator(`.planrail [data-book="${NEXT[0].id}"]`), opened: picker,
   },
   {
-    name: "a stack of the plan rail", path: PLAN, says: "the list of books",
+    name: "a stack of the plan rail", look: "rail", path: PLAN, says: "the list of books",
     control: (page) => page.locator(`.planrail [data-stack="${NEXT[1].id}"]`),
     opened: (page) => page.getByRole("dialog").locator(`.rss-row[data-book="${NEXT[2].id}"]`),
   },
   {
-    name: "a quarter row's Move", path: PLAN, says: "the plan picker",
+    name: "a quarter row's Move", look: "move", path: PLAN, says: "the plan picker",
     control: (page) => page.getByRole("button", { name: `Move ${NEXT[0].title}`, exact: true }), opened: picker,
   },
 ];
 
-type Blocked = { lift: () => Promise<void> };
 const CODE = "**/_next/static/**/*.js";
-/** No connection at all, or only the code's requests refused. */
-const WAYS: Record<"no connection" | "its code blocked", (page: Page) => Promise<Blocked>> = {
-  "no connection": async (page) => {
-    await page.context().setOffline(true);
-    return { lift: () => page.context().setOffline(false) };
-  },
-  "its code blocked": async (page) => {
-    await page.route(CODE, (route) => route.abort());
-    return { lift: () => page.unroute(CODE) };
-  },
-};
+const pressing = (page: Page, c: Control) => (c.press ? c.press(page) : c.control(page).click());
+
+/** The whole line and its Retry are on the screen, with nothing drawn over them. */
+const expectInSight = (page: Page) => expect.poll(() => line(page).evaluate((el) =>
+  [el, el.querySelector("button")!].every((part) => {
+    const r = part.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= window.innerHeight
+      && [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+  })), "the line is in sight").toBe(true);
 
 /** Opens the page, ready to press, with a mark on `window` that a reload would take away. */
 async function open(page: Page, { path, first, control }: Control) {
@@ -210,35 +210,47 @@ const kept = (page: Page) => page.evaluate(() => (window as { kept?: boolean }).
 
 test.describe("a control whose sheet can't load", () => {
   for (const c of CONTROLS) {
-    test(`${c.name}: the page stays, a line says so, and it opens by pressing again or Retry (AC-1, AC-2, AC-3)`, ONCE, async ({ page }) => {
+    test(`${c.name}: the page stays, a line in sight says so, pressing again asks again, and Retry opens it (AC-1, AC-2, AC-3${c.look ? "; the line meets the UX floor, AC-6" : ""})`, ONCE, async ({ page }, info) => {
       test.slow();
-      for (const [way, block] of Object.entries(WAYS)) {
-        await test.step(way, async () => {
-          await open(page, c);
-          const control = c.control(page);
-          const press = () => (c.press ? c.press(page) : control.click());
-          const was = { url: page.url(), h1: await page.locator("h1").textContent() };
-          const { lift } = await block(page);
-          try {
-            await press();
-            await expect(line(page)).toHaveText(`× Couldn't load ${c.says}.Retry`);
-            await expect(line(page)).toHaveCount(1);
-            await expect(control).toBeFocused();
-            await expect(page.locator("h1")).toHaveText(was.h1!);
-            await expect(page.locator(".bar .tabrow")).toBeAttached();
-            expect(page.url()).toBe(was.url);
-            // Nothing it opened is left behind: only a sheet that was there already.
-            await expect(page.getByRole("dialog")).toHaveCount(c.first ? 1 : 0);
-          } finally {
-            await lift();
-          }
-          if (way === "no connection") await press();
-          else await retry(page).click();
-          await expect(c.opened(page).first()).toBeVisible();
-          await expect(line(page)).toHaveCount(0);
-          expect(await kept(page), "no reload").toBe(true);
-        });
+      await open(page, c);
+      const control = c.control(page);
+      const was = { url: page.url(), h1: await page.locator("h1").textContent() };
+      const saysSo = async () => {
+        // Waited for by itself: an expectation looks again less and less often, up to a second late.
+        await line(page).waitFor();
+        await expect(line(page)).toHaveText(`× Couldn't load ${c.says}.Retry`);
+        await expect(line(page)).toHaveCount(1);
+        await expect(control).toBeFocused();
+        await expectInSight(page);
+        await expect(page.locator("h1")).toHaveText(was.h1!);
+        await expect(page.locator(".bar .tabrow")).toBeAttached();
+        expect(page.url()).toBe(was.url);
+        // Nothing it opened is left behind: only a sheet that was there already.
+        await expect(page.getByRole("dialog")).toHaveCount(c.first ? 1 : 0);
+      };
+
+      // As low as it goes, where a line under it is out of sight unless it brings itself in.
+      await control.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await page.context().setOffline(true);
+      try {
+        await pressing(page, c);
+        await saysSo();
+      } finally {
+        await page.context().setOffline(false);
       }
+
+      let asked = 0;
+      await page.route(CODE, (route) => { asked += 1; return route.abort(); });
+      await pressing(page, c);
+      await expect.poll(() => asked, "its code is asked for again").toBeGreaterThan(0);
+      await saysSo();
+      if (c.look) await meetsFloor(page, info, c.look);
+      await page.unroute(CODE);
+
+      await retry(page).click();
+      await expect(c.opened(page).first()).toBeVisible();
+      await expect(line(page)).toHaveCount(0);
+      expect(await kept(page), "no reload").toBe(true);
     });
   }
 
@@ -259,6 +271,47 @@ test.describe("a control whose sheet can't load", () => {
   });
 });
 
+/**
+ * The line that is shown meets the UX floor (AC-6): one live region, 44px Retry on a phone and 32px from the tablet,
+ * readable, nothing red, no sideways scroll. Looked at where the page already has it, as every page load costs.
+ */
+async function meetsFloor(page: Page, info: TestInfo, name: string) {
+  const inBar = name === "bar";
+  expect(await line(page).evaluate((el) =>
+    el.getAttribute("role") === "status" && !el.parentElement!.closest('[role="status"], [aria-live]')), "one live region").toBe(true);
+  for (const [width, height] of VIEWPORTS) {
+    // From the tablet up the rail takes the bar's place, and its line with it.
+    if (inBar && width >= 768) break;
+    await page.setViewportSize({ width, height });
+    expect((await retry(page).boundingBox())!.height, `Retry at ${width}`).toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
+    await expectNoHorizontalScroll(page);
+    await expectNoDanger(page);
+    await looksRight(page, info, name, width);
+  }
+  await expectNoAxeViolations(page, AXE);
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (!inBar) return;
+  // The bar is taller by its line, so neither the tab row nor the page's heading is under anything.
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const box = async (at: string) => (await page.locator(at).boundingBox())!;
+  const [bar, said, tabs, h1] = [await box(".bar"), await box(".bar .load-failed"), await box(".bar .tabrow"), await box("h1")];
+  expect(tabs.y).toBeGreaterThanOrEqual(said.y + said.height);
+  expect(bar.y + bar.height).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+  expect(h1.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+}
+
+/** Shot at every width; the colours, which no width changes, are read on the phone and the desktop, in both themes. */
+async function looksRight(page: Page, info: TestInfo, name: string, width: number) {
+  if (width !== 390 && width !== 1280) return void await screenshot(page, info, `sheet-load-${name}-${width}-light`);
+  // Pinned to one project, so the other theme isn't checked by itself.
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    expect(await contrastFailures(page), `contrast at ${width}, ${colorScheme}`).toEqual([]);
+    await screenshot(page, info, `sheet-load-${name}-${width}-${colorScheme}`);
+  }
+}
+
 test("a finish's toast whose chips can't load says so, keeps its Undo, and Retry brings the chips (AC-5)", ONCE, async ({ page }, info) => {
   test.slow();
   const toast = page.locator(".toast");
@@ -272,6 +325,7 @@ test("a finish's toast whose chips can't load says so, keeps its Undo, and Retry
     await page.waitForLoadState("networkidle");
     await page.route(CODE, (route) => route.abort());
     await row.getByRole("button", { name: "Save" }).click();
+    await toast.getByRole("button", { name: "Retry" }).waitFor();
     await expect(toast.locator(".toast-offer")).toHaveText("Couldn't load more choices.Retry");
     await page.unroute(CODE);
   };
@@ -286,11 +340,7 @@ test("a finish's toast whose chips can't load says so, keeps its Undo, and Retry
     await page.setViewportSize({ width, height });
     await toast.hover();
     await expectNoHorizontalScroll(page);
-    for (const colorScheme of ["dark", "light"] as const) {
-      await page.emulateMedia({ colorScheme });
-      expect(await contrastFailures(page), `contrast at ${width}, ${colorScheme}`).toEqual([]);
-      await screenshot(page, info, `sheet-load-toast-${width}-${colorScheme}`);
-    }
+    await looksRight(page, info, "toast", width);
   }
   expect(await status()).toBe("read");
   await toast.getByRole("button", { name: "Undo" }).click();
@@ -305,73 +355,7 @@ test("a finish's toast whose chips can't load says so, keeps its Undo, and Retry
   await expect.poll(status).toBe("to_read");
 });
 
-test.describe("the line meets the UX floor (AC-6)", () => {
-  /** Shown by these, then looked at together at every width, light and dark. */
-  const SHOWN: Record<string, { on: string; press: (page: Page) => Promise<void>; lines: number }> = {
-    parked: { on: "/parked", lines: 2, press: async (page) => {
-      await CONTROLS[0].control(page).click();
-      await expect(line(page)).toHaveCount(1);
-      await CONTROLS[4].control(page).click();
-    } },
-    library: { on: LIBRARY, lines: 2, press: async (page) => {
-      await CONTROLS[1].control(page).click();
-      await expect(line(page)).toHaveCount(1);
-      await CONTROLS[3].press!(page);
-    } },
-    "add-target": { on: LIBRARY, lines: 1, press: (page) => CONTROLS[5].control(page).click() },
-    "add-result": { on: LIBRARY, lines: 2, press: async (page) => {
-      await CONTROLS[6].control(page).click();
-      await expect(line(page)).toHaveCount(1);
-      await CONTROLS[7].control(page).click();
-    } },
-    strip: { on: "/books", lines: 1, press: (page) => CONTROLS[8].control(page).click() },
-    plan: { on: PLAN, lines: 2, press: async (page) => {
-      await CONTROLS[10].control(page).click();
-      await expect(line(page)).toHaveCount(1);
-      await CONTROLS[11].control(page).click();
-    } },
-  };
-
-  for (const [name, { on, press, lines }] of Object.entries(SHOWN)) {
-    test(`${name}: announced once, 44px Retry on a phone and 32px from the tablet, readable, nothing red`, ONCE, async ({ page }, info) => {
-      test.slow();
-      const inSheet = name.startsWith("add-");
-      await open(page, { ...CONTROLS[inSheet ? 5 : 1], path: on, control: (p) => p.locator("h1"), first: inSheet ? addBooks : undefined });
-      await page.route(CODE, (route) => route.abort());
-      await press(page);
-      await expect(line(page)).toHaveCount(lines);
-      // One live region each, none inside another.
-      expect(await line(page).evaluateAll((els) => els.filter((el) =>
-        el.getAttribute("role") !== "status" || el.parentElement!.closest('[role="status"], [aria-live]')).length)).toBe(0);
-      for (const [width, height] of VIEWPORTS) {
-        await page.setViewportSize({ width, height });
-        // From the tablet up the rail takes the bar's place, and its line with it.
-        const shown = retry(page).filter({ visible: true });
-        await expect(shown).toHaveCount(name === "parked" && width >= 768 ? 1 : lines);
-        for (const button of await shown.all()) {
-          expect((await button.boundingBox())!.height, `Retry at ${width}`).toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
-        }
-        await expectNoHorizontalScroll(page);
-        await expectNoDanger(page);
-        // Pinned to one project, so the other theme isn't checked by itself.
-        for (const colorScheme of ["dark", "light"] as const) {
-          await page.emulateMedia({ colorScheme });
-          expect(await contrastFailures(page), `contrast at ${width}, ${colorScheme}`).toEqual([]);
-          await screenshot(page, info, `sheet-load-${name}-${width}-${colorScheme}`);
-        }
-      }
-      await expectNoAxeViolations(page, AXE);
-      if (name !== "parked") return;
-      // The bar is taller by its line, so neither the tab row nor the page's heading is under anything.
-      await page.setViewportSize({ width: 360, height: 780 });
-      const box = async (at: string) => (await page.locator(at).boundingBox())!;
-      const [bar, said, tabs, h1] = [await box(".bar"), await box(".bar .load-failed"), await box(".bar .tabrow"), await box("h1")];
-      expect(tabs.y).toBeGreaterThanOrEqual(said.y + said.height);
-      expect(bar.y + bar.height).toBeGreaterThanOrEqual(tabs.y + tabs.height);
-      expect(h1.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-    });
-  }
-
+test.describe("the line goes with what it was about", () => {
   test("the rail's line goes with the plan it was about, when its book is moved from the row", ONCE, async ({ page }) => {
     const book = NEXT[0];
     try {
@@ -389,6 +373,9 @@ test.describe("the line meets the UX floor (AC-6)", () => {
       await expect(page.locator(`.qcol[data-period="${YEAR}"] [data-book="${book.id}"]`)).toBeVisible();
       expect(await kept(page), "the same page, not a reload").toBe(true);
       await expect(line(page)).toHaveCount(0);
+      // And pressing the block again opens what couldn't load (AC-3).
+      await CONTROLS[9].control(page).click();
+      await expect(picker(page)).toBeVisible();
     } finally {
       // Back, last in its quarter: the move closed the gap it left.
       await db((sql) => sql`UPDATE reading_plan SET period = ${`${YEAR}-Q1`}, ordinal = 9 WHERE book_id = ${book.id}`);
@@ -397,7 +384,7 @@ test.describe("the line meets the UX floor (AC-6)", () => {
 
   test("the bar's line goes when the page changes, and doesn't come back with it", ONCE, async ({ page }) => {
     await open(page, CONTROLS[4]);
-    await page.route("**/_next/static/**/*.js", (route) => route.abort());
+    await page.route(CODE, (route) => route.abort());
     await CONTROLS[4].control(page).click();
     await expect(line(page)).toBeVisible();
     await page.unroute(CODE);
@@ -407,5 +394,8 @@ test.describe("the line meets the UX floor (AC-6)", () => {
     await page.goBack();
     await expect(page).toHaveURL(/books\/list/);
     await expect(line(page)).toHaveCount(0);
+    // And pressing the button again opens what couldn't load (AC-3).
+    await CONTROLS[4].control(page).click();
+    await expect(CONTROLS[4].opened(page)).toBeVisible();
   });
 });

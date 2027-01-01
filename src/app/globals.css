@@ -2004,6 +2004,8 @@ textarea.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .load-failed [aria-hidden]{color:var(--muted);font-weight:700}
 .load-failed .btn{min-height:44px}
 @media (min-width:768px){ .load-failed .btn{min-height:32px} }
+/* It brings itself into view; in a sheet, clear of the 68px bar stuck to its foot, as .field-err does. */
+.sheet .load-failed{scroll-margin-bottom:calc(68px + 1rem + env(safe-area-inset-bottom,0px))}
 /* In the phone's bar: between its buttons and the tab row, the bar taller by it. */
 .bar .load-failed,.bar .tabrow{order:1}
 .bar .load-failed{margin:0}

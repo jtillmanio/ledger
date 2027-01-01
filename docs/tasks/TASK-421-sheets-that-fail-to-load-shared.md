@@ -120,7 +120,8 @@ after 200–600 ms), so calling the same `import()` again asks the network again
 +`docs/review/test-audit.md` (the finding),
 +`src/app/globals.css` (the line's look), `test/lazy-imports.test.ts`, +`test/sheet-code.test.tsx` (new),
 +`test/e2e/sheet-load.spec.ts` (new, `@area: shared`), +`docs/04-design.md` (the rule), +`docs/tasks/TASK-422-*.md`
-(a note in Context). No schema, route or dependency. Level 3.
+(a note in Context); from CI's first run, +`test/e2e/shard-times.json` (the new spec's time, so the shards stay even) and
++`test/e2e/watch-views.spec.ts` (waits for a save before it leaves the page). No schema, route or dependency. Level 3.
 
 **Size:** more than eight files, on purpose: 6.107 is already split in two, and each component's change is a few lines.
 
@@ -129,10 +130,10 @@ after 200–600 ms), so calling the same `import()` again asks the network again
 | AC | Proof |
 |---|---|
 | AC-1 | `test/e2e/sheet-load.spec.ts`, offline (`context.setOffline`) then online, with no reload (a marker on `window` survives): Parked *Plan…*; Library *Add books*, *Plan for…*, *Follow…*; the bar's medium button. Run here on a production build (`test:e2e:build`), as CI's shards do. The last clause: `test/lazy-imports.test.ts` |
-| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's), *Whole series*, a rail's block and stack, the strip's block and a quarter row's *Move* included: `h1`, navigation and URL kept, focus on the control, one status line; then opened by pressing again, and by *Retry*. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
+| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's), *Whole series*, a rail's block and stack, the strip's block and a quarter row's *Move* included: `h1`, navigation and URL kept, focus on the control, one status line in sight; pressing again asks for the code again, and *Retry* opens the sheet. The bar's button and a rail's block are also opened by pressing again. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
 | AC-4 | `test/add-books-loading.test.tsx`, `test/e2e/add-books-loading.spec.ts` and the sheets' own specs, unchanged; twelve routes on two production builds, before and after. It passes when no route's scripts and CSS together are more brotli bytes than before and none asks for one more file, but for one more script on `/settings` and on `/inbox` (the owner, issue #751). If another grows, stop and ask |
 | AC-5 | `test/sheet-code.test.tsx` with fake timers, and the browser spec: offers blocked, the toast keeps *Undo* its 8 seconds and it undoes; after *Retry* and a blur the toast still goes |
-| AC-6 | The browser spec, on Parked, the bar, the Library, Add, the dashboard's strip, the rail and a *Move* row: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, light and dark |
+| AC-6 | The browser spec, on Parked, the bar, the Library, Add, the dashboard's strip, the rail and a *Move* row: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, dark too at 390 and 1280 |
 
 **Test-audit findings:** U2-rail-own-capacity is closed here (step 6). U4-onend-fail and U4-onend-notify are in `Undo.tsx`'s `fail` and `notify`, which this
 doesn't change.
@@ -157,6 +158,13 @@ load, where the whole page went before.
   quarter row wraps; AC-6 names the new places), all taken, with both optional points → checked.
 - AC-4 measured again with the two converted: all twelve routes are smaller (581 to 1,077 bytes) and none asks for one
   more file, `/settings` and `/inbox` included.
+- Spec R1 APPROVE. UI R1 CHANGES: after a result's *Year or quarter…* failed, the line was under the fold of Add books'
+  sheet. The line now brings itself into view, and the browser spec checks it is in sight for every control. Without the
+  fix that check fails for the result and for the dashboard's strip, where nobody had seen it. Run once at 1280 × 800 too:
+  every control there passes (the bar's button is the phone's alone).
+- CI R1, two failures, neither in what the app does. The shard plan had no time for the new spec: added. A watch-views
+  test left the page before its save had answered: it now waits for the toast. The new spec also took 84 s, over the 60 s
+  a PR may add: each place's look is now taken where its line is already drawn, 53 s here.
 
 ## Blocked
 

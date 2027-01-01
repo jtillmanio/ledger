@@ -39,13 +39,16 @@ export function sheetCode<P extends object>(fetchCode: () => Promise<{ default: 
   return Code;
 }
 
+/** Once, as the line is drawn: it may be under a bar, or past the end of a sheet that has lost its place. */
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: "nearest" });
+
 /**
- * The line beside a control whose sheet couldn't load: neutral, a grey ×, never red. *Retry* puts focus on the control
- * (`to`) before the line goes, then opens again.
+ * The line beside a control whose sheet couldn't load: neutral, a grey ×, never red. It brings itself into view.
+ * *Retry* puts focus on the control (`to`) before the line goes, then opens again.
  */
 export function LoadFailed({ what, to, onRetry }: { what: string; to: HTMLElement; onRetry: () => void }) {
   return (
-    <span className="load-failed" role="status">
+    <span ref={intoView} className="load-failed" role="status">
       <span><span aria-hidden="true">×</span> Couldn&apos;t load {what}.</span>
       <button type="button" className="btn sec sm" onClick={() => { to.focus(); onRetry(); }}>Retry</button>
     </span>
