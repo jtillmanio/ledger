@@ -129,6 +129,122 @@ describe("already in this run (COM-6)", () => {
   });
 });
 
+// 6.111 (TASK-427): *Undo* puts back what you typed, if the form is still empty, and gives the note back.
+describe("Undo gives back what you typed (6.111)", () => {
+  const press = async (name: string) => {
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === name)!.click());
+    await settle();
+  };
+  const confirm = () => [...container.querySelectorAll<HTMLButtonElement>(".add-buttons button")].at(-1)!;
+  const add = async () => {
+    await act(async () => confirm().click());
+    await settle();
+  };
+  const area = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+  async function type(text: string) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area(), text);
+      area().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise((r) => setTimeout(r, 400)));
+    await settle();
+  }
+  const toast = () => document.querySelector(".toast-label")?.textContent;
+  /** The line after *Search · Type it* that says what came back. */
+  const said = () => container.querySelector('.seg + p.sr-only[role="status"]')!.textContent;
+  /** The run's live labels, in reading order. */
+  const held = async () => (await sql`
+    SELECT i.label FROM run_issues ri JOIN issues i ON i.id = ri.issue_id
+    WHERE ri.run_id = 'thor' AND ri.deleted_at IS NULL ORDER BY ri.sequence`).map((r) => r.label as string);
+  type Ask = (url: string, init?: RequestInit) => Promise<Response>;
+  /** The screen's `fetch`, so a test can see what was sent and hold an answer back. */
+  let asks: ReturnType<typeof vi.fn<Ask>>;
+  /** The note of each insert sent, in order; dry runs left out. */
+  const notes = () => asks.mock.calls
+    .filter(([u, i]) => u.startsWith("/api/runs/") && i?.method === "POST")
+    .map(([, i]) => JSON.parse(i!.body as string)).filter((b) => !b.dryRun).map((b) => b.note);
+  let note: number;
+
+  beforeEach(async () => {
+    asks = vi.fn<Ask>(fetch as unknown as Ask);
+    vi.stubGlobal("fetch", asks);
+    await place("thor", ["Thor (1966) #336"]);
+    note = (await sql`INSERT INTO inbox (user_id, raw_text, kind) VALUES (${USER}, 'more Thor', 'comics') RETURNING id`)[0].id;
+    const [initial, knownSeries] = [(await q.addContext("thor"))!, await q.knownSeries()];
+    await act(async () => root.render(
+      <UndoProvider><AddIssues initial={initial} knownSeries={knownSeries} runs={[]} note={note} /></UndoProvider>));
+    await press("Type it");
+  });
+
+  const line = (n: number) => `Thor #${n}`;
+  const nine = [337, 338, 339, 340, 341, 342, 343, 344, 345];
+  const TEN = [...nine, 399].map(line).join("\n");
+
+  it("ten lines, one wrong: Undo shows all ten, and editing one adds the ten (AC-2)", async () => {
+    await type(TEN);
+    expect(said()).toBe("");
+    await add();
+    expect(area().value).toBe("");
+    await press("Undo");
+    expect(area().value).toBe(TEN);
+    expect(said()).toBe("Your lines are back.");
+    expect(await held()).toEqual(["Thor (1966) #336"]);
+    await type([...nine, 346].map(line).join("\n"));
+    await add();
+    expect(said()).toBe("");
+    expect(await held()).toEqual([336, ...nine, 346].map((n) => `Thor (1966) #${n}`));
+    expect(toast()).toBe("10 issues added");
+    // The note Undo reopened is resolved by this add.
+    expect(notes()).toEqual([note, note]);
+    expect((await sql`SELECT run_id FROM inbox WHERE id = ${note}`)[0].run_id).toBe("thor");
+  });
+
+  it("text typed before Undo stays, and the note still comes back (AC-3)", async () => {
+    await type(line(337));
+    await add();
+    await type(line(338));
+    await press("Undo");
+    expect(area().value).toBe(line(338));
+    expect(said()).toBe("");
+    await add();
+    expect(notes()).toEqual([note, note]);
+  });
+
+  it("text typed while Undo is out stays", async () => {
+    await type(line(337));
+    await add();
+    const answer = asks.getMockImplementation() as Ask;
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    asks.mockImplementationOnce(async (url, init) => {
+      await held;
+      return answer(url, init);
+    });
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Undo")!.click());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area(), line(338));
+      area().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    release();
+    await settle();
+    expect(area().value).toBe(line(338));
+    expect(said()).toBe("");
+  });
+
+  it("another half open: the form is left alone, and the note still comes back (AC-3)", async () => {
+    await type(line(337));
+    await add();
+    await press("Search");
+    await press("Undo");
+    expect(said()).toBe("");
+    await press("Type it");
+    expect(area().value).toBe("");
+    await type(line(338));
+    await add();
+    expect(notes()).toEqual([note, note]);
+  });
+});
+
 describe("a series whose title ends in a number (COM-11)", () => {
   beforeEach(() => place("m", ["Marvel 1602 (2003) #1", "Marvel 1602 (2003) #2", "Ultimates (2002) #2", "Ultimates 2 (2017) #1"]));
   async function find(text: string) {

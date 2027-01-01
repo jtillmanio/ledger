@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import BookSearch, { pickKey, type Outcome, type Pick } from "@/components/BookSearch";
-import ByHand, { type HandRefused } from "@/components/ByHand";
+import ByHand, { type ByHandHandle, type HandRefused, type HandTyped } from "@/components/ByHand";
 import ChoiceBar from "@/components/ChoiceBar";
 import PasteBooks, { AFTER_ADD } from "@/components/PasteBooks";
 import type { Name } from "@/components/NameFields";
@@ -110,6 +110,10 @@ const STATUS: Record<string, string> = {
  * note's text in it, and the first Search or By hand add that goes through,
  * one book or the checked ones (task 5.55b), resolves the note in its own
  * transaction, into the first book checked; undoing that add reopens it.
+ *
+ * *Undo* leaves you where you were before the add (6.111): the note comes back,
+ * and so do *By hand*'s fields or the ticks, if the same way of adding is open
+ * and you haven't started on something new. A hidden line says so.
  */
 export default function AddBooks({ initial, close, onHeading, query = "", note = null, hand: start = null }: {
   initial: Target;
@@ -155,6 +159,12 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   /** `chosen` as it is now, for an add that answers after more was checked. */
   const checkedNow = useRef(chosen);
   useEffect(() => { checkedNow.current = chosen; }, [chosen]);
+  /** `mode` and *By hand*'s form as they are now, for an *Undo* that answers later (6.111). */
+  const modeNow = useRef(mode);
+  useEffect(() => { modeNow.current = mode; }, [mode]);
+  const handForm = useRef<ByHandHandle>(null);
+  /** What came back by *Undo* (6.111), said once. */
+  const [said, setSaid] = useState("");
   const [sending, setSending] = useState(false);
   /** One tap sends once, however fast the next one comes. */
   const inFlight = useRef(false);
@@ -288,8 +298,14 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     }
   }
 
-  /** The add's toast: one undo entry when it wrote anything, else what it found. Its undo clears the result's *Added*. */
-  function tell(result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null, day: ReleaseDay | null) {
+  /**
+   * The add's toast: one undo entry when it wrote anything, else what it found. Its undo clears the result's *Added*,
+   * gives the note back, and calls `back` to fill the form again (6.111).
+   */
+  function tell(
+    result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null, day: ReleaseDay | null,
+    back?: () => void,
+  ) {
     const { title, reused, status, created, added, bookId, note: resolved, got, has } = result;
     const fromNote = resolved == null ? "" : " · inbox note resolved";
     const where = targetName(goes);
@@ -322,6 +338,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
           setAdded((a) => Object.fromEntries(Object.entries(a).filter(([k]) => k !== key)));
         }
         if (shelf) unmade(shelf);
+        if (resolved != null) setNoteId(resolved);
+        back?.();
         router.refresh();
       },
     });
@@ -334,8 +352,10 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
    */
   async function addOne(
     item: unknown, day: ReleaseDay | null, key?: string, goes: Target = target, unsure: (why: string) => void = setFailed,
+    back?: () => void,
   ): Promise<Added | null> {
     setFailed(null);
+    setSaid("");
     // A new shelf needs its name (task 5.1): said under its field, sending nothing.
     if (unnamed(goes)) return null;
     try {
@@ -351,12 +371,13 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         return null;
       }
       const result = res.body;
-      // A note is resolved once: later adds here are plain adds.
-      setNoteId(null);
+      // A note is resolved once: later adds here are plain adds, until its *Undo* gives it back (6.111). Only the add
+      // that resolved it forgets it: a result's button and the bar can be out together, both with the note.
+      if (result.note != null) setNoteId(null);
       // The add made its shelf (task 5.1): named as the write stores it.
       const shelf = result.newShelf && goes.kind === "new_shelf" && result.destination.kind === "shelf"
         ? { id: result.destination.shelfId, name: shelfLabel(goes.name) } : null;
-      tell(result, key, goes, shelf, day);
+      tell(result, key, goes, shelf, day, back);
       if (shelf) made(shelf);
       if (home && result.destination.kind === "shelf" && result.destination.shelfId === home.shelfId) setHomed(true);
       router.refresh();
@@ -454,6 +475,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setSending(true);
     setChosenError(null);
     setFailed(null);
+    setSaid("");
     try {
       const res = await send<Extract<PickedResult, { ok: true }>>("/api/books/bulk", "POST", {
         picked: sent.map((c, i) => {
@@ -470,8 +492,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
         else setChosenError(res.error ?? "Couldn't add them.");
         return;
       }
-      // A note is resolved once: later adds here are plain adds.
-      setNoteId(null);
+      // A note is resolved once, as in `addOne`.
+      if (res.body.note != null) setNoteId(null);
       addedSeveral(res.body, sent, goes);
     } catch {
       setChosenError("Couldn't add them.");
@@ -516,6 +538,12 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
           setOutcomes(others);
           setAdded(others);
           if (shelf) unmade(shelf);
+          if (result.note != null) setNoteId(result.note);
+          // The ticks come back if nothing else has been checked since (6.111).
+          if (modeNow.current === "search" && checkedNow.current.length === 0) {
+            setChosen(sent);
+            setSaid(sent.length === 1 ? "Your checked book is back." : `Your ${sent.length} checked books are back.`);
+          }
           setRevision((r) => r + 1);
           router.refresh();
         },
@@ -539,7 +567,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     return null;
   }
 
-  async function addByHand(item: HandItem): Promise<boolean | HandRefused> {
+  async function addByHand(item: HandItem, typed: HandTyped): Promise<boolean | HandRefused> {
     // *Coming out* needs its date, or *No date yet*: refused under the field, with focus there, sending nothing.
     const day = target.kind === "release" ? releaseOf(release) : null;
     setReleaseError(day === undefined);
@@ -548,7 +576,11 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
       return false;
     }
     let refused: HandRefused | null = null;
-    const result = await addOne({ hand: item }, day, undefined, target, (why) => { refused = { series: why }; });
+    // Its *Undo* fills the fields again (6.111), if *By hand* is open and nothing has been typed since.
+    const back = () => {
+      if (modeNow.current === "hand" && handForm.current?.putBack(typed)) setSaid("What you typed is back.");
+    };
+    const result = await addOne({ hand: item }, day, undefined, target, (why) => { refused = { series: why }; }, back);
     return refused ?? result !== null;
   }
 
@@ -607,6 +639,8 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
 
   return (
     <>
+    {/* Outside `.addb`, which is hidden while the sheet shows the plan picker: a hidden live region isn't read. */}
+    <p className="sr-only" role="status">{said}</p>
     <div className="addb" data-mode={mode} hidden={step !== null && close !== undefined}>
       {!close && <h1 className="t">Add books</h1>}
       {/* The add surface opens on its segmented control (ui.md, mockup `add`); Add to comes next. */}
@@ -732,7 +766,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
             )}
           </div>
           <div className="pane pane-hand" hidden={mode !== "hand"}>
-            <ByHand key={hand.key} target={target} title={hand.title} series={hand.series} seriesId={hand.seriesId} position={hand.position}
+            <ByHand key={hand.key} ref={handForm} target={target} title={hand.title} series={hand.series} seriesId={hand.seriesId} position={hand.position}
               focusFirstEmpty={start !== null && hand.key === 0} onSubmit={addByHand} cancel={cancel("Cancel")} />
           </div>
         </div>

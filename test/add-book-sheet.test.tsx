@@ -1900,9 +1900,10 @@ describe("one add or several send the same (task 5.55b, TASK-323)", () => {
     expect(detail()).toBe("inbox note resolved");
     await click(document.querySelector(".toast-undo")!);
     expect(undos()[0].note).toEqual({ id: 5, bookId: "salt" });
-    await tick();
+    // The book is ticked again and the note is back (task 6.111): the next add resolves it.
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"][aria-label^="Salt"]')!.checked).toBe(true);
     await bar();
-    expect(bulkBodies()[1]).not.toHaveProperty("note");
+    expect(bulkBodies()[1].note).toBe(5);
   });
 
   it("a note the server says it didn't resolve is not mentioned, and Undo sends none (AC-4)", async () => {
@@ -1937,6 +1938,162 @@ describe("one add or several send the same (task 5.55b, TASK-323)", () => {
     bulkAnswer = ok;
     await bar();
     expect(bulkBodies().map((b) => b.note)).toEqual([5, 5]);
+  });
+});
+
+// 6.111 (TASK-427): *Undo* puts back what was sent, if the form is still empty, and gives the note back.
+describe("Undo gives back what you typed or checked (6.111, TASK-427)", () => {
+  const SALT = { ...SAKEY, hardcoverId: 7, title: "Salt" };
+  const page = async (props: { hand?: { series: string; position: string; seriesId?: string } | null } = {}) => {
+    act(() => root.render(<UndoProvider><AddBooks initial={{ kind: "someday" }} note={5} {...props} /></UndoProvider>));
+    await act(async () => { await new Promise((r) => setImmediate(r)); });
+  };
+  const field = (f: string) => container.querySelector<HTMLInputElement>(`#hand-${f}`)!;
+  const byHandTab = () => click([...container.querySelectorAll(".seg button")].find((b) => b.textContent === "By hand")!);
+  const save = async (values: Record<string, string>) => {
+    for (const [f, v] of Object.entries(values)) await type(field(f), v);
+    await submit(container.querySelector("form.byhand")!);
+  };
+  const BOOK = { title: "Song of Susannah", author: "Stephen King", words: "85,000" };
+  const undo = () => click(document.querySelector(".toast-undo")!);
+  /** The line, before the form's, that says what came back. */
+  const said = () => container.querySelector(".addb")!.previousElementSibling!.textContent;
+  const find = async () => {
+    await type(container.querySelector<HTMLInputElement>("#book-q")!, "salt");
+    await submit(container.querySelector('form[role="search"]')!);
+  };
+  const box = (name: string) => container.querySelector<HTMLInputElement>(`input[type="checkbox"][aria-label^="${name}"]`)!;
+  const bar = () => click(container.querySelector(".choice-add")!);
+  const bulks = () => fetchMock.mock.calls.filter(([u, i]) => u === "/api/books/bulk" && JSON.parse(i.body).picked)
+    .map(([, i]) => JSON.parse(i.body));
+  /** What the next DELETE answers: held until `release` when asked, or refused. */
+  let refuse: boolean;
+  let hold: Promise<void> | null;
+
+  beforeEach(() => {
+    refuse = false;
+    hold = null;
+    searchAnswer = () => Response.json(answer({ hardcover: [SALT] }));
+    const answers = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/books" && init?.method === "DELETE") {
+        if (hold) await hold;
+        if (refuse) return Response.json({ error: "gone" }, { status: 409 });
+      }
+      if (url === "/api/books" && init?.method === "POST") {
+        const body = JSON.parse(init.body as string);
+        return Response.json({ ...added, note: body.note ?? null });
+      }
+      return answers(url, init);
+    });
+    bulkAnswer = (body) => Response.json({
+      ok: true, destination: body.destination,
+      books: [{ bookId: "tbi", title: "The Blade Itself", reused: false }, { bookId: "salt", title: "Salt", reused: false }],
+      created: ["tbi", "salt"], added: ["tbi", "salt"], statused: [], promoted: [], unparked: [], note: body.note ?? null,
+    });
+  });
+
+  it("By hand: the fields read as typed, the note comes back, and it is said once (AC-1, AC-6)", async () => {
+    await page();
+    await byHandTab();
+    expect(said()).toBe("");
+    await save(BOOK);
+    expect(field("title").value).toBe("");
+    await undo();
+    expect([field("title").value, field("author").value, field("words").value]).toEqual(["Song of Susannah", "Stephen King", "85,000"]);
+    expect(said()).toBe("What you typed is back.");
+    await submit(container.querySelector("form.byhand")!);
+    expect(said()).toBe("");
+    expect(adds()).toHaveLength(2);
+    expect(adds()[1]).toEqual(adds()[0]);
+    expect(adds()[1].note).toBe(5);
+  });
+
+  it("By hand from a gap row: the second add carries the same series id, and a field's error goes", async () => {
+    await page({ hand: { series: "Foo.", position: "3", seriesId: "foo-x" } });
+    await save({ title: "A", author: "B" });
+    await submit(container.querySelector("form.byhand")!);
+    expect(field("title").getAttribute("aria-invalid")).toBe("true");
+    await undo();
+    expect(field("title").value).toBe("A");
+    expect(field("title").hasAttribute("aria-invalid")).toBe(false);
+    await submit(container.querySelector("form.byhand")!);
+    expect(adds()[1]).toEqual(adds()[0]);
+    expect(adds()[1].item.hand.seriesId).toBe("foo-x");
+  });
+
+  it("By hand: a title typed before Undo, or while it is out, stays, and the note still comes back (AC-3)", async () => {
+    await page();
+    await byHandTab();
+    await save(BOOK);
+    await type(field("title"), "Wizard and Glass");
+    await undo();
+    expect([field("title").value, field("author").value]).toEqual(["Wizard and Glass", ""]);
+    expect(said()).toBe("");
+    await save({ author: "Stephen King" });
+    expect(adds()[1].note).toBe(5);
+
+    let release!: () => void;
+    hold = new Promise<void>((r) => { release = r; });
+    await undo();
+    await type(field("title"), "Wolves");
+    await act(async () => release());
+    expect([field("title").value, field("author").value]).toEqual(["Wolves", ""]);
+    expect(said()).toBe("");
+  });
+
+  it("checked books: both are ticked again; a book checked since is left alone, and the note comes back (AC-1, AC-3)", async () => {
+    await page();
+    await find();
+    await click(box("The Blade Itself"));
+    await click(box("Salt"));
+    await bar();
+    await undo();
+    expect([box("The Blade Itself").checked, box("Salt").checked]).toEqual([true, true]);
+    expect(said()).toBe("Your 2 checked books are back.");
+    await bar();
+    expect(said()).toBe("");
+    expect(bulks()[1]).toEqual(bulks()[0]);
+
+    await click(box("Salt"));
+    await undo();
+    expect([box("The Blade Itself").checked, box("Salt").checked]).toEqual([false, true]);
+    expect(said()).toBe("");
+    await bar();
+    expect(bulks()[2].note).toBe(5);
+    expect(bulks()[2].picked).toHaveLength(1);
+  });
+
+  it("several added from a note, undone, and one added alone: that one resolves the note (AC-5)", async () => {
+    await page();
+    await find();
+    await click(box("The Blade Itself"));
+    await click(box("Salt"));
+    await bar();
+    await undo();
+    // The first result is your library's.
+    await click(container.querySelector<HTMLButtonElement>(".res-add")!);
+    expect(adds()).toEqual([{ item: { use: BLADE.id }, destination: { kind: "someday" }, note: 5 }]);
+    expect(document.querySelector(".toast-detail")!.textContent).toContain("inbox note resolved");
+  });
+
+  it("a refused Undo leaves the ticks off and the note spent; the next add's own Undo gives its book back (AC-4)", async () => {
+    await page();
+    await find();
+    await click(box("The Blade Itself"));
+    await click(box("Salt"));
+    await bar();
+    refuse = true;
+    await undo();
+    expect([box("The Blade Itself").checked, box("Salt").checked]).toEqual([false, false]);
+    expect(said()).toBe("");
+    refuse = false;
+    await click(box("Salt"));
+    await bar();
+    expect(bulks()[1]).not.toHaveProperty("note");
+    await undo();
+    expect(box("Salt").checked).toBe(true);
+    expect(said()).toBe("Your checked book is back.");
   });
 });
 

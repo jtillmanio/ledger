@@ -455,6 +455,96 @@ describe("the Always use switch (task 1.12, AC-3, AC-5)", () => {
   });
 });
 
+// 6.111 (TASK-427): what *Undo* puts back is what was sent, answers and place included, so adding again asks nothing.
+describe("Undo gives back the answers and the place (6.111)", () => {
+  const undo = async () => {
+    await click(container.ownerDocument.querySelector(".toast-undo")!);
+    await settle();
+  };
+  const placeSelect = () => container.querySelector<HTMLSelectElement>(".ip-after")!;
+  const choosePlace = (value: string) => act(async () => {
+    const el = placeSelect();
+    el.value = value;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  const where = () => [...container.querySelectorAll("h2.s .more")].at(-1)!.textContent;
+  const checked = () => rows().map((r) => r.querySelector<HTMLInputElement>('input[type="radio"]:checked')
+    ?.closest("label")!.textContent);
+  const area = () => container.querySelector<HTMLTextAreaElement>("textarea")!;
+  const SWITCH = 'button[role="switch"]';
+
+  /** The server answers the first insert with the rules it wrote, and `[]` after: it already has them. */
+  function saving(context: () => AddContext = thorRun) {
+    let inserts = 0;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(init.body as string) : null;
+      if (body?.dryRun) return Response.json({ matches: [] });
+      if (init?.method === "DELETE") return Response.json({ ok: true, context: thorRun() });
+      return Response.json({ ok: true, after: 13, created: [5001], restored: [], skipped: [], revived: [],
+        rules: inserts++ === 0 ? body.rules ?? [] : [], context: context() });
+    });
+  }
+
+  it("the year picked, Always use and the place come back, and the second add sends what the first did", async () => {
+    saving();
+    render();
+    await type("Captain America #1");
+    await pick(rows()[0], "2004");
+    await click(container.querySelector(SWITCH)!);
+    await choosePlace("1007");
+    await click(confirmButton());
+    expect(area().value).toBe("");
+    expect(where()).toBe("at the end");
+    await undo();
+    expect(area().value).toBe("Captain America #1");
+    expect(checked()).toEqual(["2004"]);
+    expect(where()).toBe("after Thor (1966) #336");
+    await click(confirmButton());
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1].body).toEqual(posts()[0].body);
+  });
+
+  it("two lines of one series keep their two years, round after round", async () => {
+    saving();
+    render();
+    await type("Captain America #1\nCaptain America #5");
+    await pick(rows()[0], "2004");
+    await click(container.querySelector(SWITCH)!);
+    await pick(rows()[1], "1968");
+    await click(confirmButton());
+    for (let round = 0; round < 2; round++) {
+      await undo();
+      expect(checked()).toEqual(["2004", "1968"]);
+      await click(confirmButton());
+    }
+    expect(posts()).toHaveLength(3);
+    expect(posts()[1].body.labels).toEqual(posts()[0].body.labels);
+    expect(posts()[2].body.labels).toEqual(posts()[0].body.labels);
+    // After that add, the saved rule answers for a line typed next.
+    await type("Captain America #2");
+    expect(glyphs()).toEqual(["✓"]);
+    expect(whys()[0]).toMatch(/^Volume year filled from your map\./);
+  });
+
+  it("a place picked since the add stays; one the Undo took away is the end", async () => {
+    const more = () => ({ ...thorRun(), placements: [...thorRun().placements, { id: 5001, sequence: 14, label: thor(400), removed: false }] });
+    saving(more);
+    render();
+    await type("Thor #400");
+    await click(confirmButton());
+    await choosePlace("1001");
+    await undo();
+    expect(area().value).toBe("Thor #400");
+    expect(where()).toBe("after Thor (1966) #330");
+    await click(confirmButton());
+    await choosePlace("5001");
+    await undo();
+    expect(where()).toBe("at the end");
+    await click(confirmButton());
+    expect(posts()[2].body.after).toBeNull();
+  });
+});
+
 // Task 1.4e (AC-4): the Title and Author cells belong to Paste a list alone.
 describe("no Title or Author cells (task 1.4e)", () => {
   it("draws the issue review's lines as text, not inputs", async () => {

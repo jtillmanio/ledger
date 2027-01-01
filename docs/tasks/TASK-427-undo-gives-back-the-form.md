@@ -1,7 +1,7 @@
 ---
 id: TASK-427
 title: 6.111 Adding again after an Undo works as it did the first time (2 of 2) — the note, and what you typed
-status: Ready
+status: In progress
 depends_on: [TASK-426, TASK-372, TASK-379]
 size: M
 model: sonnet
@@ -126,7 +126,8 @@ _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_s
 - `src/components/AddIssues.tsx`: steps 1, 2, 7, 8
 - `src/components/AddBooks.tsx`: steps 5 to 8
 - `src/components/ByHand.tsx` (the *By hand* form the task names without its path): steps 4, 8
-- Tests: `test/add-issues-run.test.tsx`, `test/review-table.test.tsx`, `test/inbox.test.tsx`, `test/add-book-sheet.test.tsx`, `test/e2e/add-again.spec.ts`, `test/e2e/book-search.spec.ts`, and new `test/e2e/add-again-books.spec.ts` (first line `// @area: books`)
+- Tests: `test/add-issues-run.test.tsx`, `test/review-table.test.tsx`, `test/inbox.test.tsx`, `test/add-book-sheet.test.tsx`, `test/e2e/add-again.spec.ts`, `test/e2e/book-search.spec.ts`, and a new block in `test/e2e/add-books-owned.spec.ts`
+- Revised while building (1): the books browser tests were planned as a new `test/e2e/add-again-books.spec.ts`. A second spec with no recorded time put the ten-shard plan 3.4% over its mean (`test/e2e-shards.test.ts` allows 3%), so they sit in `add-books-owned.spec.ts` (area `shared`, Add books). The shard times are CI's recordings and aren't written by hand.
 - Not changed: `BookSearch.tsx` (it holds none of the fields), the routes, `src/db/`, and `design/mockups.html`: after *Undo* the screen looks as it did before the add, which is drawn, and the new line is only heard.
 
 **Test strategy** (write each first and see it fail)
@@ -134,7 +135,7 @@ _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_s
 - AC-1, in the browser, `test/e2e/add-again.spec.ts` (`@at-w390-light`). Seed a comics note in `inbox` (`E2E_USER` from `scripts/lib/e2e.mjs`), removed in `clean()`. Check that its *Resolve* link on `/inbox` leads to `/comics/<some run>/add?q=…&note=<id>`, then open this spec's own run with that query, as `music-add.spec.ts` does: the link leads to the run touched last, which other specs move.
   - "an issue typed at the end…": extend it. Add, toast *inbox note resolved*, number 13; *Undo*; the box holds the line again without typing; add; *inbox note resolved* again; number 13; the note isn't on `/inbox`.
   - "a searched issue in a new series…": extend it. After *Undo*, with no reload, the issue is chosen, *Add as a new series* is still checked and its row says *✓ Added*; add; number 13. Then *Undo* again and go on with the reload part that is there.
-- AC-1 for books, new `test/e2e/add-again-books.spec.ts`. Seed two library books and a books note, and remove them all after. Names start `E2E Regain`. The note's text becomes Search's text, so make it words both titles hold, and seed one `hardcover_cache` row as `add-books-owned.spec.ts` does, key `search:<the note's text in lower case>`, body `{ found: 0, hits: [] }`, a day old: both books come from the library, and with no matching row the search would ask the live service.
+- AC-1 for books, `test/e2e/add-books-owned.spec.ts`. Seed two library books and a books note, and remove them all after. Names start `E2E Regain`. The note's text becomes Search's text, so make it words both titles hold, and seed one `hardcover_cache` row as `add-books-owned.spec.ts` does, key `search:<the note's text in lower case>`, body `{ found: 0, hits: [] }`, a day old: both books come from the library, and with no matching row the search would ask the live service.
   - "a book typed by hand from a note, taken back and added again": press *Resolve* on `/inbox`; *By hand*; title, author, words `85,000`; add; *inbox note resolved*; *Undo*; the three fields read as typed; add; *inbox note resolved*; the note isn't on `/inbox`.
   - AC-5, "two checked books added from a note, taken back, then one alone": after *Undo* both are ticked; press one result's own button; its toast says *inbox note resolved*, and `inbox.book_id` is that book.
 - AC-2, `test/add-issues-run.test.tsx` (the real routes on the test database): "ten lines, one wrong: Undo shows all ten, and editing one adds the ten". Add ten typed lines; *Undo*; the box holds the same ten lines; change one line; add; the run holds the nine and the corrected one, not the wrong one, and the toast says *10 issues added*.
@@ -149,7 +150,7 @@ _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_s
 - AC-6: in both specs, a `FLOOR` test after *Undo*: `expectNoHorizontalScroll`, `expectNoAxeViolations`, `contrastFailures`; one test pinned to `w390-light` that takes a screenshot at each of the six `ui.viewports` widths, as "the waiting issue, at every width" does (`6.111-add-issues-back-<width>`, `6.111-add-books-back-<width>`); exactly one live region (`[aria-live], [role=status], [role=alert]`) holds the words; and the element focused before *Undo* is focused after it, using `F6` and `Enter` on the toast. Unit tests in `test/add-issues-run.test.tsx` and `test/add-book-sheet.test.tsx`: the line is empty before, set after *Undo*, and empty again once the next add is sent. ui-verifier walks both forms at 390 and 1280.
 - `test/inbox.test.ts` (named under Verification) already proves the server's half and needs no change.
 
-Specs to run before pushing: `add-again.spec.ts`, `add-again-books.spec.ts`, `book-search.spec.ts`.
+Specs to run before pushing: `add-again.spec.ts`, `add-books-owned.spec.ts`, `book-search.spec.ts`.
 
 **Test-audit findings:** none on these three files.
 
@@ -177,6 +178,7 @@ Specs to run before pushing: `add-again.spec.ts`, `add-again-books.spec.ts`, `bo
 _Filled by /implement-task. One line per round._
 
 - Plan check (an agent that didn't write it): R1 CHANGES (lines put back would be read under the series rule the first add saved, so a second line's year could change unseen; refreshing the run's page went against the Context, now a follow-up; AC-3 and AC-4 tests that passed on the old code) → R2 PASS, with two small additions taken
+- Verify: R1 FAIL (1, the ten-shard balance: a second browser spec with no recorded time) → R2 PASS (7,919 vitest, 20 skipped; lint, types, views, ETL), with the changed browser specs passing
 
 ## Blocked
 

@@ -304,6 +304,49 @@ describe("Add books, opened from a books note (AC-3)", () => {
   }
 });
 
+// 6.111 (TASK-427): a refused *Undo* of a book typed *By hand* changes neither the fields nor the note.
+describe("Add books' By hand, a refused Undo (6.111, AC-4)", () => {
+  it("leaves the fields empty and the note spent; the next add's own Undo gives them back", async () => {
+    let refuse = true;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? JSON.parse(init.body as string) : null;
+      if (url === "/api/books" && init?.method === "DELETE") {
+        return refuse ? Response.json({ error: "gone" }, { status: 409 }) : Response.json({ ok: true });
+      }
+      return Response.json({
+        ok: true, destination: { kind: "someday" }, bookId: "b", title: body.item.hand.title, reused: false, status: null,
+        created: ["b"], added: ["b"], statused: [], note: body.note ?? null,
+      });
+    });
+    act(() => root.render(<UndoProvider><AddBooks initial={{ kind: "someday" }} note={5} /></UndoProvider>));
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>(".seg button")].find((b) => b.textContent === "By hand")!.click());
+    const title = () => container.querySelector<HTMLInputElement>("#hand-title")!;
+    const said = () => container.querySelector(".addb")!.previousElementSibling!.textContent;
+    const byHand = async (name: string) => {
+      await type(title(), name);
+      await type(container.querySelector<HTMLInputElement>("#hand-author")!, "Joe Abercrombie");
+      await submit(container.querySelector("form.byhand")!);
+      await flush();
+    };
+    const undoNow = async () => {
+      await act(async () => buttonNamed("Undo").click());
+      await flush();
+    };
+    const posts = () => sent().filter(([u, m]) => u === "/api/books" && m === "POST").map(([, , b]) => b);
+
+    await byHand("Red Country");
+    await undoNow();
+    expect(title().value).toBe("");
+    expect(said()).toBe("");
+    refuse = false;
+    await byHand("Best Served Cold");
+    expect(posts()[1]).not.toHaveProperty("note");
+    await undoNow();
+    expect(title().value).toBe("Best Served Cold");
+    expect(said()).toBe("What you typed is back.");
+  });
+});
+
 describe("Add issues, opened from a comics note (AC-3)", () => {
   const thor = (n: number) => `Thor (1966) #${n}`;
   const run = (): AddContext => ({
@@ -316,7 +359,6 @@ describe("Add issues, opened from a comics note (AC-3)", () => {
   });
 
   beforeEach(() => {
-    let inserts = 0;
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       const body = init?.body ? JSON.parse(init.body as string) : null;
       if (url === "/api/metron/search") {
@@ -324,9 +366,10 @@ describe("Add issues, opened from a comics note (AC-3)", () => {
       }
       if (body?.dryRun) return Response.json({ matches: [], taken: [] });
       if (init?.method === "DELETE") return Response.json({ ok: true, context: run() });
+      // The server resolves the note it is sent, and says so.
       return Response.json({
         ok: true, after: 1, created: [5001], restored: [], skipped: [], revived: [],
-        note: inserts++ === 0 ? 3 : null, context: run(),
+        note: body.note ?? null, context: run(),
       });
     });
     window.history.replaceState(null, "", "/comics/thor/add");
@@ -352,11 +395,67 @@ describe("Add issues, opened from a comics note (AC-3)", () => {
     expect(sent().find(([, m]) => m === "DELETE")![2])
       .toEqual({ after: 1, created: [5001], restored: [], revived: [], note: 3 });
 
-    // The next insert from the same screen is a plain one.
-    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Add ${thor(339)}"]`)!.click());
+    // The undo gave #338 back, chosen, and the note with it (task 6.111): the next insert resolves it again.
+    expect(container.querySelector(`[aria-label="Add ${thor(338)}"]`)!.getAttribute("aria-pressed")).toBe("true");
     await act(async () => confirm().click());
     await flush();
     expect(inserts()).toHaveLength(2);
-    expect(inserts()[1][2]).not.toHaveProperty("note");
+    expect(inserts()[1][2]).toEqual(inserts()[0][2]);
+  });
+
+  // 6.111 (TASK-427): a refused *Undo* changes nothing (AC-4), and an add still out can't lose a note given back.
+  const chooseAndAdd = async (n: number) => {
+    await act(async () => container.querySelector<HTMLButtonElement>(`[aria-label="Add ${thor(n)}"]`)!.click());
+    await act(async () => [...container.querySelectorAll<HTMLButtonElement>(".add-buttons button")].at(-1)!.click());
+    await flush();
+  };
+  const screen = async () => {
+    act(() => root.render(
+      <UndoProvider><AddIssues initial={run()} knownSeries={[{ title: "Thor", years: [1966] }]} runs={[]} query="thor 338" note={3} /></UndoProvider>));
+    await submit(container.querySelector("form[role='search']")!);
+    await flush();
+  };
+  const inserted = () => sent().filter(([u, m, b]) => u === "/api/runs/thor/issues" && m === "POST" && !b?.dryRun)
+    .map(([, , b]) => b);
+  const undoNow = async () => {
+    await act(async () => buttonNamed("Undo").click());
+    await flush();
+  };
+
+  it("a refused Undo changes neither the form nor the note; the next add's own Undo gives its form back (AC-4)", async () => {
+    await screen();
+    await chooseAndAdd(338);
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementationOnce(async () => Response.json({ error: "gone" }, { status: 409 }));
+    await undoNow();
+    const said = () => container.querySelector('.seg + p.sr-only[role="status"]')!.textContent;
+    expect(container.querySelector('.res-add[aria-pressed="true"]')).toBeNull();
+    expect(said()).toBe("");
+    fetchMock.mockImplementation(answer);
+    await chooseAndAdd(339);
+    expect(inserted()[1]).not.toHaveProperty("note");
+    await undoNow();
+    expect(container.querySelector(`[aria-label="Add ${thor(339)}"]`)!.getAttribute("aria-pressed")).toBe("true");
+    expect(said()).toBe("Your selected issue is back.");
+  });
+
+  it("an add still out when Undo is pressed can't drop the note Undo gave back", async () => {
+    await screen();
+    await chooseAndAdd(338);
+    const answer = fetchMock.getMockImplementation()!;
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    fetchMock.mockImplementationOnce(async (url: string, init?: RequestInit) => {
+      await held;
+      return answer(url, init);
+    });
+    await chooseAndAdd(339);
+    await undoNow();
+    await act(async () => release());
+    await flush();
+    // The second add has cleared what was chosen; this one carries the note.
+    await chooseAndAdd(338);
+    expect(inserted()).toHaveLength(3);
+    expect(inserted()[2].note).toBe(3);
   });
 });
