@@ -2042,6 +2042,26 @@ describe("Undo gives back what you typed or checked (6.111, TASK-427)", () => {
     expect(said()).toBe("");
   });
 
+  it("with another way of adding open at Undo, neither the fields nor the ticks come back (AC-3)", async () => {
+    const tab = (name: string) => click([...container.querySelectorAll(".seg button")].find((b) => b.textContent === name)!);
+    await page();
+    await byHandTab();
+    await save(BOOK);
+    await tab("Search");
+    await undo();
+    expect([field("title").value, field("author").value, field("words").value]).toEqual(["", "", ""]);
+    expect(said()).toBe("");
+
+    await find();
+    await click(box("The Blade Itself"));
+    await click(box("Salt"));
+    await bar();
+    await tab("Paste a list");
+    await undo();
+    expect([box("The Blade Itself").checked, box("Salt").checked]).toEqual([false, false]);
+    expect(said()).toBe("");
+  });
+
   it("checked books: both are ticked again; a book checked since is left alone, and the note comes back (AC-1, AC-3)", async () => {
     await page();
     await find();
