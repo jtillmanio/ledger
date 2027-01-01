@@ -29,6 +29,7 @@ Your old To-Read tab is back as one list: the series you mean to start and the s
 - A new route needs its `loading.tsx` and `error.tsx`, and a row in the route table (`docs/02-architecture.md` § Routes and data access).
 - The browser suite is near its ceiling (D-161, 6 min a shard): prove in vitest what vitest can, keep new specs to what needs a browser, and read CI's `e2e-budget` summary.
 - Decisions: D-37, D-210. Rules: `.claude/rules/ui.md`. Design: `design/mockups.html`, the screen TASK-309 adds. Hard rule 6.
+- *From TASK-389 (6.84, PR #756):* the new route's `error.tsx` takes Next's `retry`, not `reset`. Copy `src/app/progress/error.tsx`; `test/error-pages.test.tsx` finds the new one by itself and fails it if it calls `reset`.
 
 ## Acceptance criteria
 

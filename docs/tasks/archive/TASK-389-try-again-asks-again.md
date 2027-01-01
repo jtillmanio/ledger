@@ -1,7 +1,7 @@
 ---
 id: TASK-389
 title: 6.84 A page that can't load, or isn't there, says so and can be tried again (1 of 2) — *Try again* asks again
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -42,9 +42,9 @@ read made to fail, `/comics`, `/books` and `/inbox` each keep the navigation and
 show *Couldn't load …* and *Try again*, which brings the page back once the read
 works; a wrong address, and a run that doesn't exist, show the app's own page
 with one link back; axe passes.
-- [ ] AC-2: `npm test` finds every `error.tsx` under `src/app` by itself, presses its *Try again* and sees `retry` called once and `reset` never. A new `error.tsx` that calls `reset` fails it, naming the file.
-- [ ] AC-3: Given `/parked` whose read failed, when the read works again and *Try again* is pressed, then the list is drawn without a browser reload (seen in a browser, on a build or in `npm run dev`).
-- [ ] AC-4: The words, the grey `×` and the button's look are unchanged on all 27 pages, and the button still meets the UX floor (`docs/04-design.md` § 10): a real button, 24px or taller, focus ring visible.
+- [x] AC-2: `npm test` finds every `error.tsx` under `src/app` by itself, presses its *Try again* and sees `retry` called once and `reset` never. A new `error.tsx` that calls `reset` fails it, naming the file.
+- [x] AC-3: Given `/parked` whose read failed, when the read works again and *Try again* is pressed, then the list is drawn without a browser reload (seen in a browser, on a build or in `npm run dev`).
+- [x] AC-4: The words, the grey `×` and the button's look are unchanged on all 27 pages, and the button still meets the UX floor (`docs/04-design.md` § 10): a real button, 24px or taller, focus ring visible.
 
 ## Out of scope
 
@@ -67,6 +67,12 @@ with one link back; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- TASK-390 copies from here: a new `error.tsx` takes `retry`, the unit test finds it by itself, the list of pages with no error page goes in that test, the browser spec shows how to make a read fail, and a new spec needs a line in `shard-times.json` → `docs/tasks/TASK-390-missing-error-and-not-found-pages.md` § Context
+- TASK-311 adds an `error.tsx`: it takes `retry`, and `test/error-pages.test.tsx` fails it otherwise → `docs/tasks/TASK-311-to-read-someday-screen.md` § Context
+- SA-92 also saw focus left on nothing after *Try again* on a page, and 6.106 finished without it: an open question for that task's plan → `docs/tasks/TASK-412-shared-small-faults.md` § Context
+- The 5,000 ms recorded for `error-pages.spec.ts` in `shard-times.json` is an estimate → not tracked: the next `e2e:plan` run replaces it with the measured time
+- The UI walk saw the navigation on `/parked` show Comics on a direct load and Books after a book's sheet was opened and closed with Back → not tracked: by design (6.30, the comment in `src/components/nav/ShellFrame.tsx`)
 
 ## Plan
 
@@ -157,6 +163,7 @@ _Filled by /implement-task. One line per round._
 - Plan check R1 (2027-01-01, an agent that didn't write it): CHANGES, one blocking (the file search missed a root `error.tsx`) and four minor (Collection's extra class, focus after the press, what `tsc` misses, a left-over bad row) → all five fixed in the plan; no step, file or test was added or dropped, so it wasn't checked again.
 - Build (2027-01-01): unit test first, 28 of 28 failed with `reset` called; both browser tests failed on the old code. After the change: 12 vitest files 277 tests PASS; `error-pages.spec.ts` 2 PASS; the error-state tests of the 14 changed specs 15 PASS.
 - Verify R1 FAIL(1: `test/e2e-shards.test.ts`, balance 3.4% with the new spec priced at the default) → its time recorded in `shard-times.json`, the test PASS.
+- Verify R2 PASS (295 files, 7951 tests) | Audit R1 PASS | Spec R1 APPROVE | UI R1 PASS (`/parked` and a book's sheet, loaded, at 390 and 1280px).
 
 ## Blocked
 
@@ -164,7 +171,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`shard-times.json`)

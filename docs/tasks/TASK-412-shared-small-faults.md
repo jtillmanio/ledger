@@ -31,6 +31,7 @@ Settings, the Inbox and the lists' menus behave: focus stays, buttons stay reach
   - SA-99: `Capture.tsx` clears `error` when the text changes, and not `failed`.
 - TASK-371 lists `Capture.tsx`; TASK-263 adds an Inbox row, which the SA-57 rule must also catch.
 - *From TASK-419 (6.106, PR #749):* the same fault as SA-57 on comics, seen in the UI walk on a phone: a queue row's ⋯ is 32×32, where the other lists' `.rowmenu-btn` is 44px, and an issue search's *Add* is 34px tall. Both are over the 24px floor and under the 44px asked of icon and primary buttons.
+- *From TASK-389 (6.84, PR #756):* SA-92 (`docs/review/screen-audit.md` § *Every screen*) also saw focus left on nothing after *Try again* on a page, and 6.106 finished without that. Open question for this task's plan: when the page comes back after a press with the keyboard, does its heading take focus?
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `settings`, `capture`.
 - *Settled in the lanes PR, so don't ask again:* SA-98: the row scrolls clear of the notice.
 
