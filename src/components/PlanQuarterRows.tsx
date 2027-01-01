@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import BookPlace from "@/components/BookPlace";
 import { comesBack, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { bookHref } from "@/components/StatusBookRow";
 import type { PeriodCapacity, PlanRow, QuarterPace, UnplannedBook } from "@/db/plan-queries";
 import { quarterName, subParts } from "@/lib/format";
@@ -14,7 +14,7 @@ import { opensLabel, type Opens } from "@/lib/plan-open";
 import { genreHue, kWords, quarterGroups } from "@/lib/plan-rail";
 
 // Loaded on the first Move, as BookRowMenu loads it: the page carries none of the sheet until then.
-const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
+const PlanPickerSheet = sheetCode(() => import("@/components/PlanPicker"));
 
 /** How a count reads on a row: `~65k` when it rests on an estimate, *no count* when there is none. */
 export function rowWords(row: Pick<PlanRow, "words" | "estimated">): string {
@@ -28,6 +28,7 @@ const MOVE: HandOnTo = { kind: "plan-move", rest: [".plan-open h2", "h1"] };
 
 /** A quarter as the page draws it: `opensOn` is set while it is closed (task 5.34); the dashboard's figures carry none. */
 type Quarter = PeriodCapacity & Partial<Opens>;
+type Moving = { row: PlanRow; opener: HTMLButtonElement };
 
 /**
  * The plan page's quarters under the rail (task 2.10, F-23; mockup `plan`): exactly one is open, listing
@@ -46,7 +47,7 @@ type Quarter = PeriodCapacity & Partial<Opens>;
  * other, with *Opens …* where the button was.
  * The books in hand you didn't plan (`unplanned`, task 5.45b, D-224) come first in the quarter you're in, where they take
  * room: grey, tagged *Not planned*, with their words left. The row is a link to the book, with no **Move**: there is no
- * place to move it from.
+ * place to move it from. A picker that couldn't load (6.107) says so in the book's row, with *Retry*.
  */
 export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus, current = false, room, settled = false, suggest, pace = null }: {
   /** Each quarter's figures, and the day it opens while it is closed (task 5.34). */
@@ -69,7 +70,13 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
 }) {
   const overBadge = settled ? "bdg dn" : "bdg bl";
   const [open, setOpen] = useState(focus);
-  const [moving, setMoving] = useState<{ row: PlanRow; opener: HTMLButtonElement } | null>(null);
+  const [moving, setMoving] = useState<Moving | null>(null);
+  /** The *Move* whose picker couldn't load. Its line goes with the button: one drawn again is another. */
+  const [failed, setFailed] = useState<Moving | null>(null);
+  function move(next: Moving) {
+    setFailed(null);
+    setMoving(next);
+  }
   const [earlierOpen, setEarlierOpen] = useState(false);
   const earlierId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -176,7 +183,10 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
                   </span>
                 </span>
                 <HandOnButton focusId={`${MOVE.kind}:${r.id}`} to={MOVE} className="btn sec sm plan-move" aria-label={`Move ${r.title}`}
-                  onClick={(e) => setMoving({ row: r, opener: e.currentTarget })}>Move</HandOnButton>
+                  onClick={(e) => move({ row: r, opener: e.currentTarget })}>Move</HandOnButton>
+                {failed?.row.id === r.id && failed.opener.isConnected && (
+                  <LoadFailed what="the plan picker" to={failed.opener} onRetry={() => move(failed)} />
+                )}
               </li>
             ))}
           </ul>
@@ -210,7 +220,7 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
       )}
       {moving && (
         <PlanPickerSheet bookId={moving.row.id} title={moving.row.title} opener={moving.opener} onClose={() => setMoving(null)}
-          onUndone={() => comesBack(`${MOVE.kind}:${moving.row.id}`)} />
+          onUndone={() => comesBack(`${MOVE.kind}:${moving.row.id}`)} onFail={() => { setFailed(moving); setMoving(null); }} />
       )}
     </section>
   );

@@ -26,6 +26,11 @@ Every sheet in the app survives a lost connection the same way.
 - **This task's files:** `PlanQuarterRows.tsx`, `PlanRail.tsx`, `PlanSheet.tsx` (Plan); `BookStatus.tsx` (*Add a past read*, and its hand-made version of the same thing); `FinishSeriesButton.tsx`, `FollowOffer.tsx`, `RankSorter.tsx`; `AddToFranchise.tsx`, `AddToTitleShelf.tsx`, `WatchViews.tsx`.
 - **More than eight files, on purpose:** each swaps `lazy` or `dynamic` for TASK-421's helper, a line or two. Splitting would leave the test below with a list of exceptions.
 - `PlanSheet.tsx` loads *Finish this series* inside an open sheet: the message goes in its place and the sheet stays open.
+- *From PR #753:*
+  - `PlanRail.tsx` and `PlanQuarterRows.tsx` are done there (the owner, issue #751), so eight files are left here; those two are proved in `test/e2e/sheet-load.spec.ts`, whose `CONTROLS` list takes each new control; `look` names the one of a place whose line is looked at for the UX floor. A failed press costs about 0.6 s (the bundler retries once) and a PR may add 60 s of browser time, so prefer one page load a control, and give `opensBy: "press"` to a control that shares its line with one that proves *Retry*.
+  - The pattern is in `src/components/SheetCode.tsx`: `const X = sheetCode(() => import("…"))`, an `onFail` that closes what the press opened, and `<LoadFailed what to onRetry />` beside the control. A named export is `sheetCode(async () => ({ default: (await import("…")).Name }))`: a `.then()` doesn't type.
+  - Traps: inside a `Sheet`, close through `useSheetClose()` and show the line only once the sheet is gone, or Back has a dead press; keep the line out of another live region and out of `.row-more` (absolute); let it go when its control is redrawn (`to.isConnected`, or the props it was pressed on, as the rail does); a flex row needs `flex-wrap`.
+  - Empty `NOT_YET` in `test/lazy-imports.test.ts`. Measure the pages' scripts and CSS before and after on a production build (TASK-421's AC-4 row says how).
 - TASK-311, TASK-313, TASK-321, TASK-371, TASK-372 and TASK-373 change some of these files.
 
 ## Acceptance criteria

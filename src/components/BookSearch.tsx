@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useId, useRef, useState } from "react";
 import type { BookSearchAnswer } from "@/app/api/books/search/route";
 import BookPlace from "@/components/BookPlace";
@@ -8,6 +7,7 @@ import { ResCheck } from "@/components/ChoiceBar";
 import Cover, { Pending } from "@/components/Cover";
 import NameFields, { type Name } from "@/components/NameFields";
 import ReleaseDate, { dateFieldId, focusDate, ReleaseLine } from "@/components/ReleaseDate";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import type { LibraryHit } from "@/db/book-add-queries";
 import type { Whole } from "@/components/WholeList";
 import { addTo, type Target } from "@/lib/book-add";
@@ -24,9 +24,7 @@ import { useSearch } from "@/lib/use-search";
 
 // Loaded on the first *Whole series* or *Everything by*, as the plan picker is: Add books opens on several
 // pages, and none of them should carry the list until it opens (perf budget).
-const WholeList = dynamic(() => import("@/components/WholeList"), {
-  ssr: false, loading: () => <p className="small muted" role="status">Opening…</p>,
-});
+const WholeList = sheetCode(() => import("@/components/WholeList"), () => <p className="small muted" role="status">Opening…</p>);
 
 /** What a result's button says once its add is done, by result key. */
 export type Outcome = "added" | "there";
@@ -67,12 +65,17 @@ export const pickKey = (p: Pick) => (p.kind === "library" ? `lib:${p.book.id}` :
  * Hardcover*. A dated one is added with that date in one tap, and *Change date* opens its field. An add with no
  * date to send opens the field instead (Add books' `dating`), and is refused under it when pressed again. A library
  * result asks the same way, with no line: the search doesn't say whether Hardcover has a date for it.
+ *
+ * A list whose code can't load gives the results back, and a line under the offers says so (6.107). `under` is the
+ * same for a result's *Year or quarter…*, whose picker is Add books'.
  */
 export default function BookSearch({
   level, target, outcomes, wheres, busy, onAdd, onPlan, onByHand, initialQuery = "", added = {}, onListen,
   chosen, full, revision, onCheck, onCheckAll, onUncheck, names = {}, onName,
-  releases = {}, onRelease, dating = null, onDating,
+  releases = {}, onRelease, dating = null, onDating, under = null,
 }: {
+  /** A line under one result's buttons, by result key; gone with the button (`to`) it is about. */
+  under?: { key: string; to: HTMLElement; line: React.ReactNode } | null;
   /** *Coming out*'s dates you chose (task 5.57), by result key; a result without one takes Hardcover's. */
   releases?: Record<string, ReleaseValue>;
   onRelease?: (key: string, value: ReleaseValue) => void;
@@ -116,6 +119,13 @@ export default function BookSearch({
   const [whole, setWhole] = useState<Whole | null>(null);
   /** The offer that opened it, which focus goes back to. */
   const offer = useRef<HTMLElement | null>(null);
+  /** The one whose list couldn't load, and its offer. */
+  const [failed, setFailed] = useState<{ whole: Whole; to: HTMLElement } | null>(null);
+  function openWhole(next: Whole, from: HTMLElement) {
+    offer.current = from;
+    setFailed(null);
+    setWhole(next);
+  }
   /** The Hardcover result whose name is being edited (task 5.56), and the one whose button takes focus back. */
   const [naming, setNaming] = useState<number | null>(null);
   const named = useRef<number | null>(null);
@@ -130,7 +140,7 @@ export default function BookSearch({
     return res.body;
   }, {
     initialQuery,
-    onSearch: () => setNaming(null),
+    onSearch: () => { setNaming(null); setFailed(null); },
     waitOf: (answer) => (answer.status === "rate_limited" ? answer.retryIn ?? 60 : null),
   });
   const { q, state, left } = search;
@@ -311,6 +321,7 @@ export default function BookSearch({
             )}
           </div>
           )}
+          {under?.key === key && !done && !editing && under.to.isConnected && under.line}
         </div>
         {editing && (
           <NameFields name={{ title: hc.title, author: hc.authors[0] }} of={hc.title} save="Done" onCancel={closeName}
@@ -354,10 +365,11 @@ export default function BookSearch({
         <div className="res-offers">
           {offers.map((o) => (
             <button key={`${o.kind}${o.id}`} type="button" className="btn sec sm"
-              onClick={(e) => { offer.current = e.currentTarget; setWhole(o); }}>
+              onClick={(e) => openWhole(o, e.currentTarget)}>
               {o.kind === "series" ? `Whole series: ${o.name}` : `Everything by ${o.name}`}
             </button>
           ))}
+          {failed && <LoadFailed what={failed.whole.name} to={failed.to} onRetry={() => openWhole(failed.whole, failed.to)} />}
         </div>
       )}
       {library.length > 0 && (
@@ -382,7 +394,8 @@ export default function BookSearch({
     </div>
     {whole && (
       <WholeList key={`${whole.kind}${whole.id}`} what={whole} level={level} target={target} releases={releases} chosen={chosen} full={full}
-        revision={revision} onBack={() => setWhole(null)} onToggle={onCheck} onSelect={onCheckAll} onUnselect={onUncheck} />
+        revision={revision} onBack={() => setWhole(null)}
+        onFail={() => { setFailed({ whole, to: offer.current! }); setWhole(null); }} onToggle={onCheck} onSelect={onCheckAll} onUnselect={onUncheck} />
     )}
     </>
   );

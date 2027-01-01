@@ -1,20 +1,22 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { comesBack, oncePerPress, useHandOn, type HandOnTo } from "@/components/HandOn";
 import Menu, { type MenuItem } from "@/components/Menu";
 import { COPIES_ID, OWNED_COPY, useOwnedToggle, type OwnedCopy } from "@/components/OwnedToggles";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { useQueueListen } from "@/lib/listen-queue";
 import { parkable } from "@/lib/parked";
 import { queueable } from "@/lib/status-tabs";
 
 // Loaded on the first *Follow…* or *Plan for…*: a Library of 500 rows carries none of it until then.
-const FollowSheet = dynamic(() => import("@/components/FollowSheet"), { ssr: false });
-const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
+const FollowSheet = sheetCode(() => import("@/components/FollowSheet"));
+const PlanPickerSheet = sheetCode(() => import("@/components/PlanPicker"));
 
 export type { OwnedCopy };
+
+type Opened = { sheet: "follow" | "plan"; opener: HTMLButtonElement };
 
 /** A row's `⋯`, which the next row's takes over from when the row leaves the list (6.106). */
 export const MORE: HandOnTo = { kind: "book-more", rest: ['[role="tab"][aria-selected="true"]', "h1"] };
@@ -36,7 +38,7 @@ export const MORE: HandOnTo = { kind: "book-more", rest: ['[role="tab"][aria-sel
  * (2)…* writes nothing and opens the book's sheet at its copies. `BookStatus` draws it with the book's live status and the copies the
  * row owns, so a row costs no more RSC and *Plan for…* follows a status change;
  * the title is read from the row's `.row-title`, as `BookStatus` reads it.
- * Closing a sheet puts focus back on the `⋯`.
+ * Closing a sheet puts focus back on the `⋯`. One that couldn't load (6.107) says so in the row, with *Retry*.
  *
  * *Start reading* and *Start listening* (task 5.30) come first on a To read or Unlisted row: a one-tap
  * start, `BookStatus`'s own write handed down as `onStart`, with today's start, *Change date* and Undo
@@ -55,7 +57,16 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], co
   const queueListen = useQueueListen();
   const wrap = useHandOn<HTMLSpanElement>(`${MORE.kind}:${bookId}`, MORE);
   const [title, setTitle] = useState("this book");
-  const [open, setOpen] = useState<{ sheet: "follow" | "plan"; opener: HTMLButtonElement } | null>(null);
+  const [open, setOpen] = useState<Opened | null>(null);
+  const [failed, setFailed] = useState<Opened | null>(null);
+  function show(next: Opened) {
+    setFailed(null);
+    setOpen(next);
+  }
+  function onFail() {
+    setFailed(open);
+    setOpen(null);
+  }
 
   useLayoutEffect(() => {
     const shown = wrap.current?.closest(".book-row")?.querySelector(".row-title")?.textContent;
@@ -72,12 +83,12 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], co
       { label: "Start listening", onSelect: () => onStart("listening") },
     ] : []),
     // A Read book plans a reread (task 5.26): it stays Read, and the read that finishes it takes it off the plan.
-    ...(status === "to_read" || status === "read" ? [{ label: "Plan for…", onSelect: (opener: HTMLButtonElement) => setOpen({ sheet: "plan", opener }) }] : []),
+    ...(status === "to_read" || status === "read" ? [{ label: "Plan for…", onSelect: (opener: HTMLButtonElement) => show({ sheet: "plan", opener }) }] : []),
     // The listen queue (task 5.14): at its end, an undo toast; not while Listening or Parked.
     ...(queueable(status) ? [{ label: "Queue to listen", onSelect: () => void queueListen(bookId, title) }] : []),
     // Put away on purpose (task 5.15): the status control's write, so its toast and Undo are the same.
     ...(onPark && parkable(status) ? [{ label: "Park", onSelect: (opener: HTMLButtonElement) => onPark(opener) }] : []),
-    { label: "Follow…", onSelect: (opener) => setOpen({ sheet: "follow", opener }) },
+    { label: "Follow…", onSelect: (opener) => show({ sheet: "follow", opener }) },
     ...(["physical", "audio"] as const).map((format): MenuItem => copies && copies[format] > 1 ? {
       label: `${OWNED_COPY[format].short} copies (${copies[format]})…`,
       // As `SheetLinks` opens a title: over the list, which keeps its scroll.
@@ -89,15 +100,22 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], co
   ];
 
   return (
-    <span ref={wrap} className="row-more" data-hand-on={MORE.kind} onKeyDown={oncePerPress}>
-      <Menu label={`More for ${title}`} className="row-more-btn" items={items}>
-        ⋯
-      </Menu>
-      {open?.sheet === "follow" && <FollowSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)} />}
-      {open?.sheet === "plan" && (
-        <PlanPickerSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)}
-          onUndone={() => comesBack(`${MORE.kind}:${bookId}`)} />
+    <>
+      <span ref={wrap} className="row-more" data-hand-on={MORE.kind} onKeyDown={oncePerPress}>
+        <Menu label={`More for ${title}`} className="row-more-btn" items={items}>
+          ⋯
+        </Menu>
+        {open?.sheet === "follow" && (
+          <FollowSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)} onFail={onFail} />
+        )}
+        {open?.sheet === "plan" && (
+          <PlanPickerSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)} onFail={onFail}
+            onUndone={() => comesBack(`${MORE.kind}:${bookId}`)} />
+        )}
+      </span>
+      {failed && (
+        <LoadFailed what={failed.sheet === "plan" ? "the plan picker" : "Follow"} to={failed.opener} onRetry={() => show(failed)} />
       )}
-    </span>
+    </>
   );
 }

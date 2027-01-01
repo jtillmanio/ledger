@@ -921,6 +921,25 @@ describe("a stack in the markup (AC-3)", () => {
   });
 });
 
+describe("each column against its own quarter's capacity", () => {
+  it("hatches a later quarter's book past that quarter's rule, and none a smaller Q1 would have hatched", async () => {
+    const { default: PlanRail } = await import("../src/components/PlanRail");
+    const capacities = [300_000, 800_000, 200_000, 500_000];
+    const quarters = capacities.map((capacity, n) => ({
+      period: `2027-Q${n + 1}`, year: 2027, quarter: n + 1, capacity, plannedWords: 400_000, statedWords: 400_000, estimatedWords: 0,
+      books: 2, readBooks: 0, unknownBooks: 0, load: 400_000 / capacity, estimatedShare: 0,
+    }));
+    // The same 250k and 150k in each: past Q1's 300k and Q3's 200k, within Q2's 800k and Q4's 500k.
+    const books = [1, 2, 3, 4].flatMap((n) => [
+      book(`first${n}`, 250_000, { period: `2027-Q${n}` }), book(`second${n}`, 150_000, { period: `2027-Q${n}` }),
+    ]);
+    const window = new Window();
+    window.document.body.innerHTML = renderToStaticMarkup(createElement(PlanRail, { year: 2027, books, quarters }));
+    expect([...window.document.querySelectorAll(".qb.over")].map((b) => b.getAttribute("data-book")))
+      .toEqual(["second1", "first3", "second3"]);
+  });
+});
+
 describe("the drag's readout (task 2.10, 2 of 2; Plan Rail Spec A4.4)", () => {
   const moving = book("m", 118_000, { period: "2027-Q2" });
   const q3 = { period: "2027-Q3", quarter: 3, plannedWords: 415_000, capacity: 760_000 };

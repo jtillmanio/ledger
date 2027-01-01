@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +11,7 @@ import type { Name } from "@/components/NameFields";
 import type { PickerBook, Verb } from "@/components/PlanPicker";
 import ReleaseDate, { dateFieldId, focusDate } from "@/components/ReleaseDate";
 import Sheet, { useSheetClose } from "@/components/Sheet";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { useUndo } from "@/components/Undo";
 import type { BookMatchAnswer } from "@/app/api/books/match/route";
 import type { AddBookResult, AddedEntry, HandItem, PickedResult } from "@/db/book-add-writes";
@@ -31,7 +31,7 @@ import { send } from "@/lib/send";
 
 // Loaded on the first *Year or quarter…*, as the Library row's *Plan for…* loads it: every page with an
 // Add button carries Add books, and none of them should carry the picker until it opens (perf budget).
-const PlanPickerBody = dynamic(() => import("@/components/PlanPicker").then((m) => m.PlanPickerBody), { ssr: false });
+const PlanPickerBody = sheetCode(async () => ({ default: (await import("@/components/PlanPicker")).PlanPickerBody }));
 
 type Mode = "search" | "paste" | "hand";
 type Shelf = { id: string; name: string };
@@ -48,6 +48,7 @@ const shelfHref = (id: string) => `/books/shelves/${encodeURIComponent(id)}`;
 
 /** The plan picker, opened for Add books' *Year or quarter…* chip or for one result (task 2.3). */
 type Step = { what: "target" } | { what: "pick"; pick: Pick; words: number | null };
+type Opened = { what: Step; opener: HTMLElement };
 
 /** The picker inside its own sheet (the full page): it leaves through the sheet's close, which pops its history entry. */
 function InSheet({ build }: { build: (leave: () => void) => React.ReactNode }) {
@@ -82,7 +83,8 @@ const STATUS: Record<string, string> = {
  * quarter, On deck or Someday); a result's own *Year or quarter…* opens it for that
  * one book and adds it there. In a sheet the picker is a step swapped inside the same
  * sheet (D-34: never two), heading and focus moving to it, *‹ Add books* back; on
- * the full page it is a sheet of its own.
+ * the full page it is a sheet of its own. If its code can't load (6.107), the step closes and a line says so where it
+ * was pressed, under Add to or in the result.
  *
  * A result that is a book (a library one, or a Hardcover one once added) also
  * offers *Queue to listen* (task 5.14), a second write with its own toast: one
@@ -136,7 +138,9 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
   const [wheres, setWheres] = useState<Record<string, Target>>({});
   /** The book each added result became (task 5.14), for its *Queue to listen*. */
   const [added, setAdded] = useState<Record<string, string>>({});
-  const [step, setStep] = useState<{ what: Step; opener: HTMLElement } | null>(null);
+  const [step, setStep] = useState<Opened | null>(null);
+  /** The step whose picker couldn't load. */
+  const [missed, setMissed] = useState<Opened | null>(null);
   const stepped = useRef(false);
   const lastOpener = useRef<HTMLElement | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -190,6 +194,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     setWheres({});
     setWhy(null);
     setChosenError(null);
+    setMissed(null);
     openDate(null);
     setPicker({ phase: "closed" });
   }
@@ -245,6 +250,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
 
   function openStep(what: Step, opener: HTMLElement) {
     lastOpener.current = opener;
+    setMissed(null);
     setStep({ what, opener });
     onHeading?.(stepHeading(what));
   }
@@ -590,8 +596,14 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
           : {}),
         words: what.words, estimated: what.pick.kind === "hardcover" || what.pick.book.word_count === null,
       };
-    return <PlanPickerBody book={book} verb={verb} onConfirm={(to) => planned(what, to, leave)} onCancel={leave} />;
+    return (
+      <PlanPickerBody book={book} verb={verb} onConfirm={(to) => planned(what, to, leave)} onCancel={leave}
+        onFail={() => { setMissed(step); leave(); }} />
+    );
   };
+  const line = missed && !step && (
+    <LoadFailed what="the plan picker" to={missed.opener} onRetry={() => openStep(missed.what, missed.opener)} />
+  );
 
   return (
     <>
@@ -623,6 +635,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
             onClick={() => choose({ kind: "release" })}>{COMING_OUT}</button>
         )}
       </div>
+      {missed?.what.what === "target" && line}
       {/* A copy (tasks 5.17, 5.17b, 5.54; D-132, D-249), in every mode: what you own, which marks each book (a new one
           Unlisted), and what you want, which writes a wanted copy and no status. It is one choice with the row above. */}
       <div className="addto addto-copy" role="group" aria-labelledby="addto-copy-label">
@@ -708,6 +721,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
               onByHand={byHand} initialQuery={query} added={added} onListen={(id, title) => void queueListen(id, title)}
               chosen={new Set(chosen.map((c) => c.key))} full={chosen.length >= MAX_PICKED} revision={revision}
               onCheck={(book, on) => (on ? check([book]) : uncheck([book.key]))} onCheckAll={check} onUncheck={uncheck}
+              under={missed?.what.what === "pick" ? { key: pickKey(missed.what.pick), to: missed.opener, line } : null}
               names={names} onName={(book, name) => void nameResult(book, name)}
               releases={releases} onRelease={dateBook} dating={dating}
               onDating={(key) => openDate(key === null ? null : { key, refused: false })} />

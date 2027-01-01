@@ -246,6 +246,8 @@ test("New view named Favourites shows its empty state until a title is added, th
   await empty.getByRole("link", { name: "Open the whole list" }).click();
   await expect(page).toHaveURL(/\/watch\/list$/);
   await addTo(page, "Tenet", "Favourites");
+  // The sheet closes before the save has answered, and leaving the page then can lose it.
+  await expect(toast(page)).toContainText("Added Tenet to Favourites");
   await page.goto(viewHref("favourites"));
   await expect(titles(page)).toHaveText(["Tenet"]);
   await expect(row(page, TENET).locator(".added-tag")).toHaveText("added");

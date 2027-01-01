@@ -1,11 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { flushSync } from "react-dom";
 import { HandOnButton } from "@/components/HandOn";
 import Sheet, { useSheetClose } from "@/components/Sheet";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { useUndo } from "@/components/Undo";
 import { useBookWrite } from "@/components/useBookWrite";
 import { BACK, KEEP, KeptParked, OFF, useParkedRow } from "@/components/useParkedRow";
@@ -14,7 +14,7 @@ import type { AddBooksResult, AddedEntry } from "@/db/book-add-writes";
 import { send } from "@/lib/send";
 
 // The picker loads when Plan… is pressed, as it does from Add books and the Library's ⋯ (task 2.3).
-const PlanPickerBody = dynamic(() => import("@/components/PlanPicker").then((m) => m.PlanPickerBody), { ssr: false });
+const PlanPickerBody = sheetCode(async () => ({ default: (await import("@/components/PlanPicker")).PlanPickerBody }));
 
 /** What a row needs of its book: the toasts' and the labels' title, and the picker's header (`PickerBook`). */
 export type ParkedRowBook = {
@@ -46,7 +46,7 @@ const NOT_WRITTEN = "Couldn't plan it.";
  *
  * A row that was planned, picked back up or unlisted leaves the review with no reload (`router.refresh`
  * follows and the server's list agrees); an Undo brings it back. A refused or failed save keeps the row and
- * says so in a neutral line.
+ * says so in a neutral line, and so does a picker that couldn't load (6.107), with *Retry*.
  */
 export default function ParkedRow({ book, midRead, children }: {
   book: ParkedRowBook; midRead: boolean; children: React.ReactNode;
@@ -54,7 +54,13 @@ export default function ParkedRow({ book, midRead, children }: {
   const write = useBookWrite();
   const { state, busy, problem, keep, leave, reopen, save } = useParkedRow(book.title);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
+  /** *Plan…*, once its picker couldn't load. */
+  const [failed, setFailed] = useState<HTMLElement | null>(null);
   const planned = useRef(false);
+  function open(from: HTMLElement) {
+    setFailed(null);
+    setSheet(from);
+  }
   const ids = { keep: `${KEEP.kind}:${book.id}`, back: `${BACK.kind}:${book.id}`, off: `${OFF.kind}:${book.id}` };
   /** Pick it back up, or Unlisted: one status write through `useBookWrite`, as the Library's controls do. */
   const status = (to: "reading" | "unlisted") => save(async () => {
@@ -90,15 +96,17 @@ export default function ParkedRow({ book, midRead, children }: {
             aria-disabled={busy || undefined} onClick={() => void status("reading")}>Pick it back up</HandOnButton>
         ) : (
           <HandOnButton focusId={ids.back} to={BACK} className="btn sec sm" aria-label={`Plan ${book.title}`} aria-haspopup="dialog"
-            onClick={(e) => setSheet(e.currentTarget)}>Plan…</HandOnButton>
+            onClick={(e) => open(e.currentTarget)}>Plan…</HandOnButton>
         )}
         <HandOnButton focusId={ids.off} to={OFF} className="btn sec sm" aria-label={`Unlisted: ${book.title}`}
           aria-disabled={busy || undefined} onClick={() => void status("unlisted")}>Unlisted</HandOnButton>
       </span>
       {problem && <span className="row-sub parked-problem" role="status">{problem}</span>}
+      {failed && !sheet && <LoadFailed what="the plan picker" to={failed} onRetry={() => open(failed)} />}
       {sheet && (
         <Sheet heading={book.title} opener={sheet} onClose={closed}>
-          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={() => reopen(ids.back)} />
+          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={() => reopen(ids.back)}
+            onFail={() => setFailed(sheet)} />
         </Sheet>
       )}
     </article>
@@ -110,7 +118,9 @@ export default function ParkedRow({ book, midRead, children }: {
  * the book there (`POST /api/books/bulk` with `{ use }`, TASK-127's unparking add), pushes that add's Undo,
  * refreshes the page and closes the sheet. A failed add leaves the sheet open with the picker's neutral line.
  */
-function PlanBody({ book, onPlanned, onUndone }: { book: ParkedRowBook; onPlanned: () => void; onUndone: () => void }) {
+function PlanBody({ book, onPlanned, onUndone, onFail }: {
+  book: ParkedRowBook; onPlanned: () => void; onUndone: () => void; onFail: () => void;
+}) {
   const close = useSheetClose();
   const router = useRouter();
   const { push } = useUndo();
@@ -145,7 +155,7 @@ function PlanBody({ book, onPlanned, onUndone }: { book: ParkedRowBook; onPlanne
   }
 
   return (
-    <PlanPickerBody verb="Add" onConfirm={plan} onCancel={close}
+    <PlanPickerBody verb="Add" onConfirm={plan} onCancel={close} onFail={() => { onFail(); close(); }}
       book={{
         author: book.author, universe: book.universe, series: book.series, series_position: book.series_position,
         author_id: book.author_id, series_id: book.series_id, universe_id: book.universe_id,

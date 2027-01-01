@@ -179,6 +179,12 @@ async function removeByKeys(page: Page, title: string) {
   await page.keyboard.press("Enter");
 }
 
+/** Ctrl+Z, once the toast that says `done` is up: the row goes before its save has answered, and until then there is nothing to undo. */
+async function undoByCtrlZ(page: Page, done: string) {
+  await expect(page.locator(".toast")).toContainText(done);
+  await page.keyboard.press("Control+z");
+}
+
 /** The toast's Undo, reached with F6 (D-116). */
 async function undoByF6(page: Page) {
   const undo = page.locator(".toast").getByRole("button", { name: "Undo" });
@@ -224,13 +230,13 @@ test("6.106 AC-1: on Want, Got it and Remove hand focus to the next row's same c
     // The server's redraw drops the series' heading: focus stays.
     await expect(sagaHead(page, s.name)).toHaveCount(0);
     await expect(got(page, next.title)).toBeFocused();
-    await page.keyboard.press("Control+z");
+    await undoByCtrlZ(page, `Got it: ${fourth}`);
     await expect(got(page, fourth)).toBeFocused();
 
     await removeByKeys(page, fourth);
     await expect(sagaHead(page, s.name)).toHaveCount(0);
     await expect(more(page, next.title)).toBeFocused();
-    await page.keyboard.press("Control+z");
+    await undoByCtrlZ(page, `Removed: ${fourth}`);
     await expect(more(page, fourth)).toBeFocused();
 
     // The last row's: the one before.
@@ -253,13 +259,13 @@ test("6.106 AC-1: on Own, Got it and Want it with no other row hand focus to the
   await press(page, wantIt);
   await expect(wantIt).toHaveCount(0);
   await expect(h1(page)).toBeFocused();
-  await page.keyboard.press("Control+z");
+  await undoByCtrlZ(page, fifth);
   await expect(wantIt).toBeFocused();
 
   await press(page, got(page, fourth));
   await expect(got(page, fourth)).toHaveCount(0);
   await expect(h1(page)).toBeFocused();
-  await page.keyboard.press("Control+z");
+  await undoByCtrlZ(page, `Got it: ${fourth}`);
   await expect(got(page, fourth)).toBeFocused();
 
   // *Both* draws *Want it* as a menu.
@@ -271,7 +277,7 @@ test("6.106 AC-1: on Own, Got it and Want it with no other row hand focus to the
   await page.keyboard.press("Enter");
   await expect(menu).toHaveCount(0);
   await expect(h1(page)).toBeFocused();
-  await page.keyboard.press("Control+z");
+  await undoByCtrlZ(page, fifth);
   await expect(menu).toBeFocused();
 });
 
@@ -298,7 +304,7 @@ test("6.106 AC-5: the last book gone from Collection puts focus on the heading, 
   const fourth = saga(info).books[3].title;
   await page.goto("/books/collection");
   for (const take of [
-    { press: () => press(page, got(page, fourth)), control: got(page, fourth), undo: () => page.keyboard.press("Control+z") },
+    { press: () => press(page, got(page, fourth)), control: got(page, fourth), undo: () => undoByCtrlZ(page, `Got it: ${fourth}`) },
     { press: () => removeByKeys(page, fourth), control: more(page, fourth), undo: () => undoByF6(page) },
   ]) {
     await take.press();

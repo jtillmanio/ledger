@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useBlockPopover } from "@/components/BlockPopover";
 import { useRailDrag } from "@/components/RailDrag";
 import RailLegend from "@/components/RailLegend";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { bookHref } from "@/components/StatusBookRow";
 import type { PeriodCapacity } from "@/db/plan-queries";
 import { opensLabel, type Opens } from "@/lib/plan-open";
@@ -23,8 +23,8 @@ const STACK_WORDS_PX = 56;
 const IN_FLIGHT_HREF = "/books/status?tab=inflight";
 // Loaded on the first tap, as the Library's and the plan page's Move load the picker: the page carries none
 // of either sheet until a block or a stack is pressed.
-const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
-const RailStackSheet = dynamic(() => import("@/components/RailStackSheet"), { ssr: false });
+const PlanPickerSheet = sheetCode(() => import("@/components/PlanPicker"));
+const RailStackSheet = sheetCode(() => import("@/components/RailStackSheet"));
 
 /** A column block's pointer routes on the desktop (task 2.10, 2 of 2): drag, hover, and which block is lifted. */
 type Pointer = {
@@ -59,7 +59,8 @@ const num = (n: number) => String(Math.round(n * 100_000) / 100_000);
  * and a `+N` stack the list of its books (task 2.3, D-137 superseded): both sheets are the rail's own, so
  * the dashboard's strip and the plan page share them. When a sheet closes, focus goes back to the control
  * it came from; if a move took that control away, to the same book where it now stands, else to the rail
- * itself, whose name carries the new summary. Nothing here sets a fill: a block's place and size are
+ * itself, whose name carries the new summary. One that couldn't load (6.107) says so right under the rail, until
+ * another press or a changed plan. Nothing here sets a fill: a block's place and size are
  * custom properties (`--at`, `--sz`, `--ov`) and its hue `--hue` (Hard rule 6).
  *
  * On the column rail, with a mouse or a trackpad, a block can also be dragged to another quarter or the fifth lane
@@ -109,7 +110,18 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
   const [open, setOpen] = useState<Open | null>(null);
   /** The control the last sheet came from, until focus is settled or REFOCUS_MS has passed. */
   const back = useRef<string | null>(null);
-  const press = (key: string, opener: HTMLElement, what: Pick<Open, "book" | "books">) => setOpen({ key, opener, ...what });
+  /** What couldn't load, and the plan it was pressed on: a new plan may have taken its block away. */
+  const [failed, setFailed] = useState<{ open: Open; on: RailBook[] } | null>(null);
+  function show(next: Open) {
+    setFailed(null);
+    setOpen(next);
+  }
+  const press = (key: string, opener: HTMLElement, what: Pick<Open, "book" | "books">) => show({ key, opener, ...what });
+  /** Nothing had opened, so focus is still on the block: not `close`, which looks for it. */
+  function onFail() {
+    if (open) setFailed({ open, on: books });
+    setOpen(null);
+  }
   function close() {
     if (open) {
       back.current = open.key;
@@ -135,9 +147,13 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
 
   const sheets = (
     <>
-      {open?.book && <PlanPickerSheet bookId={open.book.id} title={open.book.title} opener={open.opener} onClose={close} />}
-      {open?.books && <RailStackSheet books={open.books} opener={open.opener} onClose={close} />}
+      {open?.book && <PlanPickerSheet bookId={open.book.id} title={open.book.title} opener={open.opener} onClose={close} onFail={onFail} />}
+      {open?.books && <RailStackSheet books={open.books} opener={open.opener} onClose={close} onFail={onFail} />}
     </>
+  );
+  const line = failed?.on === books && (
+    <LoadFailed what={failed.open.book ? "the plan picker" : "the list of books"} to={failed.open.opener}
+      onRetry={() => show(failed.open)} />
   );
 
   if (axis === "row") {
@@ -157,6 +173,7 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
           <i className="caprule" style={{ "--cap": num(frame.rule) } as CSSProperties} aria-hidden="true" />
         </div>
       </div>
+      {line}
       {sheets}
       </>
     );
@@ -222,6 +239,7 @@ export default function PlanRail({ year, books, quarters, axis = "column", inHan
       </div>
       <span className="caprule" aria-hidden="true"><em>{kWords(capacity)}</em></span>
     </div>
+    {line}
     <RailLegend settled={settled} />
     {sheets}
     </>
