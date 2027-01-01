@@ -236,7 +236,7 @@ describe("the states (AC-6)", () => {
   it("error: a neutral alert and Try again, nothing danger", async () => {
     const { default: TopError } = await import("../src/app/books/top/error");
     const window = new Window();
-    window.document.body.innerHTML = renderToStaticMarkup(createElement(TopError, { error: new Error("x"), reset: () => {} }));
+    window.document.body.innerHTML = renderToStaticMarkup(createElement(TopError, { error: new Error("x"), retry: () => {} }));
     const doc = window.document;
     expect(doc.querySelector('[role="alert"]')?.textContent).toMatch(/Couldn.t load your top books/);
     expect(doc.querySelector("button")?.textContent).toBe("Try again");

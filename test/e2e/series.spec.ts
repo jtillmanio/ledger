@@ -252,7 +252,7 @@ test("the empty state: No series yet and one action, Add a book, to /books/add; 
 
 test("the error state: a neutral line and a real Try again; the floor; screenshots (AC-6)", FEEL, async ({ page }, info) => {
   await open(page);
-  await swapMain(page, renderToStaticMarkup(SeriesError({ error: new Error("boom"), reset: () => {} })));
+  await swapMain(page, renderToStaticMarkup(SeriesError({ error: new Error("boom"), retry: () => {} })));
   await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your series.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await floor(page);
@@ -501,7 +501,7 @@ test("the series page meets the floor: axe, contrast, 24px targets, nothing red,
 test("the error state is a neutral line, a real Try again and a way back to every series; the floor; screenshots (AC-6)", FEEL, async ({ page }, info) => {
   await openPage(page, GAP);
   await expect(bookRows(page)).toHaveCount(4);
-  const markup = renderToStaticMarkup(SeriesDetailError({ error: new Error("boom"), reset: () => {} }));
+  const markup = renderToStaticMarkup(SeriesDetailError({ error: new Error("boom"), retry: () => {} }));
   await hydrated(bookRows(page).first());
   await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
   await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load this series.");

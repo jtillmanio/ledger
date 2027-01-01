@@ -4,7 +4,7 @@
  * Top books' error state (task 3.4b, UX floor): neutral, not red, with a way to try again. A failed read
  * changes no rank.
  */
-export default function TopBooksError({ reset }: { error: Error; reset: () => void }) {
+export default function TopBooksError({ retry }: { error: Error; retry: () => void }) {
   return (
     <main className="top-page">
       <h1 className="top-head">Top books</h1>
@@ -13,7 +13,7 @@ export default function TopBooksError({ reset }: { error: Error; reset: () => vo
         <p className="plan-error" role="alert">
           <span aria-hidden="true">×</span> Couldn&apos;t load your top books.
         </p>
-        <button type="button" className="btn sec" onClick={reset}>Try again</button>
+        <button type="button" className="btn sec" onClick={retry}>Try again</button>
       </div>
     </main>
   );

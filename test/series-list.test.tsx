@@ -2,7 +2,7 @@
 // can't reach on the shared TEST database. With no series the page is an empty slate whose one action is
 // *Add a book*; a row reads `read / total`, names its next book or *All read*, and fills its meter with
 // the share read, whole at most (4 / 3 is full); the route's error state is a neutral line with a grey ×
-// and a real *Try again* that calls reset. Each row's name is a link to /books/series/<id>, named by the
+// and a real *Try again* that calls retry. Each row's name is a link to /books/series/<id>, named by the
 // series, and the row ends in a chevron (task 5.9, 2 of 3: TASK-102).
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -193,9 +193,9 @@ describe("the loading skeleton (AC-6)", () => {
 });
 
 describe("the error state (AC-6)", () => {
-  it("is a grey × line and a real Try again that calls reset, nothing red", () => {
-    const reset = vi.fn();
-    const tree = SeriesError({ error: new Error("boom"), reset });
+  it("is a grey × line and a real Try again that calls retry, nothing red", () => {
+    const retry = vi.fn();
+    const tree = SeriesError({ error: new Error("boom"), retry });
     const html = renderToStaticMarkup(tree);
     expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load your series.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
@@ -209,6 +209,6 @@ describe("the error state (AC-6)", () => {
       return (Array.isArray(kids) ? kids : [kids]).some(press);
     };
     expect(press(tree)).toBe(true);
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

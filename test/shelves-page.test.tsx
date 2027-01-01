@@ -1,7 +1,7 @@
 // Task 5.1, 2 of 3 (TASK-096, AC-6): the states the browser suite can't reach on the shared TEST
 // database. With no shelves the Shelves page is an empty slate whose one action is *+ New shelf*,
 // filled (primary), with no list and no rail; each route's error state is a neutral line with a grey ×
-// and a real *Try again* button that calls reset, nothing red. The list with shelves, a shelf's page,
+// and a real *Try again* button that calls retry, nothing red. The list with shelves, a shelf's page,
 // an empty shelf and every write are test/e2e/shelves.spec.ts's.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -51,9 +51,9 @@ describe("the error states (AC-6)", () => {
     ["watch Shelves", WatchShelvesError, "Couldn't load your shelves.</p>"],
     ["a title shelf's page", TitleShelfError, "Couldn't load this shelf.</p>"],
   ] as const) {
-    it(`${name}: a grey × line, a real Try again that calls reset, nothing red`, () => {
-      const reset = vi.fn();
-      const tree = Error_({ error: new Error("boom"), reset });
+    it(`${name}: a grey × line, a real Try again that calls retry, nothing red`, () => {
+      const retry = vi.fn();
+      const tree = Error_({ error: new Error("boom"), retry });
       const html = renderToStaticMarkup(tree);
       expect(html.replace(/&#x27;/g, "'")).toContain(line);
       expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
@@ -67,7 +67,7 @@ describe("the error states (AC-6)", () => {
         return (Array.isArray(kids) ? kids : [kids]).some(press);
       };
       expect(press(tree)).toBe(true);
-      expect(reset).toHaveBeenCalledOnce();
+      expect(retry).toHaveBeenCalledOnce();
     });
   }
 });

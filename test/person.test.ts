@@ -162,7 +162,7 @@ describe("the page, the sheet and the row render from the stored rows, asking TM
 
   it("a failed read draws the neutral error with Try again and the way back (AC-5)", async () => {
     const PersonPageError = (await import("../src/app/watch/person/[id]/error")).default;
-    const out = renderToStaticMarkup(createElement(PersonPageError, { error: new Error("down"), reset: () => {} }));
+    const out = renderToStaticMarkup(createElement(PersonPageError, { error: new Error("down"), retry: () => {} }));
     expect(out).toContain('<p class="detail-error" role="alert"><span aria-hidden="true">×</span> Couldn&#x27;t load this person.</p>');
     expect(out).toContain('<button type="button" class="btn sec">Try again</button>');
     expect(out).toContain('href="/watch/list"');

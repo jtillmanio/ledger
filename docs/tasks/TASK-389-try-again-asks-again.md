@@ -1,7 +1,7 @@
 ---
 id: TASK-389
 title: 6.84 A page that can't load, or isn't there, says so and can be tried again (1 of 2) — *Try again* asks again
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
@@ -110,6 +110,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 | `src/app/watch/`: `error.tsx` itself, and `franchise/[id]`, `franchises`, `person/[id]`, `shelves`, `shelves/[id]`, `title/[id]`, each `error.tsx` (7) | `retry` |
 | `test/error-pages.test.tsx` (new) | Finds and presses them all |
 | `test/e2e/error-pages.spec.ts` (new; not in *Files likely touched*) | AC-3 in a browser, and the sheet |
+| `test/e2e/shard-times.json` (added while building) | The new spec's time: with none it is priced in every project, and the plan's balance test fails |
 | `test/`: `book-detail.test.tsx`, `calibre-page.test.tsx`, `collection-page.test.tsx`, `issue-detail.test.tsx`, `person.test.ts`, `releases.test.ts`, `series-books.test.tsx`, `series-list.test.tsx`, `shelves-page.test.tsx`, `top-books.test.tsx`, `universes-list.test.tsx` (11) | Hand the pages a `retry` |
 | `test/e2e/`: `author-universe`, `calibre-page`, `franchise` (twice), `parked-review`, `plan-rail`, `progress`, `series` (twice), `started-series`, `top-books`, `universes`, `watch-dashboard`, `watch-detail` (twice), `watch-list`, `watch-status`, each `.spec.ts` (14) | The same |
 | At close-out: this file, `docs/tasks/TASK-390-…md`, `docs/tasks/TASK-311-…md`, `docs/tasks/TASK-412-…md` | Status, follow-ups |
@@ -154,6 +155,8 @@ Calibre's alert holds its button as well, so match the line's start, not the who
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2027-01-01, an agent that didn't write it): CHANGES, one blocking (the file search missed a root `error.tsx`) and four minor (Collection's extra class, focus after the press, what `tsc` misses, a left-over bad row) → all five fixed in the plan; no step, file or test was added or dropped, so it wasn't checked again.
+- Build (2027-01-01): unit test first, 28 of 28 failed with `reset` called; both browser tests failed on the old code. After the change: 12 vitest files 277 tests PASS; `error-pages.spec.ts` 2 PASS; the error-state tests of the 14 changed specs 15 PASS.
+- Verify R1 FAIL(1: `test/e2e-shards.test.ts`, balance 3.4% with the new spec priced at the default) → its time recorded in `shard-times.json`, the test PASS.
 
 ## Blocked
 

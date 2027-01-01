@@ -312,7 +312,7 @@ test("the floor at every width, light and dark: real tabs, named controls at siz
     await expect(page.locator("main[aria-busy=true] .sk-tabs")).toBeVisible();
     await screenshot(page, info, `watch-status-loading-${width}`);
     await page.goto("/watch/status");
-    await swap(page, "main", renderToStaticMarkup(WatchError({ error: new Error("boom"), reset: () => {} })));
+    await swap(page, "main", renderToStaticMarkup(WatchError({ error: new Error("boom"), retry: () => {} })));
     await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your films and shows.");
     await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     expect(await danger(), `error at ${width}px`).toEqual([]);
