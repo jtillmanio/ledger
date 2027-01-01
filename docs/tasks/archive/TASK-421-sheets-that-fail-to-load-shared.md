@@ -65,6 +65,7 @@ a sheet's code is fetched any other way.
 
 - The pattern, its traps, what a failed press costs in browser time, and the two Plan files already done → docs/tasks/TASK-422-sheets-that-fail-to-load-rest.md § Context
 - Coming back from the picker, Add books' sheet loses its place (the pressed button and the line are both in view) → not tracked: it did so before this task, and nothing is out of sight now
+- Other browser specs press Ctrl+Z after a save too; whether any does so before its save has answered wasn't checked → not tracked: none has failed for it
 
 ## Plan
 
@@ -168,6 +169,9 @@ load, where the whole page went before.
   a PR may add: each place's look is now taken where its line is already drawn, 53 s here.
 - Verify R3 PASS, the whole chain after those fixes. Audit R1 PASS. UI R2 APPROVE. AC-4's sizes weren't measured a third
   time: the fix is one line of script and one rule, against a margin of 581 bytes.
+- CI R2, one failure, in a test this task didn't touch and that failed on `main` too (#752's run): `collection.spec.ts`
+  pressed Ctrl+Z 19 ms after *Got it*, and that save took 99 ms, so there was nothing to undo yet. It now waits for the
+  toast that offers it. The new spec took 52 s in CI.
 
 ## Blocked
 
