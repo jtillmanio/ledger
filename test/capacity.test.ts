@@ -280,6 +280,8 @@ describe("the period you're in counts from today (task 5.21, D-203)", () => {
     const day = easternDay(new Date());
     const thisYear = Number(day.slice(0, 4));
     const thisQuarter = `${thisYear}-Q${Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1}`;
+    // Only this test's two books: the fixture's 2027 plan is in the year you're in from 2027 on.
+    await sql`DELETE FROM reading_plan`;
     // 1k fits even a quarter's last day (8,325 words); 3M passes a whole quarter.
     await planned("now", 1_000, thisQuarter, 1);
     await planned("big", 3_000_000, thisQuarter, 2);
