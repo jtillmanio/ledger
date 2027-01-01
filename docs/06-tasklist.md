@@ -770,7 +770,7 @@ with the task that first reads it.
 |  | 6.103 → TASK-415 | A book's year is a year | M | _From the screen audit (batch U: SA-69); Check proposed_ | — |
 | ✅ | 6.104 → TASK-416 | A failed save in the books catalog reads right | S | _From the screen audit (batch V: SA-28, SA-72, SA-76); Check proposed_ | 6.78 |
 |  | 6.105 → TASK-417 | A book on *Coming out* says so | M | _From the screen audit (batch W: SA-73, SA-74); Check proposed_ | — |
-|  | 6.106 → TASK-418, TASK-419, TASK-420 | A button that goes away hands the keyboard's place on | M | _From the screen audit (batch X: SA-83, SA-84, SA-93); Check proposed_ | 6.78 |
+| ✅ | 6.106 → TASK-418, TASK-419, TASK-420 | A button that goes away hands the keyboard's place on | M | _From the screen audit (batch X: SA-83, SA-84, SA-93); Check proposed_ | 6.78 |
 |  | 6.107 → TASK-421, TASK-422 | A sheet that can't load says so where you pressed | M | _From the screen audit (batch Y: SA-96); Check proposed_ | — |
 |  | 6.108 → TASK-423 | Opening a page fresh shows its own grey blocks | M | _From the screen audit (batch Z: SA-97); Check proposed_ | — |
 |  | 6.109 → TASK-424 | A series names one next book | M | _From the screen audit (batch AA: SA-101); Check proposed_ | — |

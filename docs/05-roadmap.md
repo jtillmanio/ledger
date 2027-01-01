@@ -9373,7 +9373,7 @@ it is converted.
     Someday, Add with *Coming out* chosen says *On Someday* and has no *Add to Coming
     out* for it.
 
-- ☐ 6.106 **A button that goes away hands the keyboard's place on** · M. From the
+- ☑ 6.106 **A button that goes away hands the keyboard's place on** · M. From the
   screen audit (batch X: SA-83, SA-84, SA-93, `docs/review/screen-audit.md`). About
   twenty buttons across the three media leave a list when pressed, and take the
   keyboard's place with them: Tab starts again from the top of the page. Finishing

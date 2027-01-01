@@ -31,6 +31,7 @@ The Library always shows what is chosen and a way back, and a book's record neve
   - SA-22: in *Your record* the status control draws its small badge as well as its buttons (`BookStatus.tsx`, `expanded`). The mockup (`bookdetail`) draws only the buttons.
   - SA-70: `FinishDate.tsx` says *Saved as …* above the reason it won't save. A day before 1900 is told *Type the year in full, like 2024*: for a full year say *Pick a day from 1900 on.* The control also dates comics reads and watches.
   - SA-107 (owner: the button's word): `WORDS` in `src/lib/follow-offer.ts` and the line in `FollowSheet.tsx` say *Tracking* where the button says *On hold* (D-118). Something not part-read keeps *Tracking*. The mockup (`follow`) still draws the old line.
+- *From TASK-420 (6.106, PR #750):* parking a book from its own sheet over a filtered list takes away the row that opened the sheet, so closing the sheet leaves focus on nothing (`useSheetFocus` in `Sheet.tsx` gives it back only to an opener that is still there).
 - TASK-321 (Ready) changes the Library row's menu, TASK-372 (Ready) `follow-offer.ts`, TASK-330 maybe `globals.css`. Roadmap 6.28 adds *All genres* to the same row. Whichever is built later rebases.
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `blist`, `status`, `bookdetail`, `follow`; `docs/04-design.md` § 14 (*Everywhere*). Decisions: D-118.
 

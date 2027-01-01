@@ -1,7 +1,7 @@
 ---
 id: TASK-420
 title: 6.106 A button that goes away hands the keyboard's place on (3 of 3) — books
-status: In progress
+status: Done
 depends_on: [TASK-418, TASK-372]
 size: M
 model: sonnet
@@ -40,7 +40,7 @@ On the books screens, planning, finishing or moving one book after another needs
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the books clauses, TASK-418 and TASK-419 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the books clauses, TASK-418 and TASK-419 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), with the keyboard: after each press below, and after its
 *Undo*, focus is on the next row's same control, or on the list's heading or tab
@@ -50,11 +50,11 @@ adding a person's other work. Comics: *+ Up next* and *Read next*, and the last
 run off *Your queue*. Shared: the last row of the Inbox and of Parked. Books:
 *Finished it*, *Plan*, *Move*, *Park*, *Got it* and *Want it*, and the last book
 of *Coming out* and *Collection*.
-- [ ] AC-2: Given three books *On deck*, planning each with the keyboard needs no Tab past the next row's *Plan*.
-- [ ] AC-3: Given a book moved to another quarter on Plan, focus goes to the next book in the quarter it left; after *Undo*, to the book that came back.
-- [ ] AC-4: Given a refused *Got it*, focus is on that row's *Got it*.
-- [ ] AC-5: Given the last book gone from *Coming out* or *Collection*, focus is on the heading, and after *Undo* on the row that came back.
-- [ ] AC-6: The changed lists meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [x] AC-2: Given three books *On deck*, planning each with the keyboard needs no Tab past the next row's *Plan*.
+- [x] AC-3: Given a book moved to another quarter on Plan, focus goes to the next book in the quarter it left; after *Undo*, to the book that came back.
+- [x] AC-4: Given a refused *Got it*, focus is on that row's *Got it*.
+- [x] AC-5: Given the last book gone from *Coming out* or *Collection*, focus is on the heading, and after *Undo* on the row that came back.
+- [x] AC-6: The changed lists meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -74,6 +74,12 @@ of *Coming out* and *Collection*.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Undo of a move made from a rail block or stack leaves focus where it was: `PlanRail.tsx`'s own return of focus covers only the move. → docs/tasks/TASK-396-books-controls-that-mislead.md § Context
+- Parking a book from its own sheet over a filtered list takes away the row that opened the sheet, so closing the sheet leaves focus on nothing. → docs/tasks/TASK-398-books-small-faults-library-record.md § Context
+- On Plan, *Move* on a book being read opens a sheet that can only refuse (seen in the UI walk). → not tracked: TASK-396 already has it (SA-13, § Context), settled there as no *Move* for a book in hand
+- No test of its own for the Undo of *Plan for…* from a row's `⋯`, for the held-Enter guard on the badge and the `⋯`, or for *Pick a book* in the header bar (test audit, optional). → not tracked: each shares code a test already holds, and all six criteria are proven
+- An Undo pressed with the mouse in the toast leaves focus where `Undo.tsx` puts it (seen in the UI walk). → not tracked: unchanged by this task, and a mouse press moves nothing by design
 
 ## Plan
 
@@ -310,6 +316,8 @@ No other expectation is loosened. These must pass unchanged: `unlisted.spec.ts` 
 _Filled by /implement-task. One line per round._
 
 - 2026-12-31, plan check (an agent that didn't write the plan), against `94d94999`: holds with corrections. Settled in the text: a quarter's pace line that clears no longer redraws its rows (reproduced: focus went to the heading); one lint dependency; five test fixtures described exactly; what an open sheet does to an Undo; two risks added; one more follow-up. Level 3 holds; nothing on *Owner merges*; no question for the owner.
+- 2027-01-01: Verify R1 FAIL(5: two older tests that pressed with the mouse, three dates) → R2 PASS | Spec R1 CHANGES (an Undo after the book's sheet closed lost focus; missing F6 Undo, mouse ring and scroll checks) → fixed | Audit R1 PASS | UI R1 PASS for the steps the data allowed (not run there: *Move*, *Got it* on *Collection*, AC-4, AC-5; the browser specs cover them) | Claude review: no issues | CI R1 FAIL(3 browser tests) → fixed.
+- Outside the task, because the checks failed on them from 1 January 2027 (tests only, no product code): date fixtures in the vitest `inbox` and `capacity` tests, and in the `series` and `where-to-watch` browser specs. In `books-dashboard.spec.ts` the loading-state test now starts the hero's book today, since an older start prints the year and wraps in early January.
 
 ## Blocked
 
@@ -317,7 +325,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1 (findings fixed, then the test runs again)
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0
