@@ -1,7 +1,7 @@
 ---
 id: TASK-426
 title: 6.111 Adding again after an Undo works as it did the first time (1 of 2) — a run's numbers, and the new series question
-status: In progress
+status: Done
 depends_on: [TASK-371, TASK-376]
 size: M
 model: opus
@@ -32,7 +32,7 @@ An issue you add, take back and add again gets the number it had, and a searched
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on numbering and the series question, TASK-427 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on numbering and the series question, TASK-427 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), from a note's *Resolve*, in Add issues and in Add books:
 add, press *Undo*, and what you typed or chose is back; add again, and the
@@ -40,11 +40,11 @@ message says *inbox note resolved* and the note is gone from the Inbox; an issue
 added at the end of a 12-issue run, undone and added again is number 13 both
 times; a searched issue from a series not in the catalog asks *Add as a new
 series*, and its row doesn't say *✓ Added* until it is answered.
-- [ ] AC-2: Given a run of 12 whose number 13 was removed long ago, a new issue at the end is 13, and undoing that old removal puts its issue back with no two rows sharing a number.
-- [ ] AC-3: Given an add in the middle of a run, and one at the start, the numbers are as today.
-- [ ] AC-4: Given a searched issue waiting for its answer, its row says it is chosen and what it waits for, and the panel, the bar and the row agree.
-- [ ] AC-5: Choosing *Drop* takes the issue out of the panel and its row offers *Add* again.
-- [ ] AC-6: The question and the row meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
+- [x] AC-2: Given a run of 12 whose number 13 was removed long ago, a new issue at the end is 13, and undoing that old removal puts its issue back with no two rows sharing a number.
+- [x] AC-3: Given an add in the middle of a run, and one at the start, the numbers are as today.
+- [x] AC-4: Given a searched issue waiting for its answer, its row says it is chosen and what it waits for, and the panel, the bar and the row agree.
+- [x] AC-5: Choosing *Drop* takes the issue out of the panel and its row offers *Add* again.
+- [x] AC-6: The question and the row meet the UX floor (`docs/04-design.md` § 10); screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -64,6 +64,11 @@ series*, and its row doesn't say *✓ Added* until it is answered.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- What part 2 needs to know of this one: the `searched:` keys and `forget`, the *Drop* button, the `waiting` tag, the browser spec to extend → docs/tasks/TASK-427-undo-gives-back-the-form.md § Context
+- Pressing the toast's *Undo* on the run's page, after leaving Add issues, leaves the issue showing until the page is read again (on `main` too) → docs/tasks/TASK-427-undo-gives-back-the-form.md § Context
+- An annual chosen from a search that the catalog has under another name, and a Metron label the parser doesn't know, still offer *Keep as typed*: the owner decided the words for a new series only → not tracked: named in the PR's Judgment calls
+- Once a question is answered its line keeps the amber *!* beside it, on both halves → not tracked: the mockup draws an answered line so (`design/mockups.html`, `bulk`)
 
 ## Plan
 
@@ -123,7 +128,12 @@ _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_s
 _Filled by /implement-task. One line per round._
 
 - Plan check (an agent that didn't write it): R1 CHANGES (an undo could put a row it had brought back onto a number another tab had taken) → R2 PASS
-- Verify R1 PASS (typecheck, lint, every suite but the browser one; `add-again.spec.ts` in w390-light and w360-light, after one round of fixes to the spec itself)
+- Verify R1 PASS (typecheck, lint, every suite but the browser one; `add-again.spec.ts` in w390-light and w360-light, after one round of fixes to the spec itself). Pushed as c23e3142, PR #752; CI R1 PASS.
+- Spec R1 APPROVE, Schema R1 APPROVE. Three cases they named as untested were added: the volume year's words, an undo whose old number a long-removed issue now holds, and the insert's own undo after a long-removed issue came back.
+- Audit R1 PASS: 13 unit and 5 browser tests fail on the old code; the AC-3 test and three others are guards, as planned. Its optional case, a second question on *Search*, was added.
+- UI R1 PASS (phone-390, desktop-1280, one dark screen), with one minor point: *Drop* took a line of its own when the question had more than one answer → fixed in `globals.css`, with a browser test at 1280.
+- Spec R2 (the close-out) CHANGES: that browser test also passed without the fix, since both answers fitted on one line → rewritten with a longer series so the answers take two lines, and seen failing on the old rule. R3 APPROVE.
+- Verify R2 PASS (the same chain, and `add-again.spec.ts`).
 
 ## Blocked
 
@@ -131,7 +141,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 3
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

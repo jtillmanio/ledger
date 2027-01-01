@@ -29,6 +29,12 @@ Taking back an add puts you where you were before it, ready to correct one thing
 - What comes back is what was sent, choices included (*Use Thor*, a destination), so the second press needs no answers again. Series rules made by the first add stay (3.9).
 - The *Undo* can be pressed after the page has gone: then it does what it does today.
 - TASK-372 and TASK-379 change the add of a book and its undo; TASK-371 `AddIssues.tsx`.
+- *From TASK-426 (6.111, PR #752):* what Add issues looks like now.
+  - A searched row's choices are keyed `searched:<label>`, a typed one's `<line>:<label>` (`buildReview`), so what *Undo* gives back is `chosen` and `choices` together, or `text` and `choices`. Taking one issue out calls `forget` (`src/lib/bulk-review.ts`).
+  - On *Search*, *Drop* is a button that removes the issue from `chosen`; a chosen result says *✓ Selected* until `waiting` has nothing for it, so choices put back make it *✓ Added* by themselves.
+  - After a first add the issue and its series stay in the catalog, also once undone. The page reads its list of series when it loads, so check both: the same page, which can still ask about the series, and one loaded again, which doesn't.
+  - `test/e2e/add-again.spec.ts` has the 12-issue run, its seeded Metron answer and the add, *Undo*, add round for both halves: extend it for the clauses left.
+- *From TASK-426 (6.111, PR #752), open question for the plan:* pressing the toast's *Undo* on the run's page, after leaving Add issues, takes the issue back in the database, but the page shows it until it is read again: the undo in `AddIssues.tsx` updates its own state and never refreshes the page. Seen on the development app; the same code is on `main`. Should this task fix it, since it changes that undo?
 
 ## Acceptance criteria
 
