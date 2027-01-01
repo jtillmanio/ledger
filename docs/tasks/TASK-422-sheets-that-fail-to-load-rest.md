@@ -241,6 +241,9 @@ spec's new time in `shard-times.json`. Run only this spec here; CI runs the rest
   entry after the floor check; tests with the real providers for the toast's hold; *Retry*'s height on Top books; when the *All
   reads* line goes; where the `AllReads` failure test can live; where the sizes are written), all taken into the plan, with its
   three small points and its three optional ones → checked.
+- Sizes (production build, `df1e7d7d` against the finished code, brotli): all 15 routes ask for the same number of files
+  and grow by 71 to 236 bytes (`/watch/person` the most), within the plan's 1,000. A route's file count can differ by one or
+  two between runs of the same code (`/watch` 12 or 14, `/settings` 10 or 11): small error-screen files, prefetched or not.
 
 ## Blocked
 
