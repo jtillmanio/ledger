@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { today } from "@/lib/finish-date";
 import { requireTestUrl } from "../scripts/lib/testdb.mjs";
 import { markRead, testSql, truncateAll } from "./db";
 
@@ -157,7 +158,8 @@ async function expand() {
 /** Year only, stepped from this year down to `year`. */
 async function yearOnly(year: number, legend?: string) {
   await click(radio("Year only", legend));
-  const thisYear = Number(new Date().toLocaleDateString("en-CA").slice(0, 4));
+  // The app's year is the Eastern one (D-67), not this machine's: they differ for hours around New Year.
+  const thisYear = Number(today().slice(0, 4));
   for (let y = thisYear; y > year; y--) await click(button("−"));
   // From the document: the spine's control is in a sheet, portalled out of the container.
   expect(document.querySelector(".stepper output")!.textContent).toBe(String(year));

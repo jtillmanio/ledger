@@ -287,6 +287,7 @@ _Filled by /implement-task. One line per round._
 
 - 2026-12-31, plan check (an agent that didn't write the plan), against `a3601ddf`: holds with corrections. Settled in the text: *Plan…*'s sheet is taken off before its row leaves (a race lost focus in 6 of 48 runs); the toast test presses NEW's button; the Status mouse test turns scroll anchoring off; three "fails before" claims corrected; what the toast rule leaves out, and the mouse removal of the last queued run, are named as judgment calls. Level 3 holds; nothing on *Owner merges*; no question for the owner.
 - 2026-12-31, implementation. Verify R1 PASS (typecheck, lint, every suite but the browser one; four browser specs 58/58). Spec R1 APPROVE. Audit R1 PASS (its two gaps closed: *Pick it back up*'s Undo is now tested, and the toast test was seen to fail by 60px without its rule). UI R1 CHANGES (AC-5: phone dashboard, handed-on button off screen) → fixed → R2 APPROVE. Four browser specs 59/59 after the fix. Not walked by hand: the Inbox clause and AC-2 (no quarter to close in the development data) and Parked handing on to another row; the browser specs cover all three. The four other widths: the specs' own screenshots of each changed screen at all six widths, looked at here.
+- 2027-01-01, CI R1 FAIL(2), not this task's code: `test/reading-log.test.tsx` took "this year" from the machine's clock (UTC in CI) and the app takes the Eastern one (D-67), so it failed in the hours between the two midnights. Fixed here, one line; reproduced with `TZ=UTC` before.
 
 ## Blocked
 
