@@ -233,7 +233,8 @@ tables.
 - **Cold starts.** Neon's free tier suspends compute after 5 idle minutes.
   Measured in task 0.9 (2026-10-03, throttled phone profile), the first tap after
   a quiet period took 1.5–6 s longer than a warm one. Every data route paints its
-  skeleton at once, so a cold wake reads as loading rather than a frozen page.
+  skeleton at once (a direct load of a run can wait up to a second first, task
+  6.84), so a cold wake reads as loading rather than a frozen page.
   If it still annoys you, the fix is a paid plan with suspend turned off, not an
   architecture change.
 - **Performance budget** (task 0.9). The target, on a throttled phone profile
@@ -259,7 +260,10 @@ tables.
     `plan_acceptance` row, in the same wave. It is a distinct need (the strip's
     and the rail's settled hatch, the plan page's card), and the state is worked
     out from it and the capacity the page already reads (`decisionState`) rather
-    than by a second read of `plan_capacity`. The shell adds one more to every screen but
+    than by a second read of `plan_capacity`. A direct load of a run's address, or
+    of a screen under it, asks one more one-row query (`runExists`) before the
+    skeleton, so that a run that doesn't exist answers 404; it waits a second at
+    most and never runs on a tap or a prefetch (task 6.84). The shell adds one more to every screen but
     sign-in (task 1.8): the sidebar's and rail's `Inbox (N)` count, a one-row query
     in a `<Suspense>` of its own (`InboxCount`, deduplicated with React's `cache`
     so the rail and the sidebar share one). It is outside each page's budget

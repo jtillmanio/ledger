@@ -214,7 +214,7 @@ test("a direct load and a refresh render the full page with the same content and
 test("an unknown issue, or a run that doesn't place it, is not found; the run's Add is not caught by the sheet (D-157)", async ({ page }) => {
   for (const url of [sheetUrl(LONG.id, "e2e-isd-nope"), sheetUrl(BYRNE.id, JAN.id)]) {
     await page.goto(url);
-    await expect(page.getByText("This page could not be found."), url).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" }), url).toBeVisible();
     await expect(page.locator(".detail"), url).toHaveCount(0);
   }
   await page.goto(`/comics/${LONG.id}`);

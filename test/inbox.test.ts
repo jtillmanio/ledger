@@ -287,6 +287,13 @@ describe("where Resolve leads (AC-1, AC-3)", () => {
     await markRead(sql, USER, "byrne-ff", "fantastic-four-1961-232", { at: "2026-10-01T00:00:00Z" });
     expect(await queries.lastTouchedRun(USER)).toBe("waid-ff");
   });
+
+  it("a run's address has a page while the run isn't removed, placeholder or not (task 6.84)", async () => {
+    await sql`INSERT INTO runs (id, title, placeholder) VALUES ('held-place', 'Held place', true)`;
+    await sql`INSERT INTO runs (id, title, deleted_at) VALUES ('gone', 'Gone', now())`;
+    const there = await Promise.all(["waid-ff", "held-place", "gone", "nobody-has-this"].map((id) => queries.runExists(id)));
+    expect(there).toEqual([true, true, false, false]);
+  });
 });
 
 describe("the list and the count (AC-1, AC-4)", () => {

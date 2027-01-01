@@ -1,7 +1,7 @@
 ---
 id: TASK-390
 title: 6.84 A page that can't load, or isn't there, says so and can be tried again (2 of 2) — the error and not-found pages that are missing
-status: Ready
+status: In progress
 depends_on: [TASK-389]
 size: M
 model: sonnet
@@ -232,6 +232,8 @@ No frame in `design/mockups.html` changes: neither page is drawn there, and the 
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (2027-01-01, an agent that didn't write it): CHANGES, one blocking (nothing asserted the page's own background) and five minor (how the error line is found, AC-4 on a phone, Settings proved by vitest only, a sentence in the architecture's cold starts, what "no second document" counts) → all six fixed in the plan; no step, file or test was added or dropped, so it wasn't checked again.
+- Build (2027-01-01): tests first, on the old code 7 vitest tests and two files failed, and 5 of the 7 browser tests (the other two are TASK-389's). After the change: tsc clean; 7 vitest files PASS (204 tests); `error-pages.spec.ts` 7 PASS on `next dev` and on a production build; the not-found tests of the six changed specs 7 PASS.
+- Verify R1 PASS (tsc, lint, `test:no-e2e`: 297 files, 7,973 tests).
 
 ## Blocked
 

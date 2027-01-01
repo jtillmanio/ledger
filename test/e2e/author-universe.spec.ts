@@ -192,7 +192,7 @@ test("a universe with no live books reads 0 / 0 with an empty meter and an empty
 test("an unknown author or universe is the not-found page", ONCE, async ({ page }) => {
   for (const href of ["/books/authors/e2e-au-nope", "/books/universes/e2e-au-nope"]) {
     await page.goto(href);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
     await expect(page.locator(".series-detail")).toHaveCount(0);
   }
 });

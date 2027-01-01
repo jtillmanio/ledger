@@ -468,10 +468,10 @@ test("a removed book is absent and its position is a gap (AC-3)", ONCE, async ({
   await expect(page.locator(".sp-side .mono").first()).toHaveText("1 / 3");
 });
 
-// The page streams behind its loading.tsx, so the status is sent before the lookup: the page is Next's not-found.
+// The page streams behind its loading.tsx, so the status is sent before the lookup: the page is the app's not-found page.
 test("an unknown series is the not-found page (AC-4)", ONCE, async ({ page }) => {
   await page.goto(href("e2e-sp-nope"));
-  await expect(page.getByText("This page could not be found.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await expect(page.locator(".series-detail")).toHaveCount(0);
 });
 

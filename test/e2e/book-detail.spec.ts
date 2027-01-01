@@ -214,7 +214,7 @@ test("a direct visit, and a refresh, render the full page with the same content 
 test("an unknown or removed book renders the not-found page (AC-3)", async ({ page }) => {
   for (const id of ["e2e-bd-nope", GONE.id]) {
     await page.goto(`/book/${id}`);
-    await expect(page.getByText("This page could not be found."), id).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" }), id).toBeVisible();
     await expect(page.locator(".detail"), id).toHaveCount(0);
   }
 });

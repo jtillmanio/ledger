@@ -377,7 +377,7 @@ test("/watch/tv-1396/season/2 renders the full page, and a season the show doesn
     `/watch/${FILM.id}/season/1`, `/watch/title/${GONE.id}/season/1`,
   ]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found."), path).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" }), path).toBeVisible();
     await expect(page.locator(".detail"), path).toHaveCount(0);
   }
 });
@@ -445,7 +445,7 @@ test("marking the season watched appends one watch_events row and the show's she
 test("a missing or removed title renders the not-found page, at either address (AC-4)", async ({ page }) => {
   for (const path of [`/watch/title/movie-871999`, `/watch/title/${GONE.id}`, `/watch/${GONE.id}`, "/watch/not-a-title"]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found."), path).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Page not found" }), path).toBeVisible();
     await expect(page.locator(".detail"), path).toHaveCount(0);
   }
 });
