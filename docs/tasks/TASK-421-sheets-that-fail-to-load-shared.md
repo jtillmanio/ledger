@@ -1,7 +1,7 @@
 ---
 id: TASK-421
 title: 6.107 A sheet that can't load says so where you pressed (1 of 2) — the shared way, the shell, Parked, the Library and Add
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: send
 merge: 3
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: 892c59af
 ---
 
 # TASK-421 — 6.107 A sheet that can't load says so where you pressed (1 of 2) — the shared way, the shell, Parked, the Library and Add
@@ -66,11 +66,78 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 ## Plan
 
-_Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
+**Measured first** (the Context's question for the plan gate), on a production build of `892c59af`, Chromium:
+Turbopack's runtime forgets a chunk that failed (it drops the resolver and the `<script>`, and retries once by itself
+after 200–600 ms), so calling the same `import()` again asks the network again. What remembers the failure is
+`React.lazy`, which `next/dynamic` is built on. So the helper only has to replace those two: no URL tricks, no reload.
+
+**Steps**
+
+1. `src/components/SheetCode.tsx`, two exports:
+   - `sheetCode(fetch, Loading?)`: takes what `lazy` takes (`() => import("…")`, a module with a `default`) and answers a
+     component with the sheet's own props plus a required `onFail`. Mounted, it draws `Loading` (or nothing) while the code
+     comes, then the body; once the code is here it draws at once, as `lazy` does. A failure is forgotten and calls
+     `onFail`; the next mount fetches again. Presses at once share one fetch. `.preload()` fetches ahead and swallows a
+     failure.
+   - `LoadFailed({ what, to, onRetry })`: the neutral line (grey ×, never red), `role="status"`, *Couldn't load <what>.*
+     and *Retry* (44px under 768px, 32px from there). *Retry* puts focus on `to`, the control, then opens again.
+   - On a failure a control closes what it had opened (through the sheet's own close, so Back has no dead press), which
+     puts focus back on the control, and draws the line beside it.
+2. The controls, each line where the control is:
+   - `AddBooksButton.tsx`: the sheet still opens at once on `AddBooksSheetSkeleton`; the line is under the button.
+   - `ParkedRow.tsx` (*Plan…*): the line in the row, where a failed save's goes.
+   - `BookRowMenu.tsx` (*Plan for…*, *Follow…*): the line in the row, after the ⋯'s span (which is
+     `position:absolute`); focus is on the ⋯, where the menu put it.
+   - `nav/MediaBar.tsx`: a line inside the sticky bar between the buttons and the tab row; `--bar-h` grows with it under
+     768px only, so what sticks under the bar follows and the `h1` isn't covered. It goes when the page changes. `preload`
+     uses `.preload()`.
+   - `AddBooks.tsx` (*Year or quarter…*, Add to's and a result's): the step closes, and the line is under Add to's chips
+     or in the result's row. `BookSearch.tsx` (*Whole series*, *Everything by*): back to the results, the line under the
+     offers.
+   - `Undo.tsx`: `ToastOffer` through the helper; on a failure the toast says so in the chips' place with *Retry*, with
+     no `role` of its own (the toast's region is the live one). Undo, the 8 seconds and the holds are untouched. The
+     failure is a child component's state, so the next toast starts clean, and *Retry* moves focus to the toast's own
+     *Undo* before its line goes: React fires no blur for a removed element, and the toast would stay held for good.
+3. CSS in `globals.css`: `.load-failed` and its places. Tokens only.
+4. `test/lazy-imports.test.ts`: `lazy(`, `dynamic(` and a bare `import()` may appear in `src/components` and `src/app`
+   only through the helper, but for a named list: the ten files TASK-422 converts. TASK-422 empties the list.
+5. `docs/04-design.md` § 10: two sentences for the rule. A `*From PR*` note in TASK-422 with the pattern.
+
+**Files** (+ marks one not in *Files likely touched*): `src/components/SheetCode.tsx` (new), the seven components,
++`src/app/globals.css` (the line's look), `test/lazy-imports.test.ts`, +`test/sheet-code.test.tsx` (new),
++`test/e2e/sheet-load.spec.ts` (new, `@area: shared`), +`docs/04-design.md` (the rule), +`docs/tasks/TASK-422-*.md`
+(a note in Context). No schema, route or dependency. Level 3.
+
+**Size:** more than eight files, on purpose: 6.107 is already split in two, and each component's change is a few lines.
+
+**Test strategy**
+
+| AC | Proof |
+|---|---|
+| AC-1 | `test/e2e/sheet-load.spec.ts`, offline (`context.setOffline`) then online, with no reload (a marker on `window` survives): Parked *Plan…*; Library *Add books*, *Plan for…*, *Follow…*; the bar's medium button. Run here on a production build (`test:e2e:build`), as CI's shards do. The last clause: `test/lazy-imports.test.ts` |
+| AC-2, AC-3 | The same spec with the chunks' requests aborted, for every control named, *Year or quarter…* (Add to's and a result's) and *Whole series* included: `h1`, navigation and URL kept, focus on the control, one status line; then opened by pressing again, and by *Retry*. `test/sheet-code.test.tsx`: fails once then loads, one shared fetch, a second failure, a close before the failure says nothing, `preload` |
+| AC-4 | `test/add-books-loading.test.tsx`, `test/e2e/add-books-loading.spec.ts` and the sheets' own specs, unchanged; twelve routes on two production builds, before and after. It passes when no route asks for one more script or stylesheet and no route's scripts and CSS together are more brotli bytes than before. If one grows, stop and ask |
+| AC-5 | `test/sheet-code.test.tsx` with fake timers, and the browser spec: offers blocked, the toast keeps *Undo* its 8 seconds and it undoes; after *Retry* and a blur the toast still goes |
+| AC-6 | The browser spec: axe, contrast in both themes, *Retry*'s height on phone and tablet, nothing in `--danger`, no sideways scroll, one live region; screenshots at the six `ui.viewports` widths, light and dark |
+
+**Test-audit findings:** none. U4-onend-fail and U4-onend-notify are in `Undo.tsx`'s `fail` and `notify`, which this
+doesn't change.
+
+**Risks:** the shell carries the helper on every route (`Undo.tsx`, `MediaBar.tsx`); AC-4's measurement is the check. A
+chunk that a Release has removed fails the same way and *Retry* can't help until a reload: the line still says it couldn't
+load, where the whole page went before.
+
+**Follow-ups planned:** the TASK-422 note. Nothing else.
 
 ## Review log
 
-_Filled by /implement-task. One line per round._
+- Plan check (an agent that didn't write it): CHANGES, three must-fixes (the toast's *Retry* and its hold; a pass rule for
+  AC-4; the ⋯ line's place), all taken into the plan, with five of its six optional points → checked.
+- AC-4, measured on two production builds (w390-light; brotli of scripts and CSS together, twelve routes): ten routes are
+  565 to 766 bytes smaller and none asks for one more file, but `/books` grows by 524 bytes and `/books/plan` by 501. Both
+  still load `next/dynamic` for `PlanRail.tsx` and `PlanQuarterRows.tsx` (TASK-422's) beside the helper. Tried and put
+  back: converting those two here makes both pages smaller than before (686 and 641 bytes) and leaves no route bigger,
+  but `/settings` and `/inbox` ask for one more script each. The plan says stop and ask → asked the owner.
 
 ## Blocked
 

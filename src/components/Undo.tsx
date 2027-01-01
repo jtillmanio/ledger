@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { sheetCode } from "@/components/SheetCode";
 import { UndoRefused } from "@/lib/undo-refusal";
 
 // A finish's chip rows, loaded only when a toast carries an offer (task 2.2c; capped by 6.24): see ToastOffer.
-const ToastOffer = lazy(() => import("@/components/ToastOffer"));
+const ToastOffer = sheetCode(() => import("@/components/ToastOffer"));
 
 /**
  * One undo stack for the whole app (task 1.2, R1-09). An entry is a label and
@@ -386,10 +387,8 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
             )}
             {/* What a finish offers to follow (task 2.2c): chips, never green; following isn't reading. */}
             {toast.offer && toast.offer.length > 0 && (
-              <Suspense fallback={null}>
-                <ToastOffer chips={toast.offer} push={push} fail={fail} handBack={giveFocusBack}
-                  keepFocus={() => { refocusToast.current = "chip"; }} />
-              </Suspense>
+              <Offer chips={toast.offer} push={push} fail={fail} handBack={giveFocusBack}
+                keepFocus={() => { refocusToast.current = "chip"; }} />
             )}
             {/* The 8 seconds, drawn: a 2px bar that shrinks, and stops while the toast is held. */}
             <span className="toast-count" aria-hidden="true" />
@@ -397,6 +396,25 @@ export function UndoProvider({ children }: { children: React.ReactNode }) {
         )}
       </div>
     </UndoContext.Provider>
+  );
+}
+
+/**
+ * The chips, or in their place, when their code can't load (6.107), a line with *Retry*. The toast's region is the live
+ * one, so the line has no role. Focus goes to the toast's Undo before Retry does: a removed button fires no blur, and
+ * the toast would stay held.
+ */
+function Offer(props: Omit<React.ComponentProps<typeof ToastOffer>, "onFail">) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) return <ToastOffer {...props} onFail={() => setFailed(true)} />;
+  return (
+    <div className="toast-offer">
+      <span className="toast-label">Couldn&apos;t load more choices.</span>
+      <button type="button" className="toast-chip" onClick={(e) => {
+        e.currentTarget.closest(".toast")?.querySelector<HTMLElement>(".toast-undo")?.focus();
+        setFailed(false);
+      }}>Retry</button>
+    </div>
   );
 }
 

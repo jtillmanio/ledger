@@ -645,6 +645,12 @@ list's heading or tab, and Undo returns it to the row that came back; a mouse or
 finger press moves no focus (`src/components/HandOn.tsx`); a row's button it
 goes to is scrolled clear of the toast.
 
+**A sheet that can't load says so where you pressed** (6.107). A sheet's code is
+fetched on the press, through `sheetCode` and never `next/dynamic` or `lazy`
+(`src/components/SheetCode.tsx`): when the fetch fails, the page stays, what the
+press opened closes, focus is on the control, and a neutral line beside it says
+what couldn't load, with *Retry*. Pressing the control again asks again too.
+
 **Figures in the mockups are sample data** (D-7). `design/mockups.html` wins on
 layout, wording and behaviour — never on a number. Every count, cost, capacity
 and percentage in it is illustrative; the app computes them, and no acceptance

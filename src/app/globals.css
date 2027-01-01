@@ -1998,6 +1998,16 @@ textarea.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .review-status{margin:0 0 .5rem;min-height:1.25rem}
 .neutral-error{font-size:.8125rem;color:var(--ink-2);margin:0 0 .5rem}
 .neutral-error>span[aria-hidden]{color:var(--muted);font-weight:700;margin-right:.25rem}
+/* A sheet that couldn't load (6.107): a line of its own beside the control, and its Retry. */
+.load-failed{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .75rem;flex:1 0 100%;margin-top:.25rem;
+  font-size:.8125rem;color:var(--ink-2)}
+.load-failed [aria-hidden]{color:var(--muted);font-weight:700}
+.load-failed .btn{min-height:44px}
+@media (min-width:768px){ .load-failed .btn{min-height:32px} }
+/* In the phone's bar: between its buttons and the tab row, the bar taller by it. */
+.bar .load-failed,.bar .tabrow{order:1}
+.bar .load-failed{margin:0}
+@media (max-width:767px){ :root:has(.bar .load-failed){--bar-h:152px} }
 
 .review{list-style:none;margin:0;padding:0}
 .vrow{padding:.75rem .875rem;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);
@@ -2744,7 +2754,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .parked-verbs{display:flex;flex-wrap:wrap;gap:.5rem;flex:1 0 100%;padding-left:calc(var(--cv-row-w) + .75rem)}
 .parked-verbs .btn{min-height:44px}
 .parked-verbs .btn:not(:focus-visible){box-shadow:none}   /* the shadow is the focus ring (6.106) */
-.parked-problem{flex:1 0 100%;padding-left:calc(var(--cv-row-w) + .75rem);margin-top:0}
+.parked-problem,.parked-row>.load-failed{flex:1 0 100%;padding-left:calc(var(--cv-row-w) + .75rem);margin-top:0}
 .rows .row.book-row.parked-kept{padding-right:0;color:var(--muted)}
 .parked-kept .row-title{color:var(--muted)}
 .parked-done{margin:1.5rem 0 0}
@@ -2758,7 +2768,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
   .rows .row.book-row.parked-row{flex-wrap:nowrap;align-items:center}
   .parked-verbs{flex:0 0 auto;padding-left:0;justify-content:flex-end}
   .parked-verbs .btn{min-height:32px}
-  .parked-problem{flex:0 1 12rem;padding-left:0;text-align:right}
+  .parked-problem,.parked-row>.load-failed{flex:0 1 12rem;justify-content:flex-end;padding-left:0;text-align:right}
   .rows .row.sk-bookrow.parked-sk-row{flex-wrap:nowrap;align-items:center}
   .sk-verbs{flex:0 0 17rem;height:32px;margin-left:0}
   .parked-done .btn{min-height:32px}

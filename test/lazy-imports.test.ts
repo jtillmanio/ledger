@@ -6,11 +6,11 @@
 // pages reach puts the bytes, and a script request, back on first load.
 // The full page `/books/add` imports AddBooks statically, and may: nothing
 // below reaches it, since a <Link> is not an import.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, normalize, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/** Loaded only through `next/dynamic`, when the sheet opens. */
+/** Loaded only through `sheetCode`, when the sheet opens. */
 const LAZY = [
   "src/components/AddBooks.tsx",
   "src/components/BookSearch.tsx",
@@ -69,6 +69,36 @@ export function reach(entries: string[]): Set<string> {
   return seen;
 }
 
+// Task 6.107 (AC-1): `lazy` and `next/dynamic` remember a failed fetch until the page is reloaded and throw it at the
+// page, so code fetched on a press goes through `sheetCode` (src/components/SheetCode.tsx), which asks again.
+describe("every sheet's code is fetched through sheetCode (task 6.107, AC-1)", () => {
+  /** TASK-422 (6.107, 2 of 2) converts these and empties the list. */
+  const NOT_YET = [
+    "AddToFranchise", "AddToTitleShelf", "BookStatus", "FinishSeriesButton", "FollowOffer", "PlanQuarterRows", "PlanRail",
+    "PlanSheet", "RankSorter", "WatchViews",
+  ].map((name) => `src/components/${name}.tsx`);
+
+  /** `lazy(`, `dynamic(`, and an `import()` outside a `sheetCode(…)` call, which each sheet's line starts with. */
+  const remembers = (src: string) => src.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "").split("\n")
+    .filter((line) => /\b(?:lazy|dynamic)\(|next\/dynamic/.test(line) || (/\bimport\(/.test(line) && !/= sheetCode\(/.test(line)));
+
+  it("nothing in src/components or src/app uses lazy, next/dynamic or a bare import()", () => {
+    const files = ["src/components", "src/app"]
+      .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).map((f) => posix(join(dir, f))))
+      .filter((f) => /\.tsx?$/.test(f));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => remembers(readFileSync(f, "utf8")).length > 0).sort()).toEqual(NOT_YET);
+  });
+
+  it("the check sees each way round it, and lets sheetCode through", () => {
+    const sees = (line: string) => remembers(line).length > 0;
+    expect(sees('const S = lazy(() => import("@/components/S"));')).toBe(true);
+    expect(sees('const S = dynamic(() => import("@/components/S"), { ssr: false });')).toBe(true);
+    expect(sees('const preload = () => void import("./S");')).toBe(true);
+    expect(sees('const S = sheetCode(() => import("@/components/S"));')).toBe(false);
+  });
+});
+
 describe("Add books loads with its sheet (task 1.30, AC-3)", () => {
   it.each(Object.entries(ROUTES))("%s reaches none of Add books' tree through a static import", (_, entries) => {
     const reached = reach(entries);
@@ -79,7 +109,7 @@ describe("Add books loads with its sheet (task 1.30, AC-3)", () => {
   });
 
   it("the walk skips type-only and dynamic imports, and follows the rest", () => {
-    // AddBooks imports PlanPicker's types and loads PlanPickerBody with next/dynamic.
+    // AddBooks imports PlanPicker's types and loads PlanPickerBody with sheetCode.
     const fromAddBooks = staticImports("src/components/AddBooks.tsx");
     expect(fromAddBooks).toContain("src/components/BookSearch.tsx");
     expect(fromAddBooks).not.toContain("src/components/PlanPicker.tsx");
