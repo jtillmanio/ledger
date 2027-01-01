@@ -10,6 +10,9 @@ import { bookSub, listenGlyph, subParts, wordsK } from "@/lib/format";
 import { listenCall } from "@/lib/listen-queue";
 import { LISTEN_NEXT } from "@/lib/status-tabs";
 
+/** The list goes with its last row: focus goes to the tab it was on (6.106). */
+const REST = ['[role="tab"][aria-selected="true"]'];
+
 /**
  * Up next's *Listen next* (task 5.14, F-59; mockup `status`): the listen queue
  * in its order, with 1.10's controls (`ReorderList`): the drag handle (Space
@@ -30,6 +33,7 @@ export default function ListenNext({ rows }: { rows: ListenNextBook[] }) {
       helpId="dnd-help-listen"
       help={`Space lifts a row, arrows move it within ${LISTEN_NEXT}, Space drops it, Esc cancels.`}
       helpHidden
+      rest={REST}
       move={async (id, to) => { await listenCall("PATCH", { bookId: id, to }); }}
       remove={{
         label: `Remove from ${LISTEN_NEXT}`,

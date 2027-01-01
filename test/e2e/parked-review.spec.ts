@@ -826,3 +826,23 @@ test("6.106 AC-5: the button focus is handed to, at every width, light and dark"
     await screenshot(page, info, `6.106-parked-handed-on-${width}`);
   }
 });
+
+test("6.106 AC-1: Retry goes with its line, and hands focus to Done reviewing", ONCE, async ({ page }) => {
+  let posts = 0;
+  let answer = () => {};
+  await page.route("**/api/parked/review", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    if (++posts === 1) return route.abort();
+    await new Promise<void>((resolve) => { answer = resolve; });
+    await route.continue();
+  });
+  await page.goto("/parked");
+  await press(page, verb(page, "Done reviewing"));
+  await expect(page.locator(".parked-done .neutral-error")).toContainText("Couldn't record the review.");
+  await press(page, verb(page, "Retry"));
+  // While the save is out the button reads Saving…, and it is the one focused.
+  await expect(verb(page, "Saving…")).toBeFocused();
+  answer();
+  await expect(toast(page).locator(".toast-label")).toHaveText("Review done");
+  await expect(verb(page, "Done reviewing")).toBeFocused();
+});

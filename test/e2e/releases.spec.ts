@@ -4,7 +4,7 @@
 // Got it moves a book to Someday with no reload and one to_read row, Undo puts the row back and leaves no row;
 // the nav item is current on the page in whichever bar the width draws; and the page meets the UX floor.
 // The books are test/e2e/global-setup.ts's (two of the Library's, with releases, and the Unlisted book).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql } from "../db";
 import {
@@ -119,7 +119,9 @@ test("Got it removes the row with no reload and writes one to_read row; Undo bri
   // A marker on the window: a reload would lose it.
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
 
-  await button.click();
+  // By keyboard: a mouse press takes nobody's focus with it (6.106).
+  await button.focus();
+  await page.keyboard.press("Enter");
   await expect(rowTitles(page).filter({ hasText: E2E_RELEASE_OUT_TITLE })).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 2, name: /^Out now/ })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
@@ -382,8 +384,11 @@ test("5.7b AC-1, AC-4: Remove takes the row off with no reload and soft-deletes 
   const trigger = more(page, E2E_RELEASE_OUT_TITLE);
   await hydrated(trigger);
   await page.evaluate(() => { (window as unknown as { stayed: boolean }).stayed = true; });
-  await trigger.click();
-  await page.getByRole("menuitem", { name: "Remove" }).click();
+  // By keyboard: a mouse press takes nobody's focus with it (6.106).
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Enter");
 
   await expect(rowTitles(page).filter({ hasText: E2E_RELEASE_OUT_TITLE })).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
@@ -904,4 +909,146 @@ test("5.57 AC-1, AC-6, 5.57b AC-5: a moved book's row reads was 4 May; a year al
     await rowOf(page, TYPED_TITLE).scrollIntoViewIfNeeded();
     await screenshot(page, info, "5.57-releases-dates");
   });
+});
+
+// --- 6.106 (TASK-420): with the keyboard, a row that leaves Coming out hands focus on; Undo gives it back -----------
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  const undo = page.locator(".toast").getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+/** Remove from the row's ⋯, by keyboard: the menu opens on its one item. */
+async function removeByKeys(page: Page, title: string) {
+  await press(page, more(page, title));
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+const h1 = (page: Page) => page.getByRole("heading", { level: 1, name: "Coming out" });
+
+test("6.106 AC-1: Got it and Remove hand focus to the same control on the next row, else the one before; Undo returns it", ONCE, async ({ page }) => {
+  await page.goto("/books/releases");
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE]);
+
+  // The first row's: the next row's, across the month heading.
+  await press(page, gotIt(page, E2E_RELEASE_OUT_TITLE));
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_MONTH_TITLE]);
+  await expect(gotIt(page, E2E_RELEASE_MONTH_TITLE)).toBeFocused();
+  // The flat button on this row still shows the keyboard's ring.
+  expect((await computedStyle(gotIt(page, E2E_RELEASE_MONTH_TITLE), ["box-shadow"]))["box-shadow"]).not.toBe("none");
+  await page.keyboard.press("Control+z");
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE]);
+  await expect(gotIt(page, E2E_RELEASE_OUT_TITLE)).toBeFocused();
+
+  // The last row's: the one before.
+  await press(page, gotIt(page, E2E_RELEASE_MONTH_TITLE));
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE]);
+  await expect(gotIt(page, E2E_RELEASE_OUT_TITLE)).toBeFocused();
+  await undoByF6(page);
+  await expect(gotIt(page, E2E_RELEASE_MONTH_TITLE)).toBeFocused();
+
+  await removeByKeys(page, E2E_RELEASE_OUT_TITLE);
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_MONTH_TITLE]);
+  await expect(more(page, E2E_RELEASE_MONTH_TITLE)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE, E2E_RELEASE_MONTH_TITLE]);
+  await expect(more(page, E2E_RELEASE_OUT_TITLE)).toBeFocused();
+});
+
+test("6.106 AC-5: the last book gone from Coming out puts focus on the heading, and Undo on the row that came back", ONCE, async ({ page }) => {
+  const sql = testSql();
+  try {
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${E2E_RELEASE_MONTH_ID}, 'to_read')`;
+  } finally {
+    await sql.end();
+  }
+  await page.goto("/books/releases");
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE]);
+
+  for (const take of [
+    { press: () => press(page, gotIt(page, E2E_RELEASE_OUT_TITLE)), control: gotIt(page, E2E_RELEASE_OUT_TITLE) },
+    { press: () => removeByKeys(page, E2E_RELEASE_OUT_TITLE), control: more(page, E2E_RELEASE_OUT_TITLE) },
+  ]) {
+    await take.press();
+    // The server's redraw draws the empty state: the heading is still the focused one after it.
+    await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
+    await expect(h1(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".slate").getByRole("button", { name: "Add a book" })).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(rowTitles(page)).toHaveText([E2E_RELEASE_OUT_TITLE]);
+    await expect(take.control).toBeFocused();
+  }
+});
+
+test("6.106 AC-1: a Got it the server refuses keeps the row, says so, and focus stays on it", ONCE, async ({ page }) => {
+  await page.route("**/api/progress/book", (route) => route.fulfill({ status: 500, json: { error: "no" } }));
+  await page.goto("/books/releases");
+  await press(page, gotIt(page, E2E_RELEASE_OUT_TITLE));
+  await expect(rowOf(page, E2E_RELEASE_OUT_TITLE).locator('.rel-got [role="status"]')).not.toBeEmpty();
+  await expect(gotIt(page, E2E_RELEASE_OUT_TITLE)).toBeFocused();
+});
+
+test("6.106: a mouse press on Got it or Remove moves focus nowhere", ONCE, async ({ page }) => {
+  // Room below, so a page left shorter by the row can't move the scroll position by itself.
+  const room = "*{overflow-anchor:none} main{padding-bottom:1200px}";
+  const ring = () => page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null);
+  const scrolled = () => page.evaluate(() => window.scrollY);
+  await page.goto("/books/releases");
+  await page.addStyleTag({ content: room });
+  const first = gotIt(page, E2E_RELEASE_OUT_TITLE);
+  await hydrated(first);
+  await first.scrollIntoViewIfNeeded();
+  let y = await scrolled();
+  await first.click();
+  await expect(rowTitles(page)).toHaveText([E2E_RELEASE_MONTH_TITLE]);
+  await expect(page.locator(".toast")).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await ring()).toBeNull();
+  expect(await scrolled()).toBe(y);
+
+  await page.reload();
+  await page.addStyleTag({ content: room });
+  const trigger = more(page, E2E_RELEASE_MONTH_TITLE);
+  await hydrated(trigger);
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.click();
+  y = await scrolled();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await ring()).toBeNull();
+  expect(await scrolled()).toBe(y);
+});
+
+test("6.106 AC-6: Coming out after a keyboard Got it, with a next row and with none, at each viewport width", ONCE, async ({ page }, info) => {
+  test.slow(); // twelve rounds of checks and screenshots
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await reset();
+    await page.setViewportSize({ width, height });
+    await page.goto("/books/releases");
+    await press(page, gotIt(page, E2E_RELEASE_OUT_TITLE));
+    await expect(gotIt(page, E2E_RELEASE_MONTH_TITLE)).toBeFocused();
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    await screenshot(page, info, `6.106-releases-handed-on-${width}`);
+    await press(page, gotIt(page, E2E_RELEASE_MONTH_TITLE));
+    await expect(page.locator(".slate b")).toHaveText("Nothing coming out");
+    await expect(h1(page)).toBeFocused();
+    await expectNoHorizontalScroll(page);
+    await expectNoAxeViolations(page, AXE);
+    await screenshot(page, info, `6.106-releases-none-left-${width}`);
+  }
 });

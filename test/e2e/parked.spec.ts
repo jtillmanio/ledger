@@ -9,7 +9,7 @@
 // and 1280px, light and dark (AC-6). The books are made here, under ids the
 // rest of the suite doesn't use, and removed after the last test; the browser
 // suite runs one file at a time, so no other spec sees them.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import {
@@ -163,10 +163,11 @@ test("Park on a planned book raises Parked · N without a reload; Undo puts it b
 test("a park takes the row off To read; its Undo brings it back between the other two, its badge focused", ONCE, async ({ page }) => {
   await page.goto(`/books/list?status=to_read&level=quarter&sort=plan&q=${encodeURIComponent("E2E Pk")}`);
   await expect(titles(page)).toHaveText([FIRST.title, SECOND.title, THIRD.title]);
-  await expand(page, SECOND.title);
-  await group(page, SECOND.title).getByRole("button", { name: "Park", exact: true }).click();
+  // With the keyboard (6.106): a mouse press moves no focus.
+  await press(page, badge(page, SECOND.title));
+  await press(page, park(page, SECOND.title));
   await expect(titles(page)).toHaveText([FIRST.title, THIRD.title]);
-  await toast(page).getByRole("button", { name: "Undo" }).click();
+  await page.keyboard.press("Control+z");
   await expect(titles(page)).toHaveText([FIRST.title, SECOND.title, THIRD.title]);
   await expect(badge(page, SECOND.title)).toBeFocused();
   expect(await quarter()).toEqual([`${FIRST.id}:1`, `${SECOND.id}:2`, `${THIRD.id}:3`]);
@@ -266,4 +267,118 @@ test("Parked at 360 and 1280px, light and dark: the chip and Park are real, ≥ 
   await expect(page.locator(".rows .empty")).toHaveText("Nothing matches. Try a broader filter.");
   await expect(parkedChip(page)).toHaveCount(0);
   await screenshot(page, info, "parked-empty-360-light");
+});
+
+// --- 6.106 (TASK-420): with the keyboard, a park that takes a row off the list hands focus on; Undo gives it back ---
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  await expect(toast(page).first()).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(page.locator(".toast button:focus")).toHaveText("Undo");
+  await page.keyboard.press("Enter");
+}
+
+const more = (page: Page, title: string) => page.getByRole("button", { name: `More for ${title}`, exact: true });
+const park = (page: Page, title: string) => group(page, title).getByRole("button", { name: "Park", exact: true });
+const toRead = (q = "E2E Pk") => `/books/list?status=to_read&level=quarter&sort=plan&q=${encodeURIComponent(q)}`;
+
+/** *Park* by the badge and its panel, or by the row's ⋯, all by the keyboard. */
+async function parkByKeys(page: Page, title: string, by: "panel" | "menu") {
+  if (by === "panel") {
+    await press(page, badge(page, title));
+    await press(page, park(page, title));
+  } else {
+    await press(page, more(page, title));
+    await press(page, page.getByRole("menu", { name: `More for ${title}` }).getByRole("menuitem", { name: "Park", exact: true }));
+  }
+  await expect(toast(page).locator(".toast-label")).toHaveText(`${title}: parked`);
+}
+
+test("6.106 AC-1: Park hands focus to the next row's badge from the panel, and its ⋯ from the ⋯; Undo returns it", ONCE, async ({ page }) => {
+  await page.goto(toRead());
+  await expect(titles(page)).toHaveText([FIRST.title, SECOND.title, THIRD.title]);
+
+  await parkByKeys(page, FIRST.title, "panel");
+  await expect(titles(page)).toHaveText([SECOND.title, THIRD.title]);
+  await expect(badge(page, SECOND.title)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(badge(page, FIRST.title)).toBeFocused();
+
+  await parkByKeys(page, SECOND.title, "menu");
+  await expect(titles(page)).toHaveText([FIRST.title, THIRD.title]);
+  await expect(more(page, THIRD.title)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(more(page, SECOND.title)).toBeFocused();
+
+  // The bottom row hands focus to the one above.
+  await parkByKeys(page, THIRD.title, "menu");
+  await expect(more(page, SECOND.title)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(more(page, THIRD.title)).toBeFocused();
+});
+
+test("6.106 AC-1: the last row parked off a filtered list hands focus to the heading, and on In flight to the tab", ONCE, async ({ page }) => {
+  await page.goto(toRead(SECOND.title));
+  await parkByKeys(page, SECOND.title, "panel");
+  await expect(titles(page)).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeFocused();
+  await undoByF6(page);
+  await expect(badge(page, SECOND.title)).toBeFocused();
+
+  await db((sql) => sql`UPDATE book_status SET status = 'to_read' WHERE user_id = ${E2E_USER} AND book_id = ${LISTENING.id}`);
+  await page.goto("/books/status");
+  const reading = page.getByRole("button", { name: /^Status: / }).and(page.locator(".status-toggle"));
+  await expect(reading).toHaveCount(1);
+  await press(page, reading);
+  await press(page, park(page, READING.title));
+  await expect(reading).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /^In flight/ })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(reading).toBeFocused();
+});
+
+test("6.106 AC-1: parked from the book's own sheet, an Undo after the sheet has closed focuses the row's badge", ONCE, async ({ page }) => {
+  await page.goto(toRead());
+  await press(page, row(page, SECOND.title).getByRole("link", { name: SECOND.title, exact: true }));
+  const sheet = page.getByRole("dialog");
+  await press(page, sheet.getByRole("button", { name: "Park", exact: true }));
+  await expect(toast(page).locator(".toast-label")).toHaveText(`${SECOND.title}: parked`);
+  await expect(titles(page)).toHaveText([FIRST.title, THIRD.title]);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(badge(page, SECOND.title)).toBeFocused();
+});
+
+test("6.106 AC-6: a mouse press on Park moves no focus, shows no ring and scrolls nothing", ONCE, async ({ page }) => {
+  await page.goto(toRead());
+  await expand(page, SECOND.title);
+  // Room below, so the shorter page left by the row can't pull the scroll position back by itself.
+  await page.addStyleTag({ content: "*{overflow-anchor:none} main{padding-bottom:1200px}" });
+  await park(page, SECOND.title).scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => window.scrollY);
+  await park(page, SECOND.title).click();
+  await expect(titles(page)).toHaveText([FIRST.title, THIRD.title]);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+});
+
+test("6.106 AC-6: the badge focus is handed to, at every width, light and dark", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+    await reset();
+    await page.setViewportSize({ width, height });
+    await page.goto(toRead());
+    await parkByKeys(page, FIRST.title, "panel");
+    await expect(badge(page, SECOND.title)).toBeFocused();
+    await screenshot(page, info, `6.106-library-handed-on-${width}`);
+  }
 });

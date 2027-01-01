@@ -977,6 +977,9 @@ test("5.63 AC-3, AC-6: the sheet at every width, light and dark: a book out of o
                   WHERE book_id = ${fsId(5)}`;
         await sql`UPDATE books SET word_count = NULL, word_count_source = NULL WHERE id = ${fsId(3)}`;
         await sql`UPDATE book_status SET status = 'reading' WHERE book_id = ${fsId(6)}`;
+        // Small: once the quarter you plan is the one you're in, what's left of a book in hand takes its room, and
+        // at 100k that leaves none for the book the split puts there (from 1 January 2027).
+        await sql`UPDATE books SET word_count = 1000 WHERE id = ${fsId(6)}`;
       });
       await openPage(page, { id: fsId("s"), name: FS_NAME });
       const button = page.getByRole("button", { name: "Finish this series" });

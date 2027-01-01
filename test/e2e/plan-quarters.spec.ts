@@ -8,7 +8,7 @@
 //
 // One book is made in this year's Q1 under an *e2e-pq-* id, so a quarter opened inside the group has a row
 // to show, and is removed after each test.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { closedUntil, opensLabel } from "../../src/lib/plan-open";
@@ -212,5 +212,129 @@ test("screenshots at every viewport width, Earlier this year closed and open (AC
       await earlier.click();
       await expect(earlier).toHaveAttribute("aria-expanded", "false");
     }
+  }
+});
+
+// --- 6.106 (TASK-420): with the keyboard, a book moved out of a quarter hands focus on; Undo gives it back ---
+
+const MOVED = [
+  { id: "e2e-pq-move-1", title: "Moved Book One" },
+  { id: "e2e-pq-move-2", title: "Moved Book Two" },
+  { id: "e2e-pq-move-3", title: "Moved Book Three" },
+];
+const [ONE, TWO, THREE] = MOVED.map((b) => b.title);
+/** Next year's Q3: not open on any day, so it lists only what was planned there before. */
+const LATER = period(NEXT_YEAR, 3);
+
+const planIn = (books: typeof MOVED, into: string) => withSql(async (sql) => {
+  for (const b of books) {
+    await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${b.id}, ${b.title}, 90000, 'stated')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${b.id}, 'to_read')`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${E2E_USER}, ${b.id}, ${into},
+      (SELECT COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${into}))`;
+  }
+});
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+const move = (page: Page, title: string) => page.getByRole("button", { name: `Move ${title}`, exact: true });
+
+/** *Move* on a row, all by the keyboard, through its sheet: to Someday, or to the quarter you're in. */
+async function moveByKeys(page: Page, title: string, to: "someday" | "now") {
+  await press(page, move(page, title));
+  const sheet = page.getByRole("dialog", { name: title });
+  if (to === "someday") {
+    await press(page, sheet.getByRole("button", { name: "Someday", exact: true }));
+    await press(page, sheet.getByRole("button", { name: "Move to Someday", exact: true }));
+  } else {
+    await press(page, sheet.getByRole("button", { name: new RegExp(`^${THIS_YEAR}`) }));
+    await press(page, sheet.getByRole("group", { name: `Quarter of ${THIS_YEAR}` })
+      .getByRole("button", { name: new RegExp(`^Q${THIS_QUARTER}`) }));
+    await press(page, sheet.getByRole("button", { name: `Move to Q${THIS_QUARTER} ${THIS_YEAR}`, exact: true }));
+  }
+  await expect(sheet).toHaveCount(0);
+}
+
+/** Next year's plan with its Q3 opened. */
+async function openLater(page: Page) {
+  await open(page, `/books/plan?year=${NEXT_YEAR}`);
+  await page.locator(`button.plan-sum[data-period="${LATER}"]`).click();
+  await expect(page.locator(`.plan-open[data-period="${LATER}"] .plan-row`)).not.toHaveCount(0);
+}
+
+test("6.106 AC-3, AC-1: a moved book hands focus to the next Move in the quarter it left, then the one before, then the heading; Undo returns it", ONCE, async ({ page }) => {
+  await planIn(MOVED, LATER);
+  await openLater(page);
+
+  await moveByKeys(page, ONE, "now");
+  await expect(move(page, TWO)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(move(page, ONE)).toBeFocused();
+
+  await moveByKeys(page, THREE, "someday");
+  await expect(move(page, TWO)).toBeFocused();
+  await moveByKeys(page, TWO, "someday");
+  await expect(move(page, ONE)).toBeFocused();
+  // The last one out: a quarter not open yet is then a plain row with no heading of its own.
+  await moveByKeys(page, ONE, "someday");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(move(page, ONE)).toBeFocused();
+});
+
+test("6.106 AC-1: the last book of the quarter you're in hands focus to its heading, and Undo returns it", ONCE, async ({ page }) => {
+  await planIn(MOVED.slice(0, 1), period(THIS_YEAR, THIS_QUARTER));
+  await open(page, "/books/plan");
+  await moveByKeys(page, ONE, "someday");
+  await expect(page.locator(".plan-open h2")).toBeFocused();
+  // Undo by the other route: F6 to the toast's Undo (D-116).
+  await page.keyboard.press("F6");
+  await expect(page.locator(".toast button:focus")).toHaveText("Undo");
+  await page.keyboard.press("Enter");
+  await expect(move(page, ONE)).toBeFocused();
+});
+
+test("6.106 AC-3: the next Move keeps focus when the move, or the page read after it, answers late", ONCE, async ({ page }) => {
+  await planIn(MOVED, LATER);
+  await openLater(page);
+  const late = () => new Promise((resolve) => setTimeout(resolve, 400));
+
+  await page.route("**/api/plan", async (route) => {
+    if (route.request().method() === "POST") await late();
+    await route.continue();
+  });
+  await moveByKeys(page, ONE, "now");
+  await expect(move(page, TWO)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(move(page, ONE)).toBeFocused();
+  await page.unroute("**/api/plan");
+
+  await page.route((url) => url.pathname === "/books/plan", async (route) => {
+    if (route.request().headers().rsc) await late();
+    await route.continue();
+  });
+  await moveByKeys(page, ONE, "now");
+  await expect(move(page, TWO)).toBeFocused();
+});
+
+test("6.106 AC-6: the Move focus is handed to, at every width, light and dark", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await clean();
+    await planIn(MOVED, LATER);
+    await page.setViewportSize({ width, height });
+    await openLater(page);
+    // From 1024px the window holds the whole page: a full-page shot of a taller one redraws the rail (TASK-419).
+    if (width >= 1024) {
+      await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight + 200) });
+    }
+    await moveByKeys(page, ONE, "someday");
+    await expect(move(page, TWO)).toBeFocused();
+    await expect(move(page, TWO)).not.toHaveCSS("box-shadow", "none");
+    await screenshot(page, info, `6.106-plan-handed-on-${width}`);
   }
 });

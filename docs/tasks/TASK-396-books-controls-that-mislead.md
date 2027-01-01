@@ -32,6 +32,7 @@ Plan offers *Move* only where a book can move and room only where there is time 
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `plan`, `design/Plan Rail Spec.dc.html`; `docs/04-design.md` § 6 and § 10. Decisions: D-203 (the current year counts the time left), D-210.
 - *Settled in the lanes PR, so don't ask again:* *Move* isn't drawn for a book in hand. TASK-435 makes SA-14's change to `mediumOf` first, so this task depends on it: check that it holds, and leave `last-medium.ts` alone.
 - *From TASK-435 (6.44, PR #688):* `mediumOf` answers `books` for `/book/{id}`. `test/redirect.test.ts` holds it (*a book's own page is Books'* and *sets books for a book's own page, over comics*), and so does `test/e2e/shell.spec.ts` (*a book opened directly, with no medium cookie, names Books…*). So AC-3, and the *shows the Books menu* part of AC-1, need only a check. Still this task's: AC-1's browser check that `/` then opens Books (it does so already, seen by hand).
+- *From TASK-420 (6.106, PR #750):* Undo of a move made from a rail block or stack leaves focus where it was: `PlanRail.tsx`'s own return of focus covers only the move.
 
 ## Acceptance criteria
 

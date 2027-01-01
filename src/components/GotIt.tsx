@@ -1,11 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { comesBack, HandOn, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import Menu from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 import { releasesCall } from "@/components/releasesCall";
 import { useBookWrite } from "@/components/useBookWrite";
+
+/** The rows' two controls; with no row left, the page's heading takes focus (6.106). */
+const GOT: HandOnTo = { kind: "rel-got", rest: ["h1"] };
+const MORE: HandOnTo = { kind: "rel-more", rest: ["h1"] };
 
 /**
  * A *Coming out* row, its **Got it** and its `⋯` (task 5.7, D-35; task 5.7b, D-185). The row's text is the
@@ -14,9 +19,9 @@ import { useBookWrite } from "@/components/useBookWrite";
  * so the toast's Undo is the server's own account of what it changed and leaves no status row behind. The `⋯`,
  * named *More for <title>*, holds *Remove*, grey and never `--danger` (6.24, D-177): it soft-deletes the book
  * (`DELETE /api/releases`), and the toast's Undo brings it back (`POST … restore`). Either way the row hides on
- * save with no reload (`router.refresh` follows and the server's list agrees), focus moving to the same control
- * on the next row, and an Undo shows it again. A refused or failed save keeps the row and says so in a neutral
- * line, never red. *Got it* is named for the book (label in name): 44px on a phone row, 32px from the tablet up;
+ * save with no reload (`router.refresh` follows and the server's list agrees), and an Undo shows it again. After a
+ * press made with the keyboard, focus goes to the same control on the next row, and an Undo brings it back
+ * (6.106, `HandOn`). A refused or failed save keeps the row and says so in a neutral line, never red. *Got it* is named for the book (label in name): 44px on a phone row, 32px from the tablet up;
  * the `⋯` is 44px at every width (globals.css `.rel-got`).
  */
 export default function GotIt({ bookId, title, children }: { bookId: string; title: string; children: React.ReactNode }) {
@@ -26,19 +31,8 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
   const [gone, setGone] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const row = useRef<HTMLElement>(null);
-
-  /**
-   * The control of the same kind (`selector`) on the row next to one about to leave, else the one before, else the
-   * page's heading: focus never falls to the body.
-   */
-  function handOffFocus(selector: string) {
-    const all = [...document.querySelectorAll<HTMLButtonElement>(`.rel-row ${selector}`)];
-    const mine = row.current?.querySelector<HTMLButtonElement>(selector);
-    const at = mine ? all.indexOf(mine) : -1;
-    const next = all[at + 1] ?? all[at - 1];
-    (next ?? document.querySelector<HTMLElement>("h1"))?.focus();
-  }
+  const gotId = `${GOT.kind}:${bookId}`;
+  const moreId = `${MORE.kind}:${bookId}`;
 
   async function got() {
     if (saving) return;
@@ -47,8 +41,8 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
     try {
       const done = await write({
         bookId, status: "to_read", name: title, was: "to_read", detail: "Was coming out",
-        onSaved: () => { handOffFocus(".rel-got-btn"); setGone(true); },
-        onUndone: () => setGone(false),
+        onSaved: () => setGone(true),
+        onUndone: () => { comesBack(gotId); setGone(false); },
       });
       if ("refused" in done) setProblem(`Not saved: ${done.refused}.`);
     } catch {
@@ -64,13 +58,13 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
     setProblem(null);
     try {
       await releasesCall("DELETE", { bookId });
-      handOffFocus(".row-more-btn");
       setGone(true);
       router.refresh();
       push({
         label: `Removed ${title} from Coming out`,
         undo: async () => {
           await releasesCall("POST", { bookId, restore: true });
+          comesBack(moreId);
           setGone(false);
           router.refresh();
         },
@@ -84,17 +78,19 @@ export default function GotIt({ bookId, title, children }: { bookId: string; tit
 
   if (gone) return null;
   return (
-    <article ref={row} data-book={bookId} className="row book-row rel-row">
+    <article data-book={bookId} className="row book-row rel-row">
       {children}
       <span className="rel-got">
         <span className="rel-verbs">
-          <button type="button" className="btn sm rel-got-btn" aria-label={`Got it: ${title}`} aria-disabled={saving || undefined}
-            onClick={() => void got()}>
+          <HandOnButton focusId={gotId} to={GOT} className="btn sm rel-got-btn" aria-label={`Got it: ${title}`}
+            aria-disabled={saving || undefined} onClick={() => void got()}>
             Got it
-          </button>
-          <Menu label={`More for ${title}`} className="row-more-btn" items={[{ label: "Remove", onSelect: () => void remove() }]}>
-            ⋯
-          </Menu>
+          </HandOnButton>
+          <HandOn focusId={moreId} to={MORE}>
+            <Menu label={`More for ${title}`} className="row-more-btn" items={[{ label: "Remove", onSelect: () => void remove() }]}>
+              ⋯
+            </Menu>
+          </HandOn>
         </span>
         {/* On the page before its words, so they are announced; `sr-only` while empty, so it takes no room. */}
         <span className={problem ? "row-sub" : "sr-only"} role="status">{problem}</span>

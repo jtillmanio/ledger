@@ -2,9 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { HandOnButton, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 import { send } from "@/lib/send";
 import { refusedUndo } from "@/lib/undo-refusal";
+
+/** *Retry* goes with its line while the save runs: focus goes to *Done reviewing* (6.106). */
+const RETRY: HandOnTo = { kind: "review-retry", rest: [".parked-done > .btn"] };
 
 /**
  * *Done reviewing* (task 5.15, TASK-111, D-105; mockup `parked`): records the review on today's Eastern day
@@ -48,7 +52,7 @@ export default function ParkedDone({ parked }: { parked: number }) {
       {phase === "failed" && (
         <p className="neutral-error" role="alert">
           <span aria-hidden="true">×</span> Couldn&apos;t record the review.{" "}
-          <button type="button" className="btn sec sm" onClick={() => void done()}>Retry</button>
+          <HandOnButton focusId={RETRY.kind} to={RETRY} className="btn sec sm" onClick={() => void done()}>Retry</HandOnButton>
         </p>
       )}
     </div>

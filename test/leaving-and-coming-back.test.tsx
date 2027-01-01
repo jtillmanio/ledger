@@ -57,6 +57,12 @@ async function click(el: Element | null | undefined) {
   await wait();
 }
 const button = (name: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === name);
+/** A press made with the keyboard: `click` alone is a mouse press, which moves no focus (6.106). */
+async function pressByKey(el: Element | null | undefined) {
+  (el as HTMLElement | null | undefined)?.focus();
+  el?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await click(el);
+}
 
 describe("Place them, a placement undone (BKU-5)", () => {
   const open = async () => {
@@ -96,10 +102,10 @@ describe("the Collection's Want tab, a row done with (BKU-6)", () => {
   it.each([["Got it", 3, 4], ["Got it", 5, 4], ["Remove", 3, 4]])("%s on row %i moves focus to row %i's", async (verb, row, next) => {
     await draw(<><h1 tabIndex={-1}>Collection</h1><CollectionList tab="want" format="both" series={series} loose={[]} today="2026-12-24" /></>);
     const el = document.querySelector(`[data-copy="${row}"]`)!;
-    if (verb === "Got it") await click(el.querySelector(".cp-got"));
+    if (verb === "Got it") await pressByKey(el.querySelector(".cp-got"));
     else {
-      await click(el.querySelector(".row-more-btn"));
-      await click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === "Remove"));
+      await pressByKey(el.querySelector(".row-more-btn"));
+      await pressByKey([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === "Remove"));
     }
     expect(document.querySelector(`[data-copy="${row}"]`)).toBeNull();
     expect(at()).toBe(verb === "Got it" ? `Got it: Book ${next}` : `More for Book ${next}`);

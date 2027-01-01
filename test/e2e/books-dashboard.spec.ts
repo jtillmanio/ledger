@@ -8,7 +8,7 @@
 //
 // The dashboard reads the whole user, so the books are made here under *E2E Dash* ids and
 // removed after each test; any other in-progress book is parked as To read and put back after.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
@@ -685,6 +685,9 @@ test.describe("reading", () => {
     await withSql(async (sql) => {
       await sql`UPDATE books SET author_id = 'e2e-dash-a1', word_count = 2000 WHERE id IN ('e2e-dash-1', 'e2e-dash-3')`;
       await sql`UPDATE books SET word_count = 2000 WHERE id = 'e2e-dash-hero'`;
+      // Started today: a start in last year prints its year, and the line under the hero wraps once more than the
+      // skeleton's (every 1 to 14 January, with the seed's 14 days ago).
+      await sql`UPDATE book_status SET started_on = ${DAY} WHERE user_id = ${E2E_USER} AND book_id = 'e2e-dash-hero'`;
     });
     await page.setViewportSize({ width: 360, height: 780 });
     await open(page);
@@ -1564,6 +1567,16 @@ test.describe("more than one in hand (5.29)", () => {
     await expect(also(page).locator('a[href^="/book/"]')).toHaveText([NOV, EAR]);
   });
 
+  test("6.106 AC-1: with another book in hand, Finished hands focus to that book's Finished, and Undo returns it", ONCE, async ({ page }) => {
+    await open(page);
+    const dec = verbs(page).getByRole("button", { name: `Finished ${DEC}` });
+    await press(page, dec);
+    await expect(page.locator(".now-name")).toHaveText(NOV);
+    await expect(verbs(page).getByRole("button", { name: `Finished ${NOV}` })).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(dec).toBeFocused();
+  });
+
   test("with one book in hand, no Also reading is drawn (AC-1)", ONCE, async ({ page }) => {
     await withSql((sql) => sql`DELETE FROM book_status WHERE user_id = ${E2E_USER} AND book_id IN ('e2e-dash-also-nov', 'e2e-dash-also-ear')`);
     await open(page);
@@ -1810,4 +1823,136 @@ test.describe("the book rows open the sheet (3.5b)", () => {
       await expect(dialogs(page)).toHaveCount(0);
     }
   });
+});
+
+// --- 6.106 (TASK-420): with the keyboard, a book that leaves its slot hands focus on; Undo gives it back ---
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+const deckPlan = (page: Page, title: string) => page.getByRole("button", { name: `Plan ${title} for Q${Q} ${YEAR}`, exact: true });
+const deckRows = (page: Page) => page.locator('[data-slot="situation"] .row-title');
+const plannedFromDeck = () => withSql(async (sql) => (await sql<{ book_id: string }[]>`
+  SELECT book_id FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${PERIOD} AND book_id LIKE 'e2e-dash-deck-%' ORDER BY ordinal`)
+  .map((r) => r.book_id));
+
+test("6.106 AC-2, AC-1: Plan after Plan needs no Tab; the last book's Plan hands focus to On deck's heading, and Undo returns it", ONCE, async ({ page }) => {
+  await seed({ reading: true });
+  await open(page);
+  await press(page, deckPlan(page, DECK[0]));
+  for (const next of [DECK[1], DECK[2]]) {
+    await expect(deckPlan(page, next)).toBeFocused();
+    await page.keyboard.press("Enter");
+  }
+  await expect(deckPlan(page, DECK[3])).toBeFocused();
+  expect(await plannedFromDeck()).toEqual(["e2e-dash-deck-0", "e2e-dash-deck-1", "e2e-dash-deck-2"]);
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".deck-empty")).toBeVisible();
+  await expect(page.locator("#deck-head")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(deckRows(page)).toHaveText([DECK[3]]);
+  await expect(deckPlan(page, DECK[3])).toBeFocused();
+});
+
+test("6.106 AC-1: on a phone the next Plan is still on screen after the empty shelf fills above it", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed({ reading: true });
+  await withSql((sql) => sql`DELETE FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${PERIOD} AND book_id LIKE 'e2e-dash-%'`);
+  await open(page);
+  await press(page, deckPlan(page, DECK[0]));
+  const next = deckPlan(page, DECK[1]);
+  await expect(next).toBeFocused();
+  await expect(shelfTitles(page)).toHaveCount(1);
+  await expect.poll(async () => {
+    const button = (await next.boundingBox())!;
+    const bar = (await page.locator(".actionbar").boundingBox())!;
+    const toast = (await page.locator(".toast").first().boundingBox())!;
+    return button.y >= 0 && button.y + button.height <= Math.min(bar.y, toast.y);
+  }, "the button is on screen, above the thumb bar and the toast").toBe(true);
+});
+
+test("6.106 AC-1: a held Enter plans one book only", ONCE, async ({ page }) => {
+  let posts = 0;
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/plan")) posts++; });
+  await seed({});
+  await open(page);
+  const first = deckPlan(page, DECK[0]);
+  await hydrated(first);
+  await first.focus();
+  await page.keyboard.down("Enter");
+  await expect(deckRows(page).first()).toHaveText(DECK[1]);
+  // Still held: Playwright sends this as a repeat, onto the row focus moved to.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(deckPlan(page, DECK[1])).toBeFocused();
+  await expect(deckRows(page)).toHaveText(DECK.slice(1));
+  expect(posts).toBe(1);
+});
+
+test("6.106 AC-1: Finished it hands focus to what its own bar offers next, and Undo returns it, on the bar and in the header", ONCE, async ({ page }) => {
+  await seed({ reading: true });
+  for (const [width, height] of [[390, 844], [1280, 800]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const done = verbs(page).getByRole("button", { name: `Finished ${HERO}` });
+    await press(page, done);
+    await expect(page.locator(".between-title")).toHaveText("Between books.");
+    await expect(verbs(page).getByRole("button", { name: `Start ${ONE}` })).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(done).toBeFocused();
+  }
+});
+
+test("6.106 AC-1: with nothing planned, Finished hands focus to Pick a book, and Undo returns it", ONCE, async ({ page }) => {
+  await seed({ reading: true });
+  await withSql((sql) => sql`DELETE FROM reading_plan WHERE user_id = ${E2E_USER} AND book_id LIKE 'e2e-dash-%'`);
+  await open(page);
+  const done = verbs(page).getByRole("button", { name: `Finished ${HERO}` });
+  await press(page, done);
+  await expect(verbs(page).getByRole("link", { name: "Pick a book" })).toBeFocused();
+  // Undo by the other route: F6 to the toast's Undo (D-116).
+  await page.keyboard.press("F6");
+  await expect(page.locator(".toast button:focus")).toHaveText("Undo");
+  await page.keyboard.press("Enter");
+  await expect(done).toBeFocused();
+});
+
+test("6.106: Start between books still hands focus to Finished", ONCE, async ({ page }) => {
+  await seed({});
+  await open(page);
+  await press(page, verbs(page).getByRole("button", { name: `Start ${ONE}` }));
+  await expect(verbs(page).getByRole("button", { name: `Finished ${ONE}` })).toBeFocused();
+});
+
+test("6.106 AC-6: a mouse press on Plan moves no focus, shows no ring and scrolls nothing", ONCE, async ({ page }) => {
+  await seed({ reading: true });
+  await open(page);
+  await page.addStyleTag({ content: "*{overflow-anchor:none}" });
+  const plan = deckPlan(page, DECK[0]);
+  await hydrated(plan);
+  await plan.scrollIntoViewIfNeeded();
+  const y = await page.evaluate(() => window.scrollY);
+  await plan.click();
+  await expect(deckRows(page).first()).toHaveText(DECK[1]);
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+});
+
+test("6.106 AC-6: the Plan focus is handed to, at every width, light and dark", ONCE, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const) {
+    await clean();
+    await seed({ reading: true });
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await press(page, deckPlan(page, DECK[0]));
+    await expect(deckPlan(page, DECK[1])).toBeFocused();
+    // The place shows: a button's ring is its shadow (`--focus-ring`).
+    await expect(deckPlan(page, DECK[1])).not.toHaveCSS("box-shadow", "none");
+    await screenshot(page, info, `6.106-deck-handed-on-${width}`);
+  }
 });

@@ -54,7 +54,7 @@ export default async function Books({ searchParams }: { searchParams: Promise<Se
 
   return (
     <main>
-      <h1>Library</h1>
+      <h1 tabIndex={-1}>Library</h1>
       {/* Notes jotted and not yet resolved (task 1.4b, mockup `dashextras`); none, no chip. */}
       {inbox > 0 && (
         <p className="inbox-line">

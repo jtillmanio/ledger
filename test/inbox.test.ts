@@ -398,7 +398,8 @@ describe("the Series you've started row (task 5.37, TASK-218, AC-2)", () => {
     await series("a", [[1, "read", "2025-05-01"], [2, "to_read"], [3, "to_read"]]);
     await series("b", [[1, "read", "2026-02-01"], [2, "read", "2026-03-01"], [3, "unlisted"]]);
     await series("c", [[1, "read", "2026-01-10"], [2, "to_read"]]);
-    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'c2', '2026-Q4', 1)`;
+    // Planned in the quarter you're in: a quarter that has ended adds its own *Close Q4 2026* row.
+    await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal) VALUES (${USER}, 'c2', ${quarterOf(easternDay(new Date()))}, 1)`;
     await series("d", [[1, "read", "2024-01-01"], [2, "read", "2024-02-01"], [3, "read", "2024-03-01"]]);
     await series("e", [[1, "read", "2026-04-01"], [2, "to_read"]], "off");
     await series("f", [[1, "read", "2026-10-01"], [2, "to_read"]], "tracking");

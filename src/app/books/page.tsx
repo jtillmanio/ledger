@@ -126,7 +126,7 @@ export default async function Books({ searchParams }: { searchParams?: Promise<{
         <aside className="dash-side books-side" aria-label="On deck and this year">
           <section aria-labelledby="deck-head" data-slot="situation">
             <div className="slot-head">
-              <h2 id="deck-head">On deck</h2>
+              <h2 id="deck-head" tabIndex={-1}>On deck</h2>
               <span className="mono n">{deck.total}</span>
               <span className="grow" />
               {deck.total > deck.rows.length && (

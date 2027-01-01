@@ -1,9 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
 import { useRouter } from "next/navigation";
 import { AllReadsToggle, ReadsFailed, useReads } from "@/components/useReads";
-import BookRowMenu, { type OwnedCopy } from "@/components/BookRowMenu";
+import BookRowMenu, { MORE, type OwnedCopy } from "@/components/BookRowMenu";
+import { comesBack, oncePerPress, useHandOn, type HandOnTo } from "@/components/HandOn";
 import FinishDate, {
   dateWords, finishReason, initialFinish, localToday, storedDay, toChoice, type DateFor, type FinishValue,
 } from "@/components/FinishDate";
@@ -60,9 +61,21 @@ const IN_PROGRESS: readonly Status[] = ["reading", "listening"];
 const STARTS_FROM: readonly Status[] = ["to_read", "unlisted"];
 const AFTER_FINISH = "That's after the day you finished.";
 
-/** The book an undo has just put back to Unlisted, or back from a park that took its row off the list
- * (task 5.15): its row takes focus when it is drawn again, on *Add to Someday* or else its status badge. */
+/** The book an undo has just put back to Unlisted: its row takes focus when it is drawn again, on *Add to Someday*
+ * or else its status badge. */
 let refocus: string | null = null;
+
+/** A row's badge, which the next row's takes over from (6.106): also for a press inside the open panel. */
+const BADGE: HandOnTo = { kind: "book-status", rest: ['[role="tab"][aria-selected="true"]', "h1"] };
+/** In the book's own sheet or page there is no next row, and nothing there leaves. */
+const SHEET: HandOnTo = { kind: "book-sheet-status", rest: [] };
+
+/** The open control. A press in it that takes the row away hands focus to the next row's badge, so it has no
+ * `data-hand-on`: it is never a place to go to. */
+function Panel({ focusId, to, ...props }: { focusId: string; to: HandOnTo } & ComponentPropsWithoutRef<"div">) {
+  const ref = useHandOn<HTMLDivElement>(focusId, to);
+  return <div {...props} ref={ref} />;
+}
 
 /** The collapsed row's badge: `read Jul 2022`, `read ~Jul 2022`, `read`, `reading`. */
 function badge({ status, finish }: Saved) {
@@ -115,9 +128,12 @@ function startValue(d: Finish): FinishValue {
  * in the same write; the toast's Undo puts back the status, the period and the
  * place. A Parked book has a grey *parked* badge and, expanded, *Park* pressed;
  * To read, Reading or Listening takes it back. A park leaves most lists (only
- * *Parked*, a search and the owned filters show it), so an Undo that brings the
- * row back puts focus on its badge. The row's `⋯` offers the same *Park*, through
- * this control's own write.
+ * *Parked*, a search and the owned filters show it). The row's `⋯` offers the
+ * same *Park*, through this control's own write.
+ *
+ * A change made with the keyboard that takes the row off its list hands focus to
+ * the next row's badge, or its `⋯` when the `⋯` made it, and its Undo brings
+ * focus back the same way (6.106, `HandOn`).
  *
  * **Which copy** (task 5.53, D-249; `WhichCopy`): a finish from Listening of a book you own two
  * audiobook copies of or more asks it after the dates, *Not sure* chosen. The copies come with the
@@ -205,7 +221,8 @@ export default function BookStatus({
   const finishedButton = useRef<HTMLButtonElement>(null);
   const pastButton = useRef<HTMLButtonElement>(null);
   const statusButton = useRef<HTMLButtonElement | null>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const to = expanded ? SHEET : BADGE;
+  const toggle = useHandOn<HTMLButtonElement>(`${to.kind}:${bookId}`, to);
   const addButton = useRef<HTMLButtonElement>(null);
   const [shown, setShown] = useState("this book");
   const title = given ?? shown;
@@ -241,7 +258,7 @@ export default function BookStatus({
     setSaved(fromProps());
   }
 
-  // After an undo put this book back to Unlisted, or brought its row back from a park, wherever it is drawn again.
+  // After an undo put this book back to Unlisted, wherever it is drawn again.
   useEffect(() => {
     const target = addButton.current ?? toggle.current;
     if (refocus === bookId && target) {
@@ -329,6 +346,8 @@ export default function BookStatus({
   async function write(
     next: Status, dates: Pick<BookWriteArgs, "finish" | "start" | "copyId"> = {}, name = title, hold = false,
     toast: Pick<BookWriteArgs, "detail" | "action" | "onEnd"> = {},
+    /** The control an Undo gives focus back to, should the row have left. */
+    back = `${BADGE.kind}:${bookId}`,
   ): Promise<{ written: BookWritten; withNote: WithNote } | null> {
     setSaving(true);
     setFailed(false);
@@ -345,8 +364,8 @@ export default function BookStatus({
           void reload();
         },
         onUndone: () => {
-          // A park that took the row off the list unmounted it (its badge is gone): focus it when it comes back.
-          if (before.status === "unlisted" || (next === "parked" && !toggle.current?.isConnected)) refocus = bookId;
+          if (before.status === "unlisted") refocus = bookId;
+          else comesBack(back);
           setSaved(before);
           // The start offered after *Reading*, and the DNF's closing card, have nothing left to set once the status is undone.
           setEditing((e) => (e?.kind === "one" && e.fresh ? null : e));
@@ -394,8 +413,9 @@ export default function BookStatus({
     });
   }
 
-  /** `name` is the toast's: the `⋯`'s *Park* reads it from the row, as the badge has not been pressed. */
-  async function choose(next: Status, button: HTMLButtonElement, name = title) {
+  /** `name` is the toast's: the `⋯`'s *Park* reads it from the row, as the badge has not been pressed. `back` is
+   * `write`'s. */
+  async function choose(next: Status, button: HTMLButtonElement, name = title, back?: string) {
     if (saving) return;
     if (closing) closeCard(false);
     if (next === "read") {
@@ -413,7 +433,7 @@ export default function BookStatus({
     // DNF asks why (task 5.5).
     const stops = next === "dnf";
     // The page waits while *Started* or the closing card is offered, so the row is still here to answer it.
-    const done = await write(next, undefined, name, begins || stops);
+    const done = await write(next, undefined, name, begins || stops, undefined, back);
     if (!done) return;
     statusButton.current = button;
     if (begins) {
@@ -561,12 +581,13 @@ export default function BookStatus({
   return (
     <>
       {menu && <BookRowMenu bookId={bookId} status={saved.status} owned={owned} copies={copies}
-        onPark={(opener) => void choose("parked", opener, readTitle())}
+        onPark={(opener) => void choose("parked", opener, readTitle(), `${MORE.kind}:${bookId}`)}
         onStart={(next) => void begin(next, readTitle())} />}
       {/* One shape for every status, so the badge keeps its focus when *Add to Someday* goes. */}
       <span className="status-line">
         <button type="button" ref={toggle}
           className={`bdg status-toggle${saved.status === "read" || unlisted || parked ? " dn" : ""}`}
+          data-hand-on={to.kind} onKeyDown={oncePerPress}
           aria-expanded={open} aria-controls={open ? panelId : undefined} onClick={() => {
             readTitle();
             if (open && editing) closeEditor(false);
@@ -592,7 +613,7 @@ export default function BookStatus({
       </span>
       {/* Esc inside an open date control closes that control, not the book sheet around it: the sheet's
           own keydown handler would otherwise take it first (task 1.17c). */}
-      {open && <div id={panelId} onKeyDown={(e) => {
+      {open && <Panel focusId={`${to.kind}-panel:${bookId}`} to={to} id={panelId} onKeyDown={(e) => {
         if (e.key !== "Escape" || !editing) return;
         e.stopPropagation();
         closeEditor();
@@ -708,7 +729,7 @@ export default function BookStatus({
             <span aria-hidden="true">×</span> That didn&apos;t save. Check your connection and try again.
           </p>
         )}
-      </div>}
+      </Panel>}
     </>
   );
 }

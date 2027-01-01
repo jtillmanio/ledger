@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation";
 import { useRef } from "react";
 import BookPlace from "@/components/BookPlace";
 import { ArtCover } from "@/components/Cover";
+import { comesBack, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import { bookHref } from "@/components/StatusBookRow";
 import { useUndo } from "@/components/Undo";
 import type { PlannedShelfBook } from "@/db/book-dashboard-queries";
 import { bookSub, subParts } from "@/lib/format";
 import { sendMove, undoMove } from "@/lib/plan-client";
+
+/** With nothing left on deck, the slot's heading takes focus (6.106). */
+const PLAN: HandOnTo = { kind: "deck-plan", rest: ["#deck-head", "h1"] };
 
 /**
  * An *On deck* row (§14.1 slot 4; task 2.2): the cover, title and the author with where the book
@@ -36,6 +40,7 @@ export default function OnDeckRow({ book, period, quarter }: { book: PlannedShel
         detail: "Was on deck",
         undo: async () => {
           await undoMove(sent.move);
+          comesBack(`${PLAN.kind}:${book.id}`);
           busy.current = false;
           router.refresh();
         },
@@ -59,10 +64,10 @@ export default function OnDeckRow({ book, period, quarter }: { book: PlannedShel
         {/* Its author, universe and series each link to their pages (task 5.9, TASK-125). */}
         {bookSub(book) && <span className="row-sub"><BookPlace parts={subParts(book)} /></span>}
       </span>
-      <button type="button" className="btn sec sm deck-plan" aria-label={`Plan ${book.title} for ${quarter}`}
-        onClick={() => void plan()} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
+      <HandOnButton focusId={`${PLAN.kind}:${book.id}`} to={PLAN} className="btn sec sm deck-plan"
+        aria-label={`Plan ${book.title} for ${quarter}`} onClick={() => void plan()}>
         Plan
-      </button>
+      </HandOnButton>
     </article>
   );
 }

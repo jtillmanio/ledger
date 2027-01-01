@@ -346,6 +346,8 @@ describe("Want: Got it and Remove", () => {
     await list(props());
     const got = { kind: "add", copy: { id: 14, bookId: "b4", format: "physical", name: null, state: "own" }, was: { name: null, unlisted: true } };
     answers.push([200, { ok: true, change: got }]);
+    // The keyboard is on the button (6.106): happy-dom sends no pointer event, so a click() from here is its press.
+    button("Got it: Rhythm of War")!.focus();
     await press("Got it: Rhythm of War");
     expect(sent).toEqual([{ method: "PATCH", body: { copyId: 14, got: true } }]);
     expect(wantedRows()).toEqual(["The Hobbit"]);
@@ -361,6 +363,15 @@ describe("Want: Got it and Remove", () => {
     await undo();
     expect(sent[1]).toEqual({ method: "PATCH", body: { undo: got } });
     expect(wantedRows()).toEqual(["Rhythm of War", "The Hobbit"]);
+  });
+
+  it("a refused Got it brings focus back to that row's Got it (6.106 AC-4)", async () => {
+    await list(props());
+    answers.push([409, { error: "You already have a paper copy with no name." }]);
+    button("Got it: Rhythm of War")!.focus();
+    await press("Got it: Rhythm of War");
+    expect(wantedRows()).toEqual(["Rhythm of War", "The Hobbit"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Got it: Rhythm of War");
   });
 
   it("Remove, from the row's ⋯, hides it with an Undo; a refusal puts it back with the route's words", async () => {

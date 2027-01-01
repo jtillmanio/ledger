@@ -111,7 +111,8 @@ test("31 days old is greyed and struck through with its date and *out of date*; 
 
   await page.goto(`/watch/title/${FRESH.id}`);
   const fresh = row(page);
-  await expect(fresh.locator(".where-line")).toHaveText(/^Netflix · as of \d{1,2} [A-Z][a-z]{2}$/);
+  // On 1 January yesterday was last year, and its date says so.
+  await expect(fresh.locator(".where-line")).toHaveText(/^Netflix · as of \d{1,2} [A-Z][a-z]{2}( \d{4})?$/);
   await expect(fresh.locator(".where-paid")).toHaveText("Rent or buy: Apple TV");
   await expect(fresh).not.toHaveAttribute("data-stale", /.*/);
   await expect(fresh.locator("s")).toHaveCount(0);
@@ -194,7 +195,7 @@ test("the floor at every width, light and dark: each state, pending and error, n
       await expect(where, at).toBeVisible();
       // Staleness is said in words as well as grey; nothing listed and never checked say so.
       if (state === "stale") await expect(where, at).toContainText("out of date");
-      if (state === "none") await expect(where.locator(".where-line"), at).toHaveText(/^Not streaming · checked \d{1,2} [A-Z][a-z]{2}$/);
+      if (state === "none") await expect(where.locator(".where-line"), at).toHaveText(/^Not streaming · checked \d{1,2} [A-Z][a-z]{2}( \d{4})?$/);
       if (state === "never") await expect(where.locator(".where-line"), at).toHaveText("Not checked yet");
       const button = where.getByRole("button", { name: new RegExp(`^Check (now|where to watch), ${t.name}$`) });
       const box = (await button.boundingBox())!;
