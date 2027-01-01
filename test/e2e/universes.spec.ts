@@ -280,7 +280,7 @@ test("nothing started: the chips and a slate that names All and its count, never
 
 test("the error state: a neutral line and a real Try again; the floor; screenshots (AC-4)", FEEL, async ({ page }, info) => {
   await open(page);
-  await swapMain(page, renderToStaticMarkup(UniversesError({ error: new Error("boom"), reset: () => {} })));
+  await swapMain(page, renderToStaticMarkup(UniversesError({ error: new Error("boom"), retry: () => {} })));
   await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your universes.");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await floor(page);

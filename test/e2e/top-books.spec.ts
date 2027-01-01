@@ -793,7 +793,7 @@ test("6.36 AC-2: the empty state sits under the heading at 1024 and 1280px, ligh
 });
 
 test("6.36: the error state sits under the heading at 1024 and 1280px, light and dark, and stacks as before on the phone", ONCE, async ({ page }, info) => {
-  const error = createElement(TopError, { error: new Error("e2e"), reset: () => {} });
+  const error = createElement(TopError, { error: new Error("e2e"), retry: () => {} });
   const said = page.locator(".top-page .plan-error");
   const retry = page.getByRole("button", { name: "Try again" });
   for (const width of DESKTOP) {

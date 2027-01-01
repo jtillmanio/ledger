@@ -317,9 +317,9 @@ describe("the loading and error states", () => {
     expect(html.match(/<span class="chev">/g)).toHaveLength(4);
   });
 
-  it("the error is a grey × line and a real Try again that calls reset, nothing red", () => {
-    const reset = vi.fn();
-    const tree = UniversesError({ error: new Error("boom"), reset });
+  it("the error is a grey × line and a real Try again that calls retry, nothing red", () => {
+    const retry = vi.fn();
+    const tree = UniversesError({ error: new Error("boom"), retry });
     const html = renderToStaticMarkup(tree);
     expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load your universes.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
@@ -333,6 +333,6 @@ describe("the loading and error states", () => {
       return (Array.isArray(kids) ? kids : [kids]).some(press);
     };
     expect(press(tree)).toBe(true);
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });

@@ -246,7 +246,7 @@ test("the error state: a neutral line with a grey ×, a named Try again button, 
   await open(page);
   await hydratedShell(page);
   await hydrated(page.locator("#named-differently"));
-  const error = renderToStaticMarkup(createElement(CalibreError, { error: new Error("x"), reset: () => {} })).replace(/^<main[^>]*>|<\/main>$/g, "");
+  const error = renderToStaticMarkup(createElement(CalibreError, { error: new Error("x"), retry: () => {} })).replace(/^<main[^>]*>|<\/main>$/g, "");
   await page.evaluate((html) => { document.querySelector("main")!.innerHTML = html; }, error);
   const line = page.locator(".cerror");
   await expect(line).toContainText("Couldn’t read the sync log.");

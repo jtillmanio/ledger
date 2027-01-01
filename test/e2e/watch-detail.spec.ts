@@ -543,7 +543,7 @@ test("the loading and error states: the title's geometry in --sunk, and a neutra
     // The page's states, where its <main> is.
     for (const [state, markup] of [
       ["loading", renderToStaticMarkup(createElement(TitlePageLoading))],
-      ["error", renderToStaticMarkup(TitlePageError({ error: new Error("boom"), reset: () => {} }))],
+      ["error", renderToStaticMarkup(TitlePageError({ error: new Error("boom"), retry: () => {} }))],
     ] as const) {
       await page.goto(`/watch/title/${FILM.id}`);
       await expect(page.locator(".detail:not([aria-busy]) .detail-title")).toBeVisible();
@@ -567,7 +567,7 @@ test("the loading and error states: the title's geometry in --sunk, and a neutra
     // The sheet's, in its body.
     for (const [state, markup] of [
       ["loading", renderToStaticMarkup(createElement(TitleSheetLoading))],
-      ["error", renderToStaticMarkup(TitleSheetError({ error: new Error("boom"), reset: () => {} }))],
+      ["error", renderToStaticMarkup(TitleSheetError({ error: new Error("boom"), retry: () => {} }))],
     ] as const) {
       await page.goto("/watch/list");
       await openFrom(page, FILM.name);

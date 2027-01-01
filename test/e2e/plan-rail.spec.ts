@@ -686,7 +686,7 @@ test("the error state is a neutral line with a way to try again (AC-6)", ONCE, a
   // *Earlier this year* (in Q4, task 5.22), where nothing is visible to wait on.
   await hydrated(page.locator(".plan-open h2"));
   await page.evaluate((html) => { document.querySelector("main")!.outerHTML = html; },
-    renderToStaticMarkup(createElement(PlanError, { error: new Error("x"), reset: () => undefined })));
+    renderToStaticMarkup(createElement(PlanError, { error: new Error("x"), retry: () => undefined })));
   // (Next's route announcer is a second role=alert, empty.)
   const alert = page.locator("p.plan-error");
   await expect(alert).toHaveAttribute("role", "alert");

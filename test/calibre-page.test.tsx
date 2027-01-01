@@ -416,10 +416,10 @@ describe("Settings (AC-4)", () => {
 });
 
 describe("the error state (AC-5)", () => {
-  it("Try again is a real button that calls reset, and the line has a grey × and no red", async () => {
+  it("Try again is a real button that calls retry, and the line has a grey × and no red", async () => {
     const CalibreError = (await import("../src/app/settings/calibre/error")).default;
-    const reset = vi.fn();
-    const tree = CalibreError({ error: new Error("boom"), reset });
+    const retry = vi.fn();
+    const tree = CalibreError({ error: new Error("boom"), retry });
     const html = renderToStaticMarkup(tree);
     expect(html).toContain("Couldn’t read the sync log.");
     expect(html).toMatch(/<button[^>]*type="button"[^>]*>Try again<\/button>/);
@@ -433,6 +433,6 @@ describe("the error state (AC-5)", () => {
       return (Array.isArray(kids) ? kids : [kids]).some(press);
     };
     expect(press(tree)).toBe(true);
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

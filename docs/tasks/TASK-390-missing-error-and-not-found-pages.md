@@ -33,6 +33,7 @@ A dashboard that can't read its data, or an address that doesn't exist, keeps th
 - **Browser time:** a PR fails for adding more than 1 minute (D-277).
 - Rules: `.claude/rules/ui.md`; Hard rule 6 (nothing red).
 - *Settled in the lanes PR, so don't ask again:* an `error.tsx` each in `comics/`, `books/`, `inbox/` and `settings/`, none at the root. Neither page needs a drawing: they follow § 10 and the components named above. How the test makes a read fail is the plan's to choose, never by changing a table other specs read.
+- *From TASK-389 (6.84, PR #756):* every `error.tsx` now takes `retry`. Start a new one from `src/app/progress/error.tsx`. `test/error-pages.test.tsx` finds it by itself, and AC-1's list of pages with no error page goes in that file. `test/e2e/error-pages.spec.ts` (`// @area: shared`) shows how to make a real read fail through the spec's own row. A new browser spec also needs a line in `test/e2e/shard-times.json`, or the shard-balance test fails.
 
 ## Acceptance criteria
 

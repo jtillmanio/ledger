@@ -302,7 +302,7 @@ test("the error states are a neutral line, a real Try again and a way back to th
   ] as const) {
     await openPage(page, href, name);
     await hydrated(bookRows(page).first());
-    const markup = renderToStaticMarkup(Error_({ error: new Error("boom"), reset: () => {} }));
+    const markup = renderToStaticMarkup(Error_({ error: new Error("boom"), retry: () => {} }));
     await page.evaluate((m) => { document.querySelector("main")!.outerHTML = m; }, markup);
     await expect(page.locator("main").getByRole("alert")).toHaveText(`× Couldn't load this ${kind}.`);
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

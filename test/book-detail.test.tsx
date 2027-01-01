@@ -228,7 +228,7 @@ describe("the loading and error states (AC-6)", () => {
 
   it("says a failed load neutrally, with a grey × and a way to try again", async () => {
     const { default: PageError } = await import("../src/app/book/[id]/error");
-    const html = renderToStaticMarkup(createElement(PageError, { error: new Error("x"), reset: () => {} }));
+    const html = renderToStaticMarkup(createElement(PageError, { error: new Error("x"), retry: () => {} }));
     const doc = new DOMParser().parseFromString(html, "text/html");
     expect(text(doc.querySelector('[role="alert"]'))).toBe("× Couldn't load this book.");
     expect(doc.querySelector('[role="alert"] span')?.getAttribute("aria-hidden")).toBe("true");

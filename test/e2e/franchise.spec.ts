@@ -623,7 +623,7 @@ test("the franchise pages meet the floor at every width, light and dark: the ind
     await shots(page, info, `franchise-loading-${width}`);
     await page.goto(`/watch/franchise/${SAGA.id}`);
     await hydrated(page.getByRole("button", { name: "Chronological", exact: true }));
-    await swap("main", renderToStaticMarkup(FranchiseError({ error: new Error("boom"), reset: () => {} })));
+    await swap("main", renderToStaticMarkup(FranchiseError({ error: new Error("boom"), retry: () => {} })));
     await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load this franchise.");
     await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
     expect(await danger(), `error at ${width}px`).toEqual([]);
@@ -636,7 +636,7 @@ test("the franchise pages meet the floor at every width, light and dark: the ind
     await shots(page, info, `franchises-loading-${width}`);
     await page.goto("/watch/franchises");
     await hydrated(page.getByRole("button", { name: "+ New franchise" }));
-    await swap("main", renderToStaticMarkup(FranchisesError({ error: new Error("boom"), reset: () => {} })));
+    await swap("main", renderToStaticMarkup(FranchisesError({ error: new Error("boom"), retry: () => {} })));
     await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your franchises.");
     expect(await danger(), `error at ${width}px`).toEqual([]);
     await shots(page, info, `franchises-error-${width}`);

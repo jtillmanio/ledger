@@ -6,7 +6,7 @@ import Link from "next/link";
  * An author's page's error state (task 5.11, UX floor): neutral, not red, with a way to try again and a way
  * back to the Library. A failed read changes nothing.
  */
-export default function AuthorError({ reset }: { error: Error; reset: () => void }) {
+export default function AuthorError({ retry }: { error: Error; retry: () => void }) {
   return (
     <main className="series-detail">
       <div className="sp-head">
@@ -17,7 +17,7 @@ export default function AuthorError({ reset }: { error: Error; reset: () => void
         <p className="plan-error" role="alert">
           <span aria-hidden="true">×</span> Couldn&apos;t load this author.
         </p>
-        <button type="button" className="btn sec" onClick={reset}>Try again</button>
+        <button type="button" className="btn sec" onClick={retry}>Try again</button>
       </div>
     </main>
   );

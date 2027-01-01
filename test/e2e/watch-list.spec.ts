@@ -276,7 +276,7 @@ test("the error state: a neutral line and a real Try again, never red (AC-5)", O
   for (const [width, height] of [[360, 780], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto("/watch/list");
-    await swapMain(page, renderToStaticMarkup(WatchError({ error: new Error("boom"), reset: () => {} })));
+    await swapMain(page, renderToStaticMarkup(WatchError({ error: new Error("boom"), retry: () => {} })));
     await expect(page.locator("main").getByRole("alert")).toHaveText("× Couldn't load your films and shows.");
     const retry = page.getByRole("button", { name: "Try again", exact: true });
     await expect(retry).toBeVisible();

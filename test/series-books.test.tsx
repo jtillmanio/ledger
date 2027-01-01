@@ -195,9 +195,9 @@ describe("the loading skeleton and the error state (AC-6)", () => {
     expect(html).toContain('aria-hidden="true"');
   });
 
-  it("the error is a grey × line and a real Try again that calls reset, with a way back to every series", () => {
-    const reset = vi.fn();
-    const tree = SeriesDetailError({ error: new Error("boom"), reset });
+  it("the error is a grey × line and a real Try again that calls retry, with a way back to every series", () => {
+    const retry = vi.fn();
+    const tree = SeriesDetailError({ error: new Error("boom"), retry });
     const html = renderToStaticMarkup(tree);
     expect(html.replace(/&#x27;/g, "'")).toContain("Couldn't load this series.</p>");
     expect(html).toMatch(/<p class="plan-error" role="alert"><span aria-hidden="true">×<\/span>/);
@@ -212,7 +212,7 @@ describe("the loading skeleton and the error state (AC-6)", () => {
       return (Array.isArray(kids) ? kids : [kids]).some(press);
     };
     expect(press(tree)).toBe(true);
-    expect(reset).toHaveBeenCalledOnce();
+    expect(retry).toHaveBeenCalledOnce();
   });
 });
 

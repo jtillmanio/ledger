@@ -512,7 +512,7 @@ describe("the page (AC-2, AC-6)", () => {
   it("error: a neutral alert and Try again, nothing danger", async () => {
     const { default: ReleasesError } = await import("../src/app/books/releases/error");
     const window = new Window();
-    window.document.body.innerHTML = renderToStaticMarkup(createElement(ReleasesError, { error: new Error("x"), reset: () => {} }));
+    window.document.body.innerHTML = renderToStaticMarkup(createElement(ReleasesError, { error: new Error("x"), retry: () => {} }));
     const doc = window.document;
     expect(doc.querySelector('[role="alert"]')?.textContent).toMatch(/Couldn.t load what.s coming out/);
     expect(doc.querySelector("button")?.textContent).toBe("Try again");

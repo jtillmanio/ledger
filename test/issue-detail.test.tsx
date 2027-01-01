@@ -222,7 +222,7 @@ describe("the hero and the layout", () => {
   it("the error states are neutral: a grey × and a line, never red, and a way to try again", async () => {
     for (const path of ["../src/app/comics/[runId]/issue/[issueId]/error", "../src/app/@modal/(.)comics/[runId]/issue/[issueId]/error"]) {
       const { default: Err } = await import(path);
-      const html = renderToStaticMarkup(createElement(Err, { error: new Error("x"), reset: () => {} }));
+      const html = renderToStaticMarkup(createElement(Err, { error: new Error("x"), retry: () => {} }));
       const doc = new DOMParser().parseFromString(html, "text/html");
       expect(text(doc.querySelector('[role="alert"]'))).toBe("× Couldn't load this issue.");
       expect(text(doc.querySelector("button"))).toBe("Try again");
