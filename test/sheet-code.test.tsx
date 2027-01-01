@@ -173,6 +173,7 @@ describe("a finish's toast whose chips can't load (AC-5)", () => {
     expect(undo).not.toHaveBeenCalled();
   });
 
+  // Last: the chips' code is kept once it has come, so no test after this one could see it fail.
   it("Retry draws the chips and moves focus to Undo, and the toast goes once focus has left it", async () => {
     const asked = chips.asked;
     chips.down = false;

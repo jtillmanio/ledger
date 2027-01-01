@@ -1,7 +1,7 @@
 ---
 id: TASK-421
 title: 6.107 A sheet that can't load says so where you pressed (1 of 2) — the shared way, the shell, Parked, the Library and Add
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: opus
@@ -32,18 +32,18 @@ Losing the connection never takes away the page you were reading, and coming bac
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves it for the sheets it names, TASK-422 for the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves it for the sheets it names, TASK-422 for the rest):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), on a production build: with no connection, pressing each
 control that opens a sheet for the first time leaves the page as it was, says
 beside the control that it couldn't load, and offers *Retry*; back online,
 pressing it again, or *Retry*, opens the sheet with no reload; a test fails when
 a sheet's code is fetched any other way.
-- [ ] AC-2: With the chunk's request blocked, pressing each control named above leaves the page's `h1` and navigation in place, and focus on the control or its message.
-- [ ] AC-3: Unblocking it and pressing again opens the sheet; *Retry* does the same.
-- [ ] AC-4: With the connection up, the sheets open as before, with the same loading blocks, and the first load of no page grows.
-- [ ] AC-5: Given the finish message with its offers' code blocked, *Undo* still works for its full time.
-- [ ] AC-6: The message meets the UX floor (`docs/04-design.md` § 10): announced once, 44px *Retry* on a phone, never red on a dashboard; screenshots at each `ui.viewports` width.
+- [x] AC-2: With the chunk's request blocked, pressing each control named above leaves the page's `h1` and navigation in place, and focus on the control or its message.
+- [x] AC-3: Unblocking it and pressing again opens the sheet; *Retry* does the same.
+- [x] AC-4: With the connection up, the sheets open as before, with the same loading blocks, and the first load of no page grows.
+- [x] AC-5: Given the finish message with its offers' code blocked, *Undo* still works for its full time.
+- [x] AC-6: The message meets the UX floor (`docs/04-design.md` § 10): announced once, 44px *Retry* on a phone, never red on a dashboard; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -63,7 +63,8 @@ a sheet's code is fetched any other way.
 
 ## Follow-ups
 
-_Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+- The pattern, its traps, what a failed press costs in browser time, and the two Plan files already done → docs/tasks/TASK-422-sheets-that-fail-to-load-rest.md § Context
+- Coming back from the picker, Add books' sheet loses its place (the pressed button and the line are both in view) → not tracked: it did so before this task, and nothing is out of sight now
 
 ## Plan
 
@@ -165,6 +166,8 @@ load, where the whole page went before.
 - CI R1, two failures, neither in what the app does. The shard plan had no time for the new spec: added. A watch-views
   test left the page before its save had answered: it now waits for the toast. The new spec also took 84 s, over the 60 s
   a PR may add: each place's look is now taken where its line is already drawn, 53 s here.
+- Verify R3 PASS, the whole chain after those fixes. Audit R1 PASS. UI R2 APPROVE. AC-4's sizes weren't measured a third
+  time: the fix is one line of script and one rule, against a margin of 581 bytes.
 
 ## Blocked
 
@@ -172,7 +175,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 2
