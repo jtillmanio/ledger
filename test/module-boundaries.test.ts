@@ -2,10 +2,8 @@
 // are read from the syntax tree of every file in src/. `server-only` in src/db/index.ts is the build's half of the
 // first rule: it also catches a client file that reaches the database through src/lib.
 import { readFileSync, readdirSync } from "node:fs";
-import { posix } from "node:path";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { code, declared, parse } from "./db-source";
+import { code, declared, importsOf, parse } from "./db-source";
 
 /** Server components that read the database themselves: the only ones that may. */
 const COMPONENTS_THAT_READ = ["src/components/nav/InboxCount.tsx", "src/components/nav/LastRun.tsx"];
@@ -47,8 +45,6 @@ const SHARED: Record<string, string[]> = {
 const MUSIC = /^src\/(?:app\/(?:.+[/)])?music\/|lib\/music|components\/(?:Music|Album|Artist|Track))/;
 const WATCH = /^src\/(?:app\/(?:.+[/)])?watch\/|lib\/(?:.*watch|franchise|title-shelves|tmdb)|components\/(?:\w*(?:Watch|Title|Season|Franchise)|Tmdb|PersonOtherWork))/;
 
-type Import = { to: string; names: string[]; type: boolean };
-
 const isDb = (file: string) => file.startsWith("src/db/");
 const isComponent = (file: string) => file.startsWith("src/components/");
 const moduleName = (file: string) => file.replace(/^src\/db\//, "").replace(/\.tsx?$/, "");
@@ -61,53 +57,6 @@ const crosses = (file: string, to: string) => {
 
 const isMusic = (file: string) => (isDb(file) ? mediumOf(file) === "music" : MUSIC.test(file));
 const isWatch = (file: string) => (isDb(file) ? mediumOf(file) === "watch" : WATCH.test(file));
-
-/** The file a specifier names, in any spelling TypeScript takes, or its path when the set has none; null for a package. */
-function target(file: string, specifier: string, files: Record<string, string>): string | null {
-  if (!/^(?:@\/|\.)/.test(specifier)) return null;
-  const from = specifier.startsWith("@/") ? "src" : posix.dirname(file);
-  const path = posix.join(from, specifier.replace(/^@\//, "")).replace(/\/$/, "");
-  const bare = path.replace(/\.jsx?$/, "");
-  return [path, `${bare}.ts`, `${bare}.tsx`, `${path}/index.ts`, `${path}/index.tsx`].find((p) => p in files) ?? path;
-}
-
-/** What a file imports from the project's other files: `import`, `export … from` and `import()`. */
-function importsOf(file: string, files: Record<string, string>): Import[] {
-  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-  const found: Import[] = [];
-  const add = (specifier: ts.Node | undefined, names: string[], type: boolean) => {
-    const to = specifier && ts.isStringLiteralLike(specifier) ? target(file, specifier.text, files) : "(a computed path)";
-    if (to) found.push({ to, names, type });
-  };
-  /** `{ a, type B }` is a value import of `a` and a type-only one of `B`. */
-  const addNamed = (specifier: ts.Node, elements: readonly (ts.ImportSpecifier | ts.ExportSpecifier)[], typeOnly: boolean, others: string[]) => {
-    const named = (type: boolean) => elements.filter((e) => (typeOnly || e.isTypeOnly) === type).map((e) => (e.propertyName ?? e.name).text);
-    const values = [...(typeOnly ? [] : others), ...named(false)];
-    const types = [...(typeOnly ? others : []), ...named(true)];
-    if (values.length) add(specifier, values, false);
-    if (types.length) add(specifier, types, true);
-  };
-  const walk = (node: ts.Node) => {
-    if (ts.isImportDeclaration(node)) {
-      const clause = node.importClause;
-      const typeOnly = clause?.isTypeOnly ?? false;
-      const others = clause?.name ? ["default"] : [];
-      if (!clause) add(node.moduleSpecifier, ["(everything)"], false);
-      else if (clause.namedBindings && ts.isNamespaceImport(clause.namedBindings)) add(node.moduleSpecifier, [...others, "*"], typeOnly);
-      else addNamed(node.moduleSpecifier, clause.namedBindings?.elements ?? [], typeOnly, others);
-    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
-      if (node.exportClause && ts.isNamedExports(node.exportClause)) addNamed(node.moduleSpecifier, node.exportClause.elements, node.isTypeOnly, []);
-      else add(node.moduleSpecifier, ["*"], node.isTypeOnly);
-    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      add(node.arguments[0], ["*"], false);
-    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
-      add(node.argument.literal, ["*"], true);
-    }
-    ts.forEachChild(node, walk);
-  };
-  walk(ts.createSourceFile(file, files[file], ts.ScriptTarget.Latest, true, kind));
-  return found;
-}
 
 /** The circles of value imports, each from its first file in the alphabet. Of circles that share files, at least one. */
 function circles(graph: Map<string, string[]>): string[] {

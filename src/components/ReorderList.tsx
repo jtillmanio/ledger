@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { comesBack, useArrival } from "@/components/HandOn";
 import Menu, { type MenuItem } from "@/components/Menu";
 import { useUndo } from "@/components/Undo";
 
@@ -14,6 +15,8 @@ const EDGE = 48;
 const MAX_STEP = 12;
 /** `focusNext`'s mark for the empty state. */
 const EMPTY = Symbol("empty");
+/** No `rest`: one array, so the effect that reads it isn't run again by a new one. */
+const NO_REST: string[] = [];
 
 /** A lifted row: where it was, the order it was lifted from, and the server's rows then (to see a refresh land mid-lift). */
 type Lift<R> = { id: string; from: number; before: R[]; rows: R[] };
@@ -66,6 +69,13 @@ export type MoveResult = { undo: () => Promise<void>; detail?: string };
 
 export const REORDER_HELP = "Space lifts a row, arrows move it, Space drops it, Esc cancels. The long-press and drag work too.";
 
+/** A row. When an Undo draws the whole list again (it had emptied), the row's ⋯ takes focus (6.106). */
+function Row({ arrival, ...props }: { arrival: string } & ComponentPropsWithoutRef<"li">) {
+  const ref = useRef<HTMLLIElement>(null);
+  useArrival(arrival, ref, ".rowmenu-btn");
+  return <li {...props} ref={ref} />;
+}
+
 /**
  * The reorder engine behind the comics Up next queue (task 1.10; mockup `queue`)
  * and each book quarter on the books Up next tab (task 1.9): the one row the
@@ -92,8 +102,9 @@ export const REORDER_HELP = "Space lifts a row, arrows move it, Space drops it, 
  * `remove` is optional: `run` writes the removal and answers its inverse. Its
  * item is red (`danger`) unless the caller says a removal is no loss (a shelf's
  * *Remove from shelf*, task 5.1b, keeps the book). After a removal focus goes
- * to the next row's ⋯ (the one before when it was last, else `empty`), and
- * after its Undo to the restored row's ⋯ (the UX floor, design § 10).
+ * to the next row's ⋯ (the one before when it was last, else `empty`, else
+ * `rest`), and after its Undo to the restored row's ⋯ (the UX floor, design
+ * § 10), also when the page draws the whole list again.
  * `empty`, when given, is drawn in place of the list once it has no rows.
  * `renderBody` draws what sits between the handle and the menu. `place` names a
  * row's place in its handle (*position 2 of 5*, or Top books' *rank 2*), and
@@ -103,7 +114,7 @@ export const REORDER_HELP = "Space lifts a row, arrows move it, Space drops it, 
  */
 export default function ReorderList<R extends ReorderRow>({
   rows, move: write, remove: removal, renderBody, scopeLabel = "", label, helpId = "dnd-help",
-  help = REORDER_HELP, helpHidden = false, place, marker, empty,
+  help = REORDER_HELP, helpHidden = false, place, marker, empty, rest = NO_REST,
 }: {
   rows: R[];
   move: (id: string, toOrdinal: number) => Promise<void | MoveResult>;
@@ -128,6 +139,8 @@ export default function ReorderList<R extends ReorderRow>({
   marker?: (index: number) => React.ReactNode;
   /** Drawn in place of the list when it has no rows (a removal took the last), and focused then. */
   empty?: React.ReactNode;
+  /** Selectors inside `main` for focus when a removal took the last row and there is no `empty`, in order. */
+  rest?: string[];
 }) {
   const router = useRouter();
   const undo = useUndo();
@@ -199,9 +212,12 @@ export default function ReorderList<R extends ReorderRow>({
     const target = focusNext.current;
     if (target === null) return;
     focusNext.current = null;
-    if (target === EMPTY) emptyEl.current?.focus();
-    else handles.current.get(target)?.closest("li")?.querySelector<HTMLElement>(".rowmenu-btn")?.focus();
-  }, [order]);
+    if (target === EMPTY) {
+      let to: HTMLElement | null = emptyEl.current;
+      for (const s of rest) to ??= document.querySelector<HTMLElement>(`main ${s}`);
+      to?.focus();
+    } else handles.current.get(target)?.closest("li")?.querySelector<HTMLElement>(".rowmenu-btn")?.focus();
+  }, [order, rest]);
 
   const n = order.length;
   const placeOf = (r: R, i: number) => (place ? place(r, i, n) : `position ${i + 1} of ${n}`);
@@ -274,6 +290,7 @@ export default function ReorderList<R extends ReorderRow>({
         label: removal.toast(name),
         undo: async () => {
           await inverse();
+          comesBack(`reorder:${helpId}:${id}`);
           focusNext.current = id;
           setOrder(before);
           router.refresh();
@@ -515,7 +532,8 @@ export default function ReorderList<R extends ReorderRow>({
           // task 5.33): no ⋯, rather than one that opens an empty menu.
           const offers = n > 1 || removal !== undefined;
           return (
-            <li key={r.id} className="qrow" data-lifted={lift?.id === r.id || undefined} data-marked={mark ? "" : undefined}>
+            <Row key={r.id} arrival={`reorder:${helpId}:${r.id}`} className="qrow" data-lifted={lift?.id === r.id || undefined}
+              data-marked={mark ? "" : undefined}>
               {mark}
               <button
                 type="button"
@@ -535,7 +553,7 @@ export default function ReorderList<R extends ReorderRow>({
               {offers && (
                 <Menu label={`More for ${r.title}${place ? `, ${place(r, i, n)}` : ""}`} className="rowmenu-btn" items={items(r, i)}>⋯</Menu>
               )}
-            </li>
+            </Row>
           );
         })}
       </ol>

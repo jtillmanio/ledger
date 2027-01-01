@@ -49,7 +49,7 @@ export default async function ParkedPage() {
 
   return (
     <main className="parked">
-      <h1>Parked</h1>
+      <h1 tabIndex={-1}>Parked</h1>
       <p className="lede parked-last">
         {review.reviewedOn ? `Last reviewed ${releaseDay(review.reviewedOn, now)}` : "Not reviewed yet"}
       </p>

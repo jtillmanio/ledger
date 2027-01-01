@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useImperativeHandle, useRef, type Ref } from "react";
+import { useId, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import type { SearchAnswer } from "@/app/api/metron/search/route";
 import Cover, { Pending } from "@/components/Cover";
+import { HandOnButton, type HandOnTo } from "@/components/HandOn";
 import { coverMonth, type SearchResult } from "@/lib/issue-search";
 import { send } from "@/lib/send";
 import { useSearch } from "@/lib/use-search";
@@ -12,6 +13,9 @@ export type IssueSearchHandle = {
   /** After an insert: the last search again (from the cache), so its rows read *already in this run*. */
   rerun: () => void;
 };
+
+/** *Try again* goes once it is pressed: the keyboard waits in the box, then goes to the first result (6.106). */
+const RETRY: HandOnTo = { kind: "search-retry", rest: ["#issue-q"] };
 
 /** `in 1 run · Thor Tales`, as the mockup has it; `in 3 runs` past one. */
 const runCount = (n: number, titles: string[]) =>
@@ -28,7 +32,8 @@ const runCount = (n: number, titles: string[]) =>
  * Loading, rate-limited and error are each a `role="status"` line, once per
  * request; rate-limited counts Metron's wait down, holds the search, and
  * retries once at 0. *Type it instead* always works, with the query carried
- * over.
+ * over. *Try again* pressed with the keyboard leaves focus in the box while the
+ * search is out, then on the first result's *Add*.
  * `initialQuery` pre-fills the field (an inbox note's text, task 1.4b) and
  * searches nothing until it is typed in or submitted.
  */
@@ -57,6 +62,15 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
   });
   const { q, state, left } = search;
   const waiting = left > 0;
+
+  // Try again was pressed with the keyboard, and its answer isn't in yet.
+  const again = useRef(false);
+  useLayoutEffect(() => {
+    if (state.phase === "loading" || !again.current) return;
+    again.current = false;
+    if (state.phase !== "answered" || state.answer.status !== "ok" || document.activeElement !== input.current) return;
+    document.querySelector<HTMLElement>(".res-add")?.focus();
+  }, [state]);
 
   useImperativeHandle(ref, () => ({
     rerun: () => {
@@ -93,7 +107,11 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
           ? "Metron isn't set up. Only your catalog was searched."
           : "Metron didn't respond."}</span>
         {!answer?.unconfigured && (
-          <button type="button" className="btn sec sm" onClick={() => search.run(state.phase === "failed" ? state.q : answered!.q)}>Try again</button>
+          <HandOnButton focusId={RETRY.kind} to={RETRY} className="btn sec sm" onClick={(e) => {
+            // `detail` is 0 for a key press: a mouse press leaves focus where you put it next.
+            again.current = e.detail === 0;
+            search.run(state.phase === "failed" ? state.q : answered!.q);
+          }}>Try again</HandOnButton>
         )}
         {typeInstead}
       </>
@@ -131,7 +149,10 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
         <label htmlFor="issue-q" className="add-label">Series and number</label>
         <div className="isearch-row">
           <input id="issue-q" ref={input} type="search" className="txt" enterKeyHint="search" autoComplete="off"
-            spellCheck={false} placeholder="thor 337-340" value={q} onChange={(e) => search.change(e.target.value)} />
+            spellCheck={false} placeholder="thor 337-340" value={q} onChange={(e) => {
+              again.current = false; // you are typing another search
+              search.change(e.target.value);
+            }} />
           <button type="submit" className="btn" aria-disabled={waiting || busySearching ? true : undefined}
             aria-describedby={waiting ? "search-wait" : undefined}>Search</button>
         </div>

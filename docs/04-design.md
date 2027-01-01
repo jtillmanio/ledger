@@ -642,7 +642,8 @@ the toast, so the sheet's buttons are never under it (D-144); Esc and Back both 
 place too (6.106): when a press made with the keyboard takes its own row away,
 focus goes to the next row's same control, else to the one before, else to the
 list's heading or tab, and Undo returns it to the row that came back; a mouse or
-finger press moves no focus (`src/components/HandOn.tsx`).
+finger press moves no focus (`src/components/HandOn.tsx`); a row's button it
+goes to is scrolled clear of the toast.
 
 **Figures in the mockups are sample data** (D-7). `design/mockups.html` wins on
 layout, wording and behaviour — never on a number. Every count, cost, capacity

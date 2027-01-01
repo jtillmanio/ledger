@@ -21,7 +21,7 @@ export default async function Comics({
 
   return (
     <main>
-      <h1>Runs</h1>
+      <h1 tabIndex={-1}>Runs</h1>
       {/* The Library's words (copy pass row 129): a filter that narrows the list keeps the whole list as its denominator. */}
       <p className="muted small mono">
         {runs.length === all.length ? `${all.length} shown` : `Showing ${runs.length} of ${all.length}.`}

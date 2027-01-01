@@ -3,10 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { HandOnButton, comesBack, type HandOnTo } from "@/components/HandOn";
 import { useUndo } from "@/components/Undo";
 import { send } from "@/lib/send";
 import { QUEUE_HREF } from "@/lib/status-tabs";
 
+/** Where focus goes when no row is left with the button (6.106): Status' tab, else the page's heading. */
+const REST = ['[role="tab"][aria-selected="true"]', "h1"];
+const ADD: HandOnTo = { kind: "queue-add", rest: REST };
+const TOP: HandOnTo = { kind: "queue-top", rest: REST };
 
 /**
  * One call to `/api/queue` (task 1.10). Resolves with the run's ordinal, and
@@ -24,7 +29,9 @@ export async function queueCall(
  * *+ Up next* (appends) and, with `top`, *Read next* (goes to the top): the run
  * detail offers both, a run-list row and a *Ready when you are* row offer the
  * first. A run already queued shows *In Up next · #N* instead, a link to the
- * queue. Adding pushes an undo entry whose inverse takes it off again.
+ * queue. Adding pushes an undo entry whose inverse takes it off again. A button
+ * pressed with the keyboard hands its place on as it goes, and its undo gives
+ * it back (`HandOn.tsx`).
  */
 export default function QueueButton({ runId, title, ordinal, top = false }: {
   runId: string; title: string; ordinal: number | null; top?: boolean;
@@ -45,6 +52,7 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
         label: `${title} in Up next`, detail: `#${placed}`,
         undo: async () => {
           await queueCall("DELETE", { runId });
+          comesBack(`${(where === "top" ? TOP : ADD).kind}:${runId}`);
           setAt(null);
           router.refresh();
         },
@@ -66,15 +74,15 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
   }
   return (
     <span className="queue-verbs">
-      <button type="button" className="btn sec sm" aria-disabled={busy || undefined}
-              aria-label={`Add ${title} to Up next`} onClick={() => !busy && void add("end")}>
+      <HandOnButton focusId={`${ADD.kind}:${runId}`} to={ADD} className="btn sec sm" aria-disabled={busy || undefined}
+                    aria-label={`Add ${title} to Up next`} onClick={() => !busy && void add("end")}>
         + Up next
-      </button>
+      </HandOnButton>
       {top && (
-        <button type="button" className="btn sec sm" aria-disabled={busy || undefined}
-                aria-label={`Read ${title} next`} onClick={() => !busy && void add("top")}>
+        <HandOnButton focusId={`${TOP.kind}:${runId}`} to={TOP} className="btn sec sm" aria-disabled={busy || undefined}
+                      aria-label={`Read ${title} next`} onClick={() => !busy && void add("top")}>
           Read next
-        </button>
+        </HandOnButton>
       )}
     </span>
   );

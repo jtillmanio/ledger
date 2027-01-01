@@ -92,6 +92,72 @@ test("typing thor 337-340 and pausing lists the catalog's row with its run count
   await screenshot(page, info, "issue-search-as-you-type");
 });
 
+// 6.106 (TASK-419): Try again goes once it is pressed; the keyboard waits in the box, then goes to the first result.
+
+/** Fails the next `times` searches, then lets them through. */
+async function failSearches(page: Page, times: number) {
+  let left = times;
+  await page.route("**/api/metron/search", (route) => (left-- > 0
+    ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+    : route.continue()));
+}
+
+const tryAgain = (page: Page) => page.getByRole("button", { name: "Try again", exact: true });
+const firstAdd = (page: Page) => page.getByRole("button", { name: `Add ${THOR_337.label}`, exact: true });
+
+/** The search entered, its first answer a failure. */
+async function failedSearch(page: Page) {
+  await page.goto(`/comics/${E2E_RUN_ID}/add`);
+  await hydrated(box(page));
+  await box(page).fill("thor 337-340");
+  await page.keyboard.press("Enter");
+  await expect(tryAgain(page)).toBeVisible();
+}
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function pressTryAgain(page: Page) {
+  await tryAgain(page).focus();
+  await page.keyboard.press("Enter");
+}
+
+test("after Try again focus is on the first result, or on the search box when it fails again (6.106, AC-4)", { tag: "@at-w390-light" }, async ({ page }) => {
+  await failSearches(page, 1);
+  await failedSearch(page);
+  await pressTryAgain(page);
+  await expect(firstAdd(page)).toBeFocused();
+
+  await page.unroute("**/api/metron/search");
+  await failSearches(page, 2);
+  await failedSearch(page);
+  await pressTryAgain(page);
+  // The second failure: Try again is drawn again, and focus stays in the box.
+  await expect(tryAgain(page)).toBeVisible();
+  await expect(box(page)).toBeFocused();
+  await pressTryAgain(page);
+  await expect(firstAdd(page)).toBeFocused();
+});
+
+test("a mouse press on Try again moves no focus and shows no ring (6.106, AC-5)", { tag: "@at-w390-light" }, async ({ page }) => {
+  await failSearches(page, 1);
+  await failedSearch(page);
+  await tryAgain(page).click();
+  await expect(firstAdd(page)).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+});
+
+test("the first result focus is handed to, at every width, light and dark (6.106, AC-5)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.unroute("**/api/metron/search");
+    await page.setViewportSize({ width, height });
+    await failSearches(page, 1);
+    await failedSearch(page);
+    await pressTryAgain(page);
+    await expect(firstAdd(page)).toBeFocused();
+    await screenshot(page, info, `6.106-add-issues-first-result-${width}`);
+  }
+});
+
 test("two characters ask nothing (AC-6)", async ({ page }) => {
   await page.goto(`/comics/${E2E_RUN_ID}/add`);
   await hydrated(box(page));

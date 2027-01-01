@@ -62,7 +62,7 @@ export default async function Inbox({ searchParams }: { searchParams?: Promise<{
       {carried && <CarriedNotice into={carried.into} moves={carried.moves} />}
       <div className="inbox-2up">
         <div>
-          <h1 className="t">Capture</h1>
+          <h1 className="t" tabIndex={-1}>Capture</h1>
           <p className="lede">Jot it now, sort it out later.</p>
           <Capture />
         </div>

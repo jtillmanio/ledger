@@ -3,10 +3,12 @@
 import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { flushSync } from "react-dom";
+import { HandOnButton } from "@/components/HandOn";
 import Sheet, { useSheetClose } from "@/components/Sheet";
 import { useUndo } from "@/components/Undo";
 import { useBookWrite } from "@/components/useBookWrite";
-import { KeptParked, useParkedRow } from "@/components/useParkedRow";
+import { BACK, KEEP, KeptParked, OFF, useParkedRow } from "@/components/useParkedRow";
 import { destinationOf, targetName, undoAdd, type Target } from "@/lib/book-add";
 import type { AddBooksResult, AddedEntry } from "@/db/book-add-writes";
 import { send } from "@/lib/send";
@@ -50,44 +52,53 @@ export default function ParkedRow({ book, midRead, children }: {
   book: ParkedRowBook; midRead: boolean; children: React.ReactNode;
 }) {
   const write = useBookWrite();
-  const { state, busy, problem, row, keep, leave, reopen, save } = useParkedRow(book.title);
+  const { state, busy, problem, keep, leave, reopen, save } = useParkedRow(book.title);
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
   const planned = useRef(false);
+  const ids = { keep: `${KEEP.kind}:${book.id}`, back: `${BACK.kind}:${book.id}`, off: `${OFF.kind}:${book.id}` };
   /** Pick it back up, or Unlisted: one status write through `useBookWrite`, as the Library's controls do. */
   const status = (to: "reading" | "unlisted") => save(async () => {
-    const done = await write({ bookId: book.id, status: to, name: book.title, was: "parked", onSaved: leave, onUndone: reopen });
+    const done = await write({
+      bookId: book.id, status: to, name: book.title, was: "parked", onSaved: leave,
+      onUndone: () => reopen(to === "reading" ? ids.back : ids.off),
+    });
     return "refused" in done ? `Not saved: ${done.refused}.` : null;
   });
 
-  /** The sheet has closed and given focus back to Plan…: a planned row now leaves, focus moving on first. */
+  /** The sheet has closed: a planned row now leaves. */
   function closed() {
-    setSheet(null);
-    if (!planned.current) return;
+    if (!planned.current) {
+      setSheet(null);
+      return;
+    }
     planned.current = false;
-    requestAnimationFrame(leave);
+    // The sheet goes now and gives focus back to Plan…, so the row's leaving can hand it on (6.106).
+    flushSync(() => setSheet(null));
+    leave();
   }
 
   if (state === "gone") return null;
   if (state === "kept") return <KeptParked name={book.title} />;
   return (
-    <article ref={row} className="row book-row parked-row">
+    <article className="row book-row parked-row">
       {children}
       <span className="parked-verbs">
-        <button type="button" className="btn sec sm" aria-label={`Keep parked: ${book.title}`} onClick={keep}>Keep parked</button>
+        <HandOnButton focusId={ids.keep} to={KEEP} className="btn sec sm" aria-label={`Keep parked: ${book.title}`}
+          onClick={() => keep(ids.keep)}>Keep parked</HandOnButton>
         {midRead ? (
-          <button type="button" className="btn sec sm" aria-label={`Pick it back up: ${book.title}`} aria-disabled={busy || undefined}
-            onClick={() => void status("reading")}>Pick it back up</button>
+          <HandOnButton focusId={ids.back} to={BACK} className="btn sec sm" aria-label={`Pick it back up: ${book.title}`}
+            aria-disabled={busy || undefined} onClick={() => void status("reading")}>Pick it back up</HandOnButton>
         ) : (
-          <button type="button" className="btn sec sm" aria-label={`Plan ${book.title}`} aria-haspopup="dialog"
-            onClick={(e) => setSheet(e.currentTarget)}>Plan…</button>
+          <HandOnButton focusId={ids.back} to={BACK} className="btn sec sm" aria-label={`Plan ${book.title}`} aria-haspopup="dialog"
+            onClick={(e) => setSheet(e.currentTarget)}>Plan…</HandOnButton>
         )}
-        <button type="button" className="btn sec sm" aria-label={`Unlisted: ${book.title}`} aria-disabled={busy || undefined}
-          onClick={() => void status("unlisted")}>Unlisted</button>
+        <HandOnButton focusId={ids.off} to={OFF} className="btn sec sm" aria-label={`Unlisted: ${book.title}`}
+          aria-disabled={busy || undefined} onClick={() => void status("unlisted")}>Unlisted</HandOnButton>
       </span>
       {problem && <span className="row-sub parked-problem" role="status">{problem}</span>}
       {sheet && (
         <Sheet heading={book.title} opener={sheet} onClose={closed}>
-          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={reopen} />
+          <PlanBody book={book} onPlanned={() => { planned.current = true; }} onUndone={() => reopen(ids.back)} />
         </Sheet>
       )}
     </article>

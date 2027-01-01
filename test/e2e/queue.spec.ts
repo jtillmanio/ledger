@@ -6,13 +6,15 @@
 // width, light and dark, under reduced motion and with touch; the checks that
 // need one width or a write of their own run once. This file seeds twelve runs
 // of its own and empties the queue after every test.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { FEEL, FEEL_MOTION, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
 
 // Writes or sets its own viewport: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
+/** ui.viewports in .claude/kit.json. */
+const VIEWPORTS = [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const;
 const LIST = "/comics/status?tab=next";
 const AXE = [
   "nested-interactive", "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-prohibited-attr",
@@ -403,5 +405,165 @@ test.describe("adding (AC-3)", () => {
     await fromDash.click();
     await expect(ready.locator("article", { hasText: name }).getByRole("link", { name: "In Up next · #4" })).toBeVisible();
     expect((await stored()).slice(0, 3)).toEqual([ids[5], ids[4], ids[6]].map((id, i) => `${id}:${i + 1}`));
+  });
+});
+
+// 6.106 (TASK-419): with the keyboard, a button that goes away hands focus on; Undo gives it back.
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  const undo = page.locator(".toast").getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+/** The accessible names of some buttons, in page order. */
+const namesOf = (buttons: Locator) => buttons.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")!));
+const button = (page: Page, name: string) => page.locator("main").getByRole("button", { name, exact: true });
+const upNextTab = (page: Page) => page.getByRole("tab", { name: /^Up next/ });
+
+test.describe("the keyboard's place (6.106)", () => {
+  test("+ Up next hands focus to the next row's same button, the last to the one before; Undo returns it (AC-1)", ONCE, async ({ page }) => {
+    await openList(page);
+    const adds = page.locator("#ready .queue-verbs button");
+    await hydrated(adds.first());
+    const names = await namesOf(adds);
+    expect(names.length).toBeGreaterThan(2);
+    /** The Ready row of the button named `name`. */
+    const rowOf = (name: string) => page.locator("#ready article", {
+      has: page.getByText(name.replace(/^Add (.*) to Up next$/, "$1"), { exact: true }),
+    });
+
+    for (const undo of [() => page.keyboard.press("Control+z"), () => undoByF6(page)]) {
+      await press(page, button(page, names[0]));
+      await expect(rowOf(names[0])).toHaveCount(0);
+      await expect(button(page, names[1])).toBeFocused();
+      // The place shows: a button's ring is its shadow (`--focus-ring`), which a row's own rule mustn't switch off.
+      await expect(button(page, names[1])).not.toHaveCSS("box-shadow", "none");
+      await undo();
+      await expect(button(page, names[0])).toBeFocused();
+    }
+
+    const last = names.length - 1;
+    await press(page, button(page, names[last]));
+    await expect(rowOf(names[last])).toHaveCount(0);
+    await expect(button(page, names[last - 1])).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(button(page, names[last])).toBeFocused();
+  });
+
+  test("with no row left, + Up next hands focus to the Up next tab (AC-1)", ONCE, async ({ page }) => {
+    await db((sql) => sql`INSERT INTO run_queue (user_id, run_id, ordinal)
+      SELECT ${E2E_USER}, id, row_number() OVER (ORDER BY id) FROM runs WHERE NOT placeholder AND id <> ${ids[0]}`);
+    await openList(page);
+    const add = button(page, `Add ${titleOf(ids[0])} to Up next`);
+    await press(page, add);
+    await expect(page.locator("#ready article")).toHaveCount(0);
+    await expect(upNextTab(page)).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(add).toBeFocused();
+  });
+
+  test("where the row stays, + Up next hands focus to the next row's button (AC-1)", ONCE, async ({ page }) => {
+    for (const [path, scope] of [["/comics/runs", "main"], ["/comics", ".dash-side"]] as const) {
+      await page.goto(path);
+      const adds = page.locator(scope).getByRole("button", { name: /^Add .* to Up next$/ });
+      await hydrated(adds.first());
+      // Read in page order before each press: the dashboard's ties have no fixed order.
+      const names = await namesOf(adds);
+      expect(names.length, path).toBeGreaterThan(2);
+      await press(page, button(page, names[1]));
+      await expect(button(page, names[2]), path).toBeFocused();
+      await page.keyboard.press("Control+z");
+      await expect(button(page, names[1]), path).toBeFocused();
+    }
+  });
+
+  test("on a run's page, + Up next and Read next hand focus to the heading; Undo returns to the one pressed (AC-1)", ONCE, async ({ page }) => {
+    const title = titleOf(ids[0]);
+    for (const name of [`Add ${title} to Up next`, `Read ${title} next`]) {
+      await page.goto(`/comics/${ids[0]}`);
+      await press(page, button(page, name));
+      await expect(page.getByRole("link", { name: "In Up next · #1" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+      await page.keyboard.press("Control+z");
+      await expect(button(page, name)).toBeFocused();
+    }
+  });
+
+  test("the last run off Your queue hands focus to the Up next tab; Undo gives it to the row's ⋯ (AC-1)", ONCE, async ({ page }) => {
+    await queue([ids[0]]);
+    await openList(page);
+    const more = page.getByRole("button", { name: `More for ${titleOf(ids[0])}` });
+
+    for (const undo of [() => page.keyboard.press("Control+z"), () => undoByF6(page)]) {
+      await press(page, more);
+      await expect(page.getByRole("menuitem", { name: "Remove from Up next" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#queue-head + .empty")).toBeVisible();
+      await expect(upNextTab(page)).toBeFocused();
+      await undo();
+      await expect(more).toBeFocused();
+      await expect.poll(stored).toEqual([`${ids[0]}:1`]);
+    }
+  });
+
+  test("a refused add or removal leaves focus where it was pressed (AC-1)", ONCE, async ({ page }) => {
+    await queue([ids[0]]);
+    await openList(page);
+    await page.route("**/api/queue", (route) => route.abort());
+    const retry = page.locator(".toast").getByRole("button", { name: "Retry" });
+
+    const add = page.locator("#ready .queue-verbs button").first();
+    await press(page, add);
+    await expect(retry).toBeVisible();
+    await expect(add).toBeFocused();
+
+    const more = page.getByRole("button", { name: `More for ${titleOf(ids[0])}` });
+    await press(page, more);
+    await expect(page.getByRole("menuitem", { name: "Remove from Up next" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".toast")).toContainText(`Couldn't remove ${titleOf(ids[0])}.`);
+    await expect(more).toBeFocused();
+  });
+
+  test("a mouse press on + Up next moves no focus, scrolls nothing and shows no ring (AC-5)", ONCE, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 400 });
+    await openList(page);
+    const add = page.locator("#ready .queue-verbs button").first();
+    await hydrated(add);
+    const name = (await add.getAttribute("aria-label"))!;
+    // A long tail, so losing a row can't move the page by itself; Your queue grows above the row, so no anchoring.
+    await page.addStyleTag({ content: "main{padding-bottom:1200px} *{overflow-anchor:none}" });
+    await add.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const at = await page.evaluate(() => scrollY);
+    await button(page, name).click();
+    await expect(button(page, name)).toHaveCount(0);
+    await expect(page.locator("#queue-head + .empty")).toHaveCount(0);
+    expect(await page.evaluate(() => scrollY)).toBe(at);
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    expect(await page.evaluate(() => document.querySelector(":focus-visible")?.outerHTML ?? null)).toBeNull();
+  });
+
+  test("the tab focus is handed to, at every width, light and dark (AC-5)", ONCE, async ({ page }, info) => {
+    for (const [width, height] of VIEWPORTS) {
+      await page.setViewportSize({ width, height });
+      await queue([ids[0]]);
+      await openList(page);
+      await press(page, page.getByRole("button", { name: `More for ${titleOf(ids[0])}` }));
+      await expect(page.getByRole("menuitem", { name: "Remove from Up next" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(upNextTab(page)).toBeFocused();
+      await screenshot(page, info, `6.106-status-last-run-${width}`);
+    }
   });
 });

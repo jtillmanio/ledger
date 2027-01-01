@@ -1,7 +1,7 @@
 ---
 id: TASK-419
 title: 6.106 A button that goes away hands the keyboard's place on (2 of 3) — comics, the Inbox and Parked
-status: Ready
+status: In progress
 depends_on: [TASK-418, TASK-371]
 size: M
 model: sonnet
@@ -72,6 +72,7 @@ _Found while planning; place them at close-out, and drop one that turns out wron
 - `test/headings-take-focus.test.ts` lists *Coming out* and *Collection* as waiting: take each out when its heading gets `tabIndex={-1}` → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - The last book off *Listen next* (`ListenNext.tsx`) leaves focus on nothing: pass `ReorderList`'s new `rest`, as `QueueList` does → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - *Retry* after a failed *Done reviewing* (`ParkedDone.tsx`) goes when pressed and takes the keyboard's place with it → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm`, `.slot-head .btn` and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws; write each as `:not(:focus-visible)`, as `.queue-verbs .btn` now is → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 
 ## Plan
 
@@ -262,6 +263,10 @@ Also run, unchanged: `test/hand-on.test.tsx`, `reorder-moves.test.tsx`, `add-iss
 - **Lint**, `react-hooks` with zero warnings: `rest` in the effect's deps, refs read only in effects and handlers.
 - **JS size.** Lighthouse is off now. `/comics/runs` and `/comics/status` gain the helper (about 1 kB before compression). A ceiling is raised only by a decision.
 - **TASK-391 and TASK-393** change `QueueButton.tsx` too, TASK-425 and TASK-263 the Inbox, TASK-234 Parked. All are open; whichever comes later rebases.
+
+### Revision, found in implementing
+
+The pictures showed no ring on the button focus was handed to: `.parked-verbs .btn` and `.queue-verbs .btn` set `box-shadow:none`, which switched the focus ring (`--focus-ring`) off since before this task. Both now reset the shadow only while not `:focus-visible` (`globals.css`, already in *Files*), and one assertion in each of `parked-review.spec.ts` and `queue.spec.ts` holds it (AC-5's UX floor). Seen to fail before.
 
 ### Judgment calls (for the PR)
 

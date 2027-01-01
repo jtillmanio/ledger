@@ -59,7 +59,7 @@ export default async function Watch({ searchParams }: { searchParams: Promise<Re
         <main>
           <header className="pagehead">
             <div className="titlerow">
-              <h1>Watch</h1>
+              <h1 tabIndex={-1}>Watch</h1>
               <span className="small muted">Films and shows, by the season.</span>
             </div>
             <HeaderVerbs />
