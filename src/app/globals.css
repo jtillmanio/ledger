@@ -2017,7 +2017,7 @@ textarea.txt:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .vcell-why{grid-column:1 / -1}
 .vm{font-size:.75rem;color:var(--muted);margin-top:.1875rem;line-height:1.45}
 .review .opts{margin-top:.5rem}
-.review .opts .opts{margin-top:0}   /* Search's radios, with Drop a button beside them (6.111) */
+.review .opts .opts{display:contents}   /* Search's radios, with Drop a button after the last of them (6.111) */
 .review .opts .opt{border-color:var(--faint-deco)}
 .review .switch{margin-top:.6875rem}
 .opts .opt.no:has(input:checked){background:var(--danger);border-color:var(--danger);color:var(--on-danger)}

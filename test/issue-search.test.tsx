@@ -336,6 +336,28 @@ describe("results (AC-2, AC-3, AC-6)", () => {
       expect(willBeAdded()).toBe("1 will be added");
     });
 
+    it("an answer that asks a second question waits for that one, and Drop forgets both", async () => {
+      const label = "Captin America #1";
+      answer = waitingFor(label);
+      render([...knownSeries, { title: "Captain America", years: [1968, 2004] }]);
+      await submit("captin america 1");
+      await add(label);
+      expect(resultRow(label).about).toBe("needs an answer: new series");
+      await pick(chosenRows()[0], "Use Captain America");
+      expect(resultRow(label)).toMatchObject({ text: "✓ Selected", about: "needs an answer: volume year" });
+      await pick(chosenRows()[0], "2004");
+      expect(resultRow(label).text).toBe("✓ Added");
+      // One Drop for the row, however many questions it has.
+      expect(chosenRows()[0].querySelectorAll('button[aria-label^="Drop"]')).toHaveLength(1);
+
+      await drop(label);
+      await add(label);
+      expect(resultRow(label).about).toBe("needs an answer: new series");
+      // The second answer went too, not only the first.
+      await pick(chosenRows()[0], "Use Captain America");
+      expect(resultRow(label)).toMatchObject({ text: "✓ Selected", about: "needs an answer: volume year" });
+    });
+
     it("a label the parser doesn't know says only that it needs an answer", async () => {
       answer = waitingFor("Thor (1966) #337.BU");
       render();

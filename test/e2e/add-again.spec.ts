@@ -5,7 +5,7 @@
 // says *Added* (AC-1, AC-4), with *Drop* to take it out (AC-5) and the UX floor
 // (AC-6). Metron's answer is seeded in metron_cache, as issue-search.spec.ts
 // does. This file removes what it makes.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
 
@@ -41,7 +41,7 @@ async function clean() {
   await withSql(async (sql) => {
     await sql`DELETE FROM run_issues WHERE run_id = ${RUN.id}`;
     await sql`DELETE FROM runs WHERE id = ${RUN.id}`;
-    await sql`DELETE FROM issues WHERE label LIKE 'E2E Again (%' OR label LIKE 'E2E Uncharted%'`;
+    await sql`DELETE FROM issues WHERE label LIKE 'E2E Again%' OR label LIKE 'E2E Uncharted%'`;
     await sql`DELETE FROM metron_cache WHERE key = ${KEY}`;
   });
 }
@@ -167,6 +167,29 @@ test("Drop with the keyboard hands focus to the next Drop, then the heading; a m
   await drop(page, NEW).click();
   await expect(add(page, NEW)).toHaveText("Add");
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test("Drop follows the last answer on its line when the answers take two (AC-6)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  // A series one letter from one you have: the question offers that one too, in a pill that fills the first line.
+  await withSql((sql) => sql`INSERT INTO issues (id, label) VALUES ('e2e-add-again-long', 'E2E Again and Again and Once More Again (2031) #1')`);
+  const label = "E2E Again and Again and Once More Agains (2031) #1";
+  await page.route("**/api/metron/search", (route) => route.fulfill({ json: {
+    query: "e2e agains 1", status: "ok", catalog: [], metron: [{
+      key: label.toLowerCase(), label, issueId: null, metronId: 990_426_005, coverDate: null, coverUrl: null,
+      runs: 0, runTitles: [], inThisRun: false, unparseable: false, idTaken: false }],
+  } }));
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/comics/${RUN.id}/add`);
+  await hydrated(box(page));
+  await box(page).fill("e2e agains 1");
+  await page.keyboard.press("Enter");
+  await add(page, label).click();
+  const answers = page.getByRole("radiogroup", { name: "Series, line 1", exact: true });
+  await expect(answers.getByRole("radio")).toHaveCount(3);
+  const top = async (l: Locator) => Math.round((await l.boundingBox())!.y);
+  expect(await top(answers.locator("label").last())).toBeGreaterThan(await top(answers.locator("label").first()));
+  expect(await top(drop(page, label))).toBe(await top(answers.locator("label").last()));
+  await screenshot(page, info, "6.111-add-issues-two-answers");
 });
 
 test("the waiting issue and its question meet the floor (AC-6)", FLOOR, async ({ page }, info) => {
