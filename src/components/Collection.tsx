@@ -52,7 +52,7 @@ export default function CollectionBody({ data, tab, format, page, today }: {
   return (
     <main className="cp">
       <div className="cp-head">
-        <h1>Collection</h1>
+        <h1 tabIndex={-1}>Collection</h1>
         {!empty && add("btn sec sm cp-add")}
       </div>
       <nav className="cp-tabs" aria-label="Collection">

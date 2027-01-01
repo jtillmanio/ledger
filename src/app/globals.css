@@ -650,7 +650,7 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 :root:has(.title-page .season-foot:focus-within){scroll-padding-bottom:0}
 /* A control the keyboard's place is handed to (6.106) scrolls clear of the Undo toast too, not only of the bar
    (--toast-clear is set by Undo.tsx only while a toast shows). */
-[data-hand-on]{scroll-margin-bottom:max(0px,calc(var(--toast-clear,0px) - var(--actionbar-h)))}
+[data-hand-on],[data-hand-on] button{scroll-margin-bottom:max(0px,calc(var(--toast-clear,0px) - var(--actionbar-h)))}
 /* A label that doesn't fit ends in an ellipsis; the button keeps the whole of it as its name. */
 .verb-text,.mark-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -1079,7 +1079,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 .status-line{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.375rem}
 .status-line .status-toggle{margin-top:0}
 /* A search result's *Start reading* (task 5.30): 44px on the phone, 32px from the tablet up, as *Got it* (5.7). */
-.status-line .start-reading{min-height:44px;box-shadow:none}
+.status-line .start-reading{min-height:44px}
+.status-line .start-reading:not(:focus-visible){box-shadow:none}
 @media (min-width:768px){ .status-line .start-reading{min-height:32px} }
 /* The listen glyph (task 1.23): the text's own colour and size, beside the status. */
 .ico.listen{width:1.125em;height:1.125em;vertical-align:-.1875em}
@@ -1602,7 +1603,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 .pf-panel .menu .find{position:sticky;top:0;z-index:1;width:100%;box-sizing:border-box;margin:0 0 .25rem}
 .pf-force{display:flex;flex-wrap:wrap;align-items:center;gap:.375rem;margin-top:.625rem}
 .pf-force .chip{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-ink)}
-.pf-quiet{min-height:44px;padding:0 .25rem;border-color:transparent;background:none;box-shadow:none;color:var(--brand-ink);font-weight:500}
+.pf-quiet{min-height:44px;padding:0 .25rem;border-color:transparent;background:none;color:var(--brand-ink);font-weight:500}
+.pf-quiet:not(:focus-visible){box-shadow:none}
 .pf-n{margin:.375rem 0 0;font-family:var(--mono);font-size:.75rem;color:var(--muted)}
 .pf-n:empty{margin:0}
 .pf-none{margin-top:.625rem;padding:.75rem;border:1px solid var(--rule);border-radius:var(--r-lg);background:var(--raise);
@@ -2435,7 +2437,8 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 /* A waiting entry's two answers (task 4.6): grey buttons that wrap at 360px, the chosen one outlined in --brand; 44px on the phone, 24px or more above. */
 .cdecide{margin-top:.375rem}
 .cdecide-row{display:flex;flex-wrap:wrap;gap:.5rem}
-.cdecide .btn{min-height:24px;box-shadow:none}
+.cdecide .btn{min-height:24px}
+.cdecide .btn:not(:focus-visible){box-shadow:none}
 .cdecide .btn[aria-pressed="true"]{color:var(--brand-ink);border-color:var(--brand);font-weight:700}
 .cdecide .btn[aria-disabled="true"]{cursor:progress}
 .cdecided{margin:.25rem 0 0;min-height:1.125rem;font-size:.8125rem;color:var(--ink-2)}
@@ -2569,7 +2572,8 @@ a.row:focus-visible,.row:has(.row-link:focus-visible){box-shadow:var(--focus-rin
 h2.group-head{margin:2.25rem 0 .75rem}
 .slot-head .n,h2.group-head .n{font-size:.6875rem;font-weight:500;letter-spacing:0;color:var(--muted)}
 .slot-head .grow{flex:1}
-.slot-head .btn{min-height:32px;padding:0 .75rem;font-size:.8125rem;font-weight:500;box-shadow:none;border-color:var(--rule-2)}
+.slot-head .btn{min-height:32px;padding:0 .75rem;font-size:.8125rem;font-weight:500;border-color:var(--rule-2)}
+.slot-head .btn:not(:focus-visible){box-shadow:none}
 .slot-head .pager{display:inline-flex;gap:.5rem;margin-right:.25rem}
 .slot-head .pg{width:32px;padding:0;font-size:1rem;line-height:1}
 .slate,.shelf-slot .empty,#queue-head + .empty{padding:1rem;border-radius:var(--r-lg);background:var(--raise);color:var(--ink-2)}
@@ -2604,7 +2608,8 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .shelf .card-meta{font-size:.6875rem;line-height:.875rem;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf .bdg,.qmeta .bdg,.row-verbs .bdg{align-self:flex-start;font-family:var(--mono)}
-.shelf .start{min-height:44px;margin-top:2px;box-shadow:none;border-color:var(--rule-2)}   /* the shelf's primary verb: a 44px target */
+.shelf .start{min-height:44px;margin-top:2px;border-color:var(--rule-2)}   /* the shelf's primary verb: a 44px target */
+.shelf .start:not(:focus-visible){box-shadow:none}
 .bdg.out{background:var(--surface);box-shadow:inset 0 0 0 1px var(--ready)}
 
 /* *+ Up next* / *Read next*, or *In Up next · #N* once queued. */
@@ -2637,7 +2642,10 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .rel-row .rb{flex:1;min-width:0;overflow-wrap:anywhere}
 .rel-got{display:flex;flex-direction:column;align-items:flex-end;gap:.25rem;flex:0 0 auto;max-width:45%}
 .rel-verbs{display:flex;align-items:center;gap:.125rem}
-.rel-got .btn{min-height:44px;min-width:4rem;box-shadow:none}
+/* The span that hands the ⋯'s place on (6.106) takes the button's size, and no line of its own. */
+.rel-verbs > span[data-hand-on],.cp-list .row > span[data-hand-on]{display:flex;flex:none}
+.rel-got .btn{min-height:44px;min-width:4rem}
+.rel-got .btn:not(:focus-visible){box-shadow:none}
 .rel-got .row-sub{text-align:right;margin-top:0}
 .rel-row .menu .opt{min-height:44px}
 @media (min-width:768px){ .rel-got .btn{min-height:32px} .rel-row .menu .opt{min-height:36px} }
@@ -2810,7 +2818,8 @@ h2.group-head{margin:2.25rem 0 .75rem}
 /* The author and where the book belongs wraps, never ellipsised (task 2.2j, D-134); the words stay whole beside it. */
 .qmeta .qplace{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .qmeta .qwords{flex:none}
-.qrow .btn.sm{flex:0 0 auto;min-height:32px;box-shadow:none}
+.qrow .btn.sm{flex:0 0 auto;min-height:32px}
+.qrow .btn.sm:not(:focus-visible){box-shadow:none}
 .drag{flex:0 0 auto;width:44px;min-height:44px;display:grid;place-items:center;border:0;border-radius:var(--r-md);
   background:none;color:var(--muted);font:inherit;font-size:1rem;letter-spacing:-.15em;cursor:grab;
   touch-action:none;-webkit-touch-callout:none;user-select:none}

@@ -98,6 +98,29 @@ async function open(page: Page, path: string) {
   await expect(page.getByRole("tablist", { name: "Status" })).toBeVisible();
 }
 
+test("6.106 AC-1: the only queued book removed by keyboard leaves focus on the tab, and Undo on its ⋯", ONCE, async ({ page }) => {
+  await db(async (sql) => {
+    await sql`DELETE FROM listen_queue`;
+    await sql`INSERT INTO listen_queue (book_id, position) VALUES (${ONE.id}, 1)`;
+  });
+  try {
+    await open(page, "/books/status?tab=next");
+    const dots = listenNext(page).getByRole("button", { name: `More for ${ONE.title}` });
+    await hydrated(dots);
+    await dots.focus();
+    await page.keyboard.press("Enter");
+    const remove = page.getByRole("menuitem", { name: "Remove from Listen next" });
+    await expect(remove).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(listenNext(page)).toHaveCount(0);
+    await expect(tab(page, "Up next")).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(dots).toBeFocused();
+  } finally {
+    await resetQueue();
+  }
+});
+
 test("Up next lists Listen next in queue order, after the plan, and each tab's count equals its rows (AC-1)", ONCE, async ({ page }) => {
   await open(page, "/books/status?tab=next");
   const heads = panel(page).getByRole("heading", { level: 2 });

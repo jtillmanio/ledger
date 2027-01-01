@@ -8,7 +8,7 @@
 //
 // Each project seeds its own series, so the two widths' writes never meet: *A Collection Saga (<project>)*, five
 // books, 1 to 3 owned on paper, 4 wanted on paper, 5 a gap. The name sorts it onto the first page.
-import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, computedStyle, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, screenshot, tokenColour } from "./helpers";
 
@@ -158,4 +158,194 @@ test("the page meets the floor in both themes: axe, contrast, no overflow, 44px 
   await expect(page.locator(".cp-row").first()).toBeVisible();
   await expectNoAxeViolations(page, AXE);
   await screenshot(page, info, "collection-want");
+});
+
+// --- 6.106 (TASK-420): with the keyboard, a row that leaves Collection hands focus on; Undo gives it back -------------
+
+// Writes: runs once, in w390-light.
+const ONCE = { tag: "@at-w390-light" };
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+/** Remove from a wanted row's ⋯, by keyboard: the menu opens on its one item. */
+async function removeByKeys(page: Page, title: string) {
+  await press(page, more(page, title));
+  await expect(page.getByRole("menuitem", { name: "Remove" })).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+/** The toast's Undo, reached with F6 (D-116). */
+async function undoByF6(page: Page) {
+  const undo = page.locator(".toast").getByRole("button", { name: "Undo" });
+  await expect(undo).toBeVisible();
+  await page.keyboard.press("F6");
+  await expect(undo).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+const got = (page: Page, title: string) => page.getByRole("button", { name: `Got it: ${title}`, exact: true });
+const more = (page: Page, title: string) => page.getByRole("button", { name: `More for ${title}`, exact: true });
+const h1 = (page: Page) => page.getByRole("heading", { level: 1, name: "Collection" });
+const sagaHead = (page: Page, name: string) => page.locator(".cp-list h2").getByRole("link", { name, exact: true });
+
+/** A second series with one wanted copy, listed straight after the saga on *Want*. */
+async function withSecond(s: ReturnType<typeof saga>, run: (book: { id: string; title: string; series: string }) => Promise<void>) {
+  const book = { id: `${s.id}-second`, title: `Sixth Bell ${s.id}`, series: `${s.name} II` };
+  const drop = () => withSql(async (sql) => {
+    await sql`DELETE FROM books WHERE id = ${book.id}`;
+    await sql`DELETE FROM book_series WHERE id = ${book.id}`;
+  });
+  await drop();
+  try {
+    await withSql(async (sql) => {
+      await sql`INSERT INTO book_series (id, name) VALUES (${book.id}, ${book.series})`;
+      await sql`INSERT INTO books (id, title, series_id, series_position) VALUES (${book.id}, ${book.title}, ${book.id}, 1)`;
+      await sql`INSERT INTO book_copies (book_id, format, state) VALUES (${book.id}, 'physical', 'want')`;
+    });
+    await run(book);
+  } finally {
+    await drop();
+  }
+}
+
+test("6.106 AC-1: on Want, Got it and Remove hand focus to the next row's same control, across the series heading; Undo returns it", ONCE, async ({ page }, info) => {
+  const s = saga(info);
+  const fourth = s.books[3].title;
+  await withSecond(s, async (next) => {
+    await page.goto("/books/collection");
+    await press(page, got(page, fourth));
+    await expect(got(page, fourth)).toHaveCount(0);
+    await expect(got(page, next.title)).toBeFocused();
+    // The server's redraw drops the series' heading: focus stays.
+    await expect(sagaHead(page, s.name)).toHaveCount(0);
+    await expect(got(page, next.title)).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(got(page, fourth)).toBeFocused();
+
+    await removeByKeys(page, fourth);
+    await expect(sagaHead(page, s.name)).toHaveCount(0);
+    await expect(more(page, next.title)).toBeFocused();
+    await page.keyboard.press("Control+z");
+    await expect(more(page, fourth)).toBeFocused();
+
+    // The last row's: the one before.
+    await press(page, got(page, next.title));
+    await expect(got(page, fourth)).toBeFocused();
+    await undoByF6(page);
+    await expect(got(page, next.title)).toBeFocused();
+  });
+});
+
+test("6.106 AC-1: on Own, Got it and Want it with no other row hand focus to the heading; Undo returns it", ONCE, async ({ page }, info) => {
+  const s = saga(info);
+  const [fourth, fifth] = [s.books[3].title, s.books[4].title];
+  await page.goto("/books/collection?tab=own&format=paper");
+  const op = page.getByRole("button", { name: new RegExp(`^${s.name.replace(/[()]/g, "\\$&")}, \\d of 5`) });
+  await press(page, op);
+  await expect(op).toHaveAttribute("aria-expanded", "true");
+
+  const wantIt = page.getByRole("button", { name: `Want it: ${fifth} on paper` });
+  await press(page, wantIt);
+  await expect(wantIt).toHaveCount(0);
+  await expect(h1(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(wantIt).toBeFocused();
+
+  await press(page, got(page, fourth));
+  await expect(got(page, fourth)).toHaveCount(0);
+  await expect(h1(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(got(page, fourth)).toBeFocused();
+
+  // *Both* draws *Want it* as a menu.
+  await page.goto("/books/collection?tab=own");
+  await press(page, op);
+  const menu = page.getByRole("button", { name: `Want it: ${fifth}`, exact: true });
+  await press(page, menu);
+  await expect(page.getByRole("menuitem", { name: "On paper" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect(h1(page)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(menu).toBeFocused();
+});
+
+for (const failure of ["refused", "not sent"] as const) {
+  test(`6.106 AC-4: a Got it ${failure} puts the row back with focus on its Got it`, ONCE, async ({ page }, info) => {
+    const s = saga(info);
+    const fourth = s.books[3].title;
+    await page.route("**/api/books/owned", (route) => (failure === "refused"
+      ? route.fulfill({ status: 409, json: { error: "Refused for the test" } })
+      : route.abort()));
+    const attempt = async () => {
+      await page.goto("/books/collection");
+      await press(page, got(page, fourth));
+      await expect(page.locator(".toast")).toContainText(failure === "refused" ? "Refused for the test" : "Couldn't save");
+      await expect(got(page, fourth)).toBeFocused();
+    };
+    await withSecond(s, attempt);
+    // Alone on the tab, where focus had only the heading to go to.
+    await attempt();
+  });
+}
+
+test("6.106 AC-5: the last book gone from Collection puts focus on the heading, and Undo on the row that came back", ONCE, async ({ page }, info) => {
+  const fourth = saga(info).books[3].title;
+  await page.goto("/books/collection");
+  for (const take of [
+    { press: () => press(page, got(page, fourth)), control: got(page, fourth), undo: () => page.keyboard.press("Control+z") },
+    { press: () => removeByKeys(page, fourth), control: more(page, fourth), undo: () => undoByF6(page) },
+  ]) {
+    await take.press();
+    // The server's redraw draws the empty tab: the heading is still the focused one after it.
+    await expect(page.locator(".slate")).toBeVisible();
+    await expect(h1(page)).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(tab(page, "Want")).toBeFocused();
+    await take.undo();
+    await expect(take.control).toBeFocused();
+  }
+});
+
+test("6.106: a mouse press on Got it moves focus nowhere", ONCE, async ({ page }, info) => {
+  const s = saga(info);
+  await withSecond(s, async (next) => {
+    await page.goto("/books/collection");
+    const first = got(page, s.books[3].title);
+    await hydrated(first);
+    await first.click();
+    await expect(page.locator(".toast")).toBeVisible();
+    await expect(sagaHead(page, s.name)).toHaveCount(0);
+    await expect(got(page, next.title)).toBeVisible();
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  });
+});
+
+test("6.106 AC-6: Collection after a keyboard Got it, with a next row and with none, at each viewport width", ONCE, async ({ page }, info) => {
+  test.slow(); // twelve rounds of checks and screenshots
+  const s = saga(info);
+  await withSecond(s, async (next) => {
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await withSql((sql) => sql`UPDATE book_copies SET state = 'want' WHERE book_id IN (${s.books[3].id}, ${next.id})`);
+      await page.setViewportSize({ width, height });
+      await page.goto("/books/collection");
+      await press(page, got(page, s.books[3].title));
+      await expect(got(page, next.title)).toBeFocused();
+      await expect(sagaHead(page, s.name)).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, `6.106-collection-handed-on-${width}`);
+      await press(page, got(page, next.title));
+      await expect(page.locator(".slate")).toBeVisible();
+      await expect(h1(page)).toBeFocused();
+      await expectNoHorizontalScroll(page);
+      await expectNoAxeViolations(page, AXE);
+      await screenshot(page, info, `6.106-collection-none-left-${width}`);
+    }
+  });
 });

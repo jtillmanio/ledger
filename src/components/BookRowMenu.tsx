@@ -1,8 +1,9 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { comesBack, oncePerPress, useHandOn, type HandOnTo } from "@/components/HandOn";
 import Menu, { type MenuItem } from "@/components/Menu";
 import { COPIES_ID, OWNED_COPY, useOwnedToggle, type OwnedCopy } from "@/components/OwnedToggles";
 import { useQueueListen } from "@/lib/listen-queue";
@@ -14,6 +15,9 @@ const FollowSheet = dynamic(() => import("@/components/FollowSheet"), { ssr: fal
 const PlanPickerSheet = dynamic(() => import("@/components/PlanPicker"), { ssr: false });
 
 export type { OwnedCopy };
+
+/** A row's `⋯`, which the next row's takes over from when the row leaves the list (6.106). */
+export const MORE: HandOnTo = { kind: "book-more", rest: ['[role="tab"][aria-selected="true"]', "h1"] };
 
 /**
  * A Library row's `⋯` (task 2.2c; mockup `follow`), named *More for <title>*,
@@ -49,14 +53,14 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], co
 }) {
   const router = useRouter();
   const queueListen = useQueueListen();
-  const wrap = useRef<HTMLSpanElement>(null);
+  const wrap = useHandOn<HTMLSpanElement>(`${MORE.kind}:${bookId}`, MORE);
   const [title, setTitle] = useState("this book");
   const [open, setOpen] = useState<{ sheet: "follow" | "plan"; opener: HTMLButtonElement } | null>(null);
 
   useLayoutEffect(() => {
     const shown = wrap.current?.closest(".book-row")?.querySelector(".row-title")?.textContent;
     if (shown) setTitle(shown);
-  }, []);
+  }, [wrap]);
 
   // What you own: the one toggle the book sheet uses too (task 3.5b).
   const { have, toggle } = useOwnedToggle(bookId, owned, title);
@@ -85,12 +89,15 @@ export default function BookRowMenu({ bookId, status = "to_read", owned = [], co
   ];
 
   return (
-    <span ref={wrap} className="row-more">
+    <span ref={wrap} className="row-more" data-hand-on={MORE.kind} onKeyDown={oncePerPress}>
       <Menu label={`More for ${title}`} className="row-more-btn" items={items}>
         ⋯
       </Menu>
       {open?.sheet === "follow" && <FollowSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)} />}
-      {open?.sheet === "plan" && <PlanPickerSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)} />}
+      {open?.sheet === "plan" && (
+        <PlanPickerSheet bookId={bookId} title={title} opener={open.opener} onClose={() => setOpen(null)}
+          onUndone={() => comesBack(`${MORE.kind}:${bookId}`)} />
+      )}
     </span>
   );
 }

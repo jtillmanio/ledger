@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import BookPlace from "@/components/BookPlace";
+import { comesBack, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import QuarterPaceLine from "@/components/QuarterPaceLine";
 import { PlanSheetButton } from "@/components/PlanSheet";
 import { bookHref } from "@/components/StatusBookRow";
@@ -21,6 +22,9 @@ export function rowWords(row: Pick<PlanRow, "words" | "estimated">): string {
 }
 
 const books = (n: number) => `${n} ${n === 1 ? "book" : "books"}`;
+
+/** With no row left in the quarter, its heading takes focus (6.106). */
+const MOVE: HandOnTo = { kind: "plan-move", rest: [".plan-open h2", "h1"] };
 
 /** A quarter as the page draws it: `opensOn` is set while it is closed (task 5.34); the dashboard's figures carry none. */
 type Quarter = PeriodCapacity & Partial<Opens>;
@@ -78,12 +82,17 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
 
   const { ahead, earlier } = quarterGroups(quarters, focus, current);
 
-  // The pace line goes under the quarter it is about (task 5.27), whichever way that quarter is drawn.
-  const drawQuarter = (cap: Quarter) => (
-    pace && cap.period === pace.period
-      ? <div key={cap.period} className="plan-paced">{quarterBlock(cap)}<QuarterPaceLine pace={pace} /></div>
-      : quarterBlock(cap)
-  );
+  // The pace line goes under the quarter it is about (task 5.27), whichever way that quarter is drawn. Every quarter
+  // has the same wrapper, so a line that comes or goes redraws none of the rows, and focus stays on them (6.106).
+  const drawQuarter = (cap: Quarter) => {
+    const paced = pace?.period === cap.period ? pace : null;
+    return (
+      <div key={cap.period} className={paced ? "plan-paced" : undefined}>
+        {quarterBlock(cap)}
+        {paced && <QuarterPaceLine pace={paced} />}
+      </div>
+    );
+  };
 
   const quarterBlock = (cap: Quarter) => {
     const n = cap.quarter ?? 0;
@@ -166,8 +175,8 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
                     })} />
                   </span>
                 </span>
-                <button type="button" className="btn sec sm plan-move" aria-label={`Move ${r.title}`}
-                  onClick={(e) => setMoving({ row: r, opener: e.currentTarget })}>Move</button>
+                <HandOnButton focusId={`${MOVE.kind}:${r.id}`} to={MOVE} className="btn sec sm plan-move" aria-label={`Move ${r.title}`}
+                  onClick={(e) => setMoving({ row: r, opener: e.currentTarget })}>Move</HandOnButton>
               </li>
             ))}
           </ul>
@@ -199,7 +208,10 @@ export default function PlanQuarterRows({ quarters, rows, unplanned = [], focus,
           {suggest && <PlanSheetButton target={suggest} className="btn sec sm plan-suggest">Suggest</PlanSheetButton>}
         </div>
       )}
-      {moving && <PlanPickerSheet bookId={moving.row.id} title={moving.row.title} opener={moving.opener} onClose={() => setMoving(null)} />}
+      {moving && (
+        <PlanPickerSheet bookId={moving.row.id} title={moving.row.title} opener={moving.opener} onClose={() => setMoving(null)}
+          onUndone={() => comesBack(`${MOVE.kind}:${moving.row.id}`)} />
+      )}
     </section>
   );
 }

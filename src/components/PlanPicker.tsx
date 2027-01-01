@@ -244,12 +244,14 @@ function openAt(from: string | undefined, first: number): { top: number | null; 
  * its undo (`DELETE /api/plan`, which refuses when the book has moved on), refreshes the page and
  * closes the sheet. A failed move leaves the sheet open with a neutral line.
  */
-export default function PlanPickerSheet({ bookId, title, opener, onClose }: {
+export default function PlanPickerSheet({ bookId, title, opener, onClose, onUndone }: {
   bookId: string; title: string; opener: HTMLElement | null; onClose: () => void;
+  /** Called once an Undo of the move is answered, before the page is read again. */
+  onUndone?: () => void;
 }) {
   return (
     <Sheet heading={title} opener={opener} onClose={onClose}>
-      <MoveBody bookId={bookId} title={title} />
+      <MoveBody bookId={bookId} title={title} onUndone={onUndone} />
     </Sheet>
   );
 }
@@ -259,7 +261,7 @@ export default function PlanPickerSheet({ bookId, title, opener, onClose }: {
  * `POST /api/plan`, pushes the undo, refreshes the page and closes that sheet. `PlanPickerSheet` is it under
  * its own sheet; the rail's list sheet (task 2.3) swaps it into the sheet it already has open.
  */
-export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
+export function MoveBody({ bookId, title, onUndone }: { bookId: string; title: string; onUndone?: () => void }) {
   const close = useSheetClose();
   const router = useRouter();
   const { push } = useUndo();
@@ -297,6 +299,7 @@ export function MoveBody({ bookId, title }: { bookId: string; title: string }) {
         detail: title,
         undo: async () => {
           await undoMove(sent.move);
+          onUndone?.();
           router.refresh();
         },
       });

@@ -7,7 +7,7 @@
 //
 // The fixture is one book far past any quarter (5M words) planned in the quarter you're in, so it warns on any
 // day of any quarter at any pace Settings allows; it, and any keep, is removed after each test.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { paceText } from "../../src/lib/plan-rail";
@@ -184,4 +184,41 @@ test("a quarter that isn't the one you're in never draws the line, on either scr
   // The loaded quarters (their open one), not the skeleton's.
   await expect(page.locator(".plan-quarters .plan-open")).toHaveCount(1);
   await expect(page.locator(".quarter-pace")).toHaveCount(0);
+});
+
+// --- 6.106 (TASK-420): the line that clears as a book leaves doesn't take the keyboard's place with it ---
+
+/** A press made with the keyboard: `locator.click()` is a mouse press, which moves no focus. */
+async function press(page: Page, button: Locator) {
+  await hydrated(button);
+  await button.focus();
+  await page.keyboard.press("Enter");
+}
+
+test("6.106 AC-3: a move that clears the warning leaves focus on the next Move; Undo brings the line and the moved book's Move back", { tag: "@at-w390-light" }, async ({ page }) => {
+  await planBig(PERIOD);
+  // Two books small enough to fit the quarter's last day, so the warning goes with the big one.
+  await withSql(async (sql) => {
+    for (const n of [1, 2]) {
+      const id = `e2e-pace-small-${n}`;
+      await sql`INSERT INTO books (id, title, word_count, word_count_source) VALUES (${id}, ${`E2E Pace Small ${n}`}, 100, 'stated')`;
+      await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, ${id}, 'to_read')`;
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal)
+        SELECT ${E2E_USER}, ${id}, ${PERIOD}, COALESCE(MAX(ordinal), 0) + 1 FROM reading_plan WHERE user_id = ${E2E_USER} AND period = ${PERIOD}`;
+    }
+  });
+  const big = `E2E Pace ${PERIOD}`;
+  const move = (title: string) => page.getByRole("button", { name: `Move ${title}`, exact: true });
+
+  await page.goto("/books/plan");
+  await expect(planLine(page)).toHaveCount(1);
+  await press(page, move(big));
+  const sheet = page.getByRole("dialog", { name: big });
+  await press(page, sheet.getByRole("button", { name: "Someday", exact: true }));
+  await press(page, sheet.getByRole("button", { name: "Move to Someday", exact: true }));
+  await expect(page.locator(".quarter-pace")).toHaveCount(0);
+  await expect(move("E2E Pace Small 1")).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(planLine(page)).toHaveCount(1);
+  await expect(move(big)).toBeFocused();
 });

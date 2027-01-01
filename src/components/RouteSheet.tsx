@@ -75,7 +75,7 @@ export function SheetHeading({ className, children }: { className?: string; chil
     const at = document.activeElement;
     if (!at || at === document.body || !el.closest('[role="dialog"]')?.contains(at)) el.focus();
   }, [id]);
-  if (!id) return <h1 className={className}>{children}</h1>;
+  if (!id) return <h1 className={className} tabIndex={-1}>{children}</h1>;
   return <h2 ref={ref} id={id} tabIndex={-1} data-sheet-heading className={className}>{children}</h2>;
 }
 

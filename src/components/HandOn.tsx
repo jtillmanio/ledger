@@ -120,7 +120,7 @@ export function useHandOn<T extends HTMLElement>(id: string, to: HandOnTo) {
 }
 
 /** A held Enter would go on to act on the row focus lands on next. */
-const oncePerPress = (e: KeyboardEvent) => {
+export const oncePerPress = (e: KeyboardEvent) => {
   if (e.repeat && e.key === "Enter") e.preventDefault();
 };
 

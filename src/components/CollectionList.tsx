@@ -1,10 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { authorHref, seriesHref } from "@/components/BookPlace";
 import { RowCover, bookInitials } from "@/components/Cover";
+import { comesBack, HandOn, HandOnButton, type HandOnTo } from "@/components/HandOn";
 import Menu from "@/components/Menu";
 import { CopyRefused, OWNED_COPY, sendCopies, undoCopy } from "@/components/OwnedToggles";
 import { bookHref } from "@/components/StatusBookRow";
@@ -13,6 +14,11 @@ import type { CollectionBook, CollectionSeries } from "@/db/collection-queries";
 import type { CopyChange, CopyState, OwnedFormat } from "@/db/book-copy-writes";
 import type { CollectionFormat } from "@/lib/collection";
 import { releaseDay } from "@/lib/format";
+
+/** The rows' controls; with no other row's left, the page's heading takes focus (6.106). */
+const GOT: HandOnTo = { kind: "cp-got", rest: ["h1"] };
+const MORE: HandOnTo = { kind: "cp-more", rest: ["h1"] };
+const WANT: HandOnTo = { kind: "cp-want", rest: ["h1"] };
 
 type Copy = CollectionBook["copies"][number];
 /** A copy this page changed and the server hasn't drawn yet: its new state, null once it is gone. */
@@ -84,8 +90,7 @@ const Title = ({ book }: { book: CollectionBook }) => (
  *
  * *Want*: each wanted copy, under its series' name (a link to the series) and then *Not in a series*, with its format,
  * its name and, while the book isn't out, its release date. **Got it** makes the copy owned and the `⋯`'s *Remove*
- * (grey, never `--danger`) takes it off; either hides the row at once, focus moving to the same control on the next
- * row, and its toast's Undo brings it back.
+ * (grey, never `--danger`) takes it off; either hides the row at once, and its toast's Undo brings it back.
  *
  * *Own*: each series with its count in words, *3 of 5 on paper* (never a meter: green is read, not owned), which is
  * the button that opens it in place to all its books in order; a book you lack is a gap with a dashed cover, *Want
@@ -96,6 +101,9 @@ const Title = ({ book }: { book: CollectionBook }) => (
  * refusal says the route's words), and its toast's Undo sends back the change it answered. The page refreshes after
  * each, since *Got it* on a named copy can take away an unnamed one too (D-260); a refresh that changes what the
  * server draws drops this page's own changes.
+ *
+ * When a press made with the keyboard takes its own button away, focus goes to the next row's same button, else the
+ * one before, else the heading, and an Undo or a failed write brings it back (6.106, `HandOn`).
  */
 export default function CollectionList({ tab, format, series, loose, today }: {
   tab: CopyState; format: CollectionFormat; series: CollectionSeries[]; loose: CollectionBook[]; today: string;
@@ -121,43 +129,34 @@ export default function CollectionList({ tab, format, series, loose, today }: {
   const drop = (id: number) => setOverrides((m) => { const n = new Map(m); n.delete(id); return n; });
 
   /**
-   * The same kind of control on the next wanted row, else the one before, else the heading: never the body. Found
-   * while the row is still drawn (it hides at once), and focused by what this answers, once the write has.
-   */
-  function handOffFocus(copyId: number, selector: string) {
-    const all = [...document.querySelectorAll<HTMLButtonElement>(`.cp-row ${selector}`)];
-    const at = all.findIndex((el) => el.closest<HTMLElement>(".cp-row")!.dataset.copy === String(copyId));
-    const near = [...all.slice(at + 1), ...all.slice(0, Math.max(at, 0)).reverse()];
-    return () => (near.find((el) => el.isConnected) ?? document.querySelector<HTMLElement>("h1"))?.focus();
-  }
-
-  /**
    * One write, shown first as `after`: the toast on success, with an Undo that puts `before` back; on failure the
    * copy as it was and the route's words, or *Couldn't save* with *Retry*.
    */
   async function write(book: CollectionBook, request: { method: "POST" | "PATCH"; body: unknown }, show: {
     after: (change: CopyChange) => Override; before: Override | null; pending?: Override; label: string; detail?: string;
-    /** Called before the row changes; what it answers moves the focus once the write has saved. */
-    focus?: () => () => void;
+    /** The pressed button: it takes focus again when an Undo or a failed write draws it. */
+    back: string;
   }) {
-    const focus = show.focus?.();
     if (show.pending) set(show.pending);
     try {
       const { change } = await sendCopies<{ change: CopyChange }>(request.method, request.body);
-      focus?.();
       set(show.after(change));
       router.refresh();
       push({
         label: show.label, detail: show.detail,
         undo: async () => {
           await undoCopy(change);
+          comesBack(show.back);
           if (show.before) set(show.before);
           else drop(change.kind === "rename" ? change.copyId : change.copy.id);
           router.refresh();
         },
       });
     } catch (e) {
-      if (show.pending) drop(show.pending.copy.id);
+      if (show.pending) {
+        comesBack(show.back);
+        drop(show.pending.copy.id);
+      }
       if (e instanceof CopyRefused) {
         notify(e.message);
         router.refresh();
@@ -167,10 +166,6 @@ export default function CollectionList({ tab, format, series, loose, today }: {
     }
   }
 
-  /** Focus after a write that leaves the row in place on *Own*: the book's title, since its button went. */
-  const focusBook = (bookId: string) => () => () =>
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-book="${CSS.escape(bookId)}"] .rt a`)?.focus());
-
   function got(book: CollectionBook, c: Copy) {
     const bare = bareOf(c);
     void write(book, { method: "PATCH", body: { copyId: c.id, got: true } }, {
@@ -178,7 +173,7 @@ export default function CollectionList({ tab, format, series, loose, today }: {
       after: () => ({ bookId: book.id, copy: bare, state: "own" }),
       before: { bookId: book.id, copy: bare, state: "want" },
       label: `Got it: ${book.title}`, detail: OWNED_COPY[c.format].owned,
-      focus: tab === "want" ? () => handOffFocus(c.id, ".cp-got") : focusBook(book.id),
+      back: `${GOT.kind}:${c.id}`,
     });
   }
 
@@ -189,7 +184,7 @@ export default function CollectionList({ tab, format, series, loose, today }: {
       after: () => ({ bookId: book.id, copy: bare, state: null }),
       before: { bookId: book.id, copy: bare, state: "want" },
       label: `Removed: ${book.title}`, detail: UNWANTED[c.format],
-      focus: tab === "want" ? () => handOffFocus(c.id, ".row-more-btn") : focusBook(book.id),
+      back: `${MORE.kind}:${c.id}`,
     });
   }
 
@@ -202,7 +197,7 @@ export default function CollectionList({ tab, format, series, loose, today }: {
       },
       before: null,
       label: WANTS[f], detail: book.title,
-      focus: () => () => requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-book="${CSS.escape(book.id)}"] .cp-got`)?.focus()),
+      back: `${WANT.kind}:${book.id}`,
     });
   }
 
@@ -211,12 +206,15 @@ export default function CollectionList({ tab, format, series, loose, today }: {
     const which = several ? `, ${SHORT[c.format].toLowerCase()}${c.name ? ` (${c.name})` : ""}` : "";
     return (
       <>
-        <button type="button" className="btn sm cp-got" aria-label={`Got it: ${book.title}${which}`} onClick={() => got(book, c)}>
+        <HandOnButton focusId={`${GOT.kind}:${c.id}`} to={GOT} className="btn sm cp-got" aria-label={`Got it: ${book.title}${which}`}
+          onClick={() => got(book, c)}>
           Got it
-        </button>
-        <Menu label={`More for ${book.title}${which}`} className="row-more-btn" items={[{ label: "Remove", onSelect: () => remove(book, c) }]}>
-          &#8943;
-        </Menu>
+        </HandOnButton>
+        <HandOn focusId={`${MORE.kind}:${c.id}`} to={MORE}>
+          <Menu label={`More for ${book.title}${which}`} className="row-more-btn" items={[{ label: "Remove", onSelect: () => remove(book, c) }]}>
+            &#8943;
+          </Menu>
+        </HandOn>
       </>
     );
   }
@@ -251,10 +249,13 @@ export default function CollectionList({ tab, format, series, loose, today }: {
         {groups.map((g) => {
           const rows = g.books.flatMap((b) => wantedRows(b, g.position));
           if (rows.length === 0) return null;
-          return [
-            <h2 key={`h-${g.key}`} className="ghead">{g.head} <span className="n mono">{rows.length}</span></h2>,
-            ...rows,
-          ];
+          // A fragment per group, so a group that goes redraws no other group's rows, and focus stays on them.
+          return (
+            <Fragment key={g.key}>
+              <h2 className="ghead">{g.head} <span className="n mono">{rows.length}</span></h2>
+              {rows}
+            </Fragment>
+          );
         })}
       </div>
     );
@@ -322,17 +323,19 @@ export default function CollectionList({ tab, format, series, loose, today }: {
                     <div className="rs">{lead}{state === "want" ? [...new Set(wanted.map((c) => WANTED[c.format]))].join(" · ") : "Not owned"}</div>
                   </div>
                   {state === "want" ? verbs(book, wanted[0], false) : format === "both" ? (
-                    <Menu label={`Want it: ${book.title}`} className="btn sec sm cp-want" items={[
-                      { label: "On paper", onSelect: () => want(book, "physical") },
-                      { label: "The audiobook", onSelect: () => want(book, "audio") },
-                    ]}>
-                      Want it
-                    </Menu>
+                    <HandOn focusId={`${WANT.kind}:${book.id}`} to={WANT}>
+                      <Menu label={`Want it: ${book.title}`} className="btn sec sm cp-want" items={[
+                        { label: "On paper", onSelect: () => want(book, "physical") },
+                        { label: "The audiobook", onSelect: () => want(book, "audio") },
+                      ]}>
+                        Want it
+                      </Menu>
+                    </HandOn>
                   ) : (
-                    <button type="button" className="btn sec sm cp-want" aria-label={`Want it: ${book.title} ${WANT_ON[format]}`}
-                      onClick={() => want(book, format)}>
+                    <HandOnButton focusId={`${WANT.kind}:${book.id}`} to={WANT} className="btn sec sm cp-want"
+                      aria-label={`Want it: ${book.title} ${WANT_ON[format]}`} onClick={() => want(book, format)}>
                       Want it
-                    </button>
+                    </HandOnButton>
                   )}
                 </li>
               );

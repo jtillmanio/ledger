@@ -59,10 +59,19 @@ export default async function ComingOutPage({ searchParams }: {
   // The Eastern day as a moment, so "this year" in a row's date is the Eastern one (task 1.16).
   const now = new Date(`${day}T12:00:00Z`);
 
+  // The empty and the full page start with the same elements, so the redraw after the last row keeps the heading,
+  // and the focus a *Got it* just handed it (6.106).
+  const head = (
+    <div className="rel-head">
+      <h1 tabIndex={-1}>Coming out</h1>
+      {rows.length > 0 && <AddBooksButton target={COMING_OUT} label="Add a book" className="btn sec sm rel-add" />}
+    </div>
+  );
+
   if (rows.length === 0) {
     return (
       <main>
-        <h1>Coming out</h1>
+        {head}
         <EmptySlate title="Nothing coming out"
           action={<AddBooksButton target={COMING_OUT} label="Add a book" className="btn sm rel-add" />}>
           Books that aren&apos;t out yet appear here. Tap Got it when you have one to move it to your list.
@@ -73,10 +82,7 @@ export default async function ComingOutPage({ searchParams }: {
 
   return (
     <main>
-      <div className="rel-head">
-        <h1>Coming out</h1>
-        <AddBooksButton target={COMING_OUT} label="Add a book" className="btn sec sm rel-add" />
-      </div>
+      {head}
       <div className="filters list-sort" role="group" aria-label="Order">
         <BookListSort base="/books/releases" list="releases" order={sort} />
       </div>

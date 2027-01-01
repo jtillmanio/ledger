@@ -5,9 +5,6 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { SRC, importsOf, parse } from "./db-source";
 
-/** Pages still waiting for their heading (TASK-420, *Coming out* and *Collection*). */
-const WAITING = ["src/app/books/collection/page.tsx", "src/app/books/releases/page.tsx"];
-
 /** A selector that ends on a heading: `"h1"`, `"main h1"`, `".plan-page h1"`. */
 const HEADING = /(?:^|\s)h1$/;
 
@@ -44,19 +41,30 @@ function headings(file: string): boolean[] {
 const pages = Object.keys(SRC).filter((f) => /^src\/app\/(?:.*\/)?page\.tsx$/.test(f));
 const sending = pages.filter((page) => reaches(page).some(looksUpAHeading));
 
+/** A page with no `<h1>` of its own draws it in a component it uses: the nearest level of imports that has any. */
+function drawnBy(page: string): boolean[] {
+  const seen = new Set([page]);
+  let level = [page];
+  while (level.length) {
+    const found = level.flatMap(headings);
+    if (found.length) return found;
+    level = level.flatMap(imported).filter((f) => !seen.has(f) && seen.add(f));
+  }
+  return [];
+}
+
 describe("a page that sends focus to its heading has one that can take it (6.106)", () => {
   it("every such page's h1 has tabIndex={-1}", () => {
     const pagesWithout = sending.filter((page) => {
-      const own = headings(page);
-      // A page with no `<h1>` of its own draws it in a component it uses.
-      const drawn = own.length ? own : imported(page).flatMap(headings);
+      const drawn = drawnBy(page);
       return drawn.length === 0 || drawn.includes(false);
     });
-    expect(pagesWithout.sort()).toEqual(WAITING);
+    expect(pagesWithout.sort()).toEqual([]);
   });
 
   it("the pages are found: without them the test above would pass on nothing", () => {
-    for (const page of ["parked", "inbox", "comics/status", "comics/runs", "watch"]) {
+    const found = ["parked", "inbox", "comics/status", "comics/runs", "watch", "books/list", "books/releases", "books/collection"];
+    for (const page of found) {
       expect(sending).toContain(`src/app/${page}/page.tsx`);
     }
   });

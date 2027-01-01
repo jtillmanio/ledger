@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import BatchSheet, { type Upcoming } from "@/components/BatchSheet";
 import { initialFinish } from "@/components/FinishDate";
-import { returning, useHandOn, type HandOnTo } from "@/components/HandOn";
+import { comesBack, returning, useHandOn, type HandOnTo } from "@/components/HandOn";
 import MarkButton from "@/components/MarkButton";
 import type { RangeChoice } from "@/components/RangeSheet";
 import { useUndo } from "@/components/Undo";
@@ -86,15 +86,13 @@ export const LOG_WAITS = "Logging pages arrives with sessions (2.1b)";
 let refocus: "finish" | "start" | null = null;
 
 /** Focus `el` if a write or an undo just swapped the verbs, and it is the one on screen. */
-function useRefocus(kind: "finish" | "start") {
-  const el = useRef<HTMLButtonElement>(null);
+function useRefocus(kind: "finish" | "start", el: React.RefObject<HTMLButtonElement | null>) {
   useEffect(() => {
     if (refocus === kind && el.current && el.current.getClientRects().length > 0) {
       refocus = null;
       el.current.focus();
     }
   });
-  return el;
 }
 
 /**
@@ -105,7 +103,7 @@ function useRefocus(kind: "finish" | "start") {
  * so focus lands on the verb that replaces it.
  */
 export function useBookVerb(args: Omit<Parameters<ReturnType<typeof useBookWrite>>[0], "onSaved" | "onUndone">,
-  focus: { saved: "finish" | "start"; undone: "finish" | "start" }) {
+  focus: { saved?: "finish" | "start"; undone?: "finish" | "start"; back?: string }) {
   const write = useBookWrite();
   const { fail } = useUndo();
   const busy = useRef(false);
@@ -116,8 +114,12 @@ export function useBookVerb(args: Omit<Parameters<ReturnType<typeof useBookWrite
     try {
       const done = await write({
         ...args,
-        onSaved: () => { refocus = focus.saved; },
-        onUndone: () => { refocus = focus.undone; busy.current = false; },
+        onSaved: () => { if (focus.saved) refocus = focus.saved; },
+        onUndone: () => {
+          if (focus.undone) refocus = focus.undone;
+          if (focus.back) comesBack(focus.back);
+          busy.current = false;
+        },
       });
       if ("refused" in done) failed(`Not saved: ${done.refused}.`);
     } catch {
@@ -127,15 +129,23 @@ export function useBookVerb(args: Omit<Parameters<ReturnType<typeof useBookWrite
   return run;
 }
 
-/** *✓ finished* / *Finished it*: the book in hand, finished today (Eastern, exact) in one tap (Q4). */
-function FinishVerb({ book, label }: { book: BookRef & { status: "reading" | "listening" }; label: string }) {
-  const el = useRefocus("finish");
+/** The finished book's button goes with it: focus goes to what the same bar offers next (6.106). */
+const FINISH_BAR: HandOnTo = { kind: "books-finish-bar", rest: [".actionbar .btn:not([aria-disabled])", "h1"] };
+const FINISH_HEADER: HandOnTo = { kind: "books-finish-header", rest: [".headverbs .btn:not([aria-disabled])", "h1"] };
+
+/** *✓ finished* / *Finished it*: the book in hand, finished today (Eastern, exact) in one tap (Q4). The bar and the
+ * header each draw one, so each has its own kind. */
+function FinishVerb({ book, label, where }: { book: BookRef & { status: "reading" | "listening" }; label: string; where: "bar" | "header" }) {
+  const to = where === "bar" ? FINISH_BAR : FINISH_HEADER;
+  const id = `${to.kind}:${book.id}`;
+  const el = useHandOn<HTMLButtonElement>(id, to);
+  useRefocus("finish", el);
   const run = useBookVerb(
     { bookId: book.id, status: "read", name: book.title, was: book.status, finish: initialFinish(null) },
-    { saved: "start", undone: "finish" },
+    { back: id },
   );
   return (
-    <button type="button" ref={el} className="btn sec" aria-label={`Finished ${book.title}`}
+    <button type="button" ref={el} className="btn sec" aria-label={`Finished ${book.title}`} data-hand-on={to.kind}
       onClick={() => void run()} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
       <span className="verb-text">{label}</span>
     </button>
@@ -145,7 +155,8 @@ function FinishVerb({ book, label }: { book: BookRef & { status: "reading" | "li
 /** *Start {title}* between books: the top of the plan, to Reading, with Undo. Named in full. A planned reread (task
  * 5.32) is Read, so the same write is 1.5's *Read again* and its toast says *Was read*. */
 function StartVerb({ book }: { book: NextBook }) {
-  const el = useRefocus("start");
+  const el = useRef<HTMLButtonElement>(null);
+  useRefocus("start", el);
   const run = useBookVerb({ bookId: book.id, status: "reading", name: book.title, was: book.status }, { saved: "finish", undone: "start" });
   const label = `Start ${book.title}`;
   return (
@@ -256,7 +267,7 @@ export function VerbsProvider({ config, refresh = () => {}, children }: {
         if (config.book) {
           return {
             primary: <Waiting label={header ? "Log pages" : "Log progress"} reason={LOG_WAITS} />,
-            second: <FinishVerb key={config.book.id} book={config.book} label={header ? "Finished it" : "✓ finished"} />,
+            second: <FinishVerb key={config.book.id} book={config.book} label={header ? "Finished it" : "✓ finished"} where={where} />,
             third: null,
           };
         }
