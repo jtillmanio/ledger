@@ -2494,6 +2494,8 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
   .btn:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--brand-ink)}
   .btn.sec:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise);color:var(--ink)}
   .btn.dg:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--danger);color:var(--on-danger)}
+  /* its words are --brand-ink already, so a plain button's hover would hide them */
+  .btn.pf-quiet:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise)}
   .iconbtn:not([aria-disabled="true"]):hover{background:var(--sunk);color:var(--ink)}
   .chip:not([aria-disabled="true"]):not([aria-pressed="true"]):not([aria-current="true"]):hover{background:var(--raise);color:var(--ink)}
   .seg button:not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--raise);color:var(--ink)}

@@ -134,6 +134,8 @@ _Filled by /implement-task. One line per round._
 - UI R1 PASS (phone-390, desktop-1280, one dark screen), with one minor point: *Drop* took a line of its own when the question had more than one answer → fixed in `globals.css`, with a browser test at 1280.
 - Spec R2 (the close-out) CHANGES: that browser test also passed without the fix, since both answers fitted on one line → rewritten with a longer series so the answers take two lines, and seen failing on the old rule. R3 APPROVE.
 - Verify R2 PASS (the same chain, and `add-again.spec.ts`).
+- CI R2 FAIL (`plan-sheet.spec.ts:988`, w390-light): a fault already on `main`, seen only when the mouse rested on *Make a recipe*. A quiet button (`.pf-quiet`) hovered to the colour of its own words → its own hover in `globals.css`, with a browser test that hovers it and fails on the old rule.
+- Verify R3 PASS (the same chain, `add-again.spec.ts` and `plan-sheet.spec.ts`).
 
 ## Blocked
 
@@ -141,7 +143,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 2
+- Verify rounds: 3
 - Review rounds: 3
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
