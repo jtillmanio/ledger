@@ -1,7 +1,7 @@
 ---
 id: TASK-390
 title: 6.84 A page that can't load, or isn't there, says so and can be tried again (2 of 2) — the error and not-found pages that are missing
-status: In progress
+status: Done
 depends_on: [TASK-389]
 size: M
 model: sonnet
@@ -37,7 +37,7 @@ A dashboard that can't read its data, or an address that doesn't exist, keeps th
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 `npm test` presses *Try again* on every `error.tsx` under `src/app` and fails
 for one that doesn't call `retry`; it also fails for a page with no error page
@@ -46,10 +46,10 @@ read made to fail, `/comics`, `/books` and `/inbox` each keep the navigation and
 show *Couldn't load …* and *Try again*, which brings the page back once the read
 works; a wrong address, and a run that doesn't exist, show the app's own page
 with one link back; axe passes.
-- [ ] AC-2: `npm test` lists every `page.tsx` under `src/app` with no `error.tsx` at or above it, and passes only when that list is empty but for pages excused by name.
-- [ ] AC-3: Given a wrong address inside comics (`/comics/nope`) and one outside every medium (`/nope`), then each answers 404 with the app's navigation, one `<h1>`, a `<main>`, and one link that opens a dashboard.
-- [ ] AC-4: Given `/comics` whose read fails, then the thumb bar or sidebar is still there and its *Books* link works.
-- [ ] AC-5: The new pages meet the UX floor (`docs/04-design.md` § 10): the page's own background in both themes, text contrast, a real button or link 24px or taller, nothing red; screenshots at each `ui.viewports` width.
+- [x] AC-2: `npm test` lists every `page.tsx` under `src/app` with no `error.tsx` at or above it, and passes only when that list is empty but for pages excused by name.
+- [x] AC-3: Given a wrong address inside comics (`/comics/nope`) and one outside every medium (`/nope`), then each answers 404 with the app's navigation, one `<h1>`, a `<main>`, and one link that opens a dashboard.
+- [x] AC-4: Given `/comics` whose read fails, then the thumb bar or sidebar is still there and its *Books* link works.
+- [x] AC-5: The new pages meet the UX floor (`docs/04-design.md` § 10): the page's own background in both themes, text contrast, a real button or link 24px or taller, nothing red; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -71,6 +71,10 @@ with one link back; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- The tab's title over the not-found page differs by address: *Ledger* at `/comics/nope`, *Add issues · Ledger* at `/comics/nope/add` (seen on `next dev`; could be done in 6.84) → docs/tasks/TASK-404-item-names.md § Context
+- A `loading.tsx` at `src/app/comics/` or above would put a missing run's status back to 200, which matters to the move of the loading blocks → docs/tasks/TASK-423-own-loading-blocks.md § Context
+- From an address that matches no route (`/nope`), a link reloads the whole document, the navigation's links too (seen on `next dev`, not checked on a build) → not tracked: the link still works and no criterion asks for more; said in the PR's Judgment calls
 
 ## Plan
 
@@ -226,6 +230,7 @@ No frame in `design/mockups.html` changes: neither page is drawn there, and the 
 - Inbox's failure in the test comes from a date the page can't draw, not from the query.
 - On a phone, AC-4's way to Books is the top bar's medium button: the thumb bar is part of the dashboard that failed, and goes with it, as on Watch's error page.
 - Settings' failure in the test comes from a Calibre sync dated in a year the page can't draw.
+- From an address that matches no route (`/nope`), the link back and the navigation's links load the whole page afresh; from a missing run they don't. Left so: the only way round it is a catch-all route.
 
 ## Review log
 
@@ -235,6 +240,8 @@ _Filled by /implement-task. One line per round._
 - Build (2027-01-01): tests first, on the old code 7 vitest tests and two files failed, and 5 of the 7 browser tests (the other two are TASK-389's). After the change: tsc clean; 7 vitest files PASS (204 tests); `error-pages.spec.ts` 7 PASS on `next dev` and on a production build; the not-found tests of the six changed specs 7 PASS.
 - Verify R1 PASS (tsc, lint, `test:no-e2e`: 297 files, 7,973 tests).
 - Schema R1 APPROVE | Spec R1 CHANGES (AC-5: Settings' error page had no browser check) → `/settings` added to the spec (9 PASS); no file under `src/` changed.
+- Verify R2 PASS (the same totals) | Spec R2 APPROVE | Audit R1 PASS.
+- UI R1 (`next dev`, 390 and 1280px, read-only): every check passed but one observation, that from `/nope` a link reloads the whole document. No criterion asks otherwise (AC-3: one link that opens a dashboard), so no code changed: it is a judgment call. The plan's "without a reload" holds from a missing run, which is where the spec counts it.
 
 ## Blocked
 
@@ -242,7 +249,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 2
+- First-pass AC FAILs: 1 (AC-5: Settings' error page had no browser check)
+- Plan revisions after approval: 1 (Settings' error page in the browser spec)

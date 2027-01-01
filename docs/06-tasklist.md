@@ -748,7 +748,7 @@ with the task that first reads it.
 | ✅ | 6.81 → TASK-386 | The comics mark is written in `src/db` | S | _From the architecture review (AR-8, D-282); Check proposed_ | 6.79 |
 | ✅ | 6.82 → TASK-387, TASK-388 | Each medium owns its part of `/progress` | M | _From the architecture review (AR-6, D-282); best before TASK-244; Check proposed_ | 6.80 |
 | ✅ | 6.83 → TASK-441 | What the split's tests found is cleared up | S | _From 6.79 (TASK-374, PR #657); Check proposed_ | 6.79, 6.80 |
-|  | 6.84 → TASK-389, TASK-390 | A page that can't load, or isn't there, says so and can be tried again | M | _From the screen audit (batch A: SA-01, SA-02, SA-92); Check proposed_ | — |
+| ✅ | 6.84 → TASK-389, TASK-390 | A page that can't load, or isn't there, says so and can be tried again | M | _From the screen audit (batch A: SA-01, SA-02, SA-92); Check proposed_ | — |
 |  | 6.85 → TASK-391, TASK-392 | Small faults on the comics screens | M | _From the screen audit (batch B: SA-03 to SA-08, SA-10, SA-61 to SA-64); Check proposed_ | — |
 |  | 6.86 → TASK-393 | A button answers to the words on it | M | _From the screen audit (batch C: SA-09, SA-59) and L-12's name half; Check proposed_ | — |
 |  | 6.87 → TASK-396 | Books controls say what is so | S | _From the screen audit (batch E: SA-13, SA-14, SA-16); Check proposed_ | — |

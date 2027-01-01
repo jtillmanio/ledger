@@ -26,6 +26,7 @@ A reload or a bookmark shows the shape of the page you asked for from the first 
 - **Pattern to follow:** `src/app/comics/(dash)/`, a route group that holds the dashboard's `page.tsx` and `loading.tsx`, so the address is unchanged (1.8c). `test/loading-states.test.tsx` holds it for comics alone; make it walk `src/app`.
 - **More than eight files, on purpose:** each is moved with `git mv` and only its import paths change. Splitting it would leave half the app on the old rule.
 - **An `error.tsx` is the other way round:** one above a page is wanted. Leave `watch/error.tsx` and the like where they are, and `books/error.tsx` and `settings/error.tsx` once TASK-390 adds them.
+- *From TASK-390 (6.84, PR #757):* `src/app/comics/[runId]/layout.tsx` answers 404 for a run that doesn't exist only because it sits above every loading boundary on that path. Moving `[runId]/loading.tsx` into a group under it is fine; a `loading.tsx` at `src/app/comics/` or `src/app/` would put the status back to 200. `test/e2e/error-pages.spec.ts` checks the status.
 - What else names these paths: tests that import a page, `test/ci-scope.test.ts` and its map of paths to areas, the intercepted routes in `@modal/`, and links in the docs.
 - Before or with TASK-330 to TASK-332, which compare each skeleton with its screen and import these files.
 - Read the route groups and `loading.js` pages in `node_modules/next/dist/docs/` first.
