@@ -36,6 +36,7 @@ On the books screens, planning, finishing or moving one book after another needs
 - *From TASK-419 (6.106, PR #749):* *Retry* after a failed *Done reviewing* (`ParkedDone.tsx`) goes when pressed and takes the keyboard's place with it.
 - *From TASK-419 (6.106, PR #749):* flat buttons show no focus ring. `.rel-got .btn`, `.qrow .btn.sm` (comics' *Start* in *Your queue* too), `.slot-head .btn` (the comics dashboard's *All N* too) and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws; write each as `:not(:focus-visible)`, as `.queue-verbs .btn` now is.
 - *From TASK-419 (6.106, PR #749):* a page read again after a write can draw something above the list and push the handed-on button off a phone's screen. Where a books write does that, scroll it back as `QueueButton.tsx` does.
+- *From TASK-419 (6.106, PR #749):* at 1024px and up, a full-page screenshot of a page taller than the window makes Chromium drop the emulated width for an instant, and a render then redraws the Plan rail as the sheet and back, losing its filters. It failed CI once, in `test/e2e/plan-sheet.spec.ts`'s 5.58 AC-6, which now makes the window hold the page for each shot. A spec of yours that shoots the rail and goes on using it does the same.
 
 ## Acceptance criteria
 

@@ -72,6 +72,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 - *Retry* after a failed *Done reviewing* (`ParkedDone.tsx`) goes when pressed and takes the keyboard's place with it → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm`, `.slot-head .btn` and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - A page read again after a write can draw something above a list and push the handed-on button off a phone's screen → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- A full-page screenshot at 1024px and up can redraw the Plan rail as the sheet and back, losing its filters (CI R2; other specs shoot the rail the same way) → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - On a phone, *+ Up next* is 34px tall, where TASK-401's AC-3 takes it to be 44px already (seen in the UI walk) → `docs/tasks/TASK-401-titles-get-the-width.md` § Context
 - On a phone, a queue row's ⋯ is 32×32 and the search *Add* 34px tall (seen in the UI walk) → `docs/tasks/TASK-412-shared-small-faults.md` § Context
 
@@ -288,6 +289,7 @@ _Filled by /implement-task. One line per round._
 - 2026-12-31, plan check (an agent that didn't write the plan), against `a3601ddf`: holds with corrections. Settled in the text: *Plan…*'s sheet is taken off before its row leaves (a race lost focus in 6 of 48 runs); the toast test presses NEW's button; the Status mouse test turns scroll anchoring off; three "fails before" claims corrected; what the toast rule leaves out, and the mouse removal of the last queued run, are named as judgment calls. Level 3 holds; nothing on *Owner merges*; no question for the owner.
 - 2026-12-31, implementation. Verify R1 PASS (typecheck, lint, every suite but the browser one; four browser specs 58/58). Spec R1 APPROVE. Audit R1 PASS (its two gaps closed: *Pick it back up*'s Undo is now tested, and the toast test was seen to fail by 60px without its rule). UI R1 CHANGES (AC-5: phone dashboard, handed-on button off screen) → fixed → R2 APPROVE. Four browser specs 59/59 after the fix. Not walked by hand: the Inbox clause and AC-2 (no quarter to close in the development data) and Parked handing on to another row; the browser specs cover all three. The four other widths: the specs' own screenshots of each changed screen at all six widths, looked at here.
 - 2027-01-01, CI R1 FAIL(2), not this task's code: `test/reading-log.test.tsx` took "this year" from the machine's clock (UTC in CI) and the app takes the Eastern one (D-67), so it failed in the hours between the two midnights. Fixed here, one line; reproduced with `TZ=UTC` before.
+- 2027-01-01, CI R2 FAIL(1), not this task's code: `plan-sheet.spec.ts` 5.58 AC-6 lost its filter panel after a full-page screenshot at 1280px, which makes Chromium drop the emulated width for an instant and the rail redraw. Reproduced with a temporary count of width changes; the test now makes the window hold the page for each shot.
 
 ## Blocked
 

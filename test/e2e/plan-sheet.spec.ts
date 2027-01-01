@@ -1221,7 +1221,15 @@ test("5.58 AC-6: the filters at every width, light and dark: the panel, a menu, 
         expect(await contrastFailures(page), `${state} ${width}px ${scheme}`).toEqual([]);
         await noDanger(page, p);
         await expectNoAxeViolations(page, AXE);
+        // A full-page shot of a page taller than the window captures beyond it, and for that instant Chromium drops the
+        // emulated width. At 1024px and up, a render in that instant redraws the rail as the sheet and back, and the
+        // filter in force is gone. So the window holds the whole page for the shot: the rail's height follows the
+        // window's, so it is made tall enough for all of the rail at once. The width never moves.
+        const tall = width < 1024 ? height : 4000;
+        await page.setViewportSize({ width, height: tall });
+        if (width >= 1024) expect(await page.evaluate(() => document.documentElement.scrollHeight), `${state} ${width}px: the shot's window holds the page`).toBeLessThanOrEqual(tall);
         await screenshot(page, info, `5.58-plan-sheet-${state}-${width}-${scheme}`);
+        await page.setViewportSize({ width, height });
       };
 
       // The panel, then the Genre menu open inside it.
