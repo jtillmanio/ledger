@@ -72,7 +72,7 @@ _Found while planning; place them at close-out, and drop one that turns out wron
 - `test/headings-take-focus.test.ts` lists *Coming out* and *Collection* as waiting: take each out when its heading gets `tabIndex={-1}` → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - The last book off *Listen next* (`ListenNext.tsx`) leaves focus on nothing: pass `ReorderList`'s new `rest`, as `QueueList` does → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 - *Retry* after a failed *Done reviewing* (`ParkedDone.tsx`) goes when pressed and takes the keyboard's place with it → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
-- Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm`, `.slot-head .btn` and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws; write each as `:not(:focus-visible)`, as `.queue-verbs .btn` now is → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
+- Flat buttons show no focus ring: `.rel-got .btn`, `.qrow .btn.sm` (comics' *Start* in *Your queue* too), `.slot-head .btn` (the comics dashboard's *All N* too) and `.shelf .start` set `box-shadow:none`, which is the ring `.btn:focus-visible` draws; write each as `:not(:focus-visible)`, as `.queue-verbs .btn` now is → `docs/tasks/TASK-420-focus-after-a-save-books.md` § Context
 
 ## Plan
 

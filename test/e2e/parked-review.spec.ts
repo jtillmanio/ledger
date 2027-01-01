@@ -672,6 +672,13 @@ test("6.106 AC-1: a row that leaves hands focus to the next row's same button, t
   await page.keyboard.press("Control+z");
   await expect(verb(page, `Unlisted: ${OLD.title}`)).toBeFocused();
 
+  // *Pick it back up* is *Plan…*'s kind, and its Undo returns to it, not to *Unlisted*.
+  await press(page, verb(page, `Pick it back up: ${MID.title}`));
+  await expect(row(page, MID.title)).toHaveCount(0);
+  await expect(verb(page, `Plan ${NEW.title}`)).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(verb(page, `Pick it back up: ${MID.title}`)).toBeFocused();
+
   await press(page, verb(page, `Keep parked: ${NEW.title}`));
   await expect(verb(page, `Keep parked: ${MID.title}`)).toBeFocused();
   await page.keyboard.press("Control+z");
