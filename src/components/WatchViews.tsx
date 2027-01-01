@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createContext, lazy, Suspense, useContext, useRef, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import { comesBack, HandOn, HandOnButton, useArrival, type HandOnTo } from "@/components/HandOn";
 import Menu, { type MenuItem } from "@/components/Menu";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { useUndo } from "@/components/Undo";
 import type { ViewChange } from "@/db/watch-view-writes";
 import { WATCH_LIST_PATH, watchFilterHref, watchViewHref, type WatchFilter } from "@/lib/watch-filters";
@@ -13,8 +14,8 @@ import { refusedUndo } from "@/lib/undo-refusal";
 
 // The name field and the view picker load when one opens, as the toast's offer does (`ToastOffer`): the list's
 // own JS stays near its ceiling (docs/02-architecture.md, the perf budget).
-const NameSheet = lazy(() => import("@/components/WatchViewSheets").then((m) => ({ default: m.NameSheet })));
-const PickViewSheet = lazy(() => import("@/components/WatchViewSheets").then((m) => ({ default: m.PickViewSheet })));
+const NameSheet = sheetCode(async () => ({ default: (await import("@/components/WatchViewSheets")).NameSheet }));
+const PickViewSheet = sheetCode(async () => ({ default: (await import("@/components/WatchViewSheets")).PickViewSheet }));
 
 /** A view as the toolbar row and the row menus know it: its id and name (its filters are the page's). */
 export type ViewName = { id: string; name: string };
@@ -67,7 +68,18 @@ export function ViewsRow({ views, current, filter, filtered }: {
   const router = useRouter();
   const undo = useUndo();
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  /** What was pressed, once the name field couldn't load. */
+  const [failed, setFailed] = useState<Sheet | null>(null);
   const saving = filtered && !current;
+  function open(next: Sheet) {
+    setFailed(null);
+    setSheet(next);
+  }
+  // The line goes once its control offers something else: another view's ⋯, or the other of *Save view* and *New view*.
+  const missed = failed?.opener.isConnected
+    && (failed.kind === "rename" ? current?.id === failed.view.id : failed.kind === (saving ? "save" : "new"))
+    ? failed : null;
+  const onFail = () => { setFailed(sheet); setSheet(null); };
   // *Delete view* takes its ⋯ away: focus ends on *All*, and its Undo on the view's ⋯.
   const row = useRef<HTMLDivElement>(null);
   useArrival(current ? `view:${current.id}` : "views:all", row, current ? ".view-more" : '[aria-current="true"]');
@@ -148,7 +160,7 @@ export function ViewsRow({ views, current, filter, filtered }: {
   }
 
   const options: MenuItem[] = current ? [
-    { label: "Rename…", onSelect: (opener) => setSheet({ kind: "rename", view: current, opener }) },
+    { label: "Rename…", onSelect: (opener) => open({ kind: "rename", view: current, opener }) },
     { label: "Delete view", onSelect: () => void remove(current), danger: true },
   ] : [];
 
@@ -167,21 +179,18 @@ export function ViewsRow({ views, current, filter, filtered }: {
         </Menu>
       )}
       <button type="button" className="chip view-add"
-        onClick={(e) => setSheet({ kind: saving ? "save" : "new", opener: e.currentTarget })}>
+        onClick={(e) => open({ kind: saving ? "save" : "new", opener: e.currentTarget })}>
         <span aria-hidden="true">+ </span>{saving ? "Save view" : "New view"}
       </button>
-      {sheet && (
-        <Suspense fallback={null}>
-          {sheet.kind === "rename" ? (
-            <NameSheet heading={`Rename ${sheet.view.name}`} submit="Rename" initial={sheet.view.name}
-              opener={sheet.opener} onClose={() => setSheet(null)} onName={(name) => rename(sheet.view, name)} />
-          ) : (
-            <NameSheet heading={sheet.kind === "save" ? "Save view" : "New view"} submit={sheet.kind === "save" ? "Save" : "Create"}
-              initial="" opener={sheet.opener} onClose={() => setSheet(null)}
-              onName={(name) => create(name, sheet.kind === "save" ? filter : {})} />
-          )}
-        </Suspense>
-      )}
+      {sheet && (sheet.kind === "rename" ? (
+        <NameSheet heading={`Rename ${sheet.view.name}`} submit="Rename" initial={sheet.view.name}
+          opener={sheet.opener} onClose={() => setSheet(null)} onName={(name) => rename(sheet.view, name)} onFail={onFail} />
+      ) : (
+        <NameSheet heading={sheet.kind === "save" ? "Save view" : "New view"} submit={sheet.kind === "save" ? "Save" : "Create"}
+          initial="" opener={sheet.opener} onClose={() => setSheet(null)}
+          onName={(name) => create(name, sheet.kind === "save" ? filter : {})} onFail={onFail} />
+      ))}
+      {missed && <LoadFailed what="the name field" to={missed.opener} onRetry={() => open(missed)} />}
     </div>
   );
 }
@@ -241,11 +250,17 @@ export function TitleViewMenu({ titleId, name }: { titleId: string; name: string
   const { views, current } = useContext(ViewsContext);
   const write = useTitleWrite();
   const [picking, setPicking] = useState<HTMLElement | null>(null);
+  /** The row's ⋯, once the view picker couldn't load. */
+  const [failed, setFailed] = useState<HTMLElement | null>(null);
+  const pick = (from: HTMLElement) => {
+    setFailed(null);
+    setPicking(from);
+  };
   const others = views.filter((v) => v.id !== current?.id);
   // *Remove* takes the row, and the ⋯ with it: the menu has focus on the ⋯ as it runs the item.
   const focusId = `more:${current?.id ?? "list"}:${titleId}`;
   const items: MenuItem[] = [
-    ...(others.length ? [{ label: "Add to view…", onSelect: (opener: HTMLButtonElement) => setPicking(opener) }] : []),
+    ...(others.length ? [{ label: "Add to view…", onSelect: (opener: HTMLButtonElement) => pick(opener) }] : []),
     ...(current ? [{
       label: "Remove from this view",
       onSelect: () => void write(current, titleId, "remove", `Removed ${name} from ${current.name}`, `Couldn't remove ${name} from ${current.name}.`, focusId),
@@ -253,15 +268,18 @@ export function TitleViewMenu({ titleId, name }: { titleId: string; name: string
   ];
   if (!items.length) return null;
   return (
-    <HandOn focusId={focusId} to={MORE} className="row-more">
-      <Menu label={`More for ${name}`} className="row-more-btn" items={items}>⋯</Menu>
-      {picking && (
-        <Suspense fallback={null}>
+    <>
+      <HandOn focusId={focusId} to={MORE} className="row-more">
+        <Menu label={`More for ${name}`} className="row-more-btn" items={items}>⋯</Menu>
+        {picking && (
           <PickViewSheet title={name} views={others} opener={picking} onClose={() => setPicking(null)}
-            onPick={(view) => void write(view, titleId, "add", `Added ${name} to ${view.name}`, `Couldn't add ${name} to ${view.name}.`, null)} />
-        </Suspense>
-      )}
-    </HandOn>
+            onPick={(view) => void write(view, titleId, "add", `Added ${name} to ${view.name}`, `Couldn't add ${name} to ${view.name}.`, null)}
+            onFail={() => { setFailed(picking); setPicking(null); }} />
+        )}
+      </HandOn>
+      {/* Beside the ⋯, not in it: `.row-more` is absolute. */}
+      {failed && others.length > 0 && <LoadFailed what="your views" to={failed} onRetry={() => pick(failed)} />}
+    </>
   );
 }
 

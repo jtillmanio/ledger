@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { sheetCode } from "@/components/SheetCode";
 import type { SortItem } from "@/components/ThisOrThat";
 import { useUndo, type OfferChip } from "@/components/Undo";
 import type { SorterRead } from "@/app/api/progress/book/rank/route";
@@ -10,7 +11,7 @@ import { send } from "@/lib/send";
 import { refusedUndo } from "@/lib/undo-refusal";
 
 // The sheet loads only when it opens, so it adds nothing to a route's first load (the performance budget).
-const ThisOrThat = lazy(() => import("@/components/ThisOrThat"));
+const ThisOrThat = sheetCode(() => import("@/components/ThisOrThat"));
 
 export type { SorterRead };
 
@@ -31,6 +32,8 @@ export type RankOpen = {
   rest?: OfferChip[];
   /** Called once the sheet closes, however: the toast's pin (`useUndo().hold()`) lets go. */
   release?: () => void;
+  /** The sheet's code couldn't load (6.107): nothing opened, the pin has let go, and whoever asked says so. */
+  onFail?: () => void;
 };
 
 type RankSorterApi = {
@@ -124,6 +127,13 @@ export function RankSorterProvider({ children }: { children: React.ReactNode }) 
     setLoaded(null);
   }, []);
 
+  /** No sheet came: let go of the toast's pin and of `current`, which would ignore every later press. */
+  const onFail = useCallback(() => {
+    const was = current.current;
+    onClose();
+    was?.onFail?.();
+  }, [onClose]);
+
   async function place(rank: number) {
     const args = current.current!;
     const target = args.readId !== null ? { readId: args.readId } : { bookId: args.bookId };
@@ -148,24 +158,23 @@ export function RankSorterProvider({ children }: { children: React.ReactNode }) 
     <RankSorterContext.Provider value={api}>
       {children}
       {open && (
-        <Suspense fallback={null}>
-          <ThisOrThat
-            key={open.key}
-            heading={`Rank ${open.title} in ${open.year}`}
-            opener={open.opener}
-            // Until the year loads, the read is its title: the sheet draws its skeleton meanwhile.
-            subject={item(shown?.subject ?? {
-              readId: open.readId, bookId: open.bookId, title: open.title, sub: "", cover: null, pending: false, rank: null,
-            })}
-            subjectTag={open.tag}
-            ranked={shown ? shown.ranked.map(item) : null}
-            failed={failed}
-            cancelled={cancelled}
-            emptyLine={`Nothing ranked in ${open.year} yet.`}
-            place={place}
-            onClose={onClose}
-          />
-        </Suspense>
+        <ThisOrThat
+          key={open.key}
+          heading={`Rank ${open.title} in ${open.year}`}
+          opener={open.opener}
+          // Until the year loads, the read is its title: the sheet draws its skeleton meanwhile.
+          subject={item(shown?.subject ?? {
+            readId: open.readId, bookId: open.bookId, title: open.title, sub: "", cover: null, pending: false, rank: null,
+          })}
+          subjectTag={open.tag}
+          ranked={shown ? shown.ranked.map(item) : null}
+          failed={failed}
+          cancelled={cancelled}
+          emptyLine={`Nothing ranked in ${open.year} yet.`}
+          place={place}
+          onClose={onClose}
+          onFail={onFail}
+        />
       )}
     </RankSorterContext.Provider>
   );

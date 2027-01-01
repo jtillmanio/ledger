@@ -4,6 +4,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import BookStatus from "../src/components/BookStatus";
 import { LoadFailed, sheetCode } from "../src/components/SheetCode";
 import { UNDO_MS, UndoProvider, useUndo, type OfferChip } from "../src/components/Undo";
 
@@ -14,6 +15,13 @@ vi.mock("../src/components/ToastOffer", async (importOriginal) => {
   if (chips.down) throw new Error("offline");
   return importOriginal();
 });
+/** A book's list of reads: its module fails to load while `down`. */
+const list = vi.hoisted(() => ({ down: false }));
+vi.mock("../src/components/AllReads", async (importOriginal) => {
+  if (list.down) throw new Error("offline");
+  return importOriginal();
+});
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -187,5 +195,75 @@ describe("a finish's toast whose chips can't load (AC-5)", () => {
     act(() => button("Undo")!.blur());
     await tick(UNDO_MS);
     expect(toast()).toBeNull();
+  });
+});
+
+describe("a toast's chip that can't open its sheet (6.107)", () => {
+  // Each tells the toast at once, as a provider does when its sheet's code can't load.
+  const rank = vi.fn((_to: HTMLElement, onFail: () => void) => onFail());
+  const follow = vi.fn((_to: HTMLElement, _offer: OfferChip[], onFail: () => void) => onFail());
+  const now = (label: string, kind: string): OfferChip =>
+    ({ label, kind, row: "now", of: { kind, id: label }, take: vi.fn(async () => ({ label, undo: async () => {} })) });
+  const offer: OfferChip[] = [
+    { row: "rank", label: "Rank it in 2026", open: rank }, now("Mistborn", "series"), now("Cosmere", "universe"),
+    { row: "follow", open: follow },
+  ];
+  function Finish() {
+    const { push } = useUndo();
+    return <button type="button" onClick={() => push({ label: "Dune: read", undo: async () => {}, offer })}>Finish</button>;
+  }
+  const rows = () => [...container.querySelectorAll(".toast-offer")].map((n) =>
+    n.classList.contains("toast-rank") ? "rank" : n.classList.contains("toast-now") ? "now" : n.textContent);
+
+  it("says so under that chip's row, one at a time, and Retry presses the chip again with focus on it", async () => {
+    act(() => root.render(<UndoProvider><Finish /></UndoProvider>));
+    await press("Finish");
+    await vi.waitFor(async () => { await act(async () => {}); expect(button("Rank it in 2026")).toBeDefined(); });
+
+    await press("Rank it in 2026");
+    expect(rows()).toEqual(["rank", "Couldn't load the ranking.Retry", "now"]);
+    // The toast's region is still the one live region.
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    await press("+1 · Follow…");
+    expect(rows()).toEqual(["rank", "now", "Couldn't load Follow.Retry"]);
+    await press("Retry");
+    expect(follow).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(button("+1 · Follow…"));
+  });
+});
+
+describe("a book's list of reads that can't load (6.107, AC-4)", () => {
+  const read = (id: number, day: string) => ({
+    id, format: "text", started_on: null, started_on_precision: "none", finished_on: day, finished_on_precision: "exact",
+    copy_id: null,
+  });
+  beforeEach(() => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ reads: [read(1, "2024-01-02"), read(2, "2025-01-02")], copies: [] })));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const failure = () => container.querySelector(".load-failed");
+
+  it("says so under the date line with All reads closed, and pressing All reads again opens the list", async () => {
+    list.down = true;
+    act(() => root.render(
+      <UndoProvider>
+        <BookStatus bookId="wok" status="read" finishedOn="2025-01-02" precision="exact" startedOn={null}
+          startPrecision="none" expanded readCount={2} />
+      </UndoProvider>,
+    ));
+    await press("All reads (2)");
+    await vi.waitFor(async () => { await act(async () => {}); expect(failure()).not.toBeNull(); });
+    expect(failure()!.textContent).toBe("× Couldn't load this book's reads.Retry");
+    expect(button("All reads (2)")!.getAttribute("aria-expanded")).toBe("false");
+
+    list.down = false;
+    await press("All reads (2)");
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(container.querySelectorAll(".read-item")).toHaveLength(2);
+    });
+    expect(failure()).toBeNull();
+    expect(button("All reads (2)")!.getAttribute("aria-expanded")).toBe("true");
   });
 });

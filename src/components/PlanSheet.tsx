@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  createContext, Fragment, lazy, type ReactNode, Suspense, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
+  createContext, Fragment, type ReactNode, useCallback,useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -14,6 +14,7 @@ import PlanFilters from "@/components/PlanFilters";
 import PlanRecipe from "@/components/PlanRecipe";
 import { acceptYear, takeBackAccept } from "@/components/RebalanceSheet";
 import Sheet, { useSheetClose, useSheetStep } from "@/components/Sheet";
+import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import SurpriseMe, { useSurprise } from "@/components/SurpriseMe";
 import { useUndo } from "@/components/Undo";
 import type { PlanEverything, PlanSearchHit, PlanSuggestion, SuggestionReason } from "@/db/plan-pick-queries";
@@ -32,7 +33,8 @@ import { DEFAULT_PLAN_VIEW, isPlanView, PLAN_VIEWS, type PlanView } from "@/lib/
 import { useSearch } from "@/lib/use-search";
 import { refusedUndo } from "@/lib/undo-refusal";
 
-const FinishSeries = lazy(() => import("@/components/FinishSeries"));
+const FinishSeries = sheetCode(() => import("@/components/FinishSeries"),
+  () => <div className="ps-loading"><span className="sr-only" role="status">Loading the series</span></div>);
 
 /** The groups' headings, in `SUGGESTION_REASONS` order (the roadmap entry 2.10b's, and task 5.59's four). */
 export const GROUP_NAMES: Record<SuggestionReason, string> = {
@@ -471,6 +473,8 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
   const genreRef = useRef<string | null>(null);
   const epoch = useRef(0);
   const body = useRef<HTMLDivElement>(null);
+  /** The *Finish this series* whose code couldn't load (6.107), and where *Retry* puts focus: each press is a new one. */
+  const [missed, setMissed] = useState<{ finish: Finishing; to: HTMLElement } | null>(null);
   /** The pressed control is gone once the sheet redraws: focus goes to *Filter*, as the in-force row's *Clear* sends it. */
   const focusFilter = useRef(false);
   /** How many answers to the suggestions have landed: a page of *Everything that matches* asked before one is dropped. */
@@ -972,11 +976,12 @@ function PlanBody({ target, figures, onDone, finish, onFinish, onBack }: {
     ? ["recommended", ...BELOW] : groupOrder(target === figures.due);
 
   return (<>
-    {finish && (
-      <Suspense fallback={<div className="ps-loading"><span className="sr-only" role="status">Loading the series</span></div>}>
-        <FinishSeries series={finish} period={finish.period} onPlanned={(count, undo) => onFinished(count, finish.name, undo)} />
-      </Suspense>
-    )}
+    {finish && (missed?.finish === finish ? (
+      <LoadFailed what="what's left of the series" to={missed.to} onRetry={() => setMissed(null)} />
+    ) : (
+      <FinishSeries series={finish} period={finish.period} onPlanned={(count, undo) => onFinished(count, finish.name, undo)}
+        onFail={() => setMissed({ finish, to: sheetHeading() ?? body.current! })} />
+    ))}
     <div ref={body} className="ps" hidden={finish !== null} aria-busy={loading || undefined}>
       <p className="lede ps-lede">{LEDE[shownView][isYear ? "year" : "quarter"]}</p>
       {quarter && figures.lookBack?.includes(target) && (

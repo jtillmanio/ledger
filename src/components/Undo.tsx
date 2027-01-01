@@ -61,14 +61,14 @@ export type FollowChip = {
  * *Rank it in 2026* (task 3.4b, TASK-077): a chip on a row of its own, first, that writes
  * nothing itself but opens *This or that* (`RankSorter`), with the chip as its opener.
  */
-export type RankChip = { label: string; row: "rank"; open: (opener: HTMLElement) => void };
+export type RankChip = { label: string; row: "rank"; open: (opener: HTMLElement, onFail: () => void) => void };
 
 /**
  * *+N · Follow…* (task 6.24, MR-D17): writes nothing itself but opens the *Follow…* sheet
  * (`FollowOffer`), the button its opener, with the toast's whole offer, of which the sheet
  * shows what the toast doesn't. A finish with a follow chip carries one.
  */
-export type SheetChip = { row: "follow"; open: (opener: HTMLElement, offer: OfferChip[]) => void };
+export type SheetChip = { row: "follow"; open: (opener: HTMLElement, offer: OfferChip[], onFail: () => void) => void };
 
 export type OfferChip = FollowChip | RankChip | SheetChip;
 

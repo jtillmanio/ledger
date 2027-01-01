@@ -199,7 +199,7 @@
  "w390-light|routes.spec.ts": 5600,
  "w390-light|series.spec.ts": 24400,
  "w390-light|settings.spec.ts": 52700,
- "w390-light|sheet-load.spec.ts": 39000,
+ "w390-light|sheet-load.spec.ts": 81000,
  "w390-light|shell.spec.ts": 77000,
  "w390-light|shelves.spec.ts": 12500,
  "w390-light|skeletons.spec.ts": 1300,

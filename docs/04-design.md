@@ -650,6 +650,9 @@ fetched on the press, through `sheetCode` and never `next/dynamic` or `lazy`
 (`src/components/SheetCode.tsx`): when the fetch fails, the page stays, what the
 press opened closes, focus is on the control, and a neutral line beside it says
 what couldn't load, with *Retry*. Pressing the control again asks again too.
+A step inside a sheet keeps its heading and its way back, with the line in its
+body. A toast's chip that can't open its sheet says so in the toast, under that
+chip's row, and the toast keeps its *Undo*.
 
 **Figures in the mockups are sample data** (D-7). `design/mockups.html` wins on
 layout, wording and behaviour — never on a number. Every count, cost, capacity
