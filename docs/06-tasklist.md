@@ -775,7 +775,7 @@ with the task that first reads it.
 |  | 6.108 → TASK-423 | Opening a page fresh shows its own grey blocks | M | _From the screen audit (batch Z: SA-97); Check proposed_ | — |
 |  | 6.109 → TASK-424 | A series names one next book | M | _From the screen audit (batch AA: SA-101); Check proposed_ | — |
 |  | 6.110 → TASK-425 | Let a note go | M | _From the screen audit (batch AB: SA-95), as the owner chose; Check proposed_ | — |
-|  | 6.111 → TASK-426, TASK-427 | Adding again after an Undo works as it did the first time | M | _From the screen audit (batch AC: SA-102 to SA-105); Check proposed_ | 6.78, 6.79 |
+| ✅ | 6.111 → TASK-426, TASK-427 | Adding again after an Undo works as it did the first time | M | _From the screen audit (batch AC: SA-102 to SA-105); Check proposed_ | 6.78, 6.79 |
 |  | 6.9 | Revisit the theme | M |  | — |
 
 ## M22: AI-assisted curation — Later

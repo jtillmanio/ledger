@@ -3,9 +3,12 @@
 // back and added again keeps its number (AC-1, AC-2), and an issue *Search*
 // finds in a series the catalog doesn't have asks for its answer before its row
 // says *Added* (AC-1, AC-4), with *Drop* to take it out (AC-5) and the UX floor
-// (AC-6). Metron's answer is seeded in metron_cache, as issue-search.spec.ts
-// does. This file removes what it makes.
+// (AC-6). And (TASK-427) *Undo* puts back what you typed or chose and gives the
+// inbox note back, said once, with focus left where it was. Metron's answer is
+// seeded in metron_cache, as issue-search.spec.ts does. This file removes what
+// it makes.
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
 import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
 
@@ -27,6 +30,7 @@ const metronIssue = (id: number, name: string, year: number) => ({
 });
 const BODY = { count: 2, next: null, previous: null,
   results: [metronIssue(990_426_001, "E2E Uncharted", 2032), metronIssue(990_426_003, "E2E Uncharted", 2040)] };
+const NOTE = "E2E Again note";
 
 async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
   const sql = testSql();
@@ -39,6 +43,7 @@ async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
 
 async function clean() {
   await withSql(async (sql) => {
+    await sql`DELETE FROM inbox WHERE raw_text = ${NOTE}`;
     await sql`DELETE FROM run_issues WHERE run_id = ${RUN.id}`;
     await sql`DELETE FROM runs WHERE id = ${RUN.id}`;
     await sql`DELETE FROM issues WHERE label LIKE 'E2E Again%' OR label LIKE 'E2E Uncharted%'`;
@@ -99,22 +104,33 @@ async function expectNumberOnPage(page: Page, label: string, n: number) {
 const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
 
 test("an issue typed at the end, taken back and added again is number 13 both times (AC-1, AC-2)", { tag: "@at-w390-light" }, async ({ page }) => {
-  await page.goto(`/comics/${RUN.id}/add`);
+  const [{ id: note }] = await withSql((sql) => sql`INSERT INTO inbox (user_id, raw_text, kind) VALUES (${E2E_USER}, ${NOTE}, 'comics') RETURNING id`);
+  // Its *Resolve* leads to Add issues on the run touched last, which other specs move: open this run with its query.
+  await page.goto("/inbox");
+  const query = `q=E2E+Again+note&note=${note}`;
+  await expect(page.getByRole("link", { name: `Resolve: ${NOTE}`, exact: true }))
+    .toHaveAttribute("href", new RegExp(`^/comics/[^/]+/add\\?${query.replaceAll("+", "\\+")}$`));
+  await page.goto(`/comics/${RUN.id}/add?${query}`);
   const typeIt = page.getByRole("button", { name: "Type it", exact: true });
   await hydrated(typeIt);
   await typeIt.click();
-  const type = async () => {
-    await page.getByRole("textbox").fill(held(13));
+  const addIt = async () => {
     await confirm(page, "Add 1 issue").click();
-    await expect(page.getByText("1 issue added")).toBeVisible();
+    await expect(page.locator(".toast-label")).toHaveText("1 issue added");
+    await expect(page.locator(".toast-detail")).toContainText("inbox note resolved");
   };
-  await type();
+  await page.getByRole("textbox").fill(held(13));
+  await addIt();
   expect(await numbersOf(held(13))).toEqual([13]);
   await undo(page).click();
   await expect.poll(() => numbersOf(held(13))).toEqual([]);
-  await type();
+  // The line is back without typing it again, and the note with it.
+  await expect(page.getByRole("textbox")).toHaveValue(held(13));
+  await addIt();
   expect(await numbersOf(held(13))).toEqual([13]);
   await expectNumberOnPage(page, held(13), 13);
+  await page.goto("/inbox");
+  await expect(page.getByRole("link", { name: `Resolve: ${NOTE}`, exact: true })).toHaveCount(0);
 });
 
 test("a searched issue in a new series isn't Added until it is answered, then keeps its number when added again (AC-1, AC-4)", { tag: "@at-w390-light" }, async ({ page }) => {
@@ -133,7 +149,16 @@ test("a searched issue in a new series isn't Added until it is answered, then ke
 
   await undo(page).click();
   await expect.poll(() => numbersOf(NEW)).toEqual([]);
-  // The issue stays in the catalog: nothing is left to ask the second time.
+  // *Undo* puts it back chosen and answered (TASK-427): nothing to press or answer again.
+  await expect(asNew(page)).toBeChecked();
+  await expect(add(page, NEW)).toHaveText("✓ Added");
+  await confirm(page, "Add 1 issue").click();
+  await expect(undo(page)).toBeVisible();
+  expect(await numbersOf(NEW)).toEqual([13]);
+
+  await undo(page).click();
+  await expect.poll(() => numbersOf(NEW)).toEqual([]);
+  // The issue stays in the catalog: on a page loaded again, nothing is left to ask.
   await page.reload();
   await search(page);
   await add(page, NEW).click();
@@ -203,6 +228,39 @@ test("the waiting issue and its question meet the floor (AC-6)", FLOOR, async ({
   await expectNoAxeViolations(page, AXE);
   expect(await contrastFailures(page)).toEqual([]);
   await screenshot(page, info, "6.111-add-issues-waiting");
+});
+
+/** An add, then its *Undo* by keyboard: the issue is back as it was chosen, and focus is where it was. */
+async function addThenUndo(page: Page) {
+  await search(page);
+  await add(page, NEW).click();
+  await asNew(page).check();
+  await confirm(page, "Add 1 issue").click();
+  await expect(undo(page)).toBeVisible();
+  await box(page).focus();
+  await page.keyboard.press("F6");
+  await expect(undo(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(add(page, NEW)).toHaveText("✓ Added");
+  await expect(box(page)).toBeFocused();
+  // Said once.
+  await expect(page.locator("[aria-live], [role=status], [role=alert]").filter({ hasText: "Your selected issue is back." })).toHaveCount(1);
+}
+
+test("what Undo gave back meets the floor (AC-6, TASK-427)", FLOOR, async ({ page }) => {
+  await addThenUndo(page);
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+  expect(await contrastFailures(page)).toEqual([]);
+});
+
+test("what Undo gave back, at every width (AC-6, TASK-427)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  await addThenUndo(page);
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, info, `6.111-add-issues-back-${width}`);
+  }
 });
 
 test("the waiting issue, at every width (AC-6)", { tag: "@at-w390-light" }, async ({ page }, info) => {

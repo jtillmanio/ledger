@@ -44,6 +44,11 @@ const WAITS_FOR: Record<string, string> = { Series: "new series", "Volume year":
  * Opened from an inbox note's **Resolve** (task 1.4b), Search starts with the
  * note's text in it, and the first insert that goes through resolves the note
  * into the run it went to, in its own transaction; its undo reopens the note.
+ *
+ * *Undo* leaves you where you were before the add (6.111): the note comes back,
+ * and so does what you sent, the lines or the chosen issues with their answers
+ * and the place, if the same half is open and you haven't started on something
+ * new. A hidden line says so, and focus stays where it was.
  */
 export default function AddIssues({ initial, knownSeries, rules: initialRules = [], runs, query = "", note = null }: {
   initial: AddContext; knownSeries: KnownSeries[]; runs: { id: string; title: string }[];
@@ -65,6 +70,11 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   const searchRef = useRef<IssueSearchHandle>(null);
   const [choices, setChoices] = useState<Choices>({});
   const [after, setAfter] = useState<After>(null);
+  /** The rules that lines put back by *Undo* are read without (6.111): they were read so when sent. */
+  const [held, setHeld] = useState<VolumeRule[]>([]);
+  const asked = useMemo(() => rules.filter((r) => !held.includes(r)), [rules, held]);
+  /** What came back by *Undo* (6.111), said once. */
+  const [said, setSaid] = useState("");
   const [catalog, setCatalog] = useState<Catalog>(() => new Map());
   const [checkFailed, setCheckFailed] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -82,19 +92,26 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   // The review reads the half you are on: what Search selected, one line each, or what you typed.
   const source = mode === "search" ? chosen.map((s) => s.label).join("\n") : text;
   const lines = useMemo(
-    () => parseBulk(source, { knownSeries, runLabels: live.map((p) => p.label), rules, runId: ctx.run.id }),
-    [source, knownSeries, live, rules, ctx.run.id]);
+    () => parseBulk(source, { knownSeries, runLabels: live.map((p) => p.label), rules: asked, runId: ctx.run.id }),
+    [source, knownSeries, live, asked, ctx.run.id]);
   const review = useMemo(
     () => buildReview(lines, {
-      knownSeries, placements: ctx.placements, catalog, choices, metron, taken, rules, runId: ctx.run.id,
+      knownSeries, placements: ctx.placements, catalog, choices, metron, taken, rules: asked, runId: ctx.run.id,
       searched: mode === "search",
     }),
-    [lines, knownSeries, ctx, catalog, choices, metron, taken, rules, mode]);
+    [lines, knownSeries, ctx, catalog, choices, metron, taken, asked, mode]);
   const stagedKeys = useMemo(() => new Set(chosen.map((s) => s.key)), [chosen]);
   // The chosen issues the bar counts as unresolved, for their results to say so. A chosen issue is the review's line of
   // its place; on Type it the lines are the text's.
   const waiting = useMemo(() => new Map(mode === "search" ? review.rows.filter((r) => r.needsChoice).map((r) =>
     [chosen[r.line - 1].key, WAITS_FOR[r.groups.find((g) => g.choice === null)!.name] ?? ""]) : []), [mode, review, chosen]);
+
+  /** The form as it is now, for an *Undo* that answers later (6.111). An add still out will clear it, so it isn't empty. */
+  const formNow = useRef({ runId: initial.run.id, mode, empty: true });
+  useEffect(() => {
+    const empty = !saving && (mode === "search" ? chosen.length === 0 : text.trim() === "");
+    formNow.current = { runId: ctx.run.id, mode, empty };
+  }, [ctx.run.id, mode, chosen, text, saving]);
 
   // The catalog check: only labels it hasn't answered, once typing pauses.
   const lookupKey = review.lookups.join("\n");
@@ -174,8 +191,11 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
       return;
     }
     const { id: runId, title } = ctx.run;
+    // The form as this press sends it, for *Undo* to put back (6.111).
+    const sent = { mode, text, chosen, choices, after, held };
     setSaving(true);
     setFailed(null);
+    setSaid("");
     try {
       // A Metron result's id goes with its label: the server writes Metron's own answer for it (2.15).
       const fromMetron = new Map(mode === "search"
@@ -195,11 +215,12 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
       // Comics Add in the nav lands on this run now (1.19); the answer set the cookie for the next load.
       lastRunAdded(runId);
       // What the insert wrote stands for the next paste without a reload. Undo leaves it (changing a rule is 3.9's).
-      if (done.rules?.length) {
-        setRules((r) => [...r, ...done.rules.map((w) => ({ ...w, runId: null, issueFrom: null, issueTo: null }))]);
-      }
-      // A note is resolved once: later adds here are plain adds.
-      setNoteId(null);
+      const wrote: VolumeRule[] = (done.rules ?? []).map((w) => ({ ...w, runId: null, issueFrom: null, issueTo: null }));
+      if (wrote.length) setRules((r) => [...r, ...wrote]);
+      setHeld([]);
+      // A note is resolved once: later adds here are plain adds, until its *Undo* gives it back. Only the add that
+      // resolved it forgets it, so one still out when that *Undo* is pressed can't drop it.
+      if (done.note != null) setNoteId(null);
       const fromNote = done.note == null ? "" : " · inbox note resolved";
       if (mode === "search") {
         setChosen([]);
@@ -226,6 +247,27 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           if (!r.ok) throw refusedUndo(r);
           const { context } = r.body;
           setCtx((c) => (c.run.id === runId ? context : c));
+          if (done.note != null) setNoteId(done.note);
+          const now = formNow.current;
+          const back = now.mode === sent.mode && now.empty;
+          if (back) {
+            if (sent.mode === "search") setChosen(sent.chosen);
+            else setText(sent.text);
+            // The lines are the same, so each answer's key fits again.
+            setChoices((c) => ({ ...c, ...sent.choices }));
+            setHeld([...sent.held, ...wrote]);
+            const n = sent.chosen.length;
+            setSaid(sent.mode === "type" ? "Your lines are back."
+              : n === 1 ? "Your selected issue is back." : `Your ${n} selected issues are back.`);
+          }
+          // *Insert after*: one picked since stays, else the sent one comes back with the form. Never an issue the run
+          // no longer holds, as one this *Undo* took out: the server refuses that.
+          if (now.runId === runId) {
+            setAfter((a) => {
+              const want = a ?? (back ? sent.after : null);
+              return want === 0 || context.placements.some((p) => p.id === want && !p.removed) ? want : null;
+            });
+          }
           // The results' run counts included it.
           searchRef.current?.rerun();
         },
@@ -275,6 +317,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
             <button type="button" aria-pressed={mode === "search"} onClick={() => setMode("search")}>Search</button>
             <button type="button" aria-pressed={mode === "type"} onClick={() => setMode("type")}>Type it</button>
           </div>
+          <p className="sr-only" role="status">{said}</p>
           {/* Search stays mounted on Type it, so its results are still there when you come back. */}
           <div hidden={mode !== "search"}>
             <IssueSearch ref={searchRef} runId={ctx.run.id} staged={stagedKeys} waiting={waiting} placed={placed} initialQuery={query}

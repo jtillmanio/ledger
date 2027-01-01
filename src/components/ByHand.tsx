@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { HandItem } from "@/db/book-add-writes";
 import { addTo, MAX_PAGES, MAX_POSITION, MAX_WORDS, seriesNameKey, type Target } from "@/lib/book-add";
 import { MAX_FIELD } from "@/lib/book-parse";
@@ -9,6 +9,12 @@ type Field = "title" | "author" | "series" | "position" | "pages" | "words";
 type Values = Record<Field, string>;
 /** Why an add of a typed book was refused, for the field it is about (task 5.19). */
 export type HandRefused = { series: string };
+/** The form as it was when a book was sent, for its *Undo* to put back (6.111). */
+export type HandTyped = { v: Values; from: { id: string; name: string } | null };
+export type ByHandHandle = {
+  /** Fills the fields again when every one is blank; false, changing nothing, when you have typed since. */
+  putBack: (typed: HandTyped) => boolean;
+};
 const EMPTY: Values = { title: "", author: "", series: "", position: "", pages: "", words: "" };
 
 /** A whole number from 1 to max, null when blank, or undefined when it is something else. */
@@ -57,9 +63,11 @@ const ORDER: Field[] = ["title", "author", "series", "position", "pages", "words
  * every field is right: a missing title or author says so under the field,
  * and focus goes to the first one wrong. The button names the destination.
  * A series name the add can't place (two of yours have it, task 5.19) is said
- * under *Series* the same way, with everything typed kept.
+ * under *Series* the same way, with everything typed kept. An add clears the
+ * form, and its *Undo* fills it again through `putBack` (6.111).
  */
-export default function ByHand({ target, title: carried, series = "", seriesId, position = "", focusFirstEmpty = false, onSubmit, cancel }: {
+export default function ByHand({ ref, target, title: carried, series = "", seriesId, position = "", focusFirstEmpty = false, onSubmit, cancel }: {
+  ref?: Ref<ByHandHandle>;
   target: Target;
   /** A search carried over by *Add it by hand*: the caller remounts the form (a new `key`) to carry another. */
   title: string;
@@ -71,7 +79,7 @@ export default function ByHand({ target, title: carried, series = "", seriesId, 
   /** On mount, focus goes to the first field with nothing in it, in the form's order. */
   focusFirstEmpty?: boolean;
   /** Sends the book; true once it is added, and the form clears; a refusal goes under its field. */
-  onSubmit: (item: HandItem) => Promise<boolean | HandRefused>;
+  onSubmit: (item: HandItem, typed: HandTyped) => Promise<boolean | HandRefused>;
   cancel: React.ReactNode;
 }) {
   const [v, setV] = useState<Values>({ ...EMPTY, title: carried, series, position });
@@ -80,6 +88,17 @@ export default function ByHand({ target, title: carried, series = "", seriesId, 
   /** The series the link named, until a book is added: after that the form is a new one, and a name typed is a name. */
   const [from, setFrom] = useState(seriesId === undefined ? null : { id: seriesId, name: series });
   const refs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
+
+  // No dependency list: it reads the fields as they are now.
+  useImperativeHandle(ref, () => ({
+    putBack(typed) {
+      if (Object.values(v).some((s) => s.trim() !== "")) return false;
+      setV(typed.v);
+      setFrom(typed.from);
+      setErrors({});
+      return true;
+    },
+  }));
 
   // Opened from a gap row, the form is part filled: focus goes to the first field still to type.
   useEffect(() => {
@@ -106,7 +125,7 @@ export default function ByHand({ target, title: carried, series = "", seriesId, 
     setErrors({});
     setSaving(true);
     try {
-      const done = await onSubmit(checked.item);
+      const done = await onSubmit(checked.item, { v, from });
       if (typeof done === "object") {
         setErrors(done);
         refs.current.series?.focus();

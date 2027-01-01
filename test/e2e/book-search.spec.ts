@@ -454,6 +454,10 @@ test("two results checked in one search and one in the next add together and und
       expect((await lanternCopies()).map((r) => r.title)).toEqual(["E2E Ember", "E2E Lantern One", "E2E Lantern Three", "E2E Lantern Two"]);
       await page.getByRole("button", { name: "Undo" }).click();
       await expect.poll(async () => (await lanternCopies()).map((r) => r.title)).toEqual([OWNED.title]);
+      // Undo ticks them again (task 6.111): cleared, so the series below starts with nothing checked.
+      await expect(bar(page).getByRole("button", { name: "Add 3 to Physical copy", exact: true })).toBeVisible();
+      await bar(page).getByRole("button", { name: "Clear", exact: true }).click();
+      await expect(bar(page)).toHaveCount(0);
 
       await search(page, "e2e lantern", { open: false });
       const offer = page.getByRole("button", { name: `Whole series: ${LANTERNS.name}`, exact: true });

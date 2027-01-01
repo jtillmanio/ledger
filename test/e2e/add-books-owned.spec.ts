@@ -8,6 +8,9 @@
 // here, and the floor test reads both rows at 44px on the phone. Search asks Hardcover from the server, where page.route can't see it, so the
 // answers are seeded as hardcover_cache rows under the keys the route asks (test/e2e/book-search.spec.ts does
 // the same). The books are made here under `E2E Oadd` titles, which no other spec uses, and removed after.
+// 6.111 (TASK-427) is the last block: from a note's *Resolve*, a book typed *By hand* or two checked books are
+// added, taken back and added again; *Undo* puts the fields or the ticks back and gives the note back (AC-1, AC-5),
+// said once, with focus left where it was, on the UX floor (AC-6). Its books are under `E2E Regain` titles.
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { testSql, type TestSql } from "../db";
@@ -330,4 +333,130 @@ test("Search with Physical copy chosen meets the UX floor: both Add to rows are 
   // At 360px (w360-light, the floor's phone, 0.17) the nine chips wrap and nothing scrolls sideways.
   await floor(page);
   await screenshot(page, info, "add-owned-search");
+});
+
+test.describe("Undo gives back what you typed or checked (6.111, TASK-427)", () => {
+  /** The note's words are Search's starting text, and both library books' titles hold them. */
+  const NOTE = "E2E Regain";
+  const WRITER = { id: "e2e-regain-author", name: "E2E Regain Author" };
+  const ALPHA = { id: "e2e-regain-alpha", title: "E2E Regain Alpha" };
+  const BETA = { id: "e2e-regain-beta", title: "E2E Regain Beta" };
+  const BY_HAND = { title: "E2E Regain Typed", author: "E2E Regain Typed Author", words: "85,000" };
+  const KEY = `search:${NOTE.toLowerCase()}`;
+
+  async function removeRegain() {
+    await withSql(async (sql) => {
+      await sql`DELETE FROM inbox WHERE raw_text = ${NOTE}`;
+      await sql`DELETE FROM books WHERE title LIKE 'E2E Regain%'`;
+      await sql`DELETE FROM authors WHERE name LIKE 'E2E Regain%'`;
+      await sql`DELETE FROM hardcover_cache WHERE key = ${KEY}`;
+    });
+  }
+
+  test.beforeEach(async () => {
+    await removeRegain();
+    await withSql(async (sql) => {
+      await sql`INSERT INTO hardcover_cache (key, body, fetched_at)
+        VALUES (${KEY}, ${sql.json({ found: 0, hits: [] })}, now() - interval '1 day')`;
+      await sql`INSERT INTO authors (id, name) VALUES (${WRITER.id}, ${WRITER.name})`;
+      for (const b of [ALPHA, BETA]) await sql`INSERT INTO books (id, title, author_id) VALUES (${b.id}, ${b.title}, ${WRITER.id})`;
+    });
+  });
+  test.afterAll(removeRegain);
+
+  const newNote = () => withSql(async (sql) => (await sql`
+    INSERT INTO inbox (user_id, raw_text, kind) VALUES (${E2E_USER}, ${NOTE}, 'books') RETURNING id`)[0].id as number);
+  const bookOf = (note: number) => withSql(async (sql) => (await sql`SELECT book_id FROM inbox WHERE id = ${note}`)[0].book_id);
+
+  const resolveLink = (page: Page) => page.getByRole("link", { name: `Resolve: ${NOTE}`, exact: true });
+  const field = (page: Page, name: "title" | "author" | "words") => page.locator(`#hand-${name}`);
+  const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
+  const tick = (page: Page, title: string) => page.getByRole("checkbox", { name: `${title} by ${WRITER.name}`, exact: true });
+  const said = (page: Page, words: string) => page.locator("[aria-live], [role=status], [role=alert]").filter({ hasText: words });
+
+  async function typeByHand(page: Page) {
+    const tab = mode(page, "By hand");
+    await hydrated(tab);
+    await tab.click();
+    await field(page, "title").fill(BY_HAND.title);
+    await field(page, "author").fill(BY_HAND.author);
+    await field(page, "words").fill(BY_HAND.words);
+  }
+
+  async function expectTyped(page: Page) {
+    await expect(field(page, "title")).toHaveValue(BY_HAND.title);
+    await expect(field(page, "author")).toHaveValue(BY_HAND.author);
+    await expect(field(page, "words")).toHaveValue(BY_HAND.words);
+  }
+
+  test("a book typed by hand from a note, taken back and added again (AC-1)", ONCE, async ({ page }) => {
+    await newNote();
+    await page.goto("/inbox");
+    await resolveLink(page).click();
+    await typeByHand(page);
+    const addIt = async () => {
+      await page.locator("form.byhand button[type=submit]").click();
+      await expect(page.locator(".toast-detail")).toContainText("inbox note resolved");
+      await expect(field(page, "title")).toHaveValue("");
+    };
+    await addIt();
+    await undo(page).click();
+    await expectTyped(page);
+    await addIt();
+    await page.goto("/inbox");
+    await expect(resolveLink(page)).toHaveCount(0);
+  });
+
+  test("two checked books added from a note, taken back, then one alone resolves it (AC-1, AC-5)", ONCE, async ({ page }) => {
+    const note = await newNote();
+    await page.goto("/inbox");
+    await resolveLink(page).click();
+    const query = page.getByRole("searchbox", { name: "Title or author" });
+    await hydrated(query);
+    await expect(query).toHaveValue(NOTE);
+    await query.press("Enter");
+    await tick(page, ALPHA.title).check();
+    await tick(page, BETA.title).check();
+    await page.locator(".choicebar").getByRole("button", { name: "Add 2 to Someday", exact: true }).click();
+    await expect(page.locator(".toast-detail")).toContainText("inbox note resolved");
+    await expect(page.locator(".choicebar")).toHaveCount(0);
+    await undo(page).click();
+    await expect(tick(page, ALPHA.title)).toBeChecked();
+    await expect(tick(page, BETA.title)).toBeChecked();
+    await expect(said(page, "Your 2 checked books are back.")).toHaveCount(1);
+
+    await page.locator(".res", { hasText: BETA.title }).locator(".res-add").click();
+    await expect(page.locator(".toast-detail")).toContainText("inbox note resolved");
+    expect(await bookOf(note)).toBe(BETA.id);
+  });
+
+  /** A book typed by hand, added, then undone by keyboard: the fields are back and focus is where it was. */
+  async function addThenUndo(page: Page) {
+    await open(page);
+    await typeByHand(page);
+    await page.locator("form.byhand button[type=submit]").click();
+    // The form is ready for the next book, its title focused.
+    await expect(field(page, "title")).toBeFocused();
+    await expect(undo(page)).toBeVisible();
+    await page.keyboard.press("F6");
+    await expect(undo(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectTyped(page);
+    await expect(field(page, "title")).toBeFocused();
+    await expect(said(page, "What you typed is back.")).toHaveCount(1);
+  }
+
+  test("what Undo gave back meets the floor (AC-6)", FLOOR, async ({ page }) => {
+    await addThenUndo(page);
+    await floor(page);
+  });
+
+  test("what Undo gave back, at every width (AC-6)", ONCE, async ({ page }, info) => {
+    await addThenUndo(page);
+    for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+      await page.setViewportSize({ width, height });
+      await expectNoHorizontalScroll(page);
+      await screenshot(page, info, `6.111-add-books-back-${width}`);
+    }
+  });
 });
