@@ -266,6 +266,116 @@ describe("results (AC-2, AC-3, AC-6)", () => {
     expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
   });
 
+  describe("a searched issue that waits for its answer (6.111, TASK-426 AC-4, AC-5)", () => {
+    const journey = (n: number) => `Journey into Mystery (1952) #${n}`;
+    const waitingFor = (...labels: string[]) => async () => Response.json({ ...OK, catalog: [], metron: labels.map((label, i) =>
+      result(i, { key: label.toLowerCase(), label })) });
+    /** A result's own row: its button's text, name and state, its tags, and what the button is described by. */
+    const resultRow = (label: string) => {
+      const li = [...container.querySelectorAll<HTMLElement>("ul.results li")].find((el) => el.querySelector(".rt")!.textContent === label)!;
+      const button = li.querySelector<HTMLButtonElement>(".res-add")!;
+      const by = button.getAttribute("aria-describedby");
+      return {
+        button, text: button.textContent, name: button.getAttribute("aria-label"), pressed: button.getAttribute("aria-pressed"),
+        tags: [...li.querySelectorAll(".tag")].map((t) => t.textContent),
+        about: by && document.getElementById(by)!.textContent,
+      };
+    };
+    const chosenRows = () => [...container.querySelectorAll<HTMLElement>(".review .vrow")];
+    const chosenLabels = () => chosenRows().map((r) => r.querySelector(".vl")!.textContent);
+    const options = (row: HTMLElement) => [...row.querySelectorAll("label")].map((l) => l.textContent);
+    const pick = (row: HTMLElement, option: string) => act(async () => {
+      [...row.querySelectorAll("label")].find((l) => l.textContent === option)!.querySelector("input")!.click();
+    });
+    const drop = (label: string) => act(async () =>
+      container.querySelector<HTMLButtonElement>(`.review button[aria-label="Drop ${label}"]`)!.click());
+    const add = (label: string) => act(async () => resultRow(label).button.click());
+    const willBeAdded = () => container.querySelector("#review-head .more")!.textContent;
+    const reason = () => container.querySelector("#add-reason")?.textContent;
+
+    it("a new series: the row is Selected and says what it waits for, and panel, bar and row agree before and after the answer", async () => {
+      answer = waitingFor(journey(1));
+      render();
+      await submit("journey into mystery 1");
+      expect(resultRow(journey(1))).toMatchObject({ text: "Add", name: `Add ${journey(1)}`, pressed: "false", tags: ["Metron"], about: null });
+
+      await add(journey(1));
+      expect(resultRow(journey(1))).toMatchObject({
+        text: "✓ Selected", name: `Selected ${journey(1)}`, pressed: "true",
+        tags: ["Metron", "needs an answer: new series"], about: "needs an answer: new series",
+      });
+      expect(options(chosenRows()[0])).toEqual(["Add as a new series"]);
+      expect(willBeAdded()).toBe("0 will be added");
+      expect(reason()).toBe("Resolve 1 line to add");
+      expect(confirmButton().getAttribute("aria-disabled")).toBe("true");
+
+      await pick(chosenRows()[0], "Add as a new series");
+      expect(resultRow(journey(1))).toMatchObject({ text: "✓ Added", name: `Add ${journey(1)}`, pressed: "true", tags: ["Metron"], about: null });
+      expect(willBeAdded()).toBe("1 will be added");
+      expect(reason()).toBeFalsy();
+      expect(confirmButton().textContent).toBe("Add 1 issue");
+      expect(confirmButton().hasAttribute("aria-disabled")).toBe(false);
+    });
+
+    it("an issue that needs no answer is Added at once", async () => {
+      render();
+      await submit("thor 336-340");
+      await add(thor(338));
+      expect(resultRow(thor(338))).toMatchObject({ text: "✓ Added", pressed: "true", tags: ["Metron"], about: null });
+    });
+
+    it("a label the parser doesn't know says only that it needs an answer", async () => {
+      answer = waitingFor("Thor (1966) #337.BU");
+      render();
+      await submit("thor 337");
+      await add("Thor (1966) #337.BU");
+      expect(resultRow("Thor (1966) #337.BU")).toMatchObject({ text: "✓ Selected", about: "needs an answer" });
+      expect(reason()).toBe("Resolve 1 line to add");
+    });
+
+    it("Drop takes the issue out of the panel, its row offers Add again, and added again it asks again", async () => {
+      answer = waitingFor(journey(1));
+      render();
+      await submit("journey into mystery 1");
+      await add(journey(1));
+      await pick(chosenRows()[0], "Add as a new series");
+      await drop(journey(1));
+      expect(chosenRows()).toHaveLength(0);
+      expect(resultRow(journey(1))).toMatchObject({ text: "Add", pressed: "false", tags: ["Metron"], about: null });
+      expect(reason()).toBe("Search, then tap Add on the issues you want");
+
+      await add(journey(1));
+      expect(resultRow(journey(1)).text).toBe("✓ Selected");
+      expect(willBeAdded()).toBe("0 will be added");
+    });
+
+    it("its own button takes it out too, and the answer with it", async () => {
+      answer = waitingFor(journey(1));
+      render();
+      await submit("journey into mystery 1");
+      await add(journey(1));
+      await pick(chosenRows()[0], "Add as a new series");
+      await add(journey(1));
+      expect(chosenRows()).toHaveLength(0);
+      await add(journey(1));
+      expect(resultRow(journey(1)).text).toBe("✓ Selected");
+    });
+
+    it("Drop on one issue leaves the others and their answers, though their lines move up", async () => {
+      answer = waitingFor(journey(1), "Tales to Astonish (1959) #1", "Strange Tales (1951) #1");
+      render();
+      await submit("one");
+      for (const label of [journey(1), "Tales to Astonish (1959) #1", "Strange Tales (1951) #1"]) await add(label);
+      await pick(chosenRows()[1], "Add as a new series");
+      await drop(journey(1));
+      expect(chosenLabels()).toEqual(["Tales to Astonish (1959) #1", "Strange Tales (1951) #1"]);
+      expect(resultRow("Tales to Astonish (1959) #1").text).toBe("✓ Added");
+      expect(resultRow("Strange Tales (1951) #1").text).toBe("✓ Selected");
+      expect(willBeAdded()).toBe("1 will be added");
+      expect(reason()).toBe("Resolve 1 line to add");
+    });
+  });
+
   it("a Metron label outside the grammar is staged with its flag and waits for a choice", async () => {
     answer = async () => Response.json({ ...OK, catalog: [], metron: [
       result(337, { key: "thor (1966) #337.bu", label: "Thor (1966) #337.BU", unparseable: true }),

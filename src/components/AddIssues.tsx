@@ -10,7 +10,7 @@ import RunChip from "@/components/RunChip";
 import { useUndo } from "@/components/Undo";
 import { useLastRunAdded } from "@/components/nav/ShellFrame";
 import { parseBulk, type KnownSeries, type VolumeRule } from "@/lib/bulk-parse";
-import { buildReview, labelKey, type Catalog, type Choices, type Placement } from "@/lib/bulk-review";
+import { buildReview, forget, labelKey, type Catalog, type Choices, type Placement } from "@/lib/bulk-review";
 import type { SearchResult } from "@/lib/issue-search";
 import { send } from "@/lib/send";
 import { refusedUndo } from "@/lib/undo-refusal";
@@ -28,6 +28,9 @@ const CHECK_MS = 300;
 
 /** A search result tapped **Add**: its label, and Metron's id when only Metron has it. */
 type Chosen = { key: string; label: string; metronId: number | null };
+
+/** What a chosen result waits for, by the name of the question still open. The others say only that there is one. */
+const WAITS_FOR: Record<string, string> = { Series: "new series", "Volume year": "volume year" };
 
 /**
  * Add issues (tasks 1.3b, 1.3c): *Search*, the default half, and *Type it*.
@@ -84,9 +87,14 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   const review = useMemo(
     () => buildReview(lines, {
       knownSeries, placements: ctx.placements, catalog, choices, metron, taken, rules, runId: ctx.run.id,
+      searched: mode === "search",
     }),
-    [lines, knownSeries, ctx, catalog, choices, metron, taken, rules]);
+    [lines, knownSeries, ctx, catalog, choices, metron, taken, rules, mode]);
   const stagedKeys = useMemo(() => new Set(chosen.map((s) => s.key)), [chosen]);
+  // The chosen issues the bar counts as unresolved, for their results to say so. A chosen issue is the review's line of
+  // its place; on Type it the lines are the text's.
+  const waiting = useMemo(() => new Map(mode === "search" ? review.rows.filter((r) => r.needsChoice).map((r) =>
+    [chosen[r.line - 1].key, WAITS_FOR[r.groups.find((g) => g.choice === null)!.name] ?? ""]) : []), [mode, review, chosen]);
 
   // The catalog check: only labels it hasn't answered, once typing pauses.
   const lookupKey = review.lookups.join("\n");
@@ -136,8 +144,17 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
   }
 
   function toggle(r: SearchResult) {
-    setChosen((list) => list.some((s) => s.key === r.key) ? list.filter((s) => s.key !== r.key)
-      : [...list, { key: r.key, label: r.label, metronId: r.issueId === null ? r.metronId : null }]);
+    const at = chosen.findIndex((s) => s.key === r.key);
+    if (at !== -1) takeOut(at + 1);
+    else setChosen((list) => [...list, { key: r.key, label: r.label, metronId: r.issueId === null ? r.metronId : null }]);
+  }
+
+  /** A chosen issue, by its line in the review, and what was answered for it: added again, it asks again. */
+  function takeOut(line: number) {
+    const { key } = chosen[line - 1];
+    setChosen((list) => list.filter((s) => s.key !== key));
+    const row = review.rows.find((r) => r.line === line);
+    if (row) setChoices((c) => forget(c, row.key));
   }
 
   function typeInstead(query: string) {
@@ -260,7 +277,7 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           </div>
           {/* Search stays mounted on Type it, so its results are still there when you come back. */}
           <div hidden={mode !== "search"}>
-            <IssueSearch ref={searchRef} runId={ctx.run.id} staged={stagedKeys} placed={placed} initialQuery={query}
+            <IssueSearch ref={searchRef} runId={ctx.run.id} staged={stagedKeys} waiting={waiting} placed={placed} initialQuery={query}
               onToggle={toggle} onAnswer={answered} onTypeInstead={typeInstead} />
           </div>
           {mode === "type" && (
@@ -273,7 +290,8 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
           )}
         </div>
         <div>
-          <h2 className="s">{mode === "search" ? "Selected" : "Review"}<span className="more">{`${count} will be added`}</span></h2>
+          {/* Focus lands here when the last selected issue is dropped with the keyboard (ReviewTable). */}
+          <h2 className="s" id="review-head" tabIndex={-1}>{mode === "search" ? "Selected" : "Review"}<span className="more">{`${count} will be added`}</span></h2>
           {lines.length === 0 ? (
             mode === "search" ? (
               <div className="slate"><p>No issues selected. Search, then tap <b>Add</b> on the issues you want.</p></div>
@@ -296,7 +314,8 @@ export default function AddIssues({ initial, knownSeries, rules: initialRules = 
                   </button>
                 </p>
               )}
-              <ReviewTable rows={review.rows} checking={checking} onChoose={choose} />
+              <ReviewTable rows={review.rows} checking={checking} onChoose={choose}
+                onDrop={mode === "search" ? (row) => takeOut(row.line) : undefined} />
             </>
           )}
           <InsertPreview placements={live} after={after} adding={review.writes.map((w) => w.label)} onAfter={setAfter} />

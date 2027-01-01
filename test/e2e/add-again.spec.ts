@@ -1,0 +1,194 @@
+// @area: comics
+// 6.111 (TASK-426) in a real browser: an issue added at the end of a run, taken
+// back and added again keeps its number (AC-1, AC-2), and an issue *Search*
+// finds in a series the catalog doesn't have asks for its answer before its row
+// says *Added* (AC-1, AC-4), with *Drop* to take it out (AC-5) and the UX floor
+// (AC-6). Metron's answer is seeded in metron_cache, as issue-search.spec.ts
+// does. This file removes what it makes.
+import { expect, test, type Page } from "@playwright/test";
+import { testSql, type TestSql } from "../db";
+import { FLOOR, contrastFailures, expectNoAxeViolations, expectNoHorizontalScroll, hydrated, routeCovers, screenshot } from "./helpers";
+
+const AXE = [
+  "nested-interactive", "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-allowed-role",
+  "aria-prohibited-attr", "aria-required-children", "aria-required-parent", "aria-valid-attr-value", "aria-hidden-focus",
+  "list", "listitem", "landmark-unique", "duplicate-id-aria", "target-size", "heading-order", "label",
+];
+const RUN = { id: "e2e-add-again", title: "E2E Add Again" };
+const issueId = (n: number) => `e2e-add-again-${n}`;
+const held = (n: number) => `E2E Again (2031) #${n}`;
+// Two volumes of a series only Metron has, both answering one search.
+const NEW = "E2E Uncharted (2032) #1";
+const OTHER = "E2E Uncharted (2040) #1";
+const KEY = "issue/?number=1&series_name=e2e+uncharted";
+const metronIssue = (id: number, name: string, year: number) => ({
+  id, series: { id: id + 1, name, volume: 1, year_began: year }, number: "1", issue: `${name} (${year}) #1`,
+  cover_date: `${year}-08-01`, store_date: null, image: null, cover_hash: "", modified: "2025-01-12T22:42:37-05:00",
+});
+const BODY = { count: 2, next: null, previous: null,
+  results: [metronIssue(990_426_001, "E2E Uncharted", 2032), metronIssue(990_426_003, "E2E Uncharted", 2040)] };
+
+async function withSql<T>(work: (sql: TestSql) => Promise<T>): Promise<T> {
+  const sql = testSql();
+  try {
+    return await work(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
+async function clean() {
+  await withSql(async (sql) => {
+    await sql`DELETE FROM run_issues WHERE run_id = ${RUN.id}`;
+    await sql`DELETE FROM runs WHERE id = ${RUN.id}`;
+    await sql`DELETE FROM issues WHERE label LIKE 'E2E Again (%' OR label LIKE 'E2E Uncharted%'`;
+    await sql`DELETE FROM metron_cache WHERE key = ${KEY}`;
+  });
+}
+
+/** A run of 12, and a number 13 removed long ago. */
+async function seed() {
+  await clean();
+  await withSql(async (sql) => {
+    await sql`INSERT INTO metron_cache (key, body) VALUES (${KEY}, ${sql.json(BODY as never)})`;
+    await sql`INSERT INTO runs (id, title) VALUES (${RUN.id}, ${RUN.title})`;
+    for (let n = 1; n <= 13; n++) {
+      await sql`INSERT INTO issues (id, label) VALUES (${issueId(n)}, ${held(n === 13 ? 99 : n)})`;
+      await sql`INSERT INTO run_issues (run_id, sequence, issue_id, deleted_at)
+        VALUES (${RUN.id}, ${n}, ${issueId(n)}, ${n === 13 ? new Date("2026-01-01") : null})`;
+    }
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  await seed();
+  await routeCovers(page, (route) => route.fulfill({
+    status: 200, contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"/>',
+  }));
+});
+test.afterAll(clean);
+
+const box = (page: Page) => page.getByRole("searchbox", { name: "Series and number" });
+const add = (page: Page, label: string) => page.getByRole("button", { name: `Add ${label}`, exact: true });
+const selected = (page: Page, label: string) => page.getByRole("button", { name: `Selected ${label}`, exact: true });
+const drop = (page: Page, label: string) => page.getByRole("button", { name: `Drop ${label}`, exact: true });
+const review = (page: Page) => page.getByRole("list", { name: "Review" });
+const asNew = (page: Page, line = 1) =>
+  page.getByRole("radiogroup", { name: `Series, line ${line}`, exact: true }).getByRole("radio", { name: "Add as a new series" });
+const confirm = (page: Page, text: string) => page.locator(".add-bar").getByRole("button", { name: text, exact: true });
+
+async function search(page: Page) {
+  await page.goto(`/comics/${RUN.id}/add`);
+  await hydrated(box(page));
+  await box(page).fill("e2e uncharted 1");
+  await page.keyboard.press("Enter");
+  await expect(add(page, NEW)).toBeVisible();
+}
+
+/** The live placements of a label in the run: its numbers. */
+const numbersOf = (label: string) => withSql(async (sql) => (await sql`
+  SELECT ri.sequence FROM run_issues ri JOIN issues i ON i.id = ri.issue_id
+  WHERE ri.run_id = ${RUN.id} AND i.label = ${label} AND ri.deleted_at IS NULL`).map((r) => r.sequence));
+
+/** The number the run's page draws beside an issue. */
+async function expectNumberOnPage(page: Page, label: string, n: number) {
+  await page.goto(`/comics/${RUN.id}`);
+  await expect(page.locator(".ib", { hasText: label }).locator("xpath=..").locator(".iseq")).toHaveText(String(n));
+}
+
+const undo = (page: Page) => page.getByRole("button", { name: "Undo", exact: true });
+
+test("an issue typed at the end, taken back and added again is number 13 both times (AC-1, AC-2)", { tag: "@at-w390-light" }, async ({ page }) => {
+  await page.goto(`/comics/${RUN.id}/add`);
+  const typeIt = page.getByRole("button", { name: "Type it", exact: true });
+  await hydrated(typeIt);
+  await typeIt.click();
+  const type = async () => {
+    await page.getByRole("textbox").fill(held(13));
+    await confirm(page, "Add 1 issue").click();
+    await expect(page.getByText("1 issue added")).toBeVisible();
+  };
+  await type();
+  expect(await numbersOf(held(13))).toEqual([13]);
+  await undo(page).click();
+  await expect.poll(() => numbersOf(held(13))).toEqual([]);
+  await type();
+  expect(await numbersOf(held(13))).toEqual([13]);
+  await expectNumberOnPage(page, held(13), 13);
+});
+
+test("a searched issue in a new series isn't Added until it is answered, then keeps its number when added again (AC-1, AC-4)", { tag: "@at-w390-light" }, async ({ page }) => {
+  await search(page);
+  await add(page, NEW).click();
+  await expect(selected(page, NEW)).toHaveText("✓ Selected");
+  await expect(selected(page, NEW)).toHaveAccessibleDescription("needs an answer: new series");
+  await expect(page.getByText("0 will be added")).toBeVisible();
+  await expect(page.locator("#add-reason")).toHaveText("Resolve 1 line to add");
+
+  await asNew(page).check();
+  await expect(add(page, NEW)).toHaveText("✓ Added");
+  await confirm(page, "Add 1 issue").click();
+  await expect(undo(page)).toBeVisible();
+  expect(await numbersOf(NEW)).toEqual([13]);
+
+  await undo(page).click();
+  await expect.poll(() => numbersOf(NEW)).toEqual([]);
+  // The issue stays in the catalog: nothing is left to ask the second time.
+  await page.reload();
+  await search(page);
+  await add(page, NEW).click();
+  await expect(add(page, NEW)).toHaveText("✓ Added");
+  await confirm(page, "Add 1 issue").click();
+  await expect(undo(page)).toBeVisible();
+  expect(await numbersOf(NEW)).toEqual([13]);
+  await expectNumberOnPage(page, NEW, 13);
+});
+
+test("Drop with the keyboard hands focus to the next Drop, then the heading; a mouse press moves none (AC-5, AC-6)", { tag: "@at-w390-light" }, async ({ page }) => {
+  await search(page);
+  await add(page, NEW).click();
+  await add(page, OTHER).click();
+  await drop(page, NEW).focus();
+  await page.keyboard.press("Enter");
+  await expect(drop(page, OTHER)).toBeFocused();
+  await expect(add(page, NEW)).toHaveText("Add");
+  await expect(review(page).getByRole("listitem")).toHaveCount(1);
+  // Answering keeps the keyboard's place.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Space");
+  await expect(asNew(page)).toBeChecked();
+  await expect(asNew(page)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#review-head")).toBeFocused();
+  await expect(add(page, OTHER)).toHaveText("Add");
+
+  await add(page, NEW).click();
+  await drop(page, NEW).click();
+  await expect(add(page, NEW)).toHaveText("Add");
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test("the waiting issue and its question meet the floor (AC-6)", FLOOR, async ({ page }, info) => {
+  await search(page);
+  await add(page, NEW).click();
+  await expect(selected(page, NEW)).toBeVisible();
+  await expect(asNew(page)).toBeVisible();
+  const height = (await drop(page, NEW).boundingBox())!.height;
+  expect(height).toBeGreaterThanOrEqual(24);
+  await expectNoHorizontalScroll(page);
+  await expectNoAxeViolations(page, AXE);
+  expect(await contrastFailures(page)).toEqual([]);
+  await screenshot(page, info, "6.111-add-issues-waiting");
+});
+
+test("the waiting issue, at every width, light and dark (AC-6)", { tag: "@at-w390-light" }, async ({ page }, info) => {
+  await search(page);
+  await add(page, NEW).click();
+  await expect(asNew(page)).toBeVisible();
+  for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await expectNoHorizontalScroll(page);
+    await screenshot(page, info, `6.111-add-issues-waiting-${width}`);
+  }
+});

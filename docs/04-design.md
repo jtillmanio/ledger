@@ -786,7 +786,9 @@ desktop as real columns:
 The default decision is the safe one: an unverified row defaults to *Drop*, a
 duplicate to *Skip*, and nothing defaults to a write the user has not seen.
 *Remove* and *Drop* are destructive and so are the only decisions that may use
-`--danger`; *DNF* and *Skip* are grey. A row whose check failed is
+`--danger`; *DNF* and *Skip* are grey. On Add issues' *Search* (6.111), *Drop* takes the
+row out of the table, so there it is a plain button beside the radiogroup, not
+one of its radios. A row whose check failed is
 `aria-invalid="true"` and points at its message with `aria-describedby`. The
 sticky bar counts the real write — *Apply 3 accepted*, *Add 9 issues* — never the
 line count, and the insertion preview shows where those placements land.

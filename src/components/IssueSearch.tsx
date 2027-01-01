@@ -29,6 +29,8 @@ const runCount = (n: number, titles: string[]) =>
  * to stage it in the shared review; the catalog's own rows say where they
  * already are (*in 2 runs*), one already in this run has no Add, and a row only
  * Metron has says *Metron*. Each row is named by its label and that tag.
+ * A chosen row says *✓ Added* only once its line needs no answer; until then
+ * *✓ Selected*, and what it waits for (6.111).
  * Loading, rate-limited and error are each a `role="status"` line, once per
  * request; rate-limited counts Metron's wait down, holds the search, and
  * retries once at 0. *Type it instead* always works, with the query carried
@@ -37,12 +39,14 @@ const runCount = (n: number, titles: string[]) =>
  * `initialQuery` pre-fills the field (an inbox note's text, task 1.4b) and
  * searches nothing until it is typed in or submitted.
  */
-export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAnswer, onTypeInstead, initialQuery = "" }: {
+export default function IssueSearch({ ref, runId, staged, waiting: unanswered, placed, onToggle, onAnswer, onTypeInstead, initialQuery = "" }: {
   ref?: Ref<IssueSearchHandle>;
   runId: string;
   initialQuery?: string;
   /** Keys of the staged results. */
   staged: Set<string>;
+  /** The staged results whose line in the review needs an answer first: key to what it is about, "" when that is all. */
+  waiting?: Map<string, string>;
   /** Keys of what the run holds now, whatever it held when the search answered: those have no Add. */
   placed: Set<string>;
   onToggle: (result: SearchResult) => void;
@@ -172,10 +176,10 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
         </div>
       )}
       {catalog.length > 0 && (
-        <Results title="In your catalog" more={String(catalog.length)} rows={catalog} staged={staged} placed={placed} onToggle={onToggle} />
+        <Results title="In your catalog" more={String(catalog.length)} rows={catalog} staged={staged} waiting={unanswered} placed={placed} onToggle={onToggle} />
       )}
       {metron.length > 0 && (
-        <Results title="From Metron" more={`${metron.length} new`} rows={metron} staged={staged} placed={placed} onToggle={onToggle} />
+        <Results title="From Metron" more={`${metron.length} new`} rows={metron} staged={staged} waiting={unanswered} placed={placed} onToggle={onToggle} />
       )}
       {answer && catalog.length + metron.length > 0 && (
         <p className="small muted fallback">Not what you meant? {typeInstead} Your search is kept.</p>
@@ -184,8 +188,9 @@ export default function IssueSearch({ ref, runId, staged, placed, onToggle, onAn
   );
 }
 
-function Results({ title, more, rows, staged, placed, onToggle }: {
-  title: string; more: string; rows: SearchResult[]; staged: Set<string>; placed: Set<string>; onToggle: (r: SearchResult) => void;
+function Results({ title, more, rows, staged, waiting, placed, onToggle }: {
+  title: string; more: string; rows: SearchResult[]; staged: Set<string>; waiting?: Map<string, string>; placed: Set<string>;
+  onToggle: (r: SearchResult) => void;
 }) {
   const uid = useId();
   return (
@@ -196,6 +201,8 @@ function Results({ title, more, rows, staged, placed, onToggle }: {
         {rows.map((r, i) => {
           const on = staged.has(r.key);
           const here = placed.has(r.key);
+          const about = on && !here ? waiting?.get(r.key) : undefined;
+          const waits = about !== undefined;
           const when = coverMonth(r.coverDate);
           // Named by its label and its first tag: where it came from (task 1.22).
           const id = `${uid}${i}`;
@@ -210,13 +217,15 @@ function Results({ title, more, rows, staged, placed, onToggle }: {
                       : <span className="tag" id={`${id}g`}>Metron</span>}
                   {r.unparseable && <span className="tag">not a recognized label</span>}
                   {r.idTaken && <span className="tag">id taken</span>}
+                  {waits && <span className="tag tag-held" id={`${id}w`}>needs an answer{about && `: ${about}`}</span>}
                   {r.pending && <Pending />}
                 </div>
               </div>
               {!here && (
-                <button type="button" className="btn sm res-add" aria-pressed={on} aria-label={`Add ${r.label}`}
+                <button type="button" className="btn sm res-add" aria-pressed={on}
+                  aria-label={`${waits ? "Selected" : "Add"} ${r.label}`} aria-describedby={waits ? `${id}w` : undefined}
                   onClick={() => onToggle(r)}>
-                  {on ? "✓ Added" : "Add"}
+                  {waits ? "✓ Selected" : on ? "✓ Added" : "Add"}
                 </button>
               )}
             </li>

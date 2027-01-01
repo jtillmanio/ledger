@@ -1,7 +1,7 @@
 ---
 id: TASK-426
 title: 6.111 Adding again after an Undo works as it did the first time (1 of 2) — a run's numbers, and the new series question
-status: Ready
+status: In progress
 depends_on: [TASK-371, TASK-376]
 size: M
 model: opus
@@ -9,8 +9,8 @@ autonomy: attended
 ui: true
 lane: send
 merge: 3
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: 892c59af
 ---
 
 # TASK-426 — 6.111 Adding again after an Undo works as it did the first time (1 of 2) — a run's numbers, and the new series question
@@ -69,9 +69,61 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 _Written by /plan-batch or /implement-task Phase 1. Approved by the user (plan_status: approved) before any code is written._
 
+**How it works now.** `insertIssuesIntoRun` starts an add at the end from the highest `sequence` of any placement, removed ones too. Everything above the insertion point then moves up by the batch, removed rows included, and `undoInsert` moves it back. `buildReview` doesn't know whether a line was searched or typed. In Add issues the searched lines are the chosen results, one line each in the order chosen, so a review row's `line` is its place in `chosen`.
+
+**Steps**
+
+1. `insertIssuesIntoRun`: with `after === null`, `p` is the highest sequence among the live placements (0 when none is live). The shift already moves a removed row at the end out of the way, so nothing else in the insert changes.
+
+   `undoInsert` has to change with it. An add at the end can now bring back a row whose old number is above `after`, so a row added since (in another tab) can hold that number once the undo has moved it down. Then the row brought back goes past the end, as the rows the insert created do, instead of onto a taken number. With nothing added since, it goes back to its old number as today.
+2. `buildReview` takes `searched` (default false). When true, a new series' *keep* option reads *Add as a new series*; the option's id stays `keep`. A searched row's key is `searched:<label>` rather than `<line>:<label>`, so taking one issue out doesn't lose the answer given for the one after it. `forget(choices, rowKey)`, pure and beside it, drops a row's choices and the ones nested under it.
+3. `AddIssues`: passes `searched: mode === "search"`. Works out `waiting`, a map from a chosen result's key to what it waits for (*new series*, *volume year*, or nothing more to say), from `review.rows` with `needsChoice`: the same rows the bar counts. Only on *Search* (on *Type it* a row's `line` is a line of the text), and from the question still without an answer, which after *Use Thor* can be the volume year. The panel's heading gets an id and `tabIndex={-1}` for step 5. Taking an issue out, from its result or by *Drop*, goes through one function that removes it from `chosen` and forgets its choices, so adding it again asks again. An *Always use <year>* switch stays as it was: it is about the series, not the issue, and writes nothing until a year is picked again.
+4. `IssueSearch`: a chosen result that waits says *✓ Selected* (the panel's own word, and the mockup's) instead of *✓ Added*, is named *Selected <label>*, and carries a tag *needs an answer: new series* that describes the button. Once answered it says *✓ Added* as today.
+5. `ReviewTable` takes an optional `onDrop(row)`. With it, *Drop* is drawn once a row, as a button beside the last question's radios, not a radio: a radio is chosen by an arrow key passing over it, and here choosing it takes the row away. It is a `HandOnButton` (6.106): a keyboard press hands focus to the next row's *Drop*, else the one before, else the panel's heading. Only Add issues' *Search* half passes it; *Type it* and *Paste a list* are unchanged.
+6. `globals.css`: the radios and the button sit on one line as the pills do now.
+7. `design/mockups.html` § `addsearch`: one more phone frame, the waiting row, the question and the held bar, with a note; then `npm run mockups:index`. `docs/04-design.md` § 11's *Decision* row says that on *Search* *Drop* is a button.
+8. Browser spec and screenshots.
+
+**Files**
+
+- `src/db/comics-writes.ts`: step 1, and the function's comment
+- `src/lib/bulk-review.ts`: step 2
+- `src/components/AddIssues.tsx`, `src/components/IssueSearch.tsx`: steps 3 and 4
+- `src/components/ReviewTable.tsx` (not in *Files likely touched*): step 5, AC-5
+- `src/app/globals.css` (not in the list): step 6
+- `design/mockups.html`, `design/mockups-index.md` (not in the list; `ui.redrawFiles`), `docs/04-design.md` (not in the list; one line): step 7
+- Tests: `test/bulk-insert.test.ts`, `test/issue-search.test.tsx`, `test/review-table.test.tsx`, new `test/e2e/add-again.spec.ts`
+
+**Test strategy**
+
+- AC-1 (this part): `test/e2e/add-again.spec.ts`: "an issue added at the end of a 12-issue run, undone and added again is number 13 both times" (*Type it*, toast's *Undo*, the number read on the run's page and in the database) and "a searched issue from a series not in the catalog asks Add as a new series, and isn't Added until it is answered" (Metron's answer seeded in `metron_cache`, no request leaves). In `test/bulk-insert.test.ts`, the same two through the route, the same issue and another one. The Inbox and give-back clauses are TASK-427's.
+- AC-2: `test/bulk-insert.test.ts` "a number 13 removed long ago doesn't hold its number": a new issue at the end is 13; then the old removal is undone each way it can be: its row made live where it now is, and added again through the insert. No two rows share a number, and the insert's own undo still works. Also "the undo of an add that brought a row back, after another add": A added, undone and added again, C added at the end, then A undone, with C still there and with C undone first. Each answers 200, no number is shared, and the live rows keep their order.
+- AC-3: `test/bulk-insert.test.ts` "an add in the middle and one at the start, with a removed row in the run, number as before": a guard against a change, so it passes on the old code too; the existing "Insert after #336" test stays as it is.
+- AC-4: `test/issue-search.test.tsx` "a searched issue that waits for its answer": the button, tag, `0 will be added` and *Resolve 1 line to add* together, then all four after the answer.
+- AC-5: `test/issue-search.test.tsx` "Drop takes the issue out": the panel is empty, the row offers *Add*, adding again asks again, and another row's answer is kept. `test/review-table.test.tsx`: *Type it* keeps *Keep as typed* and its *Drop* radio.
+- AC-6: `add-again.spec.ts`: axe, contrast and no sideways scroll at each width in both themes, *Drop* by keyboard hands focus on, a mouse press moves none, and screenshots of the waiting state at each `ui.viewports` width. ui-verifier walks it at 390 and 1280.
+
+**Test-audit findings:** none. `U4-queue-restore-again` and `U4-queue-lock` are on the queue's functions, which this doesn't change.
+
+**Level:** 3. No schema, migration, stored date, read or ranking. A placement's `sequence` is its place in the run.
+
+**Risks**
+
+- An *Undo* of an older add, pressed after a newer one: still refused when the batch no longer sits where it was put, and otherwise done without sharing a number (step 1, found by the plan check).
+- The choices' keys change for searched lines only, and live only in the page's state.
+
+**Size:** six source files and the mockup. The numbering and the question are separate changes, both small, and the task was already cut in two.
+
+**Follow-ups found while planning**
+
+- An annual you chose from a search, when the catalog has it under another name, still offers *Keep as typed*, and so does a Metron label the parser doesn't know. The owner decided the words for a new series only → not tracked: named in the PR's Judgment calls.
+
 ## Review log
 
 _Filled by /implement-task. One line per round._
+
+- Plan check (an agent that didn't write it): R1 CHANGES (an undo could put a row it had brought back onto a number another tab had taken) → R2 PASS
+- Verify R1 PASS (typecheck, lint, every suite but the browser one; `add-again.spec.ts` in w390-light and w360-light, after one round of fixes to the spec itself)
 
 ## Blocked
 

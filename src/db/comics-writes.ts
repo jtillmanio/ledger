@@ -261,7 +261,8 @@ export type InsertResult =
 /**
  * Add issues to a run, in order, after one of its placements (task 1.3c, 2.15).
  * `after` is a live placement's id, 0 for the start of the run, or null for its
- * end. All of it or none of it: one transaction.
+ * end: after the last issue still in it, so an add taken back leaves no hole
+ * (6.111). All of it or none of it: one transaction.
  *
  * - A label the catalog has (matched case-insensitively, D-54, the row spelled
  *   exactly as typed first) reuses that `issues` row, bringing it back if it was
@@ -300,7 +301,7 @@ export async function insertIssuesIntoRun(
       .select({ id: runIssues.id, sequence: runIssues.sequence, issueId: runIssues.issueId, deletedAt: runIssues.deletedAt })
       .from(runIssues).where(eq(runIssues.runId, runId));
     let p = 0;
-    if (after === null) p = Math.max(0, ...placed.map((r) => r.sequence));
+    if (after === null) p = Math.max(0, ...placed.filter((r) => r.deletedAt === null).map((r) => r.sequence));
     else if (after !== 0) {
       const anchor = placed.find((r) => r.id === after && r.deletedAt === null);
       if (!anchor) return { ok: false, reason: "foreign-after" } as const;
@@ -422,7 +423,9 @@ export function isInsertUndo(v: unknown): v is InsertUndo {
  * reads when a placement was removed, only whether.
  *
  * The created placements give up their slots, so they move past the end of the
- * run. Refuses, changing nothing, unless the batch still sits exactly where the
+ * run. So does a restored one whose old number is taken by now: an add at the
+ * end restores a row from beyond the last live one, and another tab can have
+ * added there since (6.111). Refuses, changing nothing, unless the batch still sits exactly where the
  * insert put it: something else changed the run in between.
  *
  * `within` runs inside the same transaction once the undo has gone through:
@@ -450,17 +453,17 @@ export async function undoInsert(
     await tx.update(runIssues)
       .set({ sequence: sql`${runIssues.sequence} - ${k}` })
       .where(and(eq(runIssues.runId, runId), gt(runIssues.sequence, after + k)));
-    for (const r of restored) {
-      await tx.update(runIssues).set({ sequence: r.sequence, deletedAt: sql`now()` })
-        .where(and(eq(runIssues.runId, runId), eq(runIssues.id, r.id)));
+    // Where every other row is once that is done: a restored one goes back to its old number only if it is free.
+    const held = new Set(rows.filter((r) => !mine.has(r.id)).map((r) => (r.sequence > after + k ? r.sequence - k : r.sequence)));
+    const home = new Map(restored.filter((r) => !held.has(r.sequence)).map((r) => [r.id, r.sequence]));
+    for (const [id, sequence] of home) {
+      await tx.update(runIssues).set({ sequence, deletedAt: sql`now()` })
+        .where(and(eq(runIssues.runId, runId), eq(runIssues.id, id)));
     }
 
-    if (created.length) {
-      const old = new Map(restored.map((r) => [r.id, r.sequence]));
-      const createdSet = new Set(created);
-      const top = Math.max(0, ...rows.filter((r) => !createdSet.has(r.id))
-        .map((r) => old.get(r.id) ?? (r.sequence > after + k ? r.sequence - k : r.sequence)));
-      const order = block.filter((r) => createdSet.has(r.id)).sort((a, b) => a.sequence - b.sequence).map((r) => r.id);
+    const order = block.filter((r) => !home.has(r.id)).sort((a, b) => a.sequence - b.sequence).map((r) => r.id);
+    if (order.length) {
+      const top = Math.max(0, ...held, ...home.values());
       await tx.update(runIssues)
         .set({
           deletedAt: sql`now()`,

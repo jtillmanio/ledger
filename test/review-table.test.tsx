@@ -143,6 +143,15 @@ describe("the review table (AC-3)", () => {
     expect(document.getElementById(describedBy)!.textContent).toContain("Missing the #");
   });
 
+  it("a series you don't have keeps its typed words and its Drop radio on Type it (6.111: only Search asks otherwise)", async () => {
+    render();
+    await type("Journey into Mystery (1952) #1");
+    expect(optionsOf(groupsOf(rows()[0])[0])).toEqual(["Keep as typed", "Drop"]);
+    expect(rows()[0].querySelector("button")).toBeNull();
+    await pick(rows()[0], "Drop");
+    expect(rows()).toHaveLength(1);
+  });
+
   it("counts the real insert in the header and the button, and holds confirm while a row needs a choice", async () => {
     render();
     await type(PASTE);

@@ -10,7 +10,8 @@
  * dropped, and nothing that needs a choice (an ambiguous volume, a new series,
  * a freeform line the catalog doesn't know) is written until it gets one. A
  * freeform line is the user's own label; choosing *Keep as typed* is the
- * explicit accept (CLAUDE.md).
+ * explicit accept (CLAUDE.md), and so is *Add as a new series* for an issue
+ * chosen from a search.
  */
 import { labelFor, parseBulk, type BulkLine, type KnownSeries, type VolumeRule } from "./bulk-parse";
 
@@ -74,6 +75,11 @@ export type Review = {
 /** Choices by group key. */
 export type Choices = Record<string, string>;
 
+/** The choices without a row's own, and those its choices led to: an issue taken out and added again asks again. */
+export function forget(choices: Choices, rowKey: string): Choices {
+  return Object.fromEntries(Object.entries(choices).filter(([k]) => k !== rowKey && !k.startsWith(`${rowKey}>`)));
+}
+
 /** Labels match case-insensitively (D-54). */
 export const labelKey = (label: string) => label.toLowerCase();
 
@@ -107,6 +113,7 @@ type Ctx = {
   /** The run's placements by label key, removed ones too. */
   here: Map<string, Placement>;
   lookups: Set<string>;
+  searched: boolean;
 };
 
 const DROP: Option = { id: "drop", label: "Drop", destructive: true };
@@ -211,7 +218,7 @@ function decide(line: BulkLine, key: string, ctx: Ctx, nested = false): Decided 
     out.why.push(`No series called ${line.title} in your catalog.${suggestions.length ? " Did you mean one of these?" : ""}`);
     const choice = settle(group(key, "Series", [
       ...suggestions.map((s) => ({ id: `series:${s.title}`, label: `Use ${s.title}` })),
-      { id: "keep", label: "Keep as typed" }, DROP], ctx));
+      { id: "keep", label: ctx.searched ? "Add as a new series" : "Keep as typed" }, DROP], ctx));
     if (choice?.startsWith("series:")) follow(labelFor(choice.slice(7), line.year, designator), `${key}>${choice}`);
     if (choice === "keep") {
       out.labels = line.rows.map((r) => r.label);
@@ -266,7 +273,7 @@ function listed(labels: string[]): string {
  */
 export function buildReview(
   lines: BulkLine[],
-  { knownSeries, placements, catalog, choices, metron = new Set(), taken = new Set(), rules, runId }: {
+  { knownSeries, placements, catalog, choices, metron = new Set(), taken = new Set(), rules, runId, searched = false }: {
     knownSeries: KnownSeries[]; placements: Placement[]; catalog: Catalog; choices: Choices;
     /** The approved volume rules and the target run, as `parseBulk` reads them (task 1.12). */
     rules?: VolumeRule[]; runId?: string | null;
@@ -274,13 +281,15 @@ export function buildReview(
     metron?: Set<string>;
     /** Label keys whose id another label already holds: the insert would give them `-2`. */
     taken?: Set<string>;
+    /** The lines were chosen from a search, one issue each, not typed (6.111, SA-105). */
+    searched?: boolean;
   },
 ): Review {
   const runLabels = placements.filter((p) => !p.removed).map((p) => p.label);
   const here = new Map(placements.map((p) => [labelKey(p.label), p]));
   const ctx: Ctx = {
     parse: (text) => parseBulk(text, { knownSeries, runLabels, rules, runId })[0],
-    choices, catalog, here, lookups: new Set(),
+    choices, catalog, here, lookups: new Set(), searched,
     known: new Map(knownSeries.map((s) => [labelKey(s.title), s.years])),
   };
 
@@ -288,7 +297,8 @@ export function buildReview(
   const writes: Write[] = [];
   const staged = new Map<string, { series: string; year: number }>(); // rule key → the rule to write
   const rows: ReviewRow[] = lines.map((line) => {
-    const key = `${line.line}:${line.normalized}`;
+    // A chosen issue keeps its answer when one before it is taken out, which moves its line.
+    const key = `${searched ? "searched" : line.line}:${line.normalized}`;
     const d = decide(line, key, ctx);
     const why = [...d.why];
     const rowWrites: Write[] = [];
