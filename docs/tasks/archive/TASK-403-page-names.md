@@ -188,6 +188,7 @@ _Filled by /implement-task. One line per round._
 - Plan check R1 (an agent that didn't write the plan) CHANGES: a follow-up added a **Check:**, which makes the PR the owner's; no option met AC-3 as written; the browser test had no timeout → all three settled, and the sheets now get names. R2 CHANGES: the browser test tapped a row before it was hydrated → settled; the rest holds, and whether sign-in may go unnamed is the owner's to say. Answered 2027-01-02 in issue #760: it may. The checked plan was written for that answer, so its steps didn't change.
 - Verify R1: tsc, lint, SQL, Python and `routes.spec.ts` (16/16) PASS; vitest 7991 passed, 1 timed out at 5 s (`test/plan-filters.test.ts`, run beside tsc and lint), and that file then passed alone (46/46). PR #762.
 - Spec R1 APPROVE | Audit R1 PASS (both new tests fail against `cd5f0234`) | UI R1 PASS (phone-390, desktop-1280; all four sheets). Schema review: n/a.
+- Drift R1 update first (behind 1; main changed `src/app/globals.css`) → rebased, no conflict | short check PASS (tsc, lint, tokens, migrations, 314 unit tests, `routes.spec.ts` 16/16).
 
 ## Blocked
 
