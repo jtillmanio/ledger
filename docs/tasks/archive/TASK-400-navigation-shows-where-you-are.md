@@ -249,6 +249,7 @@ _Filled by /implement-task. One line per round._
 - Plan check (an agent that didn't write it): CHANGES, 5 findings (2 to change, 3 minor), all in the tests' descriptions, all settled in the plan; its second look: PASS
 - Build: new tests red on the old code (3 unit, 6 browser) for their reasons, and the AC-6 loading-sheet test is a guard; Verify R1 PASS; touched specs 102 passed (w390-light and w360-light)
 - Spec R1 APPROVE | Audit R1 PASS (two optional tightenings taken after it: a unit test for the Tab handler's inside-the-sheet check, seen to fail without it, and the fade's 20px; schema-reviewer n/a) | UI R1 PASS (390, 768, 1280; the fade is faint at 768 × 1024; the mouse-press follow-up observed) | Close-out check APPROVE
+- PR review R1: 1 thread (any change of height undid a scroll of the rail made by hand, which the plan had taken as rare) → fixed: the rail follows the current screen only while it is still in view; new browser test seen to fail first; verify and `shell.spec.ts` PASS
 
 ## Blocked
 

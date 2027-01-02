@@ -992,6 +992,42 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
       await page.goto("/comics"); // the last-medium cookie back where other specs expect it
     });
 
+    // A browser bar that shows or hides changes the height under a fixed rail: that mustn't undo your own scroll.
+    test("a rail scrolled by hand stays there when the height changes; one still showing the current item follows it (AC-2)", ONCE, async ({ page }) => {
+      await size(page, 768, 1024);
+      await page.goto("/books");
+      const box = rail(page);
+      const dashboard = link(page, "/books");
+      const add = link(page, "/books/add");
+      const top = () => box.evaluate((el) => el.scrollTop);
+      await expect(box).toHaveAttribute("data-more", "down");
+
+      await box.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(box).toHaveAttribute("data-more", "up");
+      const put = await top();
+      expect(await off(dashboard), "the current item is scrolled out").not.toBe(0);
+      // data-more changes with the height, so each of these has been measured before the scroll is read.
+      await size(page, 768, 960);
+      await expect(box).toHaveAttribute("data-more", "up down");
+      expect(await top()).toBe(put);
+      await size(page, 768, 1024);
+      await expect(box).toHaveAttribute("data-more", "up");
+      expect(await top()).toBe(put);
+
+      // From 1024px the rail is gone; coming back to it is arriving again.
+      await size(page, 1024, 768);
+      await expect(box).not.toHaveAttribute("data-more");
+      await size(page, 768, 1024);
+      await expect.poll(() => off(dashboard)).toBe(0);
+
+      // Still in view when the height changes: it is kept there.
+      await page.goto("/books/add");
+      await expect.poll(() => off(add)).toBe(0);
+      await size(page, 768, 900);
+      await expect.poll(() => off(add)).toBe(0);
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
     test("a fade marks the edge with more screens and is gone where all fit; a screen reached with Tab stops clear of it; axe (AC-1, AC-3, AC-6)", THEMES, async ({ page }, testInfo) => {
       test.setTimeout(60_000);
       await size(page, 768, 1024);

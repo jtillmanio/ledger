@@ -74,6 +74,15 @@ export default function NavRail({ items = NAV_ITEMS, inbox, lastMedium = null }:
   );
 }
 
+/** Whether the current screen is wholly in the box. With no box, or nothing current, there is nothing to lose. */
+function holdsCurrent(el: HTMLElement): boolean {
+  const now = el.querySelector('[aria-current="page"]');
+  if (!now || el.clientHeight === 0) return true;
+  const b = el.getBoundingClientRect();
+  const r = now.getBoundingClientRect();
+  return r.top >= b.top && r.bottom <= b.bottom;
+}
+
 /**
  * The box of the medium's screens, with its own state so a scroll renders it alone. It arrives with the current
  * screen in view and fades an edge with more beyond it (`data-more`, as the desktop icon rail's `SideMid`).
@@ -81,26 +90,36 @@ export default function NavRail({ items = NAV_ITEMS, inbox, lastMedium = null }:
 function RailMid({ pathname, children }: { pathname: string; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState("");
+  // The current screen was in view at the last look. Scrolled out by hand, it is left out: a browser bar that shows
+  // or hides changes the box's height, and must not undo that.
+  const held = useRef(true);
+
+  function look(el: HTMLElement) {
+    held.current = holdsCurrent(el);
+    setMore(cutEdges(el));
+  }
 
   useLayoutEffect(() => {
-    if (box.current) showCurrent(box.current);
+    if (!box.current) return;
+    showCurrent(box.current);
+    held.current = true;
   }, [pathname]);
 
   useEffect(() => {
     const el = box.current;
     if (!el || typeof ResizeObserver === "undefined") return; // jsdom has none
-    // A new size of the box (a tablet turned upright, what is around it settling) can leave the current screen out of
-    // it. It reports once on observing, so this measures on arrival too.
+    // A new size of the box (a tablet turned upright, what is around it settling) can cut off a current screen that
+    // was in view. It reports once on observing, so this measures on arrival too.
     const sizes = new ResizeObserver((entries) => {
-      if (entries.some((e) => e.target === el)) showCurrent(el);
-      setMore(cutEdges(el));
+      if (held.current && entries.some((e) => e.target === el)) showCurrent(el);
+      look(el);
     });
     for (const part of [el, ...el.children]) sizes.observe(part);
     return () => sizes.disconnect();
   }, []);
 
   return (
-    <div ref={box} className="rail-mid" data-more={more || undefined} onScroll={(e) => setMore(cutEdges(e.currentTarget))}>
+    <div ref={box} className="rail-mid" data-more={more || undefined} onScroll={(e) => look(e.currentTarget)}>
       {children}
     </div>
   );
