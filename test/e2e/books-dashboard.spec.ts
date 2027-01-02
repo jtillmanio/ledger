@@ -586,7 +586,10 @@ test.describe("reading", () => {
     const stack = strip(page).locator("button.stack");
     await expect(stack).toHaveCount(1);
     await hydrated(stack);
-    await expect(stack).toHaveAccessibleName("3 books, 60k words");
+    // The strip is scaled to what is left of the quarter, so this stack draws no words early on and does later:
+    // its name starts with whatever it draws (6.86).
+    const shown = await stack.locator(".ql").allTextContents();
+    await expect(stack).toHaveAccessibleName([...shown, "3 books, 60k words"].join(", "));
     await expect(stack).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(page.locator(".qnote")).toHaveCount(0);
     // The strip is laid out in fractions of the card, so a 24px box can measure 23.98 at 360px: whole px, as axe's target-size rounds.
