@@ -229,7 +229,7 @@ Neon's limits need keys that only GitHub holds, so they stay a look by hand.
 
 ## What the owner does
 
-1. Answers the questions below, and merges this plan.
+1. Merges this plan.
 2. Starts each part in a new session: *build part 1 of docs/LANES-PLAN.md*.
 3. After part 1: comments `job debt`, then `job lanes`, and later the other first runs.
    `cleanup` waits until the weekly check finds something.
@@ -237,15 +237,17 @@ Neon's limits need keys that only GitHub holds, so they stay a look by hand.
    then sets it to `on`.
 5. After part 5: runs its script once.
 
-## Questions for the owner
+## What the owner decided
 
-1. **May a daily release go out without you, when nothing in it needs your look?**
-   Recommended: yes, with migrations and view changes still yours.
-2. **May spec-reviewer decide that a screen change needs no look?** Recommended: yes,
-   with the digest listing each one. The other choice is to label every level 3 PR, and
-   then few days have nothing waiting, so the daily release seldom runs.
-3. **Is the shorter check after a fix worth a trial?** Recommended: yes, but it is the
-   smallest gain here, and the one to drop if any.
+Answered on 2027-01-02, yes to all three. The part that builds each one records it in
+`docs/review/decisions.md`.
+
+1. **A daily release may go out without the owner when nothing in it needs their look**
+   (part 3). Migrations and view changes stay theirs.
+2. **spec-reviewer may decide that a screen change needs no look** (part 2). The digest
+   lists each one.
+3. **The shorter check after a fix gets a trial** (part 6). It goes back if CI fails more
+   often.
 
 **Done, for each part:** its tests would have failed before the change, CI is green, the
 table above is up to date, and the owner has been told in plain English what now happens
