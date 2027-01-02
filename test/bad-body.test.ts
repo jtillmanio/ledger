@@ -109,7 +109,8 @@ const ANSWERS: Record<string, [string, Record<string, string>?]> = {
     + "'audio' } or { kind: 'release', date: 'YYYY-MM-DD', source: 'hardcover' or 'hand' } (date: null, with no "
     + "source, for no date yet)"],
   "DELETE /api/books": ["destination, and created, added and (if any) statused and promoted: lists of book ids; "
-    + "unparked, if any, is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; "
+    + "unparked, if any, is a list of { bookId, parkedOn }; moved, if any, is a list of { bookId, prior }, prior the plan "
+    + "rows it left ({ period, ordinal, reread, addedAt }); got, if any, is a list of { bookId, unlisted }; "
     + "dates, if any, is a list of { bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null "
     + "alone); restored, if any, is a list of { bookId, date, source, wasDate, movedOn } (days or null, wasDate "
     + "and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }"],

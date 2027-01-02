@@ -649,6 +649,23 @@ export type Acceptance = { year: number; acceptedAt: string; acceptedTotal: numb
 /** A book is in a handful of periods at most; past this a `prior` list is not one a move answered. */
 const MAX_PRIOR = 20;
 
+/** The plan rows a move or an add took a book out of, checked, or undefined when malformed. `isEnd` as `parsePlanMove`'s. */
+export function parsePriors(raw: unknown, isEnd: (v: unknown) => v is PlanEnd): PlanPrior[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_PRIOR) return undefined;
+  const rows: PlanPrior[] = [];
+  for (const p of raw) {
+    if (!p || typeof p !== "object") return undefined;
+    const { period, ordinal, reread, addedAt } = p as Record<string, unknown>;
+    if (!isEnd(period) || period === "someday") return undefined;
+    if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
+    if (reread !== undefined && typeof reread !== "boolean") return undefined;
+    // The row's date added (task 5.38c); missing from a token answered before it, or for a row that had none.
+    if (addedAt !== undefined && !isStamp(addedAt)) return undefined;
+    rows.push({ period, ordinal: ordinal as number | null, ...(reread === true && { reread: true }), ...(addedAt !== undefined && { addedAt }) });
+  }
+  return rows;
+}
+
 /**
  * A move as `planMove` answered it, checked, or undefined when it isn't one (the undo a client
  * sends back). `isEnd` says what a period or Someday is; the route owns that rule.
@@ -658,20 +675,10 @@ export function parsePlanMove(raw: unknown, isEnd: (v: unknown) => v is PlanEnd)
   const { bookId, from, to, placed, prior, reread } = raw as Record<string, unknown>;
   if (typeof bookId !== "string" || bookId.length === 0 || bookId.length > 200) return undefined;
   if (!isEnd(from) || !isEnd(to) || from === to || typeof placed !== "boolean") return undefined;
-  if (!Array.isArray(prior) || prior.length > MAX_PRIOR) return undefined;
   // A planned reread's move (task 5.26) says so, and so does each row it took away; a move answered before 5.26 doesn't, and wasn't.
   if (reread !== undefined && typeof reread !== "boolean") return undefined;
-  const rows: PlanPrior[] = [];
-  for (const p of prior) {
-    if (!p || typeof p !== "object") return undefined;
-    const { period, ordinal, reread: again, addedAt } = p as Record<string, unknown>;
-    if (!isEnd(period) || period === "someday") return undefined;
-    if (ordinal !== null && !(Number.isInteger(ordinal) && (ordinal as number) >= 1)) return undefined;
-    if (again !== undefined && typeof again !== "boolean") return undefined;
-    // The row's date added (task 5.38c); missing from a token answered before it, or for a row that had none.
-    if (addedAt !== undefined && !isStamp(addedAt)) return undefined;
-    rows.push({ period, ordinal: ordinal as number | null, ...(again === true && { reread: true }), ...(addedAt !== undefined && { addedAt }) });
-  }
+  const rows = parsePriors(prior, isEnd);
+  if (!rows) return undefined;
   return { bookId, from, to, placed, prior: rows, ...(reread === true && { reread: true }) };
 }
 

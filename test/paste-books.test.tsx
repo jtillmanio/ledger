@@ -441,6 +441,31 @@ describe("Physical copy and Audiobook (task 5.17)", () => {
   });
 });
 
+it("a planned book the paste moved: the toast counts it, and Undo sends back the rows it left (D-300)", async () => {
+  act(() => root.render(
+    <UndoProvider>
+      <PasteBooks level={2} target={{ kind: "period", period: "2027" }} cancel={<button type="button" className="btn sec">Cancel</button>}
+        onAdded={onAdded} />
+    </UndoProvider>));
+  // *Use that* is how a paste names a To read book: an exact match of one is skipped.
+  library["the name of the wnd"] = { match: null, near: { ...WIND, status: "to_read", similarity: 0.8 } };
+  await type("The Name of the Wnd - Patrick Rothfuss\nGolden Son - Pierce Brown");
+  await click(checkButton()!);
+  await click([...container.querySelectorAll("label")].find((l) => l.textContent === "Use that")!.querySelector("input")!);
+  const moved = [{ bookId: WIND.bookId, prior: [{ period: "2028", ordinal: null }] }];
+  fetchMock.mockImplementationOnce(async () => Response.json({
+    ok: true, destination: { kind: "period", period: "2027" }, created: ["golden-son-pierce-brown"], matched: [],
+    added: [WIND.bookId, "golden-son-pierce-brown"], statused: ["golden-son-pierce-brown"], promoted: [], unparked: [], moved,
+  }));
+  await click(confirmButton());
+  expect(container.querySelector(".toast-region .toast-detail")!.textContent)
+    .toBe("1 already in your library · 1 moved from another place in your plan");
+  fetchMock.mockImplementationOnce(async () => Response.json({ ok: true }));
+  await click(container.querySelector(".toast-region .toast-undo")!);
+  const [url, init] = fetchMock.mock.calls.at(-1)!;
+  expect([url, init.method, JSON.parse(init.body).moved]).toEqual(["/api/books", "DELETE", moved]);
+});
+
 // Task 5.54 (2 of 3, AC-2, AC-4): *Want on paper* and *Want the audiobook*, the second of *Add to*'s two rows.
 describe("Want on paper and Want the audiobook (task 5.54)", () => {
   const EMPIRE = { bookId: "the-final-empire-brandon-sanderson", title: "The Final Empire", author: "Brandon Sanderson" };

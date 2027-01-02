@@ -207,6 +207,8 @@ updates both. Where the two disagree, the notes win and it is a bug to fix.
   the plan helpers in `src/db/plan-writes.ts` (`placeInPlan`, `placeMany`,
   `movePlan`, `takeOutOfPlan`, `reorderQuarter`, `moveInQuarter`,
   `moveToSomeday`, `restoreToPlan`); from another file, a move is `planMove`.
+  **An add to On deck, a year or a quarter moves a To read book planned elsewhere** (D-300,
+  `writeDestination`): it leaves every other period, and the add's undo puts each row back (`moved`).
   A quarter's carry (`carryEndedQuarter`, `src/db/plan-quarter-writes.ts`) writes its own rows.
   **A move off Read takes the reread row
   out** (`saveBookStatus`, D-274): To read or DNF from any period, *Read again*

@@ -7,7 +7,7 @@ import { normalizeLine } from "@/lib/bulk-parse";
 import { isDay } from "@/lib/finish-date";
 import { quarterName } from "@/lib/format";
 import { isYearOrQuarter } from "@/lib/quarter";
-import type { AddedEntry } from "@/db/book-add-writes";
+import type { AddedEntry, Moved } from "@/db/book-add-writes";
 import type { OwnedFormat } from "@/db/book-copy-writes";
 import type { ReleaseDay, ReleaseSource } from "@/db/book-release-writes";
 import type { Destination } from "@/db/plan-writes";
@@ -68,6 +68,10 @@ export const targetName = (t: Target) => (t.kind === "someday" ? "Someday" : t.k
 /** *Add to Someday*, *Add to On deck*, *Add to Cosmere*: what every result's primary button says. */
 export const addTo = (t: Target) => `Add to ${targetName(t)}`;
 
+/** Where a planned book was before the add moved it (D-300), for the toast: *2028*, *On deck and Q1 2027*. */
+export const movedFrom = ({ prior }: Moved) =>
+  prior.map((p) => (p.period === "on_deck" ? "On deck" : quarterName(p.period))).join(" and ");
+
 /**
  * What a request sends for the screen's target; *Coming out* carries its release date and where it came from (task
  * 5.57), typed unless told otherwise, or null for *no date yet*.
@@ -86,11 +90,13 @@ export const destinationOf = (t: Target, date: string | null = null, source: Rel
  * An add that made its shelf (task 5.1) says so, and its undo removes the shelf too.
  */
 export async function undoAdd(entry: AddedEntry, note?: { id: number; bookId: string }) {
-  const { destination, created, added, statused, promoted, unparked, newShelf, got, dates, restored } = entry;
+  const { destination, created, added, statused, promoted, unparked, moved, newShelf, got, dates, restored } = entry;
   const res = await send("/api/books", "DELETE", {
     destination, created, added, statused, ...(promoted?.length ? { promoted } : {}),
     // A Parked book the add unparked goes back to Parked, on its day (task 5.15).
     ...(unparked?.length ? { unparked } : {}), ...(newShelf && { newShelf: true }),
+    // A planned book the add moved goes back to every period it left (D-300).
+    ...(moved?.length ? { moved } : {}),
     // A wanted copy the add made the one you own (task 5.54): its undo makes it wanted again.
     ...(got?.length ? { got } : {}),
     // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.

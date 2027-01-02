@@ -173,11 +173,14 @@ export default function PasteBooks({ level, target, cancel, onAdded, hold, refus
         throw new Error("gone");
       }
       // The answer names where the books went: a new shelf (task 5.1) is the shelf it made by then.
-      const { destination, created, added, statused, promoted, unparked, newShelf, got } = res.body;
-      const entry: AddedEntry = { destination, created, added, statused, promoted, unparked, ...(newShelf && { newShelf }), ...(got && { got }) };
+      const { destination, created, added, statused, promoted, unparked, moved, newShelf, got } = res.body;
+      const entry: AddedEntry = {
+        destination, created, added, statused, promoted, unparked, ...(moved && { moved }), ...(newShelf && { newShelf }), ...(got && { got }),
+      };
       const known = added.filter((id) => !created.includes(id)).length;
       const label = `${books(added.length)} added to ${where}`;
-      const detail = known > 0 ? `${known} already in your library` : undefined;
+      const detail = [known > 0 && `${known} already in your library`, moved && `${moved.length} moved from another place in your plan`]
+        .filter(Boolean).join(" · ") || undefined;
       if (added.length + created.length > 0) {
         push({ label, detail, undo: async () => { await undoAdd(entry); router.refresh(); } });
       }

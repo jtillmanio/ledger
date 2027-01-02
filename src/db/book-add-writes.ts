@@ -1,7 +1,7 @@
 // The writes that add books: pasted, picked from Hardcover or typed, and where each is put (6.79, D-282).
-import { and, eq, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
 import {
-  db, authors, books, bookSeries, bookSourceNames, bookStatus, readingSettings, bookCopies, hardcoverCache, releases,
+  db, authors, books, bookSeries, bookSourceNames, bookStatus, readingSettings, bookCopies, hardcoverCache, readingPlan, releases,
   shelfBooks, shelves,
 } from "./index";
 import { type Tx, type Period, textArray, addLock, shelfName } from "./write-base";
@@ -10,7 +10,9 @@ import { resolveNote } from "./inbox-writes";
 import { type OwnedFormat, COPY, makeOwned } from "./book-copy-writes";
 import { shelfNamed, newShelf, lockShelf } from "./book-shelf-writes";
 import type { ReleaseSource, ReleaseDay } from "./book-release-writes";
-import { inPlan, parseUnparked, placeInPlan, type Destination, SOMEDAY, toRead, type Unparked, promote } from "./plan-writes";
+import {
+  inPlan, parsePriors, parseUnparked, placeInPlan, type Destination, type PlanPrior, SOMEDAY, takeFromPlan, toRead, type Unparked, promote,
+} from "./plan-writes";
 import {
   count, DEFAULT_WORDS_PER_PAGE, MAX_ID, MAX_PAGES, MAX_POSITION, MAX_WORDS, parseDestination, parseReleaseDay, seriesNameKey, text,
 } from "@/lib/book-add";
@@ -20,6 +22,7 @@ import { normalizeLine } from "@/lib/bulk-parse";
 import { isId } from "@/lib/field-checks";
 import { isDay } from "@/lib/finish-date";
 import { bookId, freeIdX, slug } from "@/lib/issue-slug";
+import { isPlanEnd } from "@/lib/quarter";
 
 /** A pasted line to create, unless the library has the same title and author by now. */
 export type NewBook = { title: string; author: string; series: string | null; position: number | null };
@@ -64,6 +67,9 @@ export type AddedEntry = {
   /** Someday, On deck, a year or a quarter: Parked books this add moved to `to_read` (task 5.15, D-105), each with
    * the day it was parked; its undo puts back `parked` and the day. Absent from an entry sent before 5.15. */
   unparked?: Unparked[];
+  /** On deck, a year or a quarter: To read books planned elsewhere, which this add moved (D-300), each with the plan
+   * rows it left; its undo puts them back. Absent when it moved none. */
+  moved?: Moved[];
   /** The shelf in `destination` is one this add made (task 5.1, *New shelf…*): its undo removes it too. */
   newShelf?: boolean;
   /** A format you own (task 5.54): books whose unnamed wanted copy the add made the one you own, each with whether
@@ -78,6 +84,9 @@ export type AddedEntry = {
    * writes back. Absent when the add restored none. */
   restored?: Restored[];
 };
+
+/** A planned book an add moved to another period (D-300), and the plan rows it had. */
+export type Moved = { bookId: string; prior: PlanPrior[] };
 
 /** A release as a removed book kept it (task 5.7c): its date, whose it is, and Hardcover's last move (D-252). */
 export type Restored = {
@@ -113,6 +122,7 @@ export function parseAddedEntry(body: Record<string, unknown>): AddedEntry | und
   const statused = body.statused === undefined ? [] : bookIds(body.statused);
   const promoted = body.promoted === undefined ? [] : bookIds(body.promoted);
   const unparked = body.unparked === undefined ? [] : parseUnparked(body.unparked);
+  const moved = body.moved === undefined ? [] : parseMoved(body.moved);
   const got = body.got === undefined ? [] : parseGot(body.got);
   // Several books to Coming out, each on its own day (task 5.55): the undo checks each against its own.
   const dates = body.dates === undefined ? [] : parseDates(body.dates);
@@ -120,10 +130,11 @@ export function parseAddedEntry(body: Record<string, unknown>): AddedEntry | und
   const restored = body.restored === undefined ? [] : parseRestored(body.restored);
   // The add made its shelf (task 5.1): the undo removes it too. An undo never names a new shelf itself.
   const newShelf = body.newShelf === undefined ? false : typeof body.newShelf === "boolean" ? body.newShelf : undefined;
-  if (!destination || !created || !added || !statused || !promoted || !unparked || !got || !dates || !restored
+  if (!destination || !created || !added || !statused || !promoted || !unparked || !moved || !got || !dates || !restored
     || created.length + added.length === 0 || newShelf === undefined) return undefined;
-  return { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(got.length && { got }),
-    ...(dates.length && { dates }), ...(restored.length && { restored }), ...(newShelf && { newShelf }) };
+  return { destination, created, added, statused, promoted, ...(unparked.length && { unparked }), ...(moved.length && { moved }),
+    ...(got.length && { got }), ...(dates.length && { dates }), ...(restored.length && { restored }),
+    ...(newShelf && { newShelf }) };
 }
 
 /** A list of book ids, possibly empty, or undefined. */
@@ -141,6 +152,20 @@ function parseGot(raw: unknown): Got[] | undefined {
     const { bookId, unlisted } = v as Record<string, unknown>;
     if (!isId(bookId) || typeof unlisted !== "boolean") return undefined;
     out.push({ bookId, unlisted });
+  }
+  return out;
+}
+
+/** The planned books an add moved (D-300): `{ bookId, prior }` each, `prior` the one or more plan rows it left, or undefined when malformed. */
+function parseMoved(raw: unknown): Moved[] | undefined {
+  if (!Array.isArray(raw) || raw.length > MAX_LINES) return undefined;
+  const out: Moved[] = [];
+  for (const v of raw) {
+    if (typeof v !== "object" || v === null) return undefined;
+    const { bookId, prior: rows } = v as Record<string, unknown>;
+    const prior = parsePriors(rows, isPlanEnd);
+    if (!isId(bookId) || !prior?.length) return undefined;
+    out.push({ bookId, prior });
   }
   return out;
 }
@@ -388,6 +413,8 @@ export async function createBooks(tx: Tx, toCreate: BookRow[]): Promise<string[]
  * writes no status. Returns the books it wrote a destination row for, the
  * statuses On deck (or the owned format's creates) wrote, the Unlisted
  * books it moved and the Parked books it moved, each with its `parked_on`.
+ * On deck, a year and a quarter move a To read book planned elsewhere (D-300): it leaves every other period, each
+ * closing up, and `moved` names it with the rows it left. One already in the period chosen is left as it is.
  * A copy you want (task 5.54) is an unnamed `want` copy for each book that has
  * no copy of the format, owned or wanted, under any name; it writes no status.
  * An owned add uses up a book's unnamed wanted copy (`makeOwned`, D-260) instead
@@ -398,7 +425,7 @@ async function writeDestination(
   tx: Tx, userId: string, destination: Destination, ids: string[], created: string[] = [],
   /** *Coming out* (task 5.55): a book's own release day, where it has one; every other book has the destination's. */
   dates: ReadonlyMap<string, ReleaseDay> = new Map(),
-): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got" | "restored">> {
+): Promise<Required<Pick<AddedEntry, "added" | "statused" | "promoted" | "unparked">> & Pick<AddedEntry, "got" | "restored" | "moved">> {
   if (ids.length === 0) return { added: [], statused: [], promoted: [], unparked: [] };
   if (destination.kind === "owned" || destination.kind === "want") {
     const { format } = destination;
@@ -477,17 +504,21 @@ async function writeDestination(
     const statused = await toRead(tx, userId, ids);
     // The status is read again under the plan lock (task 5.15): a park that committed while this add waited for it
     // is Parked now, and a Parked book is in no plan.
+    const moved: Moved[] = [];
     const added = await inPlan(userId, tx, async () => {
       const waiting = new Set((await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
         .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, ids), eq(bookStatus.status, "to_read"))))
         .map((r) => r.bookId));
       const placed: string[] = [];
       for (const id of ids) {
-        if (waiting.has(id) && await placeInPlan(userId, id, period, tx)) placed.push(id);
+        if (!waiting.has(id) || !(await placeInPlan(userId, id, period, tx))) continue;
+        placed.push(id);
+        const prior = await takeFromPlan(tx, userId, id, ne(readingPlan.period, period));
+        if (prior.length) moved.push({ bookId: id, prior });
       }
       return placed;
     });
-    return { added, statused, promoted, unparked };
+    return { added, statused, promoted, unparked, ...(moved.length && { moved }) };
   }
   if (destination.kind !== "shelf") throw new Error(`writeDestination: no destination ${destination.kind}`);
   const { shelfId } = destination;
@@ -564,8 +595,10 @@ export async function addBooks(userId: string, items: BookItem[], asked: Destina
       return exact.get(i) ?? removed.get(i) ?? createdAs.get(bookKey(item.title, item.author))!;
     }))];
     const placed = await placeDestination(tx, userId, asked);
-    const { added, statused, promoted, unparked, got } = await writeDestination(tx, userId, placed.destination, named, created);
-    return { ok: true, ...placed, created, matched: [...matched], added, statused, promoted, unparked, ...(got && { got }) } as const;
+    const { added, statused, promoted, unparked, moved, got } = await writeDestination(tx, userId, placed.destination, named, created);
+    return {
+      ok: true, ...placed, created, matched: [...matched], added, statused, promoted, unparked, ...(moved && { moved }), ...(got && { got }),
+    } as const;
   });
 }
 
@@ -773,7 +806,7 @@ export async function addPicked(
         if (item.release && !days.has(bookId)) days.set(bookId, item.release);
       }
     }
-    const { added, statused, promoted, unparked, got, restored: replaced } = await writeDestination(
+    const { added, statused, promoted, unparked, moved, got, restored: replaced } = await writeDestination(
       tx, userId, placed.destination, named, created, days);
     const to = placed.destination;
     const dates = to.kind === "release"
@@ -785,7 +818,7 @@ export async function addPicked(
       ? await copiesHad(tx, kept, to.format) : [];
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: answered[0].bookId });
     return {
-      ok: true, ...placed, books: answered, created, added, statused, promoted, unparked, note: resolved,
+      ok: true, ...placed, books: answered, created, added, statused, promoted, unparked, ...(moved && { moved }), note: resolved,
       ...(got && { got }), ...(has.length && { has }), ...(dates.length && { dates }), ...(replaced && { restored: replaced }),
     } as const;
   });
@@ -931,7 +964,7 @@ export async function addBook(
     const bookIdNow = created[0] ?? id!;
     const placed = await placeDestination(tx, userId, asked);
     // A format you own (task 5.17b) gives a book it created `unlisted` (D-152); every other destination ignores `created`.
-    const { added, statused, promoted, unparked, got, restored: replaced } = await writeDestination(
+    const { added, statused, promoted, unparked, moved, got, restored: replaced } = await writeDestination(
       tx, userId, placed.destination, [bookIdNow], created);
     // An add to a copy you want that wrote nothing: which copy the book has already (own first), for the toast.
     const has = placed.destination.kind === "want" && added.length === 0 ? await copyHas(tx, bookIdNow, placed.destination.format) : null;
@@ -941,7 +974,7 @@ export async function addBook(
     const resolved = note === undefined ? null : await resolveNote(tx, userId, note, { bookId: bookIdNow });
     return {
       ok: true, ...placed, bookId: bookIdNow, title, reused: !row && !restored, status: had?.status ?? null, created, added,
-      statused, promoted, unparked, note: resolved, ...(got && { got }), ...(has && { has }), ...(replaced && { restored: replaced }),
+      statused, promoted, unparked, ...(moved && { moved }), note: resolved, ...(got && { got }), ...(has && { has }), ...(replaced && { restored: replaced }),
     } as const;
   });
 }

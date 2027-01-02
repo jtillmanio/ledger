@@ -1,5 +1,5 @@
 // The undo of an add (6.79, D-282).
-import { and, eq, inArray, isNull, ne, not, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, not, notInArray, or, sql } from "drizzle-orm";
 import { db, books, bookStatus, listenQueue, readEvents, readingPlan, bookCopies, releases, shelfBooks } from "./index";
 import { type Tx, addLock } from "./write-base";
 import { reopenNote } from "./inbox-writes";
@@ -7,7 +7,7 @@ import { lockListen } from "./listen-writes";
 import { type OwnedFormat, wantAgain } from "./book-copy-writes";
 import { lockShelf, dropBareShelf } from "./book-shelf-writes";
 import type { ReleaseDay } from "./book-release-writes";
-import { inPlan, takeOutOfPlan } from "./plan-writes";
+import { inPlan, restoreToPlan, takeOutOfPlan } from "./plan-writes";
 import { plannedIn, type AddedEntry, byDay } from "./book-add-writes";
 
 /**
@@ -22,7 +22,8 @@ import { plannedIn, type AddedEntry, byDay } from "./book-add-writes";
  * unparked (task 5.15) goes back to `parked` on the day it had, and refuses once
  * it is no longer `to_read`, has a plan row but the add's own, or has been queued
  * to listen since (task 5.18; a finish on its status from an earlier read is no
- * reason to refuse).
+ * reason to refuse). A planned book the add moved (D-300) leaves the add's period for every one it left, at its old
+ * place, and refuses once it is back in one of them, or is removed, Unlisted, Parked or has no status.
  *
  * Refuses, changing nothing, when anything moved in between: a status it wrote
  * is no longer a bare `to_read` (it gained a rating, a note, a finish, or a
@@ -60,6 +61,8 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if (added.length === 0 && created.length === 0) return false;
   const placed = new Set(added);
   if (created.some((id) => !placed.has(id))) return false;
+  // Only On deck, a year or a quarter moves a planned book (D-300).
+  if (entry.moved?.length && plannedIn(destination) === null) return false;
   // An add answers a new shelf as the shelf it made (task 5.1): an entry never names one.
   if (destination.kind === "new_shelf") return false;
   // Only *Coming out* dates its books one by one (task 5.55).
@@ -76,6 +79,12 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if ([...promoted].some((id) => isShelf || !placed.has(id) || created.includes(id) || statused.includes(id))) return false;
   // So does a Parked book (task 5.15), and a book is one or the other, never both.
   if (unparkedIds.some((id) => isShelf || !placed.has(id) || created.includes(id) || statused.includes(id) || promoted.has(id))) return false;
+  // A planned book it moved (D-300) was To read already, so the add placed it and wrote no status for it.
+  const moved = entry.moved ?? [];
+  const movedIds = moved.map((m) => m.bookId);
+  if (new Set(movedIds).size !== movedIds.length || movedIds.some((id) => !placed.has(id) || created.includes(id)
+    || statused.includes(id) || promoted.has(id) || unparkedDays.has(id))) return false;
+  if (moved.some((m) => m.prior.some((p) => p.period === period))) return false;
   // Locked before its rows are read or deleted, in the order a move takes it (task 5.1): never the other way round.
   if (isShelf && !(await lockShelf(tx, userId, destination.shelfId))) return false;
 
@@ -122,6 +131,16 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
     const ours = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus).where(unparkedRows)
       .orderBy(bookStatus.bookId).for("update");
     if (ours.length !== unparkedIds.length) return false;
+  }
+  if (movedIds.length) {
+    // Back in a plan only while it is live and on your list (tasks 1.21, 5.18), as a move's undo has it. Locked
+    // before the plan lock, as above.
+    const listed = await tx.select({ bookId: bookStatus.bookId }).from(bookStatus)
+      .innerJoin(books, eq(books.id, bookStatus.bookId))
+      .where(and(eq(bookStatus.userId, userId), inArray(bookStatus.bookId, movedIds),
+        notInArray(bookStatus.status, ["unlisted", "parked"]), isNull(books.deletedAt)))
+      .orderBy(bookStatus.bookId).for("update", { of: bookStatus });
+    if (listed.length !== movedIds.length) return false;
   }
   if (touched.length || unparkedIds.length) {
     // Taking a status away from a book that has been planned since would leave a plan row with no to-read book;
@@ -170,6 +189,12 @@ async function undoInside(tx: Tx, userId: string, entry: AddedEntry, refused: sy
   if (isShelf && entry.newShelf && !(await dropBareShelf(tx, userId, destination.shelfId))) throw refused;
   if (period !== null) {
     for (const id of placed) if (!(await takeOutOfPlan(userId, id, period, tx))) throw refused;
+    // Last moved, first back, so each of several from one quarter finds the place it left.
+    for (const { bookId, prior } of [...moved].reverse()) {
+      for (const p of prior) {
+        if (!(await restoreToPlan(userId, bookId, p.period, p.ordinal, tx, p.reread === true, p.addedAt ?? null))) throw refused;
+      }
+    }
   }
   if (statuses.size) {
     const gone = await tx.delete(bookStatus).where(bareStatus).returning({ bookId: bookStatus.bookId });

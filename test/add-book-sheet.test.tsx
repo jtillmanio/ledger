@@ -206,6 +206,21 @@ describe("Add to (AC-3)", () => {
     expect(dialog()!.querySelector<HTMLButtonElement>('.byhand button[type="submit"]')!.textContent).toBe("Add to On deck");
   });
 
+  it("a planned book the add moved: the toast says where it was, and Undo's DELETE carries the rows it left (D-300)", async () => {
+    const moved = [{ bookId: BLADE.id, prior: [{ period: "2028", ordinal: null }, { period: "on_deck", ordinal: 2, addedAt: "2026-05-01T12:00:00.000Z" }] }];
+    added = { ...added, destination: { kind: "on_deck" }, bookId: BLADE.id, reused: true, status: "to_read", created: [], added: [BLADE.id], moved };
+    await open();
+    await click(chip("On deck"));
+    await search();
+    await click(resultButtons()[0]);
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("The Blade Itself · was 2028 and On deck");
+    await click(document.querySelector(".toast-undo")!);
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect([init.method, JSON.parse(init.body)]).toEqual(["DELETE", {
+      destination: { kind: "on_deck" }, created: [], added: [BLADE.id], statused: [], moved,
+    }]);
+  });
+
   it("opened from a shelf's + Add to shelf, Add to shows that shelf and every result says Add to <shelf>", async () => {
     await open(COSMERE);
     expect(chip("Cosmere").getAttribute("aria-pressed")).toBe("true");
@@ -1488,6 +1503,24 @@ describe("checking several, and a whole series (task 5.55, TASK-287)", () => {
     expect([init.method, JSON.parse(init.body)]).toEqual(["DELETE", {
       destination: { kind: "owned", format: "physical" }, created: ["c1"], added: ["c1", "the-blade-itself-joe-abercrombie"], statused: [],
     }]);
+  });
+
+  it("planned books the add moved: the toast counts them, and Undo's DELETE carries the rows they left (D-300)", async () => {
+    const moved = [{ bookId: "the-blade-itself-joe-abercrombie", prior: [{ period: "2028", ordinal: null }] }];
+    bulkAnswer = (body) => Response.json({
+      ok: true, destination: body.destination, books: [], created: ["c1"], added: ["c1", "the-blade-itself-joe-abercrombie"],
+      statused: ["c1"], promoted: [], unparked: [], moved,
+    });
+    await open();
+    await search();
+    await click(chip("On deck"));
+    await click(box(TBI));
+    await click(box(SAKEYS));
+    await click(addChosen());
+    expect(document.querySelector(".toast-detail")!.textContent).toBe("1 moved from another place in your plan");
+    await click(document.querySelector(".toast-undo")!);
+    const [, init] = fetchMock.mock.calls.at(-1)!;
+    expect([init.method, JSON.parse(init.body).moved]).toEqual(["DELETE", moved]);
   });
 
   it("a failed add keeps the choice, and Try again sends it once (AC-4)", async () => {
