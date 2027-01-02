@@ -40,7 +40,7 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   quarter not open yet (task 5.34, D-210), and then nothing is written, not even a book typed by hand; 409
  *   `{ reason: 'series', error }` when two series have the name given and the author doesn't say which (task 5.19),
  *   writing nothing either.
- * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, newShelf?, got?, dates?, restored?, note? }`: that
+ * - DELETE `{ destination, created, added, statused?, promoted?, unparked?, moved?, newShelf?, got?, dates?, restored?, note? }`: that
  *   add's undo, from an add here, a paste or an add of several (`/api/books/bulk`); `dates`, `[{ bookId, date, source? }]`,
  *   the books an add to *Coming out* gave their own day (task 5.55), each checked against it; `restored`,
  *   `[{ bookId, date, source, wasDate, movedOn }]`, the release each book it brought back from *Remove* had, which the
@@ -49,7 +49,8 @@ const ADD_SHAPES = { owned: true, want: true, release: true, newShelf: true } as
  *   books whose wanted copy the add made owned, `[{ bookId, unlisted }]` (the undo makes it wanted again);
  *   `statused` is the statuses an On deck add wrote (task 1.7), `promoted` the Unlisted books
  *   it moved onto your list (task 1.21), `unparked` the Parked books it moved there
- *   (task 5.15, `[{ bookId, parkedOn }]`: the undo puts back `parked` and the day), `newShelf` that the add made the shelf
+ *   (task 5.15, `[{ bookId, parkedOn }]`: the undo puts back `parked` and the day), `moved` the planned
+ *   books it moved, `[{ bookId, prior: [{ period, ordinal, reread?, addedAt? }] }]`, each with the plan rows the undo puts back (D-300), `newShelf` that the add made the shelf
  *   (task 5.1), which then goes too. 409 when something changed
  *   since, and then nothing is changed. `note: { id, bookId }` reopens the
  *   note the add resolved.
@@ -102,7 +103,8 @@ export async function DELETE(req: Request) {
   const note = reopen(body.note);
   if (!entry || note === undefined) {
     return bad("destination, and created, added and (if any) statused and promoted: lists of book ids; unparked, if any, "
-      + "is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
+      + "is a list of { bookId, parkedOn }; moved, if any, is a list of { bookId, prior }, prior the plan rows it left "
+      + "({ period, ordinal, reread, addedAt }); got, if any, is a list of { bookId, unlisted }; dates, if any, is a list of "
       + "{ bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null alone); restored, if any, is a list of "
       + "{ bookId, date, source, wasDate, movedOn } (days or null, wasDate and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }");
   }

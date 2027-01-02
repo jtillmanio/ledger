@@ -135,7 +135,7 @@ function PlanBody({ book, onPlanned, onUndone, onFail }: {
       if (result.created.length + result.added.length === 0) return NOT_WRITTEN;
       const entry: AddedEntry = {
         destination: result.destination, created: result.created, added: result.added, statused: result.statused,
-        promoted: result.promoted, unparked: result.unparked,
+        promoted: result.promoted, unparked: result.unparked, ...(result.moved && { moved: result.moved }),
       };
       push({
         label: `Added to ${targetName(targetOf(to))}`, detail: `${book.title} · was parked`,

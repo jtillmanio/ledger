@@ -18,8 +18,8 @@ import type { AddBookResult, AddedEntry, HandItem, PickedResult } from "@/db/boo
 import type { ReleaseDay } from "@/db/book-release-writes";
 import type { Destination } from "@/db/plan-writes";
 import {
-  COMING_OUT, destinationOf, MAX_PICKED, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd, WANT_HAVE,
-  WANT_NAMES, type HandStart, type Target,
+  COMING_OUT, destinationOf, MAX_PICKED, movedFrom, OWNED_CHOICES, OWNED_HAVE, OWNED_NAMES, shelfLabel, targetName, undoAdd,
+  WANT_HAVE, WANT_NAMES, type HandStart, type Target,
 } from "@/lib/book-add";
 import { authorList, hadWords, renamed, renamedChoice, type Chosen, type NamedBook, type TypedName, hardcoverItem } from "@/lib/book-choice";
 import { MAX_FIELD } from "@/lib/book-parse";
@@ -306,7 +306,7 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     result: Added, key: string | undefined, goes: Target, shelf: { id: string; name: string } | null, day: ReleaseDay | null,
     back?: () => void,
   ) {
-    const { title, reused, status, created, added, bookId, note: resolved, got, has } = result;
+    const { title, reused, status, created, added, bookId, note: resolved, got, has, moved } = result;
     const fromNote = resolved == null ? "" : " · inbox note resolved";
     const where = targetName(goes);
     // *out 4 May 2027*, or *no date yet* (task 5.57).
@@ -323,13 +323,13 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     }
     const entry: AddedEntry = {
       destination: result.destination, created, added, statused: result.statused, promoted: result.promoted,
-      unparked: result.unparked, ...(shelf && { newShelf: true }), ...(got && { got }),
+      unparked: result.unparked, ...(shelf && { newShelf: true }), ...(got && { got }), ...(moved && { moved }),
       ...(result.restored && { restored: result.restored }),
     };
     const reopen = resolved == null ? undefined : { id: resolved, bookId };
     push({
       label: `Added to ${where}`,
-      detail: `${reused ? `${title} · already in your library` : title}${dated}${shelf ? " · new shelf" : ""}${fromNote}`,
+      detail: `${title}${moved ? ` · was ${movedFrom(moved[0])}` : reused ? " · already in your library" : ""}${dated}${shelf ? " · new shelf" : ""}${fromNote}`,
       undo: async () => {
         await undoAdd(entry, reopen);
         // The result is addable again, whatever level it went to (task 1.7's reset, kept by task 2.3).
@@ -522,15 +522,15 @@ export default function AddBooks({ initial, close, onHeading, query = "", note =
     if (written.size === 0) {
       notify("Already in your library", [had, fromNote].filter(Boolean).join(" · "));
     } else {
-      const { destination, created, added: wrote, statused, promoted, unparked, got, dates, restored } = result;
+      const { destination, created, added: wrote, statused, promoted, unparked, moved, got, dates, restored } = result;
       const entry: AddedEntry = {
         destination, created, added: wrote, statused, promoted, unparked,
-        ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }), ...(restored && { restored }),
+        ...(moved && { moved }), ...(shelf && { newShelf: true }), ...(got && { got }), ...(dates && { dates }), ...(restored && { restored }),
       };
       const reopen = result.note == null ? undefined : { id: result.note, bookId: result.books[0].bookId };
       push({
         label: `Added ${written.size} to ${targetName(goes)}`,
-        detail: [had, shelf && "new shelf", fromNote].filter(Boolean).join(" · "),
+        detail: [had, moved && `${moved.length} moved from another place in your plan`, shelf && "new shelf", fromNote].filter(Boolean).join(" · "),
         undo: async () => {
           await undoAdd(entry, reopen);
           const keys = new Set(marks.map((m) => m.key));

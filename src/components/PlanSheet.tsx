@@ -1195,7 +1195,7 @@ async function write(s: SheetBook, to: string): Promise<(() => Promise<void>) | 
 
 /**
  * *Surprise me*'s own placement (task 5.64): the draft's write with this one book (`placeMany`), which refuses, naming
- * the place, a book planned, started or removed since. The row's write above would plan an Unlisted one a second time.
+ * the place, a book planned, started or removed since. The row's write above would move one planned since.
  */
 async function writeDrawn(s: SheetBook, to: string): Promise<(() => Promise<void>) | { refused: string }> {
   const res = await send<{ undo: unknown }>("/api/plan/draft", "POST", { period: to, books: [{ id: s.id, reread: s.status === "read" }] });

@@ -350,17 +350,21 @@ const UNDOS: Record<string, Undo> = {
     route: "DELETE books", whole: true, passes: REMOVED,
     token: {
       destination: { kind: "shelf", shelfId: "s" }, created: ["a"], added: ["b"], statused: ["a"], promoted: ["b"],
-      unparked: [{ bookId: "b", parkedOn: DAY }], got: [{ bookId: "b", unlisted: false }], dates: [{ bookId: "b", date: DAY, source: "hand" }],
+      unparked: [{ bookId: "b", parkedOn: DAY }], moved: [{ bookId: "b", prior: MOVE.prior }], got: [{ bookId: "b", unlisted: false }], dates: [{ bookId: "b", date: DAY, source: "hand" }],
       restored: [{ bookId: "b", date: DAY, source: "hardcover", wasDate: DAY, movedOn: DAY }], newShelf: true, note: { id: 1, bookId: "b" },
     },
-    may: ["destination", "statused", "promoted", "unparked", "got", "dates", "restored", "newShelf", "note"],
+    may: ["destination", "statused", "promoted", "unparked", "moved", "moved.0.prior.0.reread", "moved.0.prior.0.addedAt", "got", "dates", "restored", "newShelf", "note"],
     never: [["", { created: [], added: [] }], ["destination.kind", "new_shelf"], ["destination.shelfId", ""], ["created.0", ""], ["added.0", LONG], ["added", Array(501).fill("b")],
       ["unparked.0.bookId", ""], ["unparked.0.parkedOn", "June"], ["got.0.bookId", LONG],
+      ["moved.0.bookId", ""], ["moved.0.prior", []], ["moved.0.prior", Array(21).fill(MOVE.prior[0])], ["moved.0.prior.0.period", "someday"],
+      ["moved.0.prior.0.period", "2026-Q9"], ["moved.0.prior.0.ordinal", 0], ["moved.0.prior.0.addedAt", DAY],
+      ["moved", ids(501).map((bookId) => ({ bookId, prior: MOVE.prior }))],
       ["got", ids(501).map((bookId) => ({ bookId, unlisted: false }))], ["dates.0.date", null], ["dates.0.source", "calibre"],
       ["restored.0.date", null], ["restored.0.source", "calibre"], ["restored.0.wasDate", null], ["restored.0.movedOn", "June"],
       ["note.id", 0], ["note.bookId", ""]],
     refused: "destination, and created, added and (if any) statused and promoted: lists of book ids; "
-      + "unparked, if any, is a list of { bookId, parkedOn }; got, if any, is a list of { bookId, unlisted }; "
+      + "unparked, if any, is a list of { bookId, parkedOn }; moved, if any, is a list of { bookId, prior }, prior the plan "
+      + "rows it left ({ period, ordinal, reread, addedAt }); got, if any, is a list of { bookId, unlisted }; "
       + "dates, if any, is a list of { bookId, date, source } (YYYY-MM-DD and 'hardcover' or 'hand', or date: null "
       + "alone); restored, if any, is a list of { bookId, date, source, wasDate, movedOn } (days or null, wasDate "
       + "and movedOn both or neither); newShelf, if any, is true or false; note, if any, is { id, bookId }",

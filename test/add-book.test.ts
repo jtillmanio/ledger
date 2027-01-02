@@ -498,6 +498,148 @@ describe("a year or quarter (task 2.3, AC-5; the Check's Flip, R3-08)", () => {
   });
 });
 
+describe("adding a To read book that is already planned moves it (D-300)", () => {
+  type Row = { book_id: string; period: string; ordinal: number | null; added_at: Date | null };
+  const plan = () => sql<Row[]>`
+    SELECT book_id, period, ordinal, added_at FROM reading_plan WHERE user_id = ${USER} ORDER BY period, ordinal, book_id`;
+  const places = async () => (await plan()).map((r) => `${r.period}:${r.book_id}@${r.ordinal}`);
+  const to = (period: string) => ({ kind: "period", period });
+  const DECK = { kind: "on_deck" };
+  const OLD = "2026-05-01T12:00:00.000Z";
+
+  /** To read books, each at the places given, stamped long ago so a restored stamp can be told from a new one. */
+  async function shelve(id: string, ...at: [string, number | null][]) {
+    await sql`INSERT INTO books (id, title, author_id) VALUES (${id}, ${id}, 'joe-abercrombie')`;
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${USER}, ${id}, 'to_read')`;
+    for (const [period, ordinal] of at) {
+      await sql`INSERT INTO reading_plan (user_id, book_id, period, ordinal, added_at) VALUES (${USER}, ${id}, ${period}, ${ordinal}, ${OLD})`;
+    }
+  }
+
+  it("On deck, then 2028, then 2027 leaves it in 2027 alone; each undo puts back what its add replaced", async () => {
+    await shelve("malice", ["on_deck", 1]);
+    await shelve("ruin", ["on_deck", 2]);
+    const start = await plan();
+
+    const first = await add({ use: "malice" }, to("2028"));
+    expect(first.body).toMatchObject({ added: ["malice"], statused: [],
+      moved: [{ bookId: "malice", prior: [{ period: "on_deck", ordinal: 1, addedAt: expect.any(String) }] }] });
+    expect(await places()).toEqual(["2028:malice@null", "on_deck:ruin@1"]);
+
+    const second = await add({ use: "malice" }, to("2027"));
+    expect(second.body.moved).toEqual([{ bookId: "malice", prior: [{ period: "2028", ordinal: null, addedAt: expect.any(String) }] }]);
+    expect(await places()).toEqual(["2027:malice@null", "on_deck:ruin@1"]);
+    expect((await sql`SELECT level, period FROM to_read_level WHERE book_id = 'malice'`)[0]).toMatchObject({ level: "year", period: "2027" });
+
+    expect(await undo(second.body)).toBe(200);
+    expect(await places()).toEqual(["2028:malice@null", "on_deck:ruin@1"]);
+    expect(await undo(first.body)).toBe(200);
+    expect(await plan()).toEqual(start);
+  });
+
+  it("a book left in several periods by older adds leaves every one of them, and its undo brings every one back", async () => {
+    await shelve("malice", ["2028", null], ["2027-Q2", 1], ["on_deck", 1]);
+    const start = await plan();
+    const done = await add({ use: "malice" }, to("2027"));
+    expect(await places()).toEqual(["2027:malice@null"]);
+    expect(await undo(done.body)).toBe(200);
+    expect(await plan()).toEqual(start);
+  });
+
+  it("several at once, from one quarter: the quarter closes up, and the undo restores its order and dates", async () => {
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) await shelve(id, ["2027-Q1", i + 1]);
+    const start = await plan();
+    for (const body of [
+      { items: [{ line: 1, use: "b" }, { line: 2, use: "a" }, { line: 3, use: "d" }], destination: DECK },
+      { picked: [{ use: "b" }, { use: "a" }, { use: "d" }], destination: DECK },
+    ]) {
+      const res = await bulk.POST(req("POST", body));
+      expect(res.status).toBe(200);
+      const done = await res.json();
+      expect(await places()).toEqual(["2027-Q1:c@1", "on_deck:b@1", "on_deck:a@2", "on_deck:d@3"]);
+      expect(await undo(done)).toBe(200);
+      expect(await plan()).toEqual(start);
+    }
+  });
+
+  it("one already in the chosen period is left as it is, and nothing is answered as moved", async () => {
+    await shelve("malice", ["2027", null], ["2028", null]);
+    const start = await plan();
+    const done = await add({ use: "malice" }, to("2027"));
+    expect(done.body).toMatchObject({ added: [] });
+    expect(done.body).not.toHaveProperty("moved");
+    expect(await plan()).toEqual(start);
+  });
+
+  it("Someday and a shelf leave its plan alone", async () => {
+    await shelve("malice", ["2028", null]);
+    const start = await plan();
+    for (const destination of [{ kind: "someday" }, COSMERE]) {
+      expect((await add({ use: "malice" }, destination)).body).not.toHaveProperty("moved");
+      expect(await plan()).toEqual(start);
+    }
+  });
+
+  it("a book being read keeps its plan row and gets no other", async () => {
+    await shelve("malice", ["2028", null]);
+    await sql`UPDATE book_status SET status = 'reading' WHERE book_id = 'malice'`;
+    const start = await plan();
+    expect((await add({ use: "malice" }, to("2027"))).body).toMatchObject({ added: [], status: "reading" });
+    expect(await plan()).toEqual(start);
+  });
+
+  it("the undo refuses, changing nothing, once the book has moved on, is planned where it was, or isn't on your list", async () => {
+    await shelve("malice", ["2028", null]);
+    const { body } = await add({ use: "malice" }, to("2027"));
+    const refuses = async () => {
+      const before = [await plan(), await statuses()];
+      expect(await undo(body)).toBe(409);
+      expect([await plan(), await statuses()]).toEqual(before);
+    };
+    // Moved again since.
+    await sql`UPDATE reading_plan SET period = '2029' WHERE book_id = 'malice'`;
+    await refuses();
+    // Back in the year it left, beside the add's own row.
+    await sql`UPDATE reading_plan SET period = '2027' WHERE book_id = 'malice'`;
+    await sql`INSERT INTO reading_plan (user_id, book_id, period) VALUES (${USER}, 'malice', '2028')`;
+    await refuses();
+    await sql`DELETE FROM reading_plan WHERE period = '2028'`;
+    // Unlisted or Parked with its row still there: no undo puts either back in a plan.
+    await sql`UPDATE book_status SET status = 'unlisted' WHERE book_id = 'malice'`;
+    await refuses();
+    await sql`UPDATE book_status SET status = 'parked', parked_on = '2026-11-01' WHERE book_id = 'malice'`;
+    await refuses();
+    await sql`UPDATE book_status SET status = 'to_read', parked_on = NULL WHERE book_id = 'malice'`;
+    await sql`UPDATE books SET deleted_at = now() WHERE id = 'malice'`;
+    await refuses();
+    await sql`UPDATE books SET deleted_at = NULL WHERE id = 'malice'`;
+    expect(await undo(body)).toBe(200);
+    expect(await places()).toEqual(["2028:malice@null"]);
+  });
+
+  it("a malformed moved is a 400, and one this add can't have written is refused, changing nothing", async () => {
+    await shelve("malice", ["2028", null]);
+    await shelve("ruin", ["2028", null]);
+    const { body } = await add({ use: "malice" }, to("2027"));
+    const start = await plan();
+    const row = { period: "2028", ordinal: null };
+    for (const moved of [
+      "malice", [null], [{ bookId: "malice" }], [{ bookId: "", prior: [row] }], [{ bookId: "malice", prior: [] }],
+      [{ bookId: "malice", prior: [{ period: "someday", ordinal: null }] }], [{ bookId: "malice", prior: [{ period: "2028", ordinal: 0 }] }],
+      [{ bookId: "malice", prior: [{ ...row, addedAt: "yesterday" }] }],
+    ]) expect(await undo({ ...body, moved })).toBe(400);
+    for (const moved of [
+      [{ bookId: "ruin", prior: [row] }], // not a book it placed
+      [{ bookId: "malice", prior: [row] }, { bookId: "malice", prior: [{ period: "2029", ordinal: null }] }], // twice
+      [{ bookId: "malice", prior: [{ period: "2027", ordinal: null }] }], // the add's own period
+      [{ bookId: "malice", prior: [row, row] }], // one row twice
+    ]) expect(await undo({ ...body, moved })).toBe(409);
+    expect(await undo({ ...body, statused: ["malice"] })).toBe(409); // had no status, yet was planned
+    expect(await undo({ ...body, destination: { kind: "someday" } })).toBe(409);
+    expect(await plan()).toEqual(start);
+  });
+});
+
 describe("Physical copy and Audiobook from Search and By hand (task 5.17b, TASK-122: AC-1, AC-2, AC-3)", () => {
   const owned = async () => (await sql<{ book_id: string; format: string }[]>`
     SELECT book_id, format FROM book_copies ORDER BY book_id, format`).map((r) => [r.book_id, r.format]);
