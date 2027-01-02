@@ -6,8 +6,8 @@ export default function Loading() {
     <main aria-busy="true">
       <span className="sr-only" role="status">Loading</span>
       <div className="settings-2up">
-        <div>
-          <span className="sk sk-h1" style={{ width: "8rem" }} />
+        <span className="sk sk-h1" style={{ width: "8rem" }} />
+        <div className="set-pace">
           <span className="sk sk-line sk-head" style={{ width: "7rem" }} />
           <div className="group" aria-hidden="true">
             {[7, 7.5, 7].map((w, n) => (
@@ -23,6 +23,8 @@ export default function Loading() {
               <span className="sk sk-title" style={{ width: "70%" }} />
             </div>
           </div>
+        </div>
+        <div>
           {/* Parked (5.15, TASK-110): one row, Review parked items, with its three-way control. */}
           <span className="sk sk-line sk-head" style={{ width: "4rem" }} />
           <div className="group" aria-hidden="true">
@@ -32,6 +34,8 @@ export default function Loading() {
               <span className="sk sk-seg" />
             </div>
           </div>
+        </div>
+        <div>
           {/* Plan (5.34, TASK-211; 5.38, TASK-223): two rows, each its name and a line under it, with its stepper.
               Suggest authors read in the past is the longer name, which wraps to two lines beside the stepper on a phone. */}
           <span className="sk sk-line sk-head" style={{ width: "3rem" }} />
@@ -46,7 +50,7 @@ export default function Loading() {
             ))}
           </div>
         </div>
-        <div aria-hidden="true">
+        <div className="set-look set-right" aria-hidden="true">
           {/* Appearance (4.3, 6.25): Show covers with its 44px switch, then Start on with its 44px chip. */}
           <span className="sk sk-line sk-head" style={{ width: "6rem" }} />
           <div className="group" aria-hidden="true">
@@ -59,8 +63,10 @@ export default function Loading() {
               <span className="sk sk-stepper" style={{ width: "6.5rem", height: "44px" }} />
             </div>
           </div>
+        </div>
+        <div className="set-right">
           <span className="sk sk-line sk-head" style={{ width: "4rem" }} />
-          <div className="group">
+          <div className="group" aria-hidden="true">
             {/* Volume map has a line and no button; Export everything has its Download. */}
             <div className="frow">
               <span className="sk sk-val" style={{ width: "6rem" }} />

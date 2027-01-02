@@ -9320,7 +9320,7 @@ it is converted.
     with no scrolling; every Inbox row's button is 44px tall on a phone; after a
     note fails to save, clearing the box and pressing *Save* shows one message.
 
-- ☐ 6.101 **Settings and Calibre on a tablet, as drawn** · S. From the screen audit
+- ☑ 6.101 **Settings and Calibre on a tablet, as drawn** · S. From the screen audit
   (batch S: SA-53, `docs/review/screen-audit.md`). The 834px frames of `settings`
   and `calibre` (TASK-146) were never built: Settings is one long column there,
   and Calibre has no way back above its title.

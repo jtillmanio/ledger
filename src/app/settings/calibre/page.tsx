@@ -145,6 +145,7 @@ function Summary({ run, now }: { run: CalibreRun; now: Date }) {
  * task 4.6; an older run's stay text), the books gone from Calibre, and what the run skipped. *Named differently* lists the books
  * a source calls something other than the name you typed (task 5.56, TASK-290). *Not in Calibre* lists the live
  * books with no `calibre_id`. Nothing here runs a sync: the command on the PC is the only trigger.
+ * The way back to Settings is in the line under the title, and above the title on a tablet (6.101).
  */
 export default async function CalibrePage() {
   await requireUserId();
@@ -158,8 +159,12 @@ export default async function CalibrePage() {
 
   return (
     <main className="settings calibre">
+      <p className="shelf-back cal-tablet"><Link href="/settings">‹ Settings</Link></p>
       <h1 className="t">Calibre</h1>
-      <p className="lede"><Link href="/settings" className="clink">Settings</Link> · every sync run, newest first</p>
+      <p className="lede">
+        <span className="cal-inline"><Link href="/settings" className="clink">Settings</Link> · every sync run, newest first</span>
+        <span className="cal-tablet">Every sync run, newest first.</span>
+      </p>
 
       <h2 className="s">Sync runs</h2>
       {runs.length === 0 ? (

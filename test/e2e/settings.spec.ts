@@ -272,7 +272,7 @@ test("meets the floor: 44px rows, 32px buttons, contrast in this theme, axe, no 
   await screenshot(page, info, "settings");
 });
 
-test("from 1024px pace is on the left and data on the right; below it they stack", FLOOR, async ({ page }) => {
+test("from 1024px pace is on the left and data on the right; below it Data is under pace, at its x", FLOOR, async ({ page }) => {
   await open(page);
   const pace = (await page.getByRole("heading", { name: "Reading pace" }).boundingBox())!;
   const data = (await page.getByRole("heading", { name: "Data" }).boundingBox())!;
@@ -448,15 +448,20 @@ test("the switch is keyboard-operable: Space toggles it, and focus stays on it",
   await expect(sw).toHaveAttribute("aria-checked", "true");
 });
 
-test("from 1024px pace is on the left and Appearance sits above Data on the right (the mockup's desktop); below it they stack pace, Appearance, Data", FLOOR, async ({ page }) => {
+test("Appearance sits above Data at every width: right of pace from 1024px and on a tablet's first row, under it on the phone", FLOOR, async ({ page }) => {
   await open(page);
   const pace = (await page.getByRole("heading", { name: "Reading pace" }).boundingBox())!;
   const appearance = (await page.getByRole("heading", { name: "Appearance" }).boundingBox())!;
   const data = (await page.getByRole("heading", { name: "Data" }).boundingBox())!;
+  const width = page.viewportSize()!.width;
   expect(data.y).toBeGreaterThan(appearance.y);
-  if (page.viewportSize()!.width >= 1024) {
+  if (width >= 1024) {
     expect(appearance.x).toBeGreaterThan(pace.x + 200);
     expect(Math.abs(appearance.x - data.x)).toBeLessThan(2);
+  } else if (width >= 768) {
+    expect(appearance.x).toBeGreaterThan(pace.x + 200);
+    expect(Math.abs(appearance.y - pace.y)).toBeLessThan(2);
+    expect(Math.abs(data.x - pace.x)).toBeLessThan(2);
   } else {
     expect(appearance.y).toBeGreaterThan(pace.y);
     expect(Math.abs(appearance.x - pace.x)).toBeLessThan(2);
@@ -1385,6 +1390,160 @@ test.describe("6.100: Suggest authors read in the past under the Undo notice", (
       await expect.poll(storedYears).toBe(4);
     }
   });
+});
+
+// ---- Task 6.101: Settings on a tablet, as drawn ----------------------------------------------------------------
+
+const GROUPS = ["Reading pace", "Parked", "Plan", "Appearance", "Data"] as const;
+
+/** Settings' headings and the card under each, the pace card and the box they stand in. */
+const layout = (page: Page) => page.evaluate(() => {
+  const box = (el: Element) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, bottom: r.bottom }; };
+  return {
+    all: box(document.querySelector(".settings-2up")!),
+    pace: box(document.querySelector(".settings-2up .pace-card")!),
+    at: Object.fromEntries([...document.querySelectorAll(".settings-2up h2")]
+      .map((h) => [h.textContent!, { head: box(h), group: box(h.nextElementSibling!) }])),
+  };
+});
+
+test("6.101: on a tablet Reading pace and Appearance share a row, and Parked, Plan and Data have the width below", ONCE, async ({ page }) => {
+  await open(page);
+  for (const [width, height] of [[768, 1024], [834, 1112]]) {
+    await page.setViewportSize({ width, height });
+    const { all, pace, at } = await layout(page);
+    expect(Math.abs(at.Appearance.head.y - at["Reading pace"].head.y), `${width}px: one row`).toBeLessThanOrEqual(1);
+    expect(at.Appearance.head.x - at["Reading pace"].head.x, `${width}px: two columns`).toBeGreaterThan(200);
+    let above = pace.bottom;
+    for (const name of ["Parked", "Plan", "Data"]) {
+      expect(at[name].head.y, `${width}px: ${name} comes below`).toBeGreaterThan(above);
+      expect(Math.abs(at[name].head.x - at["Reading pace"].head.x), `${width}px: ${name} at the left`).toBeLessThanOrEqual(1);
+      expect(Math.abs(at[name].group.width - all.width), `${width}px: ${name} takes the width`).toBeLessThanOrEqual(1);
+      above = at[name].group.bottom;
+    }
+    await expectNoHorizontalScroll(page);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+      await expectNoAxeViolations(page, AXE);
+    }
+  }
+});
+
+test("6.101: the phone and the desktop are as they were", ONCE, async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = (await layout(page)).at;
+  GROUPS.slice(1).forEach((name, n) => {
+    expect(phone[name].head.y, `390px: ${name} is under ${GROUPS[n]}`).toBeGreaterThan(phone[GROUPS[n]].group.bottom);
+    expect(Math.abs(phone[name].head.x - phone["Reading pace"].head.x), `390px: ${name}'s x`).toBeLessThanOrEqual(1);
+  });
+  for (const [width, height] of [[1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    const { pace, at } = await layout(page);
+    const left = at["Reading pace"].head.x;
+    for (const name of ["Parked", "Plan"]) expect(Math.abs(at[name].head.x - left), `${width}px: ${name} on the left`).toBeLessThanOrEqual(1);
+    expect(at.Appearance.head.x - left, `${width}px: Appearance on the right`).toBeGreaterThan(200);
+    expect(Math.abs(at.Data.head.x - at.Appearance.head.x), `${width}px: Data under Appearance`).toBeLessThanOrEqual(1);
+    expect(at.Appearance.head.y, `${width}px: Appearance is level with the title`).toBeLessThan(at["Reading pace"].head.y);
+    // Neither column waits for the other.
+    expect(Math.abs(at.Data.head.y - at.Appearance.group.bottom - 24), `${width}px: Data follows Appearance`).toBeLessThanOrEqual(1);
+    expect(Math.abs(at.Parked.head.y - pace.bottom - 24), `${width}px: Parked follows the pace card`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("6.101: at 768px every label is whole and no control is cut", ONCE, async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await open(page);
+  const found = await page.locator(".settings .frow").evaluateAll((rows) => {
+    const faults: string[] = [];
+    const count = { labels: 0, steppers: 0, segs: 0, segButtons: 0, switches: 0, chips: 0, buttons: 0 };
+    const kinds = {
+      steppers: ".stepper", segs: ".seg", segButtons: ".seg button", switches: ".switch", chips: ".chip", buttons: ".btn",
+    } as const;
+    for (const row of rows) {
+      const box = row.getBoundingClientRect();
+      const inside = (r: DOMRect) => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1;
+      const control = row.querySelector(".stepper, .seg, .switch, .chip, .btn, .set-chev");
+      for (const label of row.querySelectorAll<HTMLElement>(".k")) {
+        count.labels++;
+        if (getComputedStyle(label).display !== "inline" && label.scrollWidth > label.clientWidth) faults.push(`${label.textContent}: cut`);
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        for (const r of range.getClientRects()) {
+          if (!inside(r)) faults.push(`${label.textContent}: outside its row`);
+          if (control && r.right > control.getBoundingClientRect().left + 1) faults.push(`${label.textContent}: under its control`);
+        }
+      }
+      for (const [kind, selector] of Object.entries(kinds) as [keyof typeof kinds, string][]) {
+        for (const el of row.querySelectorAll<HTMLElement>(selector)) {
+          count[kind]++;
+          const name = el.getAttribute("aria-label") ?? el.textContent;
+          if (!inside(el.getBoundingClientRect())) faults.push(`${kind} ${name}: outside its row`);
+          if (kind === "segButtons" && el.scrollWidth > el.clientWidth) faults.push(`${kind} ${name}: cut`);
+        }
+      }
+    }
+    return { faults, count };
+  });
+  expect(found.faults).toEqual([]);
+  expect(found.count.labels).toBeGreaterThanOrEqual(10);
+  expect(found.count).toMatchObject({ steppers: 5, segs: 1, segButtons: 3, switches: 1, chips: 1, buttons: 1 });
+});
+
+/** The heading the focused element stands under, by its place in the document; null once focus has left Settings. */
+const focusedGroup = (page: Page) => page.evaluate(() => {
+  const el = document.activeElement!;
+  if (!el.closest(".settings-2up")) return null;
+  const before = [...document.querySelectorAll(".settings-2up h2")]
+    .filter((h) => h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  return before.at(-1)?.textContent ?? null;
+});
+
+test("6.101: Tab goes through Settings as you see it", ONCE, async ({ page }) => {
+  await open(page);
+  const tablet = ["Reading pace", "Appearance", "Parked", "Plan", "Data"];
+  for (const [width, height, order] of [
+    [768, 1024, tablet], [834, 1112, tablet], [390, 844, [...GROUPS]], [1280, 800, [...GROUPS]],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await press(page, "Decrease", "Minutes a day").focus();
+    const seen: string[] = [];
+    let at = await focusedGroup(page);
+    for (let n = 0; at !== null && n < 40; n++) {
+      if (seen.at(-1) !== at) seen.push(at);
+      await page.keyboard.press("Tab");
+      at = await focusedGroup(page);
+    }
+    expect(at, `${width}px: focus left Settings`).toBeNull();
+    expect(seen, `${width}px`).toEqual(order);
+  }
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await showCovers(page).focus();
+  await page.keyboard.press("Shift+Tab");
+  expect(await focusedGroup(page)).toBe("Reading pace");
+});
+
+test("6.101: the skeleton's groups stand in the loaded columns", ONCE, async ({ page }) => {
+  const skeleton = renderToStaticMarkup(createElement(Loading)).replace(/^<main[^>]*>|<\/main>$/g, "");
+  for (const [width, height] of [[768, 1024], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const measure = () => page.locator(".settings-2up .group").evaluateAll((els) =>
+      els.map((el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width }; }));
+    const loaded = await measure();
+    // The real loading screen's <main> has no class, so a rule that needs `.settings` must fail here.
+    await page.evaluate((html) => { const main = document.querySelector("main")!; main.className = ""; main.innerHTML = html; }, skeleton);
+    const sk = await measure();
+    expect(sk.length, `${width}px: how many groups`).toBe(loaded.length);
+    sk.forEach((s, n) => {
+      expect(Math.abs(s.x - loaded[n].x), `${width}px: group ${n + 1} x`).toBeLessThanOrEqual(2);
+      expect(Math.abs(s.width - loaded[n].width), `${width}px: group ${n + 1} width`).toBeLessThanOrEqual(2);
+    });
+    // Pace's two groups, Parked, Plan, then Appearance: on a tablet the first and the fifth share a row.
+    if (width === 768) expect(Math.abs(sk[4].y - sk[0].y), "768px: Appearance beside pace").toBeLessThanOrEqual(2);
+  }
 });
 
 test("a setting's number is named with its value, and the name follows a step (6.86)", ONCE, async ({ page }) => {

@@ -25,9 +25,12 @@ export const metadata: Metadata = { title: "Settings · Ledger" };
  * weeks before it starts the next quarter takes books; task 5.38, TASK-223: *Suggest authors read in the past N
  * years*, how far back an author you've read still counts for the planning sheet), *Appearance* (task 4.3: *Show covers*, a per-device cookie read
  * here so the switch draws right on the first paint; task 6.25: *Start on*, the same; Theme and Density are 6.11's), and *Data*: the volume map's size, *Calibre* (task 4.4: when it
- * last synced, a link to the log) and *Export everything*, which moved here from the nav. Pace on the
- * left, Appearance and data on the right from 1024px. The reads go out together and none is cached, so an edit
- * shows on the next render with no redeploy. The volume map's *Edit* is 3.9's.
+ * last synced, a link to the log) and *Export everything*, which moved here from the nav. The groups are
+ * one column on the phone; on a tablet *Reading pace* and *Appearance* share a row and the other three take
+ * the width below; from 1024px pace, Parked and Plan are on the left, Appearance and data on the right. The
+ * groups are flat children of `.settings-2up`, so that the tablet's Tab order can follow its grid (6.101).
+ * The reads go out together and none is cached, so an edit shows on the next render with no redeploy. The
+ * volume map's *Edit* is 3.9's.
  */
 export default async function Settings() {
   const userId = await requireUserId();
@@ -38,26 +41,32 @@ export default async function Settings() {
   return (
     <main className="settings">
       <div className="settings-2up">
-        <div>
-          <h1 className="t">Settings</h1>
+        <h1 className="t">Settings</h1>
+        <div className="set-pace">
           <h2 className="s">Reading pace</h2>
           <PaceSettings initial={settings} year={easternYear()} />
+        </div>
+        <div>
           <h2 className="s">Parked</h2>
           <div className="group">
             <ParkedReviewSetting initial={settings.parkedReview} />
           </div>
+        </div>
+        <div>
           <h2 className="s">Plan</h2>
           <div className="group">
             <PlanOpensSetting initial={settings.planOpensWeeks} />
             <SuggestAuthorYearsSetting initial={settings.suggestAuthorYears} />
           </div>
         </div>
-        <div>
+        <div className="set-look set-right">
           <h2 className="s">Appearance</h2>
           <div className="group">
             <ShowCovers initial={coversOn(jar.get(COVERS_COOKIE)?.value)} />
             <StartOn initial={startChoice(jar.get(START_COOKIE)?.value)} />
           </div>
+        </div>
+        <div className="set-right">
           <h2 className="s">Data</h2>
           <div className="group">
             <div className="frow">

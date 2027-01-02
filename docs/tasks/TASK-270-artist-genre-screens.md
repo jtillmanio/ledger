@@ -27,6 +27,7 @@ After adding an artist, and on their page, you see the genres MusicBrainz sugges
 - **The rule** (D-243): nothing is stored on the artist until you accept a suggestion or pick a genre by hand; accepting writes no mapping, which only Settings writes. A suggestion reads as one (*Suggested: Metal*), never as a stored genre. Every write has an Undo (`.claude/rules/ui.md`).
 - Decisions: D-243. Design: `docs/04-design.md` § 10. The UX floor; `.claude/rules/ui.md`. Hard rule 6.
 - *From TASK-266 (9.8, PR #505):* the frames (`musicgenre`, `musicgenremap`) put the suggestion card under the add's confirmation on `/music/add` and under the follow control on the artist page (in the rail on the desktop), and the mapping at `/settings/music-genres`, a Settings page reached from a *Music genres* row under *Data*, with *‹ Settings* above the title as Calibre's page has.
+- *From TASK-413 (6.101, PR #766):* Settings' groups are now flat children of `.settings-2up`, one `div` each. A new row goes in an existing group; a new group needs its place in both the tablet's grid and the desktop's columns (`globals.css` § *Settings*, class `set-right` for the right column). In the app, Calibre's *‹ Settings* is above the title on a tablet only (`.cal-tablet`); on the phone and desktop its link is in the line under the title.
 
 ## Acceptance criteria
 

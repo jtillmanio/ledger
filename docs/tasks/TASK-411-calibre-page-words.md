@@ -29,6 +29,7 @@ You can trust the Calibre page's lists and advice: nothing is cut off silently, 
   - SA-100: *Skipped* prints the sync's own code, `comic`, after the count. Give each reason its words, singular and plural, beside `WAITING_WORDS`.
 - TASK-263 and TASK-265 add a row and a waiting reason: every kind that exists when this task starts gets its words and its advice.
 - What the sync stores doesn't change: only what the page says.
+- *From TASK-413 (6.101, PR #766), open question for the plan:* Calibre's 834px frame draws a run's sections as shaded bands and has no *Sync runs* heading; the app has the heading and no bands at every width. Should the tablet differ? Nothing says so today.
 
 ## Acceptance criteria
 
