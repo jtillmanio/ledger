@@ -1,7 +1,7 @@
 ---
 id: TASK-403
 title: 6.93 Every page names itself in the browser tab (1 of 2) — the pages' own names
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -32,16 +32,16 @@ Two Ledger tabs, or two lines of the browser's history, say which page each one 
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on pages that aren't one item's, TASK-404 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the clauses on pages that aren't one item's, TASK-404 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 a test fails when a page has no title of its own or shares one with another
 page; in the browser (0.11), *Top books*, *Coming out*, *Collection*, the
 Library, Status, Plan and both dashboards each show their own name before
 *Ledger* in the tab, and a run, a series, a universe, an author and a shelf
 show the item's own name.
-- [ ] AC-2: Each page listed in Context has a title ending in *· Ledger*, and no two pages' fixed titles are the same.
-- [ ] AC-3: The test walks `src/app/**/page.tsx`: a page with neither `metadata` nor `generateMetadata` fails it by name, except for a page that only redirects, and `src/app/comics/[runId]/page.tsx` until TASK-404.
-- [ ] AC-4: No page asks the database anything more than it does now.
+- [x] AC-2: Each page listed in Context has a title ending in *· Ledger*, and no two pages' fixed titles are the same.
+- [x] AC-3: The test walks `src/app/**/page.tsx`: a page with neither `metadata` nor `generateMetadata` fails it by name, except for a page that only redirects, and `src/app/comics/[runId]/page.tsx` until TASK-404.
+- [x] AC-4: No page asks the database anything more than it does now.
 
 ## Out of scope
 
@@ -61,6 +61,13 @@ show the item's own name.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- A sheet's tab says the kind of thing it shows, where the same item's own page says its name: an open question, since TASK-404's Out of scope takes for granted that the tab keeps the list's name → `docs/tasks/TASK-404-item-names.md` § Context
+- `/books/series/[id]` says *One series · Ledger* until it has the series' name → `docs/tasks/TASK-404-item-names.md` § Context
+- Sign-in says only *Ledger* in the tab → not tracked: it is the app's front door and its heading is *Ledger* too; the owner chose to excuse it
+- The screen check's sign-in note doesn't allow for a passcode file with its value in quotes → `docs/OWNER-CHECKLIST.md` § Approvals from follow-ups
+- One test in `test/plan-filters.test.ts` passed its 5 s limit while the typecheck and lint ran beside it → not tracked: a busy PC, not the code; the file passed alone (46/46)
+- *Close* on a season's sheet goes straight to the list, not back to the show's sheet → not tracked: as it was before, and this task changes only titles
 
 ## Plan
 
@@ -179,6 +186,8 @@ A sheet says what kind of thing it shows, as *Franchise · Watch · Ledger* does
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (an agent that didn't write the plan) CHANGES: a follow-up added a **Check:**, which makes the PR the owner's; no option met AC-3 as written; the browser test had no timeout → all three settled, and the sheets now get names. R2 CHANGES: the browser test tapped a row before it was hydrated → settled; the rest holds, and whether sign-in may go unnamed is the owner's to say. Answered 2027-01-02 in issue #760: it may. The checked plan was written for that answer, so its steps didn't change.
+- Verify R1: tsc, lint, SQL, Python and `routes.spec.ts` (16/16) PASS; vitest 7991 passed, 1 timed out at 5 s (`test/plan-filters.test.ts`, run beside tsc and lint), and that file then passed alone (46/46). PR #762.
+- Spec R1 APPROVE | Audit R1 PASS (both new tests fail against `cd5f0234`) | UI R1 PASS (phone-390, desktop-1280; all four sheets). Schema review: n/a.
 
 ## Blocked
 
@@ -186,7 +195,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

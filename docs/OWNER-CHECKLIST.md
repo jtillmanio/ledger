@@ -910,6 +910,11 @@ and notes where it went.
       `aria-pressed`; its name starts with what it shows (*Read · Dec 2026, in …*): `docs/04-design.md` § *The issue
       sheet* and the mockup's issue sheet give each row a pressed toggle
       *after the switch:* only what the design docs say; nothing in the final load depends on it
+- [ ] Update the sign-in note in `.claude/project/ui-verifier.md` (from TASK-403, 6.93, PR #762): the passcode file can
+      hold its value in quotes, and the sign-in page refuses it with the quotes on. The note says to stop when sign-in
+      refuses what the file holds. Proposed: it says to take one pair of surrounding quotes off, as the app's own reading
+      of `.env` does. In this task's check the verifier did that by itself, against the note as it stands
+      *after the switch:* only how a screen check signs in; nothing in the final load depends on it
 
 ---
 
