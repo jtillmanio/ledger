@@ -647,7 +647,8 @@ describe("a plan taller than the rail keeps the scale (decision: fixed 1000k, ov
     // The lane's first books stand at the foot; the rest are one stack button that says what it holds.
     expect([...withLane.querySelectorAll(".qcol.nq button.qb:not(.stack)")].map((b) => b.getAttribute("data-book"))).toEqual(["l1", "l2", "l3"]);
     const more = withLane.querySelector(".qcol.nq button.stack");
-    expect(more?.getAttribute("aria-label")).toBe("3 books, 341k words");
+    // The name starts with what the button says, then says it in words (6.86).
+    expect(more?.getAttribute("aria-label")).toBe("+3 more · 341k, 3 books, 341k words");
     expect(more?.querySelector(".ql")?.textContent).toBe("+3 more · 341k");
   });
 });
@@ -669,7 +670,7 @@ describe("the strip's stacks", () => {
     const doc = await strip([book("a", 200_000), book("s1", 30_000), book("s2", 30_000), book("s3", 30_000), book("z", 70_000)]);
     const stack = doc.querySelector("button.stack");
     expect(stack?.querySelector(".ql")?.textContent).toBe("+3");
-    expect(stack?.getAttribute("aria-label")).toBe("3 books, 90k words");
+    expect(stack?.getAttribute("aria-label")).toBe("+3, 3 books, 90k words");
     // It opens the list sheet now: not disabled, and nothing explains why it does nothing.
     expect(stack?.hasAttribute("aria-disabled")).toBe(false);
     expect(stack?.hasAttribute("aria-describedby")).toBe(false);
@@ -913,11 +914,14 @@ describe("a stack in the markup (AC-3)", () => {
     expect(window.document.querySelector(".qlegend")?.textContent).not.toContain("plan editor");
     expect(window.document.querySelectorAll("form")).toHaveLength(0);
     expect(window.document.querySelectorAll("[aria-disabled]")).toHaveLength(0);
-    expect(stack?.getAttribute("aria-label")).toBe("3 books, 84k words");
+    expect(stack?.getAttribute("aria-label")).toBe("+3 · 84k, 3 books, 84k words");
     expect(stack?.querySelector(".ql")?.textContent).toBe("+3 · 84k");
     // The three small books are in the stack and have no button of their own; the lone one keeps its own.
     expect(window.document.querySelector('[data-book="s1"]')).toBeNull();
     expect(window.document.querySelector('[data-book="lone"]')?.getAttribute("aria-label")).toBe("Small lone, 30k words, Q1 2027");
+    // A block's title and its words are read as two words, not run together (6.86).
+    expect(window.document.querySelector('[data-book="big"] .qt + .ql')).not.toBeNull();
+    expect(window.document.querySelector('[data-book="big"]')?.textContent).toBe("BIG 300k");
   });
 });
 

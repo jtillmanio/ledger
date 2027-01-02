@@ -590,7 +590,7 @@ describe("the book in hand you didn't plan is drawn where it takes room (task 5.
     const { doc } = await page();
     // One, Two and Three are each under 24px on the phone's column, so they are one stack; the hero is not in it.
     expect([...doc.querySelectorAll(`${column} .qb`)].map((b) => b.getAttribute("data-book") ?? b.getAttribute("aria-label")))
-      .toEqual(["hero", "3 books, 222k words"]);
+      .toEqual(["hero", "+3 · 222k, 3 books, 222k words"]);
     const hero = doc.querySelector(`${column} [data-book="hero"]`)!;
     expect([hero.tagName, hero.getAttribute("href"), hero.getAttribute("draggable")]).toEqual(["A", "/book/hero", "false"]);
     expect(cssVar(hero, "--at")).toBe(0);
@@ -626,7 +626,7 @@ describe("the book in hand you didn't plan is drawn where it takes room (task 5.
     await inHand("later", "Later", 44_000, "2027-05-02");
     const stack = (await page()).doc.querySelector(`${column} .qb.hand`)!;
     expect([stack.tagName, stack.getAttribute("href")]).toEqual(["A", "/books/status?tab=inflight"]);
-    expect(stack.getAttribute("aria-label")).toBe("2 books in hand, not planned, 84k words left");
+    expect(stack.getAttribute("aria-label")).toBe("+2 · 84k, 2 books in hand, not planned, 84k words left");
     expect(stack.textContent).toBe("+2 · 84k");
   });
 

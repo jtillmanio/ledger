@@ -325,7 +325,10 @@ export function railName(book: RailBook): string {
     ...(book.unplanned ? ["not planned"] : []), quarterName(book.period)].join(", ");
 }
 
-/** A stack's accessible name: *3 books, 84k words*; of books in hand you didn't plan, *2 books in hand, not planned, 84k words left*. */
+/**
+ * What a stack holds: *3 books, 84k words*; of books in hand you didn't plan, *2 books in hand, not planned,
+ * 84k words left*. Its sheet's heading, and its button's name: after the words on the button when it draws any (6.86).
+ */
 export function stackName(books: RailBook[]): string {
   const words = `${kWords(wordsOf(books))} words`;
   return books[0]?.unplanned ? `${books.length} books in hand, not planned, ${words} left` : `${books.length} books, ${words}`;

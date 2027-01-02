@@ -140,6 +140,18 @@ The words, then a comma, then which one: the form of *Mark S2 watched, Andor* an
 
 **Level 3**, as `merge: 3` allows: `src/components/**`, tests and docs. No schema, stored date, read or ranking changes, and nothing on the *Owner merges* list is touched. `design/STYLE_GUIDE.md` isn't edited here: no row of the levels names it, so it would make the PR the owner's (see Follow-ups).
 
+### Revision 1: the plan rail (after the test audit)
+
+The measurement above ran with no book planned, so the rail drew nothing. With books planned, the rule flags two shapes of rail control on `/books/plan`, which the sweep visits, so the **Check** isn't met: a column block that shows its title and its count (`<span class="qt">` and `<span class="ql">` with nothing between them, so the words read as *Piranesi65k*), and a folded stack (shows *+4 · 12k* or *+3 more · 600k*, named *4 books, 12k words*). The books dashboard's strip draws the same two components. The test audit found it: the rule added to `plan-sheet.spec.ts` fails at 1280px.
+
+- `src/components/PlanRail.tsx`, a block: a space between the two spans. Both are absolutely placed, so nothing moves. The name (`railName`, `docs/04-design.md` § 6) is unchanged and now holds *title 65k*.
+- `src/components/PlanRail.tsx`, a stack that draws its label: its name is the label, a comma, then the name it had: *+4 · 12k, 4 books, 12k words*; in hand, *+2 · 84k, 2 books in hand, not planned, 84k words left*. The label is `stackLabel` (`src/lib/plan-rail.ts`), with `short` as drawn. A stack on the strip too narrow to draw a label keeps its name. `stackName` itself doesn't change.
+- `test/e2e/routes.spec.ts`: the sweep plans books of its own in the current quarter (one tall block, and several tiny ones that fold into a stack), deletes them in its `finally`, and expects a block's title and a stack's label to be there on `/books/plan`, found by class and words, never by name.
+- `test/plan-rail.test.ts`, `test/plan-page.test.tsx`, `test/e2e/plan-rail.spec.ts`, `test/e2e/books-dashboard.spec.ts`: the stack names they pin, and one vitest case that a block's title and count are separate words and a folded stack's name starts with its label.
+- Level stays 3; no acceptance criterion changes. **Judgment call:** a stack's name says its count twice, once as shown and once in words. The other way was to excuse stacks in the sweep as the next-issue strip is, which would change the **Check**.
+- AC-3 gets two more breaks, each put back: the space removed, and the stack's old name. Each must make the sweep fail and name `/books/plan` and the control; the messages go in the PR.
+- From the plan check, also: the comment on `stackName` (`src/lib/plan-rail.ts`, comment only); `Item`'s local `stackLabel` is renamed so the imported function isn't shadowed; the rule joins the page's axe runs in `plan-rail.spec.ts`, whose books have most rail shapes. The sweep's fixture: one book of 250k (a title shows at 390px from about 140k) and four of 3k, its `reading_plan` rows deleted before its books.
+
 ### Test strategy
 
 | AC | Proof |
@@ -166,6 +178,7 @@ The words, then a comma, then which one: the form of *Mark S2 watched, Andor* an
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 CHANGES (8 points: 2 must fix, 6 minor; all settled) → R2 PASS.
+- Spec R1 APPROVE | Audit R1 CHANGES (the plan rail's names fail the rule on `/books/plan`; CI red on `plan-sheet.spec.ts` at 1280px) → Revision 1. Revision check CHANGES (1 must fix: AC-3 breaks for the two new fixes; minors) → all added.
 - Plan freshness: only the task file changed since `f647c3ff`.
 - One file past the plan's list: `test/settings-leave.test.tsx` finds a setting's number by its old name, so it changes with it (the Context's rule for specs).
 - Browser specs R1 FAIL(1, `issue-detail.spec.ts:174`, the test's own reading of the date) → fixed, 10 passed. Verify R1 FAIL(3, `settings-leave.test.tsx`) → fixed.
