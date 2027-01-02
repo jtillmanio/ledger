@@ -1000,7 +1000,7 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
       const box = rail(page);
       const mask = () => box.evaluate((el) => getComputedStyle(el).maskImage);
       await expect(box).toHaveAttribute("data-more", "down");
-      expect(await mask()).toContain("gradient");
+      expect(await mask()).toContain("calc(100% - 20px)"); // 20px fades at the bottom
 
       // From the top of the scroll: from anywhere else the next item is clear of the fade without any help.
       await link(page, "/books/top").focus();

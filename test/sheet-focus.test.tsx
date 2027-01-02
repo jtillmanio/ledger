@@ -2,6 +2,7 @@
 // Task 6.90: a sheet holds Tab however little it has in it, so Esc, heard only inside, still closes it. happy-dom moves no
 // focus on Tab: "the browser moves it" is `defaultPrevented === false` here. The real move: test/e2e/series.spec.ts.
 import { act } from "react";
+import { createPortal } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Sheet from "../src/components/Sheet";
@@ -70,6 +71,18 @@ describe("a sheet holds the keyboard (6.90)", () => {
     act(() => named("Put it in").focus());
     expect(key("Tab")).toBe(false);
     expect(document.activeElement).toBe(named("Put it in"));
+  });
+
+  it("a Tab in a menu drawn from the sheet, outside it on the page, is left alone (AC-5)", () => {
+    const own = <button type="button">Put it in</button>;
+    draw(<>{own}</>);
+    // Opened after the sheet, as a real menu is: one already on the page would be made inert with the rest of it.
+    draw(<>{own}{createPortal(<button type="button">In the menu</button>, document.body)}</>);
+    act(() => named("In the menu").focus());
+    for (const shift of [false, true]) {
+      expect(key("Tab", shift), `shift ${shift}`).toBe(true);
+      expect(document.activeElement).toBe(named("In the menu"));
+    }
   });
 
   it("with a lone way back above the heading, Tab from the heading goes to it (AC-1)", () => {
