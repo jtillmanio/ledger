@@ -768,3 +768,42 @@ test("Sort names Recently read first; Name reorders the rows and puts sort=name 
       });
     }
   });
+
+// Task 6.100 (SA-54): a choice in *Sort* is a link, and focus stays on the chip that opened the menu.
+test("6.100: a choice in Sort leaves focus on Sort, with a ring only by keyboard", ONCE, async ({ page }) => {
+  test.setTimeout(180_000);
+  const sort = main(page).getByRole("group", { name: "Order" }).getByRole("button");
+  const ring = () => sort.evaluate((el) => el.matches(":focus-visible"));
+  for (const [width, height] of [[360, 780], [390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await open(page);
+    await hydrated(sort);
+    await sort.focus();
+    await page.keyboard.press("Enter");
+    // End is the list's last choice: the default sort's other direction.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/[?&]dir=asc(&|$)/);
+    await expect(sort).not.toHaveAccessibleName("Sort: Recently read, most recent first");
+    await expect(sort, `${width}px by keyboard`).toBeFocused();
+    expect(await ring(), `${width}px by keyboard`).toBe(true);
+    if (width !== 360) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+      }
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    }
+
+    await open(page);
+    await hydrated(sort);
+    await sort.click();
+    await main(page).getByRole("group", { name: "Sort" }).getByRole("link", { name: "Name" }).click();
+    await expect(page).toHaveURL(/[?&]sort=name(&|$)/);
+    await expect(sort).toHaveAccessibleName("Sort: Name, A to Z");
+    await expect(sort, `${width}px by mouse`).toBeFocused();
+    expect(await ring(), `${width}px by mouse`).toBe(false);
+  }
+});

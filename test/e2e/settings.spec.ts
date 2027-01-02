@@ -1271,6 +1271,122 @@ test.describe("Suggest authors read in the past (TASK-223)", () => {
   });
 });
 
+// ---- Task 6.100: the Settings screen's small faults ------------------------------------------------------------
+
+/** `ui.viewports` in .claude/kit.json. */
+const VIEWPORTS = [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]] as const;
+
+/** Each row with a stepper or a button: how far its control ends from the row's edge, and how far its words end short of it. */
+const rowControls = (page: Page) => page.locator(".settings .frow").evaluateAll((rows) => rows.flatMap((row) => {
+  const control = row.querySelector(".stepper, .btn");
+  if (!control) return [];
+  const box = control.getBoundingClientRect();
+  const label = row.firstElementChild!;
+  // The words, not their boxes: a Range on each text node.
+  const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+  let words = 0;
+  while (walker.nextNode()) {
+    if (!walker.currentNode.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    words = Math.max(words, ...[...range.getClientRects()].map((r) => r.right));
+  }
+  const edge = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+  return [{ name: label.textContent ?? "", short: edge - box.right, gap: box.left - words }];
+}));
+
+test("6.100: each Settings row's control is at its right edge, clear of its label", ONCE, async ({ page }) => {
+  test.setTimeout(180_000);
+  try {
+    for (const years of [3, 20]) {
+      await reset();
+      const sql = testSql();
+      try { await sql`INSERT INTO reading_settings (user_id, suggest_author_years) VALUES (${E2E_USER}, ${years})`; } finally { await sql.end(); }
+      for (const [width, height] of VIEWPORTS) {
+        await page.setViewportSize({ width, height });
+        await open(page);
+        if (years === 20) await expect(yearsRow(page)).toContainText("The highest is 20");
+        const rows = await rowControls(page);
+        expect(rows.length, `${width}px rows`).toBeGreaterThanOrEqual(6);
+        expect(rows.some((r) => r.name.includes("Export everything")), "the Download row is one").toBe(true);
+        for (const r of rows) {
+          expect(Math.abs(r.short), `${r.name}: control at the edge, ${width}px, ${years} years`).toBeLessThanOrEqual(1);
+          expect(r.gap, `${r.name}: words clear of the control, ${width}px, ${years} years`).toBeGreaterThanOrEqual(11.5);
+        }
+        await expectNoHorizontalScroll(page);
+      }
+    }
+  } finally {
+    await reset();
+  }
+});
+
+test.describe("6.100: Suggest authors read in the past under the Undo notice", () => {
+  test.beforeEach(async () => { await reset(); });
+  test.afterEach(async () => { await reset(); });
+
+  test("6.100: + twice counts twice under the notice, and Undo puts the number back", ONCE, async ({ page }) => {
+    test.setTimeout(180_000);
+    const plus = press(page, "Increase", YEARS);
+    const toast = page.locator(".toast");
+    /** Whether a pointer at the middle of + would hit +. */
+    const hit = () => plus.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    /** Presses where + is, with no scrolling of the test's own: `locator.click()` would scroll by itself. */
+    const pressPlus = async () => {
+      const box = (await plus.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    for (const [width, height] of VIEWPORTS) {
+      await reset();
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      await open(page);
+      await hydrated(plus);
+      if (width === 390 || width === 1280) {
+        for (const colorScheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+          await expectNoAxeViolations(page, AXE);
+          expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+        }
+        await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+      }
+      const box = (await plus.boundingBox())!;
+      const middle = box.y + box.height / 2;
+      if (middle < 0 || middle > height) await plus.scrollIntoViewIfNeeded();
+
+      await pressPlus();
+      await expect(toast).toContainText("past 4 years");
+      await toastSettled(page);
+      await expect.poll(hit, `${width}px: + is clear of the notice`).toBe(true);
+
+      await pressPlus();
+      await expect(output(page, YEARS)).toHaveText("5");
+      await expect.poll(storedYears).toBe(5);
+      await expect(toast).toContainText("past 5 years");
+      const undo = toast.getByRole("button", { name: "Undo" });
+      await expect(undo).toBeVisible();
+
+      // Hovered, the notice holds its 8 seconds while both themes are read.
+      await toast.hover();
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        if (width === 390 || width === 1280) {
+          await expectNoAxeViolations(page, AXE, ".suggest-years-row");
+          await expectNoAxeViolations(page, AXE, ".toast");
+          expect(await contrastFailures(page), `${width}px ${colorScheme}, notice up`).toEqual([]);
+        }
+        await screenshot(page, test.info(), `settings-notice-${width}-${colorScheme}`);
+      }
+      await undo.click();
+      await expect(output(page, YEARS)).toHaveText("4");
+      await expect.poll(storedYears).toBe(4);
+    }
+  });
+});
+
 test("a setting's number is named with its value, and the name follows a step (6.86)", ONCE, async ({ page }) => {
   await reset();
   await open(page);

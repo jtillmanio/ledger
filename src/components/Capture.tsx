@@ -31,6 +31,7 @@ export default function Capture() {
     if (saving) return;
     const note = noteText(text);
     if (!note) {
+      setFailed(null);
       setError(EMPTY_NOTE);
       field.current?.focus();
       return;
@@ -61,7 +62,7 @@ export default function Capture() {
       <textarea id={CAPTURE_FIELD} ref={field} className="txt capture-field" rows={3} maxLength={MAX_NOTE}
         aria-label="Note" placeholder="Priest's Black Panther — apparently great, whole run"
         aria-invalid={error ? true : undefined} aria-describedby={error ? "capture-err" : undefined}
-        value={text} onChange={(e) => { setText(e.target.value); if (error) setError(null); }} />
+        value={text} onChange={(e) => { setText(e.target.value); if (error) setError(null); if (failed) setFailed(null); }} />
       {error && <p id="capture-err" className="field-err"><span aria-hidden="true">!</span> {error}</p>}
       {failed && <p className="neutral-error capture-failed" role="alert"><span aria-hidden="true">×</span> {failed}</p>}
       <div className="capture-ctl">

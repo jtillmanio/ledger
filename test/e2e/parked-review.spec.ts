@@ -11,7 +11,7 @@
 // resolves to --danger, and the review meets the UX floor (AC-6) at every `ui.viewports` width. The books
 // are made here, under ids the rest of the suite doesn't use, and the settings row is put back as found
 // after the last test; the browser suite runs one file at a time, so no other spec sees them.
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
@@ -328,6 +328,70 @@ test("the review meets the floor at every width, light and dark: real named butt
   await expectNoAxeViolations(page, AXE);
   await expectNoDanger(page);
   await screenshot(page, info, "parked-review-empty-360");
+});
+
+/** The Inbox's floor at 390 and 1280px, in both themes, and its screenshot at every width in both. */
+async function inboxLooks(page: Page, info: TestInfo, width: number) {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+    if (width === 390 || width === 1280) {
+      await expectNoAxeViolations(page, AXE);
+      expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+    }
+    await screenshot(page, info, `inbox-rows-${width}-${colorScheme}`);
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+}
+
+// Task 6.100 (SA-57): every row's button, not four rows' by name.
+test("6.100: every Inbox row's button is 44px on a phone", ONCE, async ({ page }, info) => {
+  test.setTimeout(180_000);
+  await review("monthly", daysAgo(40));
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto("/inbox");
+    const list = page.getByRole("list", { name: "Unresolved notes" });
+    await expect(list.getByRole("link", { name: "Review parked items" })).toBeVisible();
+    const resolve = list.locator(".row.note button.btn[aria-expanded]").first();
+    await expect(resolve).toContainText("Resolve");
+    const least = width < 768 ? 44 : 24;
+    const tall = async (selector: string) => {
+      const found = await page.locator(selector).all();
+      expect(found.length, `${selector} at ${width}px`).toBeGreaterThan(0);
+      for (const el of found) {
+        expect((await el.boundingBox())!.height, `${await el.textContent()} at ${width}px`).toBeGreaterThanOrEqual(least);
+      }
+    };
+    await tall(".notes .row.note .btn");
+    await hydrated(resolve);
+    await resolve.click();
+    await tall(".notes .resolve-pick .chip");
+    await expectNoHorizontalScroll(page);
+    await inboxLooks(page, info, width);
+  }
+});
+
+// Task 6.100 (SA-99).
+test("6.100: a note that failed to save, then cleared, shows one message", ONCE, async ({ page }) => {
+  await page.route("**/api/inbox", (route) => route.request().method() === "POST"
+    ? route.fulfill({ status: 500, contentType: "application/json", body: "{}" })
+    : route.continue());
+  for (const [width, height] of [[360, 780], [390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/inbox");
+    const note = page.getByRole("textbox", { name: "Note" });
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await hydrated(save);
+    await note.fill("A note that won't save");
+    await save.click();
+    const failed = page.locator(".capture-failed");
+    await expect(failed).toContainText("Couldn't save it. Your note is still here.");
+    await note.fill("");
+    await save.click();
+    await expect(page.locator("#capture-err")).toContainText("Write something first");
+    await expect(failed).toHaveCount(0);
+  }
 });
 
 /** Puts `markup` where the page's <main> is: a state the shared database can't produce on demand. */

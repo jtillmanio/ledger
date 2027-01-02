@@ -130,15 +130,24 @@ describe("control outlines (D-71, task 6.98)", () => {
   it("no place gives a secondary or icon button a fainter outline", () => {
     const button = (c: string) =>
       (bound(".btn").test(c) && bound(".sec").test(c)) || bound(".iconbtn").test(c) || bound(".start").test(c);
-    const place = /\.(actionbar|headverbs|shelf)(?![\w-])/;
+    const place = /\.(actionbar|headverbs|shelf|slot-head)(?![\w-])/;
+    // Every button in a slot's heading is a secondary one (6.100), so its bare `.btn` counts there.
     const placed = rules.filter((r) =>
-      r.selectors.some((s) => button(split(s).last) && place.test(split(s).before)),
+      r.selectors.some((s) => {
+        const { last, before } = split(s);
+        return place.test(before) && (button(last) || (bound(".slot-head").test(before) && bound(".btn").test(last)));
+      }),
     );
     expect(placed.length).toBeGreaterThan(0);
     const redrawn = placed.filter((r) => r.decls.border !== undefined || r.decls["border-color"] !== undefined);
     expect(redrawn.map((r) => `${r.selectors.join(", ")}: ${r.decls.border ?? r.decls["border-color"]}`)).toEqual([]);
     expect(base(".btn.sec")?.decls["border-color"]).toBe("var(--faint-deco)");
     expect(base(".iconbtn")?.decls.border).toBe("1px solid var(--faint-deco)");
+  });
+
+  it("6.100: a genre arrow's disc has the outline too", () => {
+    const disc = rules.filter((r) => r.selectors.includes(".genre-arrow span"));
+    expect(disc.map((r) => r.decls.border).filter(Boolean)).toEqual(["1px solid var(--faint-deco)"]);
   });
 
   it("the badge that opens a control has the outline, and no other badge does", () => {

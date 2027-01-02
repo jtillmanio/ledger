@@ -361,3 +361,37 @@ test("the loading skeleton's dropdown row is as tall as the loaded one (AC-5)", 
     }
   }
 });
+
+// Task 6.100 (SA-54): a choice in *Sort* is a link, and focus stays on the chip that opened the menu.
+test("6.100: a choice in Sort leaves focus on Sort, with a ring only by keyboard", ONCE, async ({ page }) => {
+  test.setTimeout(180_000);
+  const ring = () => sort(page).evaluate((el) => el.matches(":focus-visible"));
+  for (const [width, height] of [[360, 780], [390, 844], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await open(page, "/books/list?q=E2E%20Srt");
+    await sort(page).focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/dir=desc/);
+    await expect(sortList(page)).toHaveCount(0);
+    await expect(sort(page), `${width}px by keyboard`).toBeFocused();
+    expect(await ring(), `${width}px by keyboard`).toBe(true);
+    if (width !== 360) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+      }
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    }
+
+    await open(page, "/books/list?q=E2E%20Srt");
+    await choose(page, "Length");
+    await expect(page).toHaveURL(/sort=length/);
+    await expect(sort(page)).toHaveAccessibleName("Sort: Length, longest first");
+    await expect(sort(page), `${width}px by mouse`).toBeFocused();
+    expect(await ring(), `${width}px by mouse`).toBe(false);
+  }
+});

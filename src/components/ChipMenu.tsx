@@ -12,12 +12,12 @@ import type { Choice } from "@/lib/library-sort";
  *
  * Enter, Space and ArrowDown open it and put focus on the current choice; the arrows, Home and End move between
  * choices and Tab walks them as links; Esc closes it and returns focus to the chip; a click or tap outside, or
- * Tab past the last choice, closes it too. `name` is the chip's name for assistive tech when its text isn't enough
+ * Tab past the last choice, closes it too. Every choice, link or button, closes the list and returns focus to the
+ * chip, which stays when the page behind it changes (6.100, SA-54). `name` is the chip's name for assistive tech when its text isn't enough
  * (*Sort: Length, longest first*); the list is a group named `group` (*Sort*).
  *
  * A choice that is not a navigation (task 6.25, *Start on*: a setting, no URL) is a button with `onSelect` in
- * place of an `href`; it closes the list, returns focus to the chip and calls `onSelect`. It is keyed, marked and
- * moved between exactly as a link is.
+ * place of an `href`; it calls `onSelect` too. It is keyed, marked and moved between exactly as a link is.
  *
  * A button choice can carry more (task 5.58, the planning sheet's filters): a `key` of its own (two genres can
  * share a name on different paths), the `count` of books it leaves, and a `depth` it is indented by (a sub-genre).
@@ -117,7 +117,7 @@ export default function ChipMenu({ text, name, group, choices, align = "start", 
           )}
           {choices.map((c) => "href" in c ? (
             <Link key={c.label} prefetch={false} href={c.href} className={c.divider ? "opt div" : "opt"}
-              aria-current={c.current || undefined} onClick={() => setOpen(false)}>
+              aria-current={c.current || undefined} onClick={close}>
               {c.label}
             </Link>
           ) : (

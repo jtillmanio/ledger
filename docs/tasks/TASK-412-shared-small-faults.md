@@ -1,7 +1,7 @@
 ---
 id: TASK-412
 title: 6.100 Small faults on the shared screens
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
@@ -235,6 +235,7 @@ towards the eight. One **Check:** covers them all, so no split.
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 CHANGES NEEDED (an agent that didn't write it: 2 must fix, 4 should fix, 5 optional; all in the tests' and follow-ups' text) → all settled | Plan check R2 PASS
+- Verify R1 PASS (tsc, lint, `test:no-e2e` 8015 passed; the new and touched browser tests in w390-light)
 
 ## Blocked
 
