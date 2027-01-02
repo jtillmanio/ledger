@@ -635,6 +635,10 @@ Planning-doc edits and candidate decisions waiting for your yes
 session, and that session or the next `/track-follow-ups` run makes the change
 and notes where it went.
 
+- [ ] Add a roadmap item (next free ID in phase 6, with a **Check:** for you to agree) (from TASK-412, 6.100, PR #764;
+      SA-92's last part): after *Try again* on a page, pressed by keyboard, the page's heading takes focus. Today focus
+      is on nothing. It reaches every `error.tsx`
+      *after the switch:* only where the keyboard's focus lands; nothing in the final load depends on it
 - [ ] Record a decision in `docs/review/decisions.md` (next free D-n, amending D-148 (5), following D-210
       and D-211) (from TASK-315, 5.34b, PR #558): *Even out the quarters* is off, with the day the last quarter opens, while any
       quarter of the year isn't open yet. Rejected: evening out over the open quarters only (it takes books out

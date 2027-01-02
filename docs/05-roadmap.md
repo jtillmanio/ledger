@@ -8455,6 +8455,8 @@ it is converted.
   with no larger hit area; in the sheet, and in *All reads*, they are 44px).
   *From 5.54 (TASK-283, PR #520):* the *Add to* chips are answered: they are
   44px below 768px (D-261), so this item no longer has to ask about them.
+  *From 6.100 (TASK-412, PR #764):* so is whether the Inbox's capture *Save*
+  takes it (33.5px tall on a phone).
   - **Check:** (proposed; the owner agrees it by merging or edits it first) in
     the browser (0.11) at 360px: on `/books/status?tab=upnext` and the comics
     queue every `.rowmenu-btn` still draws 32px, and a tap 6px outside each of
@@ -9305,7 +9307,7 @@ it is converted.
     waiting, the page gives the advice for each; *Skipped* says *87 comics*, and
     *1 comic* for one.
 
-- ☐ 6.100 **Small faults on the shared screens** · M. From the screen audit (batch R:
+- ✅ 6.100 **Small faults on the shared screens** · M. From the screen audit (batch R:
   SA-50, SA-51, SA-54, SA-57, SA-98, SA-99, `docs/review/screen-audit.md`). Six
   small ones on Settings, the Inbox and every list with a *Sort*: choosing a sort
   loses the keyboard's place, a notice covers the button you just pressed, an old

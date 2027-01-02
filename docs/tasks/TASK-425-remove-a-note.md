@@ -29,6 +29,9 @@ You can throw away a note you jotted, and get it back if you didn't mean to.
 - At 360px the note shares its row with both buttons: TASK-401 (6.91) puts *Resolve*'s choices on their own line. Whichever is second fits the first.
 - A write follows `src/db/write-base.ts` and the browser sends it as the other Inbox writes do; TASK-371 changes that, TASK-376 moves the inbox writes, and TASK-231 and TASK-263 change the page.
 - Design: `design/mockups.html` § `capture` draws only *Resolve*: draw *Remove* there in the same PR.
+- *From TASK-412 (6.100, PR #764):* below 768px every `.row.note .btn` is already 44px tall (the rule after `.sk-head`
+  in `globals.css`, with `.sk-btn` for the loading row), so *Remove* there needs no height of its own; the frames in
+  `design/mockups.html` § `capture` draw that height inline. (arrived after the plan was approved)
 
 ## Acceptance criteria
 

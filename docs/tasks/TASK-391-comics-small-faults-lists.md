@@ -33,6 +33,7 @@ The comics dashboard, run list and *Mark through…* say the right words, can be
 - TASK-382 (6.80) has moved `nextUnread` to `comics-queries.ts`; TASK-330 may change `globals.css`. Whichever is built later rebases. Roadmap 2.4 and 2.9 rebuild the dashboard and the run list, with no task yet.
 - Design: `design/mockups.html` § `home`, `runs`, `queue`; `docs/04-design.md` § 10 and § 14 (*Everywhere*). Rules: `.claude/rules/ui.md`.
 - *From PR #739 (TASK-371, 6.78), open question for the plan:* **+ Up next** on a run that is already in flight shows *In Up next · #N* on its page, but the *Up next* tab doesn't list a started run (`run_queue_state`), so once the toast goes nothing on screen takes it off. Seen in the browser walk; the queue's code is not changed by that PR.
+- *From TASK-412 (6.100, PR #764), open question for the plan:* an issue search's *Add* (`IssueSearch.tsx`, which this task doesn't list) is 34px tall on a phone, under the 44px asked of icon and primary buttons; seen by TASK-419 (6.106, PR #749). Does this task take it? (The queue row's 32×32 ⋯ seen with it is roadmap 6.34's: it stays 32px and gets a 44px hit area.)
 
 ## Acceptance criteria
 

@@ -1,7 +1,7 @@
 ---
 id: TASK-412
 title: 6.100 Small faults on the shared screens
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -41,7 +41,7 @@ Settings, the Inbox and the lists' menus behave: focus stays, buttons stay reach
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11) at 360, 390 and 1280px: choosing a sort with Enter on
 Progress, the Library and the watch list leaves focus on that list's *Sort*
@@ -49,10 +49,10 @@ button; *Download* is at the row's right edge; no Settings label touches its
 stepper; pressing *+* twice on *Suggest authors read in the past* counts twice
 with no scrolling; every Inbox row's button is 44px tall on a phone; after a
 note fails to save, clearing the box and pressing *Save* shows one message.
-- [ ] AC-2: Esc on an open menu still returns focus, and a mouse choice leaves no focus ring where none was before.
-- [ ] AC-3: The notice still shows its *Undo* for its full time, and *Undo* puts the number back.
-- [ ] AC-4: Given a note that failed to save, typing one more letter removes *Couldn't save it…*, and the note's text stays.
-- [ ] AC-5: The changed parts meet the UX floor (`docs/04-design.md` § 10): targets, focus, contrast; screenshots at each `ui.viewports` width.
+- [x] AC-2: Esc on an open menu still returns focus, and a mouse choice leaves no focus ring where none was before.
+- [x] AC-3: The notice still shows its *Undo* for its full time, and *Undo* puts the number back.
+- [x] AC-4: Given a note that failed to save, typing one more letter removes *Couldn't save it…*, and the note's text stays.
+- [x] AC-5: The changed parts meet the UX floor (`docs/04-design.md` § 10): targets, focus, contrast; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -74,12 +74,15 @@ note fails to save, clearing the box and pressing *Save* shows one message.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-Planned. Written to their destinations at close-out. The notes in TASK-391 and TASK-436 open with `- *From TASK-412 (6.100, PR #<n>), open question for the plan:*`; *Plan* § *The checklist's text* has the third.
-
-- A queue row's ⋯ is 32×32 and an issue search's *Add* (`IssueSearch.tsx`, which TASK-391 doesn't list) is 34px tall on a phone, under the 44px asked of icon and primary buttons; seen by TASK-419 (6.106, PR #749). Does TASK-391 take them? → docs/tasks/TASK-391-comics-small-faults-lists.md § Context
+- An issue search's *Add* (`IssueSearch.tsx`, which TASK-391 doesn't list) is 34px tall on a phone, under the 44px asked of icon and primary buttons; seen by TASK-419 (6.106, PR #749). Does TASK-391 take it? → docs/tasks/TASK-391-comics-small-faults-lists.md § Context
+- A queue row's ⋯ is 32×32 on a phone, seen with it → not tracked: already tracked in roadmap 6.34, whose Check covers the comics queue
 - Pressing the mouse on a sheet's plain text leaves focus on `body`, so Esc isn't heard until Tab brings focus back, and never on a sheet still loading; seen by TASK-400 (6.90, PR #759). `useSheetFocus` in `Sheet.tsx` is shared with `RouteSheet.tsx`; a focusable dialog element is a likely fix, not tried. Does TASK-436 take it? → docs/tasks/TASK-436-sheet-inside-laptop-window.md § Context
 - After *Try again* on a page, pressed by keyboard, focus is on nothing (SA-92's last part). Add a roadmap item so that the page's heading takes it? It reaches every `error.tsx` → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
 - A run page's *Resume …* draws its text at the top of its box → not tracked: already tracked in TASK-392 (AC-2)
+- The Inbox's capture *Save* is 33.5px tall on a phone, beside rows whose buttons are now 44px; seen in the UI walk. Does 6.34's plan give it the larger hit area? → docs/05-roadmap.md § 6.34
+- *Resolve* open on a note squeezes its title into a narrow column; seen in the UI walk → not tracked: already tracked in TASK-401 (AC-5)
+- For the next Settings task: rows keep their control at the right edge, clear of the label, and a test holds it → docs/tasks/TASK-413-settings-on-a-tablet.md § Context
+- For the next Inbox note task: every note's buttons are 44px on a phone already → docs/tasks/TASK-425-remove-a-note.md § Context
 
 ## Plan
 
@@ -236,6 +239,7 @@ _Filled by /implement-task. One line per round._
 
 - Plan check R1 CHANGES NEEDED (an agent that didn't write it: 2 must fix, 4 should fix, 5 optional; all in the tests' and follow-ups' text) → all settled | Plan check R2 PASS
 - Verify R1 PASS (tsc, lint, `test:no-e2e` 8015 passed; the new and touched browser tests in w390-light)
+- Audit R1 PASS | Spec R1 APPROVE | UI R1 PASS (390 and 1280px; no data for *Reorder*, the slot headings' arrows or a note's *Resolve* rows)
 
 ## Blocked
 
@@ -243,7 +247,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

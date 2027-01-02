@@ -28,6 +28,10 @@ On a tablet, Settings fits in fewer screens and the Calibre page has its way bac
 - A choice row stacks by its own width (`.frow-choice`, a container query), so a narrower column is already catered for.
 - `src/app/settings/loading.tsx` draws the same layout and changes with it (TASK-330 compares them).
 - TASK-263 and TASK-265 change the Calibre page, TASK-270 Settings.
+- *From TASK-412 (6.100, PR #764):* a Settings row's button or stepper sits at the row's right edge, its words at least
+  12px short of it (`.settings .frow .btn{margin-left:auto}`, `.settings .stepper-wrap{flex:0 0 auto}` in
+  `globals.css`). The *6.100* test in `test/e2e/settings.spec.ts` holds that for every row at each `ui.viewports`
+  width, so two columns at 768px must keep it.
 
 ## Acceptance criteria
 
