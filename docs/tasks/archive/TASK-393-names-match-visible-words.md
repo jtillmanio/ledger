@@ -185,6 +185,7 @@ _Filled by /implement-task. One line per round._
 - Revision 1 built: both new breaks (the space removed, the stack's old name) failed the sweep on `/books/plan` at 390 and 1280px, and were put back. Browser specs (`routes`, `plan-rail`, `plan-sheet`, `books-dashboard`) 147 passed, 1 skipped; `plan-sheet` 5.60 at 1280px passed. Verify R3 PASS (7979).
 - Audit R2 PASS. Spec R2 CHANGES (the strip stack's pinned name in `books-dashboard.spec.ts` held only until 6 January) → fixed in `cff820ea`, seen to hold with and without drawn words → a short re-check of that one change: APPROVE.
 - UI R1 NOT RUN (the dev server hit its time limit before the walk) → R2 PASS at 390 and 1280px, read-only, no console errors. The development data had no dated read, no stack on the strip and no stack in hand; the specs cover those.
+- CI R1 FAIL(1, `sheet-load.spec.ts` *Finish this series in planning*, e2e full 2/10): not this task's change, `main` failed the same way (run 53167473006). The test measured *Retry* 2 ms after a resize, while the sheet was drawn anew; 3 of 10 local runs failed so. Fixed past the plan's file list, in the test alone (it now reads the height until the button is back, same minimum): 20 of 20, and the whole spec 28 passed.
 
 ## Blocked
 

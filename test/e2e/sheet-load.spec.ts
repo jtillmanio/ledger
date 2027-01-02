@@ -436,7 +436,9 @@ async function meetsFloor(page: Page, info: TestInfo, name: string) {
     // From the tablet up the rail takes the bar's place, and its line with it.
     if (inBar && width >= 768) break;
     await page.setViewportSize({ width, height });
-    expect((await retry(page).boundingBox())!.height, `Retry at ${width}`).toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
+    // A step inside a sheet is drawn anew across a breakpoint, so its line is gone for a moment: read until it is back.
+    await expect.poll(async () => (await retry(page).boundingBox())?.height ?? 0, { message: `Retry at ${width}` })
+      .toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
     await expectNoHorizontalScroll(page);
     if (width === 390) await expectNoDanger(page);
     await looksRight(page, info, name, width);
