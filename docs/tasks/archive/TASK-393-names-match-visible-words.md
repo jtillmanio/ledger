@@ -1,7 +1,7 @@
 ---
 id: TASK-393
 title: 6.86 A button answers to the words on it
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -36,17 +36,17 @@ Saying the words on a button presses it, and a screen reader landing on a settin
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11) at 390 and 1280px: axe's `label-content-name-mismatch`
 finds nothing on any page the route test visits, but for the next-issue strip's
 *1 / 8*, excused by name; *Read next* on a run, the read button on an issue and
 *Finished it* each have an accessible name that contains the words shown, before
 and after a press; and *45* in Settings is named *45, edit minutes a day*.
-- [ ] AC-2: Every number in Settings, and each in *Fill the plan*, has a name that starts with the value shown and changes with it: press *+* once and the name holds the new number.
-- [ ] AC-3: Given the names are put back as they were on `main`, the sweep over every page fails and names the page and the button.
-- [ ] AC-4: § *Later* L-12 in the roadmap keeps only `scrollable-region-focusable`.
-- [ ] AC-5: The controls meet the UX floor (`docs/04-design.md` § 10): nothing visible moves or changes its words; axe passes at each width it is run at.
+- [x] AC-2: Every number in Settings, and each in *Fill the plan*, has a name that starts with the value shown and changes with it: press *+* once and the name holds the new number.
+- [x] AC-3: Given the names are put back as they were on `main`, the sweep over every page fails and names the page and the button.
+- [x] AC-4: § *Later* L-12 in the roadmap keeps only `scrollable-region-focusable`.
+- [x] AC-5: The controls meet the UX floor (`docs/04-design.md` § 10): nothing visible moves or changes its words; axe passes at each width it is run at.
 
 ## Out of scope
 
@@ -181,7 +181,10 @@ _Filled by /implement-task. One line per round._
 - Spec R1 APPROVE | Audit R1 CHANGES (the plan rail's names fail the rule on `/books/plan`; CI red on `plan-sheet.spec.ts` at 1280px) → Revision 1. Revision check CHANGES (1 must fix: AC-3 breaks for the two new fixes; minors) → all added.
 - Plan freshness: only the task file changed since `f647c3ff`.
 - One file past the plan's list: `test/settings-leave.test.tsx` finds a setting's number by its old name, so it changes with it (the Context's rule for specs).
-- Browser specs R1 FAIL(1, `issue-detail.spec.ts:174`, the test's own reading of the date) → fixed, 10 passed. Verify R1 FAIL(3, `settings-leave.test.tsx`) → fixed.
+- Browser specs R1 FAIL(1, `issue-detail.spec.ts:174`, the test's own reading of the date) → fixed, 10 passed. Verify R1 FAIL(3, `settings-leave.test.tsx`) → fixed → R2 PASS.
+- Revision 1 built: both new breaks (the space removed, the stack's old name) failed the sweep on `/books/plan` at 390 and 1280px, and were put back. Browser specs (`routes`, `plan-rail`, `plan-sheet`, `books-dashboard`) 147 passed, 1 skipped; `plan-sheet` 5.60 at 1280px passed. Verify R3 PASS (7979).
+- Audit R2 PASS. Spec R2 CHANGES (the strip stack's pinned name in `books-dashboard.spec.ts` held only until 6 January) → fixed in `cff820ea`, seen to hold with and without drawn words → a short re-check of that one change: APPROVE.
+- UI R1 NOT RUN (the dev server hit its time limit before the walk) → R2 PASS at 390 and 1280px, read-only, no console errors. The development data had no dated read, no stack on the strip and no stack in hand; the specs cover those.
 
 ## Blocked
 
@@ -189,7 +192,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 3
+- Review rounds: 2, and one re-check of a single test fix
+- First-pass AC FAILs: 1 (AC-1: the plan rail)
+- Plan revisions after approval: 1

@@ -903,7 +903,7 @@ and notes where it went.
       over their mean, past the 3% allowed. Proposed: refresh `test/e2e/shard-times.json` from CI's recordings
       (`npm run e2e:plan`), and have the test price an unrecorded spec as the plan does
       *after the switch:* it changes only the tests; nothing in the final load depends on it
-- [ ] Update the design docs that describe two controls' old names (from TASK-393, 6.86). A setting's number is now
+- [ ] Update the design docs that describe two controls' old names (from TASK-393, 6.86, PR #758). A setting's number is now
       named with its value (*45, edit minutes a day*): `design/STYLE_GUIDE.md` (the *Stepper* bullet),
       `design/mockups-index.md` (*a stepper's number is typed or held*) and the `settings` frames of
       `design/mockups.html` (*Edit words a minute* and the like). The issue sheet's button no longer has

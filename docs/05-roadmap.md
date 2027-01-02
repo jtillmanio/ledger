@@ -9117,7 +9117,7 @@ it is converted.
     *Mark* and *In flight*'s *Read* keep the issue number; an unstarted run says
     *Start*; a finished run has no *Mark through…*; axe passes.
 
-- ☐ 6.86 **A button answers to the words on it** · M. From the screen audit
+- ☑ 6.86 **A button answers to the words on it** · M. From the screen audit
   (batch C: SA-09, SA-59, `docs/review/screen-audit.md`). Someone using voice
   control says what the button shows, and several don't answer to it: *Read next*
   on a run, the read button on an issue, *Finished it* on the books dashboard
