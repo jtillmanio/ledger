@@ -239,6 +239,7 @@ Manual: the task's own step, on a tablet held upright, and Calibre's *‹ Settin
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (an Opus agent that didn't write it; it ran the plan's CSS in the app): design holds, 1 MUST and 6 SHOULD in the text, all seven settled → checked
+- Verify R1 PASS (tsc, lint, test:no-e2e; `settings.spec.ts` and `calibre-page.spec.ts` with the three component tests). The new tests failed on the unchanged code for their own reasons; the AC-2 guard failed with the tablet's columns at `8rem 1fr`.
 
 ## Blocked
 
