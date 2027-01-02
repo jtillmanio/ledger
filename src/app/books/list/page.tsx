@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { requireUserId } from "@/lib/auth";
 import { TO_READ_LEVELS, type ToReadLevel } from "@/db/book-status-queries";
 import { listBooks, listCounts, OWNED_FILTERS, type BookRow } from "@/db/library-queries";
@@ -16,6 +17,7 @@ import { bookDates, bookSub, formatWords, ownedWords, readSummary, subParts } fr
 import { genreChipHref, libraryHref, parseSort } from "@/lib/library-sort";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Library · Ledger" };
 
 type Search = {
   status?: string; genre?: string; q?: string; was?: string; level?: string; owned?: string;

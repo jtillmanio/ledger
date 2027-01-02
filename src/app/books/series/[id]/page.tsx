@@ -10,7 +10,7 @@ import { finishOffer } from "@/lib/finish-series";
 import { openQuarter } from "@/lib/plan-open";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Series · Ledger" };
+export const metadata: Metadata = { title: "One series · Ledger" };
 
 type Params = { params: Promise<{ id: string }> };
 

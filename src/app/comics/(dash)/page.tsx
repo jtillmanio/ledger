@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DashboardVerbs, HeaderVerbs, ThumbBar, type BarConfig } from "@/components/ThumbBar";
 import QueueButton from "@/components/QueueButton";
@@ -8,6 +9,7 @@ import { catalogTotals, inProgressRuns, nextUnread, readyNotQueued, readyToRead,
 import { inboxCount } from "@/db/shared-queries";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Comics · Ledger" };
 
 function pct(n: number) { return `${Math.round(n * 100)}%`; }
 

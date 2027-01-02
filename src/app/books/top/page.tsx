@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import TopBooks, { UndatedReads, YearSwitch, type TopRow } from "@/components/TopBooks";
 import TopEmpty from "@/components/TopEmpty";
@@ -7,6 +8,7 @@ import { today } from "@/lib/finish-date";
 import { subParts } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Top books · Ledger" };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
