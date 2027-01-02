@@ -2454,8 +2454,10 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .settings .set-link:hover{background:var(--raise)}
 .set-link .set-chev{margin-left:auto;color:var(--muted);font-size:1.25rem;line-height:1}
 .calibre .lede .clink{display:inline-flex;align-items:center;min-height:24px;margin-block:-2px;color:var(--muted);text-decoration:underline;text-underline-offset:.15em}
-/* The tablet's way back is above the title, as drawn; the phone's and the desktop's is in the line under it (6.101). */
-@media (max-width:767px),(min-width:1024px){ .cal-tablet{display:none} }
+/* The tablet's way back is above the title, as drawn; the phone's and the desktop's is in the line under it (6.101).
+   The first query is the second one negated: a zoomed browser's width can be 767.5px, which neither
+   max-width:767px nor min-width:768px matches, and both links would show. */
+@media not all and (min-width:768px) and (max-width:1023px){ .cal-tablet{display:none} }
 @media (min-width:768px) and (max-width:1023px){ .cal-inline{display:none} }
 .crun{border-bottom:1px solid var(--line)}
 .crun:last-child{border-bottom:0}

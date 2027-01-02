@@ -277,6 +277,24 @@ test("6.101: on a tablet ‹ Settings is above the title and opens Settings; els
   await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
+test("6.101: at a fractional width too, as zoom gives, only one of the two back links is drawn", ONCE, async ({ page }) => {
+  await open(page);
+  // A viewport here is whole pixels, so the two rules' queries are read: one must be the other negated.
+  const media = await page.evaluate(() => {
+    const found: Record<string, string> = {};
+    const walk = (rules: CSSRuleList, query: string) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSStyleRule) found[rule.selectorText] = query;
+        else if (rule instanceof CSSGroupingRule) walk(rule.cssRules, rule instanceof CSSMediaRule ? rule.media.mediaText : query);
+      }
+    };
+    for (const sheet of document.styleSheets) walk(sheet.cssRules, "");
+    return { tablet: found[".cal-tablet"], inline: found[".cal-inline"] };
+  });
+  expect(media.inline).toContain("768px");
+  expect(media.tablet).toBe(`not all and ${media.inline}`);
+});
+
 test("the error state: a neutral line with a grey ×, a named Try again button, nothing red (AC-5)", ONCE, async ({ page }, info) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await open(page);
