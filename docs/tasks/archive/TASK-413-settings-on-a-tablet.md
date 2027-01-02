@@ -242,6 +242,7 @@ _Filled by /implement-task. One line per round._
 - Plan check R1 (an Opus agent that didn't write it; it ran the plan's CSS in the app): design holds, 1 MUST and 6 SHOULD in the text, all seven settled → checked
 - Verify R1 PASS (tsc, lint, test:no-e2e; `settings.spec.ts` and `calibre-page.spec.ts` with the three component tests). The new tests failed on the unchanged code for their own reasons; the AC-2 guard failed with the tablet's columns at `8rem 1fr`.
 - Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (phone-390, 768, 834, desktop-1280, on the development database; nothing changed there). schema-reviewer didn't apply.
+- PR review R1 FAIL (`globals.css`: plan step 6's two queries are both off at 767.5px and 1023.5px, so zoom drew both back links) → fixed: the first is now the second negated. Verify R2 PASS (the new test failed on the old rule) | Spec R2 APPROVE | UI R2 PASS (the fractional widths too, by a zoomed iframe). The audit wasn't re-run.
 
 ## Blocked
 
@@ -249,7 +250,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds: 1
-- Review rounds: 1
+- Verify rounds: 2
+- Review rounds: 2
 - First-pass AC FAILs: 0
 - Plan revisions after approval: 0
