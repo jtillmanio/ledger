@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import BookPosition from "@/components/BookPosition";
@@ -21,6 +22,7 @@ import { deckHref, deckSections, NO_GENRE } from "@/lib/on-deck";
 import { LISTEN_NEXT, listenedOnly, parseFormat, parseTab, upNextCount } from "@/lib/status-tabs";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Books by status · Ledger" };
 
 /** A run of the plan that shares one heading: a quarter, a year's bare-year lane, or On deck. */
 type Group = { key: string; kind: PlannedBook["level"]; year: number | null; period: string; books: PlannedBook[] };

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import BetweenBooks from "@/components/BetweenBooks";
 import BooksNow, { nowLede } from "@/components/BooksNow";
@@ -23,6 +24,7 @@ import { folds } from "@/lib/quarter-close";
 import { BOOKS_NEXT_HREF } from "@/lib/status-tabs";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Books · Ledger" };
 
 /** How many On deck rows the side rail shows; *All N* opens the rest on Status. */
 const DECK_ROWS = 3;

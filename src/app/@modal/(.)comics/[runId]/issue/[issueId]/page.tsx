@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import IssueDetail from "@/components/IssueDetail";
 import { issueDetail } from "@/db/comics-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Issue · Ledger" };
 
 type Params = { params: Promise<{ runId: string; issueId: string }> };
 

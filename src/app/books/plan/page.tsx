@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import PlaceThem from "@/components/PlaceThem";
@@ -19,6 +20,7 @@ import { decisionState, handBlocks, kWords, planYear, roomAhead } from "@/lib/pl
 import { folds } from "@/lib/quarter-close";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Plan · Ledger" };
 
 /**
  * Plan (task 2.10, F-23; mockup `plan`, STYLE_GUIDE §14 → Plan): the year as the full-size rail, every

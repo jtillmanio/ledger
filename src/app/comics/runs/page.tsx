@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { requireUserId } from "@/lib/auth";
 import { listRuns, trackSummary } from "@/db/comics-queries";
@@ -5,6 +6,7 @@ import QueueButton from "@/components/QueueButton";
 import { yearSpan } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Runs · Ledger" };
 
 type Search = { track?: string; readiness?: string; state?: string };
 

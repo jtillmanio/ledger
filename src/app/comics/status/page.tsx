@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import EmptySlate from "@/components/EmptySlate";
 import QueueBadge from "@/components/QueueBadge";
@@ -10,6 +11,7 @@ import { readWhen, runSpan, yearSpan } from "@/lib/format";
 import { parseTab, QUEUE_HREF } from "@/lib/status-tabs";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Runs by status · Ledger" };
 
 /**
  * Comics status (task 1.9; mockups `status` and `queue`): *In flight · Up next ·

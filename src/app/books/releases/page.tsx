@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import AddBooksButton from "@/components/AddBooksButton";
 import { BookListSort } from "@/components/BookSort";
@@ -16,6 +17,7 @@ import { parseBookListSort } from "@/lib/library-sort";
 import { offersHardcoverDate, releaseShort } from "@/lib/release-date";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Coming out · Ledger" };
 
 /** Add books as a sheet over the page, on *Coming out* with its date field (task 5.28): the page refreshes after an add. */
 const COMING_OUT = { kind: "release" } as const;

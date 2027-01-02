@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 import { E2E_USER } from "../../scripts/lib/e2e.mjs";
 import { today } from "../../src/lib/finish-date";
 import { testSql } from "../db";
-import { E2E_RUN_ID, E2E_RUN_TITLE, E2E_UNLISTED_ID, FLOOR, axeBuilder, expectNoHorizontalScroll, screenshot } from "./helpers";
+import { E2E_RUN_ID, E2E_RUN_TITLE, E2E_UNLISTED_ID, FLOOR, axeBuilder, expectNoHorizontalScroll, hydrated, screenshot } from "./helpers";
 
 // A check with no layout in it: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -78,6 +78,36 @@ test("each route answers with its own screen", { tag: ["@at-w390-light", "@criti
   expect(res!.request().redirectedFrom()).toBeNull();
   await expect(h1).toHaveText("Books");
   await expect(page.locator('main [data-slot="now"]')).toHaveCount(1);
+});
+
+test("each page's own name is in the browser tab (6.93)", ONCE, async ({ page }) => {
+  test.setTimeout(120_000);
+  const names = [
+    ["/books", "Books"], ["/books/list", "Library"], ["/books/status", "Books by status"], ["/books/plan", "Plan"],
+    ["/books/top", "Top books"], ["/books/releases", "Coming out"], ["/books/collection", "Collection"],
+    ["/comics", "Comics"], ["/comics/runs", "Runs"], ["/comics/status", "Runs by status"],
+  ];
+  for (const [path, name] of names) {
+    await page.goto(path);
+    await expect(page, path).toHaveTitle(`${name} · Ledger`);
+  }
+
+  // A tap sets the title another way than a load does.
+  await page.goto("/comics");
+  await page.getByRole("link", { name: "All runs" }).click();
+  await expect(page).toHaveTitle("Runs · Ledger");
+
+  // A sheet opened over the list says what it shows, and Back gives the list its name again.
+  await page.goto("/books/list");
+  const book = page.locator('a[href^="/book/"]:visible').first();
+  await hydrated(book); // an earlier click would load the book's full page
+  await book.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page).toHaveTitle("Book · Ledger");
+  await page.goBack();
+  await expect(page).toHaveTitle("Library · Ledger");
+
+  await page.goto("/comics"); // other specs read the last-medium cookie
 });
 
 test("a run page's back link goes to /comics/runs", ONCE, async ({ page }) => {

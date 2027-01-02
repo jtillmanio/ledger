@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import CollectionBody from "@/components/Collection";
 import { collection } from "@/db/collection-queries";
 import { requireUserId } from "@/lib/auth";
@@ -5,6 +6,7 @@ import { parseCollection } from "@/lib/collection";
 import { today } from "@/lib/finish-date";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Collection · Ledger" };
 
 /**
  * Collection (task 5.54, TASK-284, D-249; mockup `collection`): the copies you want and the ones you own, by series,
