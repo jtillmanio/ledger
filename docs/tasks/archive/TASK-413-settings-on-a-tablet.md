@@ -1,7 +1,7 @@
 ---
 id: TASK-413
 title: 6.101 Settings and Calibre on a tablet, as drawn
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -35,16 +35,16 @@ On a tablet, Settings fits in fewer screens and the Calibre page has its way bac
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11) at 768 and 834px, `/settings` has *Reading pace* and
 *Appearance* side by side with no sideways scroll, and `/settings/calibre` has
 *‹ Settings* above its title, which opens Settings; at 390 and 1280px both are
 as today; axe passes.
-- [ ] AC-2: At 768px every Settings label is whole and no stepper or segmented control is cut.
-- [ ] AC-3: Tab order on Settings follows what you see, column by column, at 768 and 1280px.
-- [ ] AC-4: On Calibre at 768px the phrase *every sync run, newest first* is still there, and *Settings* is linked once above the title, not twice.
-- [ ] AC-5: Both screens meet the UX floor (`docs/04-design.md` § 10): targets, names, contrast; screenshots at each `ui.viewports` width.
+- [x] AC-2: At 768px every Settings label is whole and no stepper or segmented control is cut.
+- [x] AC-3: Tab order on Settings follows what you see, column by column, at 768 and 1280px.
+- [x] AC-4: On Calibre at 768px the phrase *every sync run, newest first* is still there, and *Settings* is linked once above the title, not twice.
+- [x] AC-5: Both screens meet the UX floor (`docs/04-design.md` § 10): targets, names, contrast; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -64,11 +64,12 @@ as today; axe passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-From the plan, to place at close-out:
-
 - Settings' skeleton is off from the loaded page beyond its columns: measured at `d3edefae` with the flat markup, its first group starts at 80px where the loaded one starts at 120 (768px and up), 186 against 220 (360px); from 768px *Start on*'s row is 66px against 51.5 and *Suggest authors…*' row 80.5 against 62 → docs/tasks/TASK-330-skeleton-comparison-comics-shared.md § Context
 - Settings' groups are now flat children of `.settings-2up`: a new row goes in an existing group, and a new group needs a place in both the tablet's grid and the desktop's columns → docs/tasks/TASK-270-artist-genre-screens.md § Context
 - Open question for that task's plan: Calibre's 834px frame draws a run's sections as shaded bands and has no *Sync runs* heading; the app has the heading and no bands at every width, and nothing says whether the tablet should differ → docs/tasks/TASK-411-calibre-page-words.md § Context
+- Candidate decision: a width that shows groups in another order than the markup places them with CSS grid and `reading-flow`, which Safari and Firefox don't have → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- The Settings frames also draw rows the app doesn't have (*Theme*, *Density*) → not tracked: already roadmap 6.11's
+- The roadmap marks 6.67, 6.69 and 6.100 with `✅` where its legend has `☑`, so the upkeep script counts them open → docs/OWNER-CHECKLIST.md § Approvals from follow-ups
 
 ## Plan
 
@@ -240,6 +241,7 @@ _Filled by /implement-task. One line per round._
 
 - Plan check R1 (an Opus agent that didn't write it; it ran the plan's CSS in the app): design holds, 1 MUST and 6 SHOULD in the text, all seven settled → checked
 - Verify R1 PASS (tsc, lint, test:no-e2e; `settings.spec.ts` and `calibre-page.spec.ts` with the three component tests). The new tests failed on the unchanged code for their own reasons; the AC-2 guard failed with the tablet's columns at `8rem 1fr`.
+- Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (phone-390, 768, 834, desktop-1280, on the development database; nothing changed there). schema-reviewer didn't apply.
 
 ## Blocked
 
@@ -247,7 +249,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

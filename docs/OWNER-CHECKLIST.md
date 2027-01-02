@@ -926,6 +926,16 @@ and notes where it went.
       refuses what the file holds. Proposed: it says to take one pair of surrounding quotes off, as the app's own reading
       of `.env` does. In this task's check the verifier did that by itself, against the note as it stands
       *after the switch:* only how a screen check signs in; nothing in the final load depends on it
+- [ ] Record a decision in `docs/review/decisions.md` (next free D-n; from TASK-413, 6.101, PR #766): where a width
+      shows groups in another order than the markup, CSS grid places them and `reading-flow` makes Tab follow, with no
+      second copy of a control, no JavaScript reordering and no positive `tabindex`. Safari and Firefox don't have
+      `reading-flow`: on a tablet there, Tab on Settings goes in the phone's order (Reading pace, Parked, Plan,
+      Appearance, Data)
+      *after the switch:* only a rule for later layouts; nothing in the final load depends on it
+- [ ] Update `docs/05-roadmap.md`: 6.67, 6.69 and 6.100 are marked `✅`, which is the task list's mark; the
+      roadmap's legend has `☑`. The upkeep script reads `☐ ☑ ◐` only, so it still counts the three as open (noticed by
+      TASK-413's close-out check, PR #766). Proposed: change the three marks, nothing else
+      *after the switch:* only the planning docs; nothing in the final load depends on it
 
 ---
 

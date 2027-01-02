@@ -37,6 +37,7 @@ Opening a comics screen, the Inbox, Parked, Progress or Settings shows grey bloc
 - **CI areas (D-173):** a spec that imports every `loading.tsx` makes any change to one run that spec's area too (`scripts/lib/ci-scope.mjs`). The plan says whether the comparison is one shared spec or one per area.
 - Decisions: D-161, D-173, D-277. Rules: `.claude/rules/ui.md`. Design: `design/STYLE_GUIDE.md` § 9 (*Skeletons*), `docs/04-design.md` § 14 (*Everywhere*); screens `home`, `runs`, `spine`, `status` in `design/mockups.html`. Hard rule 6.
 - *Settled in the lanes PR, so don't ask again:* a run's skeleton is compared with a fixture run whose header is the typical one it draws. TASK-423 moves the `loading.tsx` files first, so this task depends on it.
+- *From TASK-413 (6.101, PR #766), open question for the plan:* Settings' skeleton is off from the loaded page beyond its columns. Measured at `d3edefae`, before 6.101: its first group starts at 80px where the loaded one starts at 120 (768px and up), 186 against 220 (360px); from 768px *Start on*'s row is 66px against 51.5 and *Suggest authors…*' row 80.5 against 62. 6.101's test in `test/e2e/settings.spec.ts` (*the skeleton's groups stand in the loaded columns*) compares each group's x and width only, so heights and tops are still to compare.
 
 ## Acceptance criteria
 

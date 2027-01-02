@@ -765,7 +765,7 @@ with the task that first reads it.
 | ✅ | 6.98 → TASK-410 | Secondary buttons and the status badge have an outline you can see | S | _From the screen audit (batch P: SA-41, SA-43); Check proposed_ | — |
 |  | 6.99 → TASK-411 | The Calibre page says what is there | S | _From the screen audit (batch Q: SA-47 to SA-49, SA-100); Check proposed_ | 4.8, 4.10 |
 | ✅ | 6.100 → TASK-412 | Small faults on the shared screens | M | _From the screen audit (batch R: SA-50, SA-51, SA-54, SA-57, SA-98, SA-99); Check proposed_ | — |
-|  | 6.101 → TASK-413 | Settings and Calibre on a tablet, as drawn | S | _From the screen audit (batch S: SA-53); Check proposed_ | — |
+| ✅ | 6.101 → TASK-413 | Settings and Calibre on a tablet, as drawn | S | _From the screen audit (batch S: SA-53); Check proposed_ | — |
 |  | 6.102 → TASK-414 | The Inbox number counts what waits there | S | _From the screen audit (batch T: SA-56, SA-58); Check proposed_ | — |
 |  | 6.103 → TASK-415 | A book's year is a year | M | _From the screen audit (batch U: SA-69); Check proposed_ | — |
 | ✅ | 6.104 → TASK-416 | A failed save in the books catalog reads right | S | _From the screen audit (batch V: SA-28, SA-72, SA-76); Check proposed_ | 6.78 |
