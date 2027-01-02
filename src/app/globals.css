@@ -613,8 +613,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
   backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-sat));
   border-top:1px solid var(--glass-edge);box-shadow:var(--glass-hi)}
 .actionbar.thumb .btn{min-width:0;min-height:44px;border-radius:var(--r-lg)}
-.actionbar.thumb .btn.sec{flex:0 0 auto;border-color:var(--rule-2)}
-.actionbar.thumb .iconbtn{border-radius:var(--r-lg);border-color:var(--rule-2)}
+.actionbar.thumb .btn.sec{flex:0 0 auto}
+.actionbar.thumb .iconbtn{border-radius:var(--r-lg)}
 :root{--actionbar-h:0px}
 :root:has(.actionbar){--actionbar-h:68px}              /* 12 + 44 + 12 */
 /* The nav sits beside the bar from the tablet up. */
@@ -684,9 +684,8 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
   .pagehead .titlerow{min-width:0}
   .headverbs{display:flex;align-items:center;gap:.5rem;min-width:0}
   .headverbs .btn{min-width:0;min-height:44px;border-radius:var(--r-md)}
-  .headverbs .btn.sec{flex:0 0 auto;border-color:var(--rule-2)}
+  .headverbs .btn.sec{flex:0 0 auto}
   .headverbs .mark,.headverbs .btn:not(.sec){max-width:22rem}
-  .headverbs .iconbtn{border-color:var(--rule-2)}
 }
 @media (prefers-reduced-transparency:reduce){ .actionbar.thumb,.pagehead{-webkit-backdrop-filter:none;backdrop-filter:none} }
 
@@ -1074,9 +1073,11 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 /* --- A book's status and the finish-date control (task 1.5; mockup `blist`,
    M-13). The status is a button group, current value aria-pressed; DNF is a
    grey stop, not a warning, so nothing here resolves to --danger (ui.md). */
-.status-toggle{display:flex;width:fit-content;margin-top:.375rem;border:0;cursor:pointer;font-family:inherit;
-  min-height:24px;background:var(--sunk);color:var(--ink-2)}
-.status-toggle[aria-expanded="true"]{outline:1px solid var(--rule-2)}
+/* The outline says the badge is a control (D-71; a badge that opens nothing has none). It is drawn inside the
+   badge's size: the padding is `.bdg`'s less the border, so no row grows (6.98). Open, it is --ink, as a chip's. */
+.status-toggle{display:flex;width:fit-content;margin-top:.375rem;border:1px solid var(--faint-deco);cursor:pointer;
+  font-family:inherit;padding:calc(.1875rem - 1px) calc(.4375rem - 1px);min-height:24px;background:var(--sunk);color:var(--ink-2)}
+.status-toggle[aria-expanded="true"]{border-color:var(--ink)}
 .status-toggle:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .rows .row.book-row:has(.status-toggle[aria-expanded="true"]){background:var(--raise)}
 /* A book row's status badge, and on an Unlisted row *Add to Someday* beside it (task 1.21). */
@@ -2572,11 +2573,11 @@ a.row:focus-visible,.row:has(.row-link:focus-visible){box-shadow:var(--focus-rin
    is told apart by a 1px --rule ring as well as its tone. */
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]) .tag,
-  :root:not([data-theme="light"]) .bdg.dn,
+  :root:not([data-theme="light"]) .bdg.dn:not(.status-toggle),
   :root:not([data-theme="light"]) .stepper{box-shadow:inset 0 0 0 1px var(--rule)}
 }
 :root[data-theme="dark"] .tag,
-:root[data-theme="dark"] .bdg.dn,
+:root[data-theme="dark"] .bdg.dn:not(.status-toggle),
 :root[data-theme="dark"] .stepper{box-shadow:inset 0 0 0 1px var(--rule)}
 
 /* --- the comics Up next queue (task 1.10; D-40, FP-D2, FP-D18; STYLE_GUIDE §7
@@ -2632,7 +2633,7 @@ h2.group-head{margin:2.25rem 0 .75rem}
 .shelf .card-meta{font-size:.6875rem;line-height:.875rem;color:var(--muted);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf .bdg,.qmeta .bdg,.row-verbs .bdg{align-self:flex-start;font-family:var(--mono)}
-.shelf .start{min-height:44px;margin-top:2px;border-color:var(--rule-2)}   /* the shelf's primary verb: a 44px target */
+.shelf .start{min-height:44px;margin-top:2px}   /* the shelf's primary verb: a 44px target */
 .shelf .start:not(:focus-visible){box-shadow:none}
 .bdg.out{background:var(--surface);box-shadow:inset 0 0 0 1px var(--ready)}
 
@@ -3419,7 +3420,7 @@ h3.deck-genre .n{font-size:.6875rem;font-weight:500;color:var(--muted)}
 @media (max-width:767px){
   .title-rating select,.title-day input{min-height:44px}
   /* The list row's badge, and the same control on the title's sheet and page (task 8.4). */
-  .title-row .status-toggle,.title-detail .status-toggle{min-height:44px;min-width:44px;padding-inline:.75rem}
+  .title-row .status-toggle,.title-detail .status-toggle{min-height:44px;min-width:44px;padding-inline:calc(.75rem - 1px)}
 }
 
 /* The watch list's filters (task 8.3, TASK-188; frames B16 and B19): *All · Film · TV* as a segment of links, then

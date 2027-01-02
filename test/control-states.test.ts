@@ -118,6 +118,51 @@ describe("stepper surface (task 6.24)", () => {
   });
 });
 
+// Task 6.98 (D-71; SA-41, SA-43): a secondary or icon button, and the badge that opens a control, keep the
+// --faint-deco outline wherever they are drawn. --rule-2 is under 3:1 on every surface.
+describe("control outlines (D-71, task 6.98)", () => {
+  const split = (sel: string) => {
+    const parts: string[] = compounds(sel);
+    return { last: parts[parts.length - 1] ?? "", before: parts.slice(0, -1).join(" ") };
+  };
+  const base = (sel: string) => rules.find((r) => r.media.length === 0 && r.selectors.includes(sel));
+
+  it("no place gives a secondary or icon button a fainter outline", () => {
+    const button = (c: string) =>
+      (bound(".btn").test(c) && bound(".sec").test(c)) || bound(".iconbtn").test(c) || bound(".start").test(c);
+    const place = /\.(actionbar|headverbs|shelf)(?![\w-])/;
+    const placed = rules.filter((r) =>
+      r.selectors.some((s) => button(split(s).last) && place.test(split(s).before)),
+    );
+    expect(placed.length).toBeGreaterThan(0);
+    const redrawn = placed.filter((r) => r.decls.border !== undefined || r.decls["border-color"] !== undefined);
+    expect(redrawn.map((r) => `${r.selectors.join(", ")}: ${r.decls.border ?? r.decls["border-color"]}`)).toEqual([]);
+    expect(base(".btn.sec")?.decls["border-color"]).toBe("var(--faint-deco)");
+    expect(base(".iconbtn")?.decls.border).toBe("1px solid var(--faint-deco)");
+  });
+
+  it("the badge that opens a control has the outline, and no other badge does", () => {
+    expect(base(".status-toggle")?.decls.border).toBe("1px solid var(--faint-deco)");
+    expect(base('.status-toggle[aria-expanded="true"]')?.decls).toEqual({ "border-color": "var(--ink)" });
+
+    const badge = (c: string) => bound(".bdg").test(c) && !bound(".status-toggle").test(c.replace(/:not\([^)]*\)/g, ""));
+    const outlined = rules.filter(
+      (r) =>
+        r.selectors.some((s) => badge(split(s).last)) &&
+        ["border", "border-color", "outline"].some((p) => r.decls[p] !== undefined),
+    );
+    expect(outlined.map((r) => r.selectors.join(", "))).toEqual([]);
+
+    // The dark hairline under a grey badge would sit inside the outline, so it leaves the toggle out.
+    const hairlines = rules
+      .filter((r) => r.decls["box-shadow"] !== undefined)
+      .flatMap((r) => r.selectors)
+      .filter((s) => bound(".bdg").test(split(s).last) && bound(".dn").test(split(s).last));
+    expect(hairlines.length).toBeGreaterThan(0);
+    for (const s of hairlines) expect(split(s).last).toContain(":not(.status-toggle)");
+  });
+});
+
 describe("radius scale (UX-N04)", () => {
   it("border-radius values are var(--r-*) or 50%", () => {
     const bad: string[] = [];

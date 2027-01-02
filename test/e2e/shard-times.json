@@ -159,6 +159,7 @@
  "w390-light|calibre-page.spec.ts": 31200,
  "w390-light|check-new-seasons.spec.ts": 9000,
  "w390-light|collection.spec.ts": 1800,
+ "w390-light|control-outlines.spec.ts": 31000,
  "w390-light|covers-reduced-data.spec.ts": 2600,
  "w390-light|covers.spec.ts": 12500,
  "w390-light|dashboard-covers.spec.ts": 5800,
