@@ -1,7 +1,7 @@
 ---
 id: TASK-410
 title: 6.98 Secondary buttons and the status badge have an outline you can see
-status: Ready
+status: In progress
 depends_on: []
 size: S
 model: sonnet
@@ -211,6 +211,7 @@ plan doesn't change.
 _Filled by /implement-task. One line per round._
 
 - 2027-01-02, plan check by an agent that didn't write it: changes needed, all settled in the plan. The dark measure could read a colour mid-fade (reduced motion added); the suite's time limit (axe at two widths, not six); the green readiness badge's ring; the Reading book's seed; what to do with an axe fault `main` already has; four small wordings. CSS steps, level, files and figures confirmed.
+- 2027-01-02, build: the new tests failed on the old CSS (7 browser, 2 text) and pass on the new; the AC-3 guard failed on both lists with a 4px border (by 6px of badge width). Beyond the plan's files: `test/e2e/shard-times.json` (the new spec's time, or the balance test fails). The run page's axe pass leaves out `label-content-name-mismatch`, which `routes.spec.ts` already excuses for the next-issue strip. Verify R1 FAIL (`e2e-shards.test.ts` balance) → R2 PASS.
 
 ## Blocked
 
