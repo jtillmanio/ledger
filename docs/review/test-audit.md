@@ -332,6 +332,7 @@ A tick does not mean a file was proven sound:
 - Files: `test/e2e/issue-detail.spec.ts`; break at `src/components/IssueRecord.tsx:58`
 - Evidence: untested: a mark from the issue sheet that fails goes back to unread. With the break: 2 passed, 0 failed (baseline 2 passed).
 - Fix: Fail the write and assert the mark returns to unread.
+- Fixed: PR #758, test/failure-lines.test.tsx "a mark from the issue sheet: %s"
 
 ### E3-nest-undo
 
