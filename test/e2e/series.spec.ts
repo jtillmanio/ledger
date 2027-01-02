@@ -301,6 +301,7 @@ test("a list row's name opens the series' page, which shows only that series' bo
   await rowOf(page, GAP.name).getByRole("link", { name: GAP.name, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${href(GAP.id)}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(GAP.name);
+  await expect(page).toHaveTitle(`${GAP.name} · Ledger`); // a tap sets it too (6.93)
   await expect(page.getByRole("link", { name: "‹ Series" })).toHaveAttribute("href", "/books/series");
   // Only this series' three books (and its one gap row): none of another series' titles.
   const titles = await bookRows(page).locator(".book-link").allTextContents();

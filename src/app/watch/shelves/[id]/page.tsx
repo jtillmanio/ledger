@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import EmptySlate from "@/components/EmptySlate";
 import { ShelfDescription } from "@/components/ShelfBooks";
 import ShelfTitles from "@/components/ShelfTitles";
@@ -12,12 +13,30 @@ import { DEFAULT_IMAGE_BASE } from "@/lib/tmdb";
 import { WATCH_LIST_PATH } from "@/lib/watch-filters";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Shelf · Watch · Ledger" };
 
 type Params = { params: Promise<{ id: string }> };
 
 /** A poster as the watch rows draw it: w185, the documented TMDB base, so the page asks TMDB nothing (ui.md). */
 const POSTER = "w185";
+
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(titleShelfDetail);
+
+async function load({ params }: Params) {
+  const { id: raw } = await params;
+  let id = raw;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    notFound();
+  }
+  return read(await requireUserId(), id);
+}
+
+export async function generateMetadata(p: Params): Promise<Metadata> {
+  const shelf = await load(p);
+  return { title: shelf ? `${shelf.name} · Ledger` : "Ledger" };
+}
 
 /**
  * A title shelf's page (task 8.6, TASK-202; F-34, D-229; frame B30, design/MR-B2-Watch-screens-2.dc.html): the book
@@ -29,16 +48,8 @@ const POSTER = "w185";
  * action is that link, drawn by `ShelfTitles` so taking the last title off lands on it. A shelf that is missing,
  * deleted or a book shelf is a 404 (`titleShelfDetail` answers null). Two statements, one wave.
  */
-export default async function TitleShelfPage({ params }: Params) {
-  const { id: raw } = await params;
-  let id = raw;
-  try {
-    id = decodeURIComponent(raw);
-  } catch {
-    notFound();
-  }
-  const userId = await requireUserId();
-  const shelf = await titleShelfDetail(userId, id);
+export default async function TitleShelfPage(p: Params) {
+  const shelf = await load(p);
   if (!shelf) notFound();
 
   const add = (cls: string) => <Link prefetch={false} className={cls} href={WATCH_LIST_PATH}>+ Add to shelf</Link>;

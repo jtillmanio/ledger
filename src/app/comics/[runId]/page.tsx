@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { requireUserId } from "@/lib/auth";
 import { runDetail } from "@/db/comics-queries";
 import RunSpine from "@/components/IssueRow";
@@ -8,10 +10,23 @@ import { yearSpan } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
-export default async function Run({ params }: { params: Promise<{ runId: string }> }) {
+type Params = { params: Promise<{ runId: string }> };
+
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(runDetail);
+
+async function load({ params }: Params) {
   const { runId } = await params;
-  const userId = await requireUserId();
-  const data = await runDetail(userId, decodeURIComponent(runId));
+  return read(await requireUserId(), decodeURIComponent(runId));
+}
+
+export async function generateMetadata(p: Params): Promise<Metadata> {
+  const data = await load(p);
+  return { title: data ? `${data.run.title} · Ledger` : "Ledger" };
+}
+
+export default async function Run(p: Params) {
+  const data = await load(p);
   if (!data) notFound();
 
   const { run, issues, prereqs } = data;

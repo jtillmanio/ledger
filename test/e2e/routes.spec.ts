@@ -110,6 +110,47 @@ test("each page's own name is in the browser tab (6.93)", ONCE, async ({ page })
   await page.goto("/comics"); // other specs read the last-medium cookie
 });
 
+test("an item's page has the item's own name in the browser tab, and an unknown one is not found (6.93)", ONCE, async ({ page }) => {
+  test.setTimeout(180_000);
+  const sql = testSql();
+  const id = "e2e-rt-named";
+  const clean = async () => {
+    await sql`DELETE FROM book_series WHERE id = ${id}`;
+    await sql`DELETE FROM book_universes WHERE id = ${id}`;
+    await sql`DELETE FROM authors WHERE id = ${id}`;
+    await sql`DELETE FROM shelves WHERE id IN (${id}, ${`${id}-watch`})`;
+    await sql`DELETE FROM franchises WHERE id = ${id}`;
+  };
+  try {
+    await clean();
+    await sql`INSERT INTO book_series (id, name) VALUES (${id}, 'E2E Rt Series')`;
+    await sql`INSERT INTO book_universes (id, name) VALUES (${id}, 'E2E Rt Universe')`;
+    await sql`INSERT INTO authors (id, name) VALUES (${id}, 'E2E Rt Author')`;
+    await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES
+      (${id}, 'E2E Rt Shelf', ${E2E_USER}, 'books'), (${`${id}-watch`}, 'E2E Rt Watch shelf', ${E2E_USER}, 'titles')`;
+    await sql`INSERT INTO franchises (id, name) VALUES (${id}, 'E2E Rt Franchise')`;
+    const items = [
+      ["/comics/", E2E_RUN_ID, E2E_RUN_TITLE], ["/books/series/", id, "E2E Rt Series"],
+      ["/books/universes/", id, "E2E Rt Universe"], ["/books/authors/", id, "E2E Rt Author"],
+      ["/books/shelves/", id, "E2E Rt Shelf"], ["/watch/franchise/", id, "E2E Rt Franchise"],
+      ["/watch/shelves/", `${id}-watch`, "E2E Rt Watch shelf"],
+    ];
+    for (const [under, item, name] of items) {
+      await page.goto(`${under}${item}`);
+      await expect(page, under).toHaveTitle(`${name} · Ledger`);
+      await expect(page.getByRole("heading", { level: 1 }), under).toHaveText(name);
+
+      await page.goto(`${under}e2e-rt-nope`);
+      await expect(page.getByRole("heading", { level: 1 }), under).toHaveText("Page not found");
+      await expect(page, under).toHaveTitle("Ledger");
+    }
+  } finally {
+    await clean();
+    await sql.end();
+  }
+  await page.goto("/comics"); // other specs read the last-medium cookie
+});
+
 test("a run page's back link goes to /comics/runs", ONCE, async ({ page }) => {
   await page.goto(`/comics/${E2E_RUN_ID}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(E2E_RUN_TITLE);
