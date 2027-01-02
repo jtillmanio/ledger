@@ -27,6 +27,7 @@ Two Ledger tabs, or two lines of the browser's history, say which page each one 
 - **More than eight files, on purpose:** one added line in each of ten, and a test. No split would make it safer.
 - The names are the headings' words where the page has a heading of its own.
 - TASK-321 changes `src/app/books/list/page.tsx`, elsewhere in the file.
+- *From PR #759 (TASK-400):* a browser test that visits books pages should end on `/comics`, as `shell.spec.ts` does: other specs rely on the last-medium cookie.
 
 ## Acceptance criteria
 

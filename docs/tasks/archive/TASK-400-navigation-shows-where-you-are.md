@@ -1,7 +1,7 @@
 ---
 id: TASK-400
 title: 6.90 The navigation shows where you are, and a loading sheet holds the keyboard
-status: In progress
+status: Done
 depends_on: []
 size: M
 model: sonnet
@@ -39,7 +39,7 @@ You can always see which screen you are on and that the rail holds more, and a s
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11): at 768 × 1024, `/books/collection` and `/books/add` load
 with their own item in view and marked in the rail, and on `/books` the rail
@@ -47,11 +47,11 @@ shows that there are more screens below; on `/settings/calibre`, *Settings* is
 marked at 390, 768 and 1280px; with *Finish this series* still loading, Tab and
 Shift+Tab stay in the sheet, Esc closes it, and focus returns to the control
 that opened it; axe passes.
-- [ ] AC-2: At 768 × 1024 on each of the ten books screens, the rail's current item is wholly inside `.rail-mid`'s visible part, and the page itself hasn't scrolled.
-- [ ] AC-3: At 768 × 1400, where all ten fit, the hint isn't drawn.
-- [ ] AC-4: Given a path under `/settings`, exactly one item has `aria-current`; on `/books/list` the dashboard's item isn't marked as well.
-- [ ] AC-5: Given a sheet with no control in it, Tab and Shift+Tab leave focus on its heading and Esc calls `onClose` once; once a control appears, Tab reaches it.
-- [ ] AC-6: The rail and the sheet meet the UX floor (`docs/04-design.md` § 10): targets, contrast, reduced motion, names; screenshots at each `ui.viewports` width.
+- [x] AC-2: At 768 × 1024 on each of the ten books screens, the rail's current item is wholly inside `.rail-mid`'s visible part, and the page itself hasn't scrolled.
+- [x] AC-3: At 768 × 1400, where all ten fit, the hint isn't drawn.
+- [x] AC-4: Given a path under `/settings`, exactly one item has `aria-current`; on `/books/list` the dashboard's item isn't marked as well.
+- [x] AC-5: Given a sheet with no control in it, Tab and Shift+Tab leave focus on its heading and Esc calls `onClose` once; once a control appears, Tab reaches it.
+- [x] AC-6: The rail and the sheet meet the UX floor (`docs/04-design.md` § 10): targets, contrast, reduced motion, names; screenshots at each `ui.viewports` width.
 
 ## Out of scope
 
@@ -72,6 +72,9 @@ that opened it; axe passes.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Pressing the mouse on a sheet's plain text leaves focus on the page behind, so Esc isn't heard until Tab brings focus back; on a sheet still loading Tab can't, so Esc stays unheard. Seen in the browser at 390 and 1280px, on *Finish this series* and on the book sheet. (could be done in 6.90) → docs/tasks/TASK-412-shared-small-faults.md § Context
+- At 768 × 1024 the fade on `/books` shows only a faint trace of the next item, so it is easy to miss → not tracked: the owner judges it (the PR's Judgment calls)
 
 ## Plan
 
@@ -244,7 +247,8 @@ CI runs every other sheet's spec.
 _Filled by /implement-task. One line per round._
 
 - Plan check (an agent that didn't write it): CHANGES, 5 findings (2 to change, 3 minor), all in the tests' descriptions, all settled in the plan; its second look: PASS
-- Build: new tests red on the old code (3 unit, 7 browser) for their reasons; Verify R1 PASS; touched specs 102 passed (w390-light and w360-light)
+- Build: new tests red on the old code (3 unit, 6 browser) for their reasons, and the AC-6 loading-sheet test is a guard; Verify R1 PASS; touched specs 102 passed (w390-light and w360-light)
+- Spec R1 APPROVE | Audit R1 PASS (two optional tightenings taken after it: a unit test for the Tab handler's inside-the-sheet check, seen to fail without it, and the fade's 20px; schema-reviewer n/a) | UI R1 PASS (390, 768, 1280; the fade is faint at 768 × 1024; the mouse-press follow-up observed) | Close-out check APPROVE
 
 ## Blocked
 
@@ -252,7 +256,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

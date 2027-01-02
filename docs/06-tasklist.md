@@ -754,7 +754,7 @@ with the task that first reads it.
 |  | 6.87 → TASK-396 | Books controls say what is so | S | _From the screen audit (batch E: SA-13, SA-14, SA-16); Check proposed_ | — |
 |  | 6.88 → TASK-397, TASK-398 | Small faults on the books screens | M | _From the screen audit (batch F: SA-15, SA-17 to SA-19, SA-21 to SA-23, SA-67, SA-68, SA-70, SA-71, SA-106, SA-107); Check proposed_ | — |
 |  | 6.89 → TASK-399 | One look for a book's row on Status | M | _From the screen audit (batch G: SA-20, SA-24, SA-65); Check proposed_ | — |
-|  | 6.90 → TASK-400 | The navigation shows where you are, and a loading sheet holds the keyboard | M | _From the screen audit (batch H: SA-25, SA-27, SA-52); Check proposed_ | — |
+| ✅ | 6.90 → TASK-400 | The navigation shows where you are, and a loading sheet holds the keyboard | M | _From the screen audit (batch H: SA-25, SA-27, SA-52); Check proposed_ | — |
 |  | 6.91 → TASK-401 | Titles get the width on a phone | M | _From the screen audit (batch I: SA-26, SA-36, SA-60, SA-66, SA-80, SA-94); Check proposed_ | — |
 |  | 6.92 → TASK-402 | Small faults on the books catalog screens | M | _From the screen audit (batch J: SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81); Check proposed_ | — |
 |  | 6.93 → TASK-403, TASK-404 | Every page names itself in the browser tab | M | _From the screen audit (batch K: SA-29); Check proposed_ | — |
