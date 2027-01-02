@@ -1,12 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useId } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { Icon } from "./Icons";
-import { currentItem, inGroup, itemPath, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
+import { currentItem, inGroup, isOnOrUnder, itemPath, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
+import { cutEdges, showCurrent } from "./SideMid";
 import SyncPill from "./SyncPill";
 
 /**
@@ -15,7 +16,8 @@ import SyncPill from "./SyncPill";
  * medium, 58 × 46, its icon over an 11px name, the current one a raised `--surface` pill. Then the
  * medium's items, each a 56px target (touch has no tooltips), a rule and the pages across media,
  * Inbox (its count a badge) and Progress under the words *Across media* (5.44); Search and Settings at the foot with sync. In a short
- * window the medium's screens scroll and the rest stays; under 740px tall the whole rail scrolls as
+ * window the medium's screens scroll, the current one brought into view and an edge with more beyond
+ * it faded (`RailMid`, 6.90), and the rest stays; under 740px tall the whole rail scrolls as
  * one column (globals.css). `inbox` is the server's count, in a Suspense so a
  * cold database never holds a skeleton back. On a screen under no medium (/settings, /progress,
  * /inbox) the items are `lastMedium`'s (the medium visited since the page loaded, `ShellFrame`), else
@@ -49,9 +51,9 @@ export default function NavRail({ items = NAV_ITEMS, inbox, lastMedium = null }:
       </div>
       {/* Only the medium's screens scroll in a short window: what spans media and the foot stay in view
           (under 740px tall the whole rail scrolls instead). */}
-      <div className="rail-mid">
+      <RailMid pathname={pathname}>
         <div className="rail-group">{set.map((i) => item(i, i === now))}</div>
-      </div>
+      </RailMid>
       <div className="rail-rule" aria-hidden="true" />
       {/* The words under the rule (5.44): text, not a link, and the group's name. */}
       <div role="group" aria-labelledby={across} className="rail-group">
@@ -65,9 +67,60 @@ export default function NavRail({ items = NAV_ITEMS, inbox, lastMedium = null }:
           <span className="rl">Search</span>
         </SearchButton>
         {/* Search is the button above, built or not: the item never draws a second one. */}
-        {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, pathname === itemPath(i)))}
+        {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, isOnOrUnder(i, pathname)))}
       </div>
       <SyncPill />
     </nav>
+  );
+}
+
+/** Whether the current screen is wholly in the box. With no box, or nothing current, there is nothing to lose. */
+function holdsCurrent(el: HTMLElement): boolean {
+  const now = el.querySelector('[aria-current="page"]');
+  if (!now || el.clientHeight === 0) return true;
+  const b = el.getBoundingClientRect();
+  const r = now.getBoundingClientRect();
+  return r.top >= b.top && r.bottom <= b.bottom;
+}
+
+/**
+ * The box of the medium's screens, with its own state so a scroll renders it alone. It arrives with the current
+ * screen in view and fades an edge with more beyond it (`data-more`, as the desktop icon rail's `SideMid`).
+ */
+function RailMid({ pathname, children }: { pathname: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState("");
+  // The current screen was in view at the last look. Scrolled out by hand, it is left out: a browser bar that shows
+  // or hides changes the box's height, and must not undo that.
+  const held = useRef(true);
+
+  function look(el: HTMLElement) {
+    held.current = holdsCurrent(el);
+    setMore(cutEdges(el));
+  }
+
+  useLayoutEffect(() => {
+    if (!box.current) return;
+    showCurrent(box.current);
+    held.current = true;
+  }, [pathname]);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === "undefined") return; // jsdom has none
+    // A new size of the box (a tablet turned upright, what is around it settling) can cut off a current screen that
+    // was in view. It reports once on observing, so this measures on arrival too.
+    const sizes = new ResizeObserver((entries) => {
+      if (held.current && entries.some((e) => e.target === el)) showCurrent(el);
+      look(el);
+    });
+    for (const part of [el, ...el.children]) sizes.observe(part);
+    return () => sizes.disconnect();
+  }, []);
+
+  return (
+    <div ref={box} className="rail-mid" data-more={more || undefined} onScroll={(e) => look(e.currentTarget)}>
+      {children}
+    </div>
   );
 }

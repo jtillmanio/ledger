@@ -9,6 +9,22 @@ const SLACK = 4;
 
 type Tip = { by: "hover" | "focus"; text: string; top: number };
 
+/** The edges of a scrolling box with more beyond them, as CSS reads them in `data-more`: "up", "down", both or "". */
+export function cutEdges(el: HTMLElement): string {
+  const below = el.scrollHeight - el.clientHeight - el.scrollTop;
+  return [el.scrollTop > SLACK && "up", below > SLACK && "down"].filter(Boolean).join(" ");
+}
+
+/** Brings the box's current item clear of the fade, by `scrollTop` alone: `scrollIntoView` could move the page. */
+export function showCurrent(el: HTMLElement): void {
+  const now = el.querySelector('[aria-current="page"]');
+  if (!now || el.clientHeight === 0) return; // no box: nothing to scroll
+  const b = el.getBoundingClientRect();
+  const r = now.getBoundingClientRect();
+  if (r.top < b.top + CLEAR) el.scrollTop += r.top - b.top - CLEAR;
+  else if (r.bottom > b.bottom - CLEAR) el.scrollTop += r.bottom - b.bottom + CLEAR;
+}
+
 // The server has no layout to read: there the effect is skipped without a warning.
 const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
@@ -31,8 +47,7 @@ export default function SideMid({ pathname, children }: { pathname: string; chil
   function measure() {
     const el = box.current;
     if (!el) return;
-    const below = el.scrollHeight - el.clientHeight - el.scrollTop;
-    setMore([el.scrollTop > SLACK && "up", below > SLACK && "down"].filter(Boolean).join(" "));
+    setMore(cutEdges(el));
     const b = el.getBoundingClientRect();
     // No box: the same empty list each time, so moving over the rail or the sidebar renders nothing.
     if (b.height === 0) return setTips((t) => (t.length === 0 ? t : []));
@@ -61,13 +76,7 @@ export default function SideMid({ pathname, children }: { pathname: string; chil
   }, []);
 
   useBrowserLayoutEffect(() => {
-    const el = box.current;
-    const now = el?.querySelector('[aria-current="page"]');
-    if (!el || !now) return;
-    const b = el.getBoundingClientRect();
-    const r = now.getBoundingClientRect();
-    if (r.top < b.top + CLEAR) el.scrollTop += r.top - b.top - CLEAR;
-    else if (r.bottom > b.bottom - CLEAR) el.scrollTop += r.bottom - b.bottom + CLEAR;
+    if (box.current) showCurrent(box.current);
   }, [pathname]);
 
   return (

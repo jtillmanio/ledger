@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useId, useState } from "react";
 import type { Medium } from "@/lib/last-medium";
 import { Icon } from "./Icons";
-import { currentItem, inGroup, itemPath, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
+import { currentItem, inGroup, isOnOrUnder, itemPath, mediumFor, mediumItems, NAV_ITEMS, type NavItem } from "./items";
 import MediumMenu from "./MediumMenu";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
@@ -95,7 +95,7 @@ export default function Sidebar({ items = NAV_ITEMS, inbox, lastMedium = null }:
       </SideMid>
       <span className="grow" />
       {/* Search is the button under the wordmark, built or not: the item never draws a second one. */}
-      {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, pathname === itemPath(i)))}
+      {inGroup(items, "foot").filter((i) => i.id !== "search").map((i) => item(i, isOnOrUnder(i, pathname)))}
       <SyncPill />
     </nav>
   );

@@ -32,6 +32,7 @@ Settings, the Inbox and the lists' menus behave: focus stays, buttons stay reach
 - TASK-371 lists `Capture.tsx`; TASK-263 adds an Inbox row, which the SA-57 rule must also catch.
 - *From TASK-419 (6.106, PR #749):* the same fault as SA-57 on comics, seen in the UI walk on a phone: a queue row's ⋯ is 32×32, where the other lists' `.rowmenu-btn` is 44px, and an issue search's *Add* is 34px tall. Both are over the 24px floor and under the 44px asked of icon and primary buttons.
 - *From TASK-389 (6.84, PR #756):* SA-92 (`docs/review/screen-audit.md` § *Every screen*) also saw focus left on nothing after *Try again* on a page, and 6.106 finished without that. Open question for this task's plan: when the page comes back after a press with the keyboard, does its heading take focus?
+- *From TASK-400 (6.90, PR #759):* pressing the mouse on a sheet's plain text leaves focus on `body`, outside the sheet, so Esc isn't heard until Tab brings focus back; on a sheet still loading Tab can't, so Esc stays unheard. Seen at 390 and 1280px on *Finish this series* (`Sheet.tsx`) and on the book sheet (`RouteSheet.tsx`). `useSheetFocus` in `Sheet.tsx` is the handler both share; a focusable dialog element is a likely fix, not tried. Open question for the plan: does this task take it?
 - Rules: `.claude/rules/ui.md`; design `design/mockups.html` § `settings`, `capture`.
 - *Settled in the lanes PR, so don't ask again:* SA-98: the row scrolls clear of the notice.
 

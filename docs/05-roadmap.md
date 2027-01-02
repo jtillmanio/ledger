@@ -9174,7 +9174,7 @@ it is converted.
     author, with *Finished* still beside it, and at 1280px it is as today; axe
     passes.
 
-- ☐ 6.90 **The navigation shows where you are, and a loading sheet holds the keyboard** · M.
+- ☑ 6.90 **The navigation shows where you are, and a loading sheet holds the keyboard** · M.
   From the screen audit (batch H: SA-25, SA-27, SA-52, `docs/review/screen-audit.md`).
   On an upright tablet the rail's last books screens are out of sight with no
   hint, and nothing is marked while you are on one. Nothing is marked on the
