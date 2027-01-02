@@ -766,9 +766,22 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await page.waitForURL("**/comics");
     await expect(menu(page)).toHaveCount(0);
     await expect(switchButton(page)).toHaveAccessibleName("Comics, switch medium");
+    // 6.100: the rail stays while the screen beside it changes, so the switch keeps focus.
+    await expect(switchButton(page)).toBeFocused();
     expect(await small(page, "nav.side", 24), "every target").toEqual([]);
     await expectNoHorizontalScroll(page);
     await screenshot(page, testInfo, "icon-rail-1024-comics");
+  });
+
+  test("6.100: a medium chosen by mouse gives the switch focus with no ring", { tag: "@at-w390-light" }, async ({ page }) => {
+    await size(page, 1024, 768);
+    await page.goto("/books");
+    await hydrated(switchButton(page));
+    await switchButton(page).click();
+    await menu(page).getByRole("menuitem", { name: "Comics" }).click();
+    await page.waitForURL("**/comics");
+    await expect(switchButton(page)).toBeFocused();
+    expect(await switchButton(page).evaluate((el) => el.matches(":focus-visible"))).toBe(false);
   });
 
   test("the menu doesn't move under reduced motion (AC-6)", THEMES, async ({ page }) => {

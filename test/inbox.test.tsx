@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseCss } from "../scripts/lib/css-rules.mjs";
 import AddBooks from "../src/components/AddBooks";
 import AddIssues, { type AddContext } from "../src/components/AddIssues";
 import Capture from "../src/components/Capture";
@@ -139,6 +140,37 @@ describe("the capture field (AC-2, AC-5)", () => {
     expect(kindButton("Unsure").getAttribute("aria-pressed")).toBe("true");
     expect(router.refresh).toHaveBeenCalledTimes(2);
   });
+
+  const failedLine = () => container.querySelector(".capture-failed");
+  const form = () => container.querySelector("form.capture")!;
+
+  it("6.100: typing after a failed save takes its line away and keeps the text", async () => {
+    fetchMock.mockImplementation(async () => new Response("{}", { status: 500 }));
+    render();
+    await type(field(), "Waid FF");
+    await submit(form());
+    await flush();
+    expect(failedLine()!.textContent).toContain("Couldn't save it. Your note is still here.");
+    expect(field().value).toBe("Waid FF");
+    await type(field(), "Waid FF!");
+    expect(failedLine()).toBeNull();
+    expect(field().value).toBe("Waid FF!");
+  });
+
+  it("6.100: a save that fails after the box was cleared leaves one message", async () => {
+    let answer!: (res: Response) => void;
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => { answer = resolve; }));
+    render();
+    await type(field(), "Waid FF");
+    await submit(form());
+    await type(field(), "");
+    await act(async () => answer(new Response("{}", { status: 500 })));
+    await flush();
+    expect(failedLine()).not.toBeNull();
+    await submit(form());
+    expect(container.querySelector("#capture-err")!.textContent).toContain("Write something first");
+    expect(failedLine()).toBeNull();
+  });
 });
 
 describe("/inbox (AC-1, AC-3, AC-5)", () => {
@@ -235,6 +267,22 @@ describe("/inbox (AC-1, AC-3, AC-5)", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
     expect(css).toMatch(/\.row\.note \.btn\{[^}]*min-height:32px/);
     expect(css).toMatch(/\.resolve-pick \.chip\{[^}]*min-height:32px/);
+  });
+
+  it("6.100: the 44px rule names no single row", () => {
+    const rules = parseCss(readFileSync("src/app/globals.css", "utf8"));
+    const phone = rules.findIndex((r) => r.media.join(" ").includes("max-width:767px") && r.selectors.includes(".row.note .btn"));
+    expect(phone, "a phone rule for .row.note .btn").toBeGreaterThan(-1);
+    expect(rules[phone].decls["min-height"]).toBe("44px");
+    expect(rules[phone].selectors).toContain(".resolve-pick .chip");
+    // The phone rule ties with the base ones, so it has to come after them.
+    for (const sel of [".row.note .btn", ".resolve-pick .chip", ".sk-btn"]) {
+      const at = rules.findIndex((r) => r.media.length === 0 && r.selectors.includes(sel));
+      expect(at, sel).toBeGreaterThan(-1);
+      expect(phone, sel).toBeGreaterThan(at);
+    }
+    const named = rules.filter((r) => r.decls["min-height"] !== undefined && r.selectors.some((s) => s.includes(".row.note.")));
+    expect(named.map((r) => r.selectors.join(", "))).toEqual([]);
   });
 });
 

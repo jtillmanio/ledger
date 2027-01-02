@@ -133,4 +133,46 @@ describe("Suggest authors read in the past (AC-3)", () => {
     expect(value()).toBe("2");
     expect(line()).toBe("2 years");
   });
+
+  /** The row's place in the window (768px high in happy-dom), and what it was asked to scroll. */
+  function place(top: number, bottom: number) {
+    const row = container.querySelector<HTMLElement>(".suggest-years-row")!;
+    const calls: { options: unknown; toast: boolean }[] = [];
+    row.scrollIntoView = (options?: boolean | ScrollIntoViewOptions) => {
+      calls.push({ options, toast: document.querySelector(".toast") !== null });
+    };
+    row.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
+    return calls;
+  }
+
+  it("6.100: the row scrolls clear once the notice is up, and the notice keeps its 8 seconds", async () => {
+    const calls = place(600, 680);
+    await press(plus());
+    expect(calls).toEqual([]);
+    await wait(500);
+    await answer(200);
+    expect(calls).toEqual([{ options: { block: "nearest" }, toast: true }]);
+
+    await wait(7900);
+    expect(toastButton("Undo")).toBeDefined();
+    await wait(200);
+    expect(toastButton("Undo")).toBeUndefined();
+
+    await press(plus());
+    await wait(500);
+    await answer(200);
+    expect(calls).toHaveLength(2);
+    await act(async () => { toastButton("Undo")!.click(); });
+    await answer(200);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("6.100: a row scrolled out of view is left alone", async () => {
+    const calls = place(-300, -220);
+    await press(plus());
+    await wait(500);
+    await answer(200);
+    expect(document.querySelector(".toast")).not.toBeNull();
+    expect(calls).toEqual([]);
+  });
 });

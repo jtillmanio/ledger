@@ -653,8 +653,9 @@ h3.s .more,h4.s .more{margin-left:auto;font-size:.8125rem;font-weight:600;color:
 :root:has(.title-page .season-foot){scroll-padding-bottom:calc(68px + 6px + env(safe-area-inset-bottom,0px))}
 :root:has(.title-page .season-foot:focus-within){scroll-padding-bottom:0}
 /* A control the keyboard's place is handed to (6.106) scrolls clear of the Undo toast too, not only of the bar
-   (--toast-clear is set by Undo.tsx only while a toast shows). */
-[data-hand-on],[data-hand-on] button{scroll-margin-bottom:max(0px,calc(var(--toast-clear,0px) - var(--actionbar-h)))}
+   (--toast-clear is set by Undo.tsx only while a toast shows). So does the Settings row a save scrolls to
+   (.suggest-years-row, 6.100). */
+[data-hand-on],[data-hand-on] button,.suggest-years-row{scroll-margin-bottom:max(0px,calc(var(--toast-clear,0px) - var(--actionbar-h)))}
 /* A label that doesn't fit ends in an ellipsis; the button keeps the whole of it as its name. */
 .verb-text,.mark-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
@@ -1916,12 +1917,12 @@ p{margin:0 0 .75rem;max-width:66ch}
   .genre-arrow.next::before{background:linear-gradient(to left,var(--page) 55%,transparent)}
   .genre-arrow[hidden]{display:none}
   .genre-arrow span{position:relative;display:flex;align-items:center;justify-content:center;width:28px;height:28px;
-    border-radius:50%;border:1px solid var(--rule-2);background:var(--surface);box-shadow:var(--sh-1);
+    border-radius:50%;border:1px solid var(--faint-deco);background:var(--surface);box-shadow:var(--sh-1);
     font-size:1.25rem;line-height:1;padding-bottom:2px;box-sizing:border-box}
   .genre-arrow:focus-visible{outline:none}
   .genre-arrow:focus-visible span{box-shadow:var(--focus-ring)}
 }
-@media (min-width:768px) and (pointer:fine){ .genre-arrow:hover span{border-color:var(--faint-deco)} }
+@media (min-width:768px) and (pointer:fine){ .genre-arrow:hover span{background:var(--sunk)} }
 /* The Library's dropdown chips (task 6.24, MR-D20, frame E7): *Owned* and *Sort* on one row, each a chip that
    names its choice and a caret, and opens a panel of links (the `.menu` surface). Grey like every chip, the
    `--ink` border only while open: no hue. 44px on the phone, 28px from the tablet up, as the genre chips; a
@@ -2366,8 +2367,6 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .notes{list-style:none;margin:0;padding:0}
 .row.note .rt{font-weight:500;font-size:.875rem;overflow-wrap:anywhere}
 .row.note .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
-/* The *Plan Q1 2027* row's button (task 5.34, TASK-212) is a thumb target on the phone: 44px, as a row's primary action. */
-@media (max-width:767px){ .row.note.plan-reminder .btn,.row.note.close-review .btn,.row.note.started-review .btn,.row.note.names-review .btn{min-height:44px} }
 .resolve{display:flex;flex-direction:column;align-items:flex-end;gap:.375rem;flex:0 0 auto}
 .resolve-pick{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.375rem}
 .resolve-pick .chip{display:inline-flex;align-items:center;min-height:32px;color:var(--ink);font:inherit;font-size:.8125rem}
@@ -2383,6 +2382,13 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .sk-save{display:inline-block;height:32px;width:3.5rem;border-radius:var(--r-sm);margin-left:auto}
 .sk-btn{flex:0 0 auto;height:32px;width:4.75rem;border-radius:var(--r-sm)}
 .sk-head{margin-top:1.5rem}
+/* Every Inbox row's button is a thumb target on the phone: 44px, as a row's primary action, and so are the choices
+   *Resolve* opens and the loading row's button (6.100, SA-57). Every row, so a new one needs no name here. Below
+   .resolve-pick .chip and .sk-btn, which it ties with. */
+@media (max-width:767px){
+  .row.note .btn,.resolve-pick .chip{min-height:44px}
+  .row.note .sk-btn{height:44px}
+}
 
 /* --- Settings (task 2.0, F-21; mockup `settings`; STYLE_GUIDE §9) -------------
    Pace on the left and data on the right from 1024px, as the inbox does. The stepper
@@ -2396,7 +2402,7 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .settings h2.s{font-family:inherit;font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
   display:flex;align-items:center;gap:.5rem}
 .settings .frow .v{margin-left:auto}
-.settings .frow .btn{flex:0 0 auto;min-height:32px;text-decoration:none}
+.settings .frow .btn{flex:0 0 auto;min-height:32px;text-decoration:none;margin-left:auto}
 /* A row whose control is a three-way .seg (task 5.15, TASK-110: Review parked items): label and
    control side by side where the row is wide enough, and stacked where it is not (a phone, or a
    settings column at 1024px), the control then the row's full width, its choices sharing it. */
@@ -2412,6 +2418,8 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .stepper-wrap{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:.25rem;min-width:0}
 .stepper-why{text-align:right}
 .settings .stepper{margin-left:0}
+/* A Settings label wraps and its stepper keeps its width (6.100, SA-51). */
+.settings .stepper-wrap{flex:0 0 auto}
 .pace-card{margin-top:.625rem}
 .pace-card .frow{display:block;margin:0;font-size:.8125rem;color:var(--muted)}
 .pace-card b{color:var(--ink)}
@@ -2597,7 +2605,7 @@ a.row:focus-visible,.row:has(.row-link:focus-visible){box-shadow:var(--focus-rin
 h2.group-head{margin:2.25rem 0 .75rem}
 .slot-head .n,h2.group-head .n{font-size:.6875rem;font-weight:500;letter-spacing:0;color:var(--muted)}
 .slot-head .grow{flex:1}
-.slot-head .btn{min-height:32px;padding:0 .75rem;font-size:.8125rem;font-weight:500;border-color:var(--rule-2)}
+.slot-head .btn{min-height:32px;padding:0 .75rem;font-size:.8125rem;font-weight:500}
 .slot-head .btn:not(:focus-visible){box-shadow:none}
 .slot-head .pager{display:inline-flex;gap:.5rem;margin-right:.25rem}
 .slot-head .pg{width:32px;padding:0;font-size:1rem;line-height:1}

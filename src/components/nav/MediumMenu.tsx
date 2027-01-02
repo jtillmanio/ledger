@@ -11,7 +11,8 @@ import { inGroup, type NavItem } from "./items";
  * a 64px well, so the current medium is one 48 × 44 button, its icon and a chevron, that opens a
  * menu of every built medium. The menu is `Menu`'s (task 1.1) with links for items: focus goes to
  * the first on opening, the arrows, Home and End move, Esc closes and gives focus back to the
- * button, and Tab or a press anywhere else closes it. The current medium is `aria-current` with a
+ * button, and Tab or a press anywhere else closes it. A choice gives focus back to the button too,
+ * on purpose (6.100, SA-54): the rail stays while the screen beside it changes. The current medium is `aria-current` with a
  * grey check, never a colour. Hidden by CSS at every other width (the sidebar draws the media as a
  * list from 1280px), so nothing flashes at hydration.
  */
@@ -35,14 +36,18 @@ export default function MediumMenu({ items, medium, pathname }: { items: NavItem
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
   function onKeyDown(e: React.KeyboardEvent) {
     const all = [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
     const at = all.indexOf(document.activeElement as HTMLElement);
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
+      close();
     } else if (e.key === "Tab") {
       setOpen(false);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -71,7 +76,7 @@ export default function MediumMenu({ items, medium, pathname }: { items: NavItem
             return (
               <Link key={m.id} href={m.href} role="menuitem" tabIndex={-1} className="opt"
                 aria-current={here ? (pathname === m.href ? "page" : "true") : undefined}
-                onClick={() => setOpen(false)}>
+                onClick={close}>
                 <Icon name={m.icon} />
                 <span className="medmenu-name">{m.label}</span>
                 {here && <Icon name="check" />}

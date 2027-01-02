@@ -511,3 +511,46 @@ test("the filters meet the floor at every width, light and dark: real named cont
   await expectNoAxeViolations(page, AXE);
   await screenshot(page, info, "watch-filters-menu-360");
 });
+
+// Task 6.100 (SA-54): the watch list has no *Sort*; its filter menus are the same component.
+test("6.100: a choice in a filter menu leaves focus on its button, with a ring only by keyboard", ONCE, async ({ page }) => {
+  test.setTimeout(180_000);
+  for (const [width, height] of [[360, 780], [390, 844], [1280, 800]]) {
+    const wide = width >= 1024;
+    const [group, choice, chosen, url] = wide
+      ? ["Network", "HBO", "Network: HBO", /network=HBO/] as const
+      : ["Genre", "Drama", "Genre · 1", /genre=Drama/] as const;
+    // Held by something that outlives its name; both layouts are in the page and one is shown.
+    const button = page.locator(wide ? ".wf-rail .wf-field .chip.dd" : ".wf-chips .chip.dd").first();
+    const ring = () => button.evaluate((el) => el.matches(":focus-visible"));
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await page.goto("/watch/list");
+    await hydrated(button);
+    await button.focus();
+    await page.keyboard.press("Enter");
+    // *Drama* is the first genre and has focus; *HBO* is the last network.
+    if (wide) await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(url);
+    await expect(button).toHaveAccessibleName(chosen);
+    await expect(button, `${width}px by keyboard`).toBeFocused();
+    expect(await ring(), `${width}px by keyboard`).toBe(true);
+    if (width !== 360) {
+      for (const colorScheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await expectNoAxeViolations(page, AXE);
+        expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+      }
+      await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    }
+
+    await page.goto("/watch/list");
+    await hydrated(button);
+    await button.click();
+    await choose(page, group, choice).click();
+    await expect(page).toHaveURL(url);
+    await expect(button, `${width}px by mouse`).toBeFocused();
+    expect(await ring(), `${width}px by mouse`).toBe(false);
+  }
+});

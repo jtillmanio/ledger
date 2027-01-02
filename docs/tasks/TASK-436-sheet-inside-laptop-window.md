@@ -30,6 +30,10 @@ On a laptop, a long sheet's last buttons are always whole.
   Shift+Tab up a 14-season show's sheet puts its status buttons and rating under the sheet's sticky top
   (`.rsheet-top`), by up to 44px. The page's cure is at the thumb bar in `globals.css`: a `scroll-padding` on the box
   that scrolls, dropped with `:focus-within` while focus is in the sticky part. Does this task take it, or another?
+- *From TASK-412 (6.100, PR #764), open question for the plan:* pressing the mouse on a sheet's plain text leaves focus
+  on `body`, so Esc isn't heard until Tab brings focus back, and never on a sheet still loading; seen by TASK-400 (6.90,
+  PR #759). `useSheetFocus` in `Sheet.tsx` is shared with `RouteSheet.tsx`; a focusable dialog element is a likely fix,
+  not tried. Does this task take it?
 
 ## Acceptance criteria
 
