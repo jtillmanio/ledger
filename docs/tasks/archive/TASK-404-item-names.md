@@ -1,7 +1,7 @@
 ---
 id: TASK-404
 title: 6.93 Every page names itself in the browser tab (2 of 2) — a run's, a series', a universe's, an author's and a shelf's name
-status: In progress
+status: Done
 depends_on: [TASK-403]
 size: M
 model: sonnet
@@ -32,17 +32,17 @@ A tab open on one series, run, author, universe or shelf says which one.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim ; this part proves the clause on one item's page, TASK-403 the rest):
+- [x] AC-1 (roadmap **Check:**, verbatim ; this part proves the clause on one item's page, TASK-403 the rest):
 (proposed; the owner agrees it by merging or edits it first)
 a test fails when a page has no title of its own or shares one with another
 page; in the browser (0.11), *Top books*, *Coming out*, *Collection*, the
 Library, Status, Plan and both dashboards each show their own name before
 *Ledger* in the tab, and a run, a series, a universe, an author and a shelf
 show the item's own name.
-- [ ] AC-2: Each of the seven pages shows *<the item's name> · Ledger* on a direct load, and an unknown id gives the not-found page.
-- [ ] AC-3: The page's title and body come from one read of the item, and no page's budget in `test/query-budget.test.ts` goes up.
-- [ ] AC-4: After renaming a shelf and reloading, the tab has the new name.
-- [ ] AC-5: `test/page-titles.test.ts` has no exception left for `comics/[runId]`.
+- [x] AC-2: Each of the seven pages shows *<the item's name> · Ledger* on a direct load, and an unknown id gives the not-found page.
+- [x] AC-3: The page's title and body come from one read of the item, and no page's budget in `test/query-budget.test.ts` goes up.
+- [x] AC-4: After renaming a shelf and reloading, the tab has the new name.
+- [x] AC-5: `test/page-titles.test.ts` has no exception left for `comics/[runId]`.
 
 ## Out of scope
 
@@ -62,6 +62,9 @@ show the item's own name.
 ## Follow-ups
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
+
+- Question for the owner: should a sheet's tab say the item's own name, as its full page does? It says the kind of thing (*Book · Ledger*), and this task's *Out of scope* leaves it → `docs/OWNER-CHECKLIST.md` § Decisions waiting on you
+- From the test audit: three fixtures in `test/detail-pages-once.test.ts` are named *Shelf*, *Universe* and *Author*, the words of the old fixed titles, so that unit test alone wouldn't tell an old title from a name. `test/e2e/routes.spec.ts` does, with names of its own → not tracked: the browser test covers it
 
 ## Plan
 
@@ -308,6 +311,7 @@ Run before the push: the two unit files with `test/query-budget.test.ts`, then `
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 (an agent that didn't write the plan) CHANGES, three in the wording and none in the design: the sheet question needs a place the owner will see; the run's page has no `Params` type or comment to put the code under; the author's and the series' `read` weren't spelled out → all settled as the agent proposed, except that the question goes under *Decisions waiting on you*. Its question whether the unknown run's tab holds on a built server: run there, and it does. R2 PASS.
+- Verify R1 PASS (`tsc`, lint, `test:no-e2e` in its parts: 8009 passed, 20 skipped; the three changed browser specs: 80 passed) | Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (phone-390, desktop-1280; the development data has no franchise and no watch shelf, so those two names were checked by the browser specs only). The UI check typed the passcode without the quotes around it in `.ui-passcode`; the question about that is already under *Approvals from follow-ups* (from TASK-403).
 
 ## Blocked
 
@@ -315,7 +319,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 1
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 0

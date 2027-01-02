@@ -757,7 +757,7 @@ with the task that first reads it.
 | ✅ | 6.90 → TASK-400 | The navigation shows where you are, and a loading sheet holds the keyboard | M | _From the screen audit (batch H: SA-25, SA-27, SA-52); Check proposed_ | — |
 |  | 6.91 → TASK-401 | Titles get the width on a phone | M | _From the screen audit (batch I: SA-26, SA-36, SA-60, SA-66, SA-80, SA-94); Check proposed_ | — |
 |  | 6.92 → TASK-402 | Small faults on the books catalog screens | M | _From the screen audit (batch J: SA-30 to SA-32, SA-34, SA-75, SA-77 to SA-79, SA-81); Check proposed_ | — |
-|  | 6.93 → TASK-403, TASK-404 | Every page names itself in the browser tab | M | _From the screen audit (batch K: SA-29); Check proposed_ | — |
+| ✅ | 6.93 → TASK-403, TASK-404 | Every page names itself in the browser tab | M | _From the screen audit (batch K: SA-29); Check proposed_ | — |
 |  | 6.94 → TASK-405 | One total for a series | S | _From the screen audit (batch L: SA-33); Check proposed_ | — |
 |  | 6.95 → TASK-406, TASK-407 | Small faults on the watch screens | M | _From the screen audit (batch M: SA-37 to SA-39, SA-42, SA-46, SA-85, SA-87 to SA-89, SA-91); Check proposed_ | — |
 | ✅ | 6.96 → TASK-408 | Keyboard focus is never behind a bar | S | _From the screen audit (batch N: SA-40, SA-55); Check proposed_ | — |

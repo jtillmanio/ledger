@@ -9217,7 +9217,7 @@ it is converted.
     nothing in it says how to add an audiobook; on a shelf, a title opens its book
     and a book with no cover shows its initials; axe passes.
 
-- ☐ 6.93 **Every page names itself in the browser tab** · M. From the screen audit
+- ☑ 6.93 **Every page names itself in the browser tab** · M. From the screen audit
   (batch K: SA-29, `docs/review/screen-audit.md`). Ten books and comics pages say
   only *Ledger*, so tabs, history and a screen reader's page announcement can't
   tell them apart, and one series' page says *Series* where a book's page says the
