@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import EmptySlate from "@/components/EmptySlate";
 import { FollowControl } from "@/components/FollowOptions";
 import ShelfBooks, { ShelfDescription, ShelfHeading } from "@/components/ShelfBooks";
@@ -9,11 +10,29 @@ import { shelfDetail } from "@/db/shelf-queries";
 import { requireUserId } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Shelf · Ledger" };
 
 type Params = { params: Promise<{ id: string }> };
 
 const UNREAD_DONE = new Set(["read", "dnf"]);
+
+/** One read for the title and the page (task 6.54): Next asks for both in one request. */
+const read = cache(shelfDetail);
+
+async function load({ params }: Params) {
+  const { id: raw } = await params;
+  let id = raw;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    notFound();
+  }
+  return read(await requireUserId(), id);
+}
+
+export async function generateMetadata(p: Params): Promise<Metadata> {
+  const shelf = await load(p);
+  return { title: shelf ? `${shelf.name} · Ledger` : "Ledger" };
+}
 
 /**
  * A shelf's page (task 5.1; mockup `shelves`): its name, its description under
@@ -31,16 +50,8 @@ const UNREAD_DONE = new Set(["read", "dnf"]);
  * `ShelfBooks` so taking the last book off lands on it. A shelf that is missing, another reader's or a
  * titles shelf is a 404 (`shelfDetail` answers null).
  */
-export default async function ShelfPage({ params }: Params) {
-  const { id: raw } = await params;
-  let id = raw;
-  try {
-    id = decodeURIComponent(raw);
-  } catch {
-    notFound();
-  }
-  const userId = await requireUserId();
-  const shelf = await shelfDetail(userId, id);
+export default async function ShelfPage(p: Params) {
+  const shelf = await load(p);
   if (!shelf) notFound();
 
   const pct = shelf.total > 0 ? Math.round((shelf.read / shelf.total) * 100) : 0;

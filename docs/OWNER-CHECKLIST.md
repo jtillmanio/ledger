@@ -119,6 +119,13 @@ blocked on it: 2.4, 2.6 and 2.9 assert relationships, not counts.
       *after the switch:* watch isn't part of either cutover, and its rows
       draw without these three facts.
       *Settled 2026-12-15: store all three → roadmap 8.12 (the columns asked at its plan gate).*
+- [ ] **A sheet's name in the browser tab (from TASK-404, 6.93, PR #763).** An
+      item's own page now has the item's name in the tab. A sheet opened over
+      a list still says the kind of thing it shows (*Book · Ledger*, *Issue ·
+      Ledger*, *Film or show · Watch · Ledger*, *Season · Watch · Ledger*),
+      because the task left sheets out. Should a sheet say the item's own
+      name, as its full page does? I'd say yes, as a small task of its own.
+      *after the switch:* the tab's name stops no cutover.
 
 ## Actions from follow-ups
 

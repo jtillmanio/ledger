@@ -62,7 +62,16 @@ const PAGES: [string, () => Promise<Page>, Record<string, string>, Record<string
   ["/watch/title/[id]/season/[n]", () => import("../src/app/watch/title/[id]/season/[n]/page"),
     { id: "tv-1", n: "1" }, { id: "tv-1", n: "9" }, "Show · Season 1"],
   ["/watch/person/[id]", () => import("../src/app/watch/person/[id]/page"), { id: "person-1" }, { id: "none" }, "Creator"],
+  ["/comics/[runId]", () => import("../src/app/comics/[runId]/page"), { runId: "r" }, { runId: "none" }, "Run"],
+  ["/books/series/[id]", () => import("../src/app/books/series/[id]/page"), { id: "ser" }, { id: "none" }, "Series"],
+  ["/books/universes/[id]", () => import("../src/app/books/universes/[id]/page"), { id: "uni" }, { id: "none" }, "Universe"],
+  ["/books/authors/[id]", () => import("../src/app/books/authors/[id]/page"), { id: "au" }, { id: "none" }, "Author"],
+  ["/books/shelves/[id]", () => import("../src/app/books/shelves/[id]/page"), { id: "s" }, { id: "none" }, "Shelf"],
+  ["/watch/franchise/[id]", () => import("../src/app/watch/franchise/[id]/page"), { id: "fr" }, { id: "none" }, "Franchise"],
+  ["/watch/shelves/[id]", () => import("../src/app/watch/shelves/[id]/page"), { id: "ts" }, { id: "none" }, "Title shelf"],
 ];
+/** What a page is asked with after the `?`: the author's sort, which its title has to ask with too. */
+const SEARCH: Record<string, Record<string, string>> = { "/books/authors/[id]": { sort: "title" } };
 
 const sql = testSql();
 let appSql: { end: () => Promise<void> };
@@ -82,6 +91,11 @@ beforeAll(async () => {
   await sql`INSERT INTO seasons (id, title_id, season_number, name) VALUES ('tv-1-s1', 'tv-1', 1, 'Season 1')`;
   await sql`INSERT INTO people (id, tmdb_id, name) VALUES ('person-1', 1, 'Creator')`;
   await sql`INSERT INTO title_credits (title_id, person_id, role) VALUES ('tv-1', 'person-1', 'creator')`;
+  await sql`INSERT INTO book_series (id, name) VALUES ('ser', 'Series')`;
+  await sql`INSERT INTO book_universes (id, name) VALUES ('uni', 'Universe')`;
+  await sql`INSERT INTO authors (id, name) VALUES ('au', 'Author')`;
+  await sql`INSERT INTO shelves (id, name, user_id, kind) VALUES ('s', 'Shelf', 'test-user', 'books'), ('ts', 'Title shelf', 'test-user', 'titles')`;
+  await sql`INSERT INTO franchises (id, name) VALUES ('fr', 'Franchise')`;
 });
 beforeEach(() => { sent(); });
 afterAll(async () => {
@@ -90,8 +104,9 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-describe.each(PAGES)("%s", (_route, load, params, unknown, title) => {
-  const asked = (p: Record<string, string>) => ({ params: Promise.resolve(p) }) as never;
+describe.each(PAGES)("%s", (route, load, params, unknown, title) => {
+  const asked = (p: Record<string, string>) =>
+    ({ params: Promise.resolve(p), searchParams: Promise.resolve(SEARCH[route] ?? {}) }) as never;
 
   it("sends each statement once for its title and its body, and again for the next request", async () => {
     const page = await load();
@@ -105,6 +120,9 @@ describe.each(PAGES)("%s", (_route, load, params, unknown, title) => {
     expect(new Set(first).size, first.join("\n")).toBe(first.length);
     await open();
     expect(sent().sort()).toEqual(first.sort());
+    // The body alone sends the same, so the title asked nothing of its own.
+    await request(() => page.default(asked(params)));
+    expect(first).toEqual(sent().sort());
   });
 
   it("is not found for one that doesn't exist", async () => {

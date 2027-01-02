@@ -520,6 +520,11 @@ test("a shelf renamed in place on Enter, Esc cancelling; Delete shelf from its m
     await expect(page.locator(".toast")).toContainText(`Renamed to ${RENAMED}`);
     await expect(page).toHaveURL(new RegExp(`/books/shelves/${FIVE.id}$`));
 
+    // The browser tab has the new name after a reload (6.93).
+    await page.reload();
+    await expect(heading).toHaveText(RENAMED);
+    await expect(page).toHaveTitle(`${RENAMED} · Ledger`);
+
     // Delete shelf, by keyboard from the page's ⋯; the item is no warning.
     const more = page.getByRole("button", { name: `More for ${RENAMED}` });
     await hydrated(more);

@@ -5,9 +5,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { SRC, parse } from "./db-source";
 
-/** The two pages that may go without a name. */
+/** The one page that may go without a name. */
 const EXCUSED = [
-  "src/app/comics/[runId]/page.tsx", // until TASK-404, which gives it the run's own name
   "src/app/login/page.tsx", // the owner's answer (2027-01-02): the front door may say only Ledger
 ];
 
@@ -65,6 +64,13 @@ describe("every page names itself in the browser tab (6.93)", () => {
 
   it("every page has a name of its own, but those excused", () => {
     expect(named.filter((p) => p.is === "none").map((p) => p.file)).toEqual(EXCUSED);
+  });
+
+  it("a page of one item takes its name from the item", () => {
+    // Its address ends in the item's id. A sheet (@modal) says the kind of thing it shows.
+    const items = named.filter((p) => /\/\[\w+\]\/page\.tsx$/.test(p.file) && !p.file.includes("/@modal/"));
+    expect(items.map((p) => p.file)).toContain("src/app/comics/[runId]/page.tsx");
+    expect(items.filter((p) => p.is !== "generated" && p.is !== "redirects")).toEqual([]);
   });
 
   it("no two fixed names are the same", () => {
