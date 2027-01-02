@@ -144,6 +144,13 @@ export function withProgressMedium(items: NavItem[], medium: Medium | null): Nav
 /** An item's path: its href without a query, which is what a screen's pathname is compared with. */
 export const itemPath = (i: NavItem): string => i.href.split("?")[0];
 
+/**
+ * `pathname` is the item's page or one under it, as `/settings/calibre` is under Settings (6.90). For the foot's
+ * items alone: a dashboard's path begins every other path of its medium.
+ */
+export const isOnOrUnder = (i: NavItem, pathname: string): boolean =>
+  pathname === itemPath(i) || pathname.startsWith(`${itemPath(i)}/`);
+
 /** What every bar draws: the enabled items, in order. */
 export function visibleItems(items: NavItem[] = NAV_ITEMS): NavItem[] {
   return items.filter((i) => i.enabled);

@@ -350,8 +350,10 @@ a{color:inherit;text-decoration:none}
    every medium (6.25, A8): 58 × 46, an 18px icon over its 11px name on --sunk, the
    current one a raised --surface pill. In a short window the medium's screens scroll;
    the L, the well, Inbox, Progress and the foot stay. The scroller draws no scrollbar
-   and clips sideways: a classic 15px bar would leave the 64px items 57px. Under 740px
-   tall the whole rail scrolls as one column instead (below). */
+   and clips sideways: a classic 15px bar would leave the 64px items 57px. A 20px fade
+   marks an edge with more screens beyond it (6.90), and the scroll padding stops an item
+   reached with Tab clear of it. Under 740px tall the whole rail scrolls as one column
+   instead (below). */
 .rail{position:fixed;inset:0 auto 0 0;z-index:20;width:var(--nav-tab-w);flex-direction:column;align-items:center;
   gap:8px;padding:12px 0;background:var(--surface);box-shadow:inset -1px 0 0 var(--rule)}
 .rail-word{font:italic 500 24px/28px var(--display);color:var(--ink)}
@@ -361,9 +363,14 @@ a{color:inherit;text-decoration:none}
   border-radius:var(--r-sm);color:var(--muted);font-size:11px;line-height:14px;font-weight:500}
 .rw .ico{width:18px;height:18px}
 .rw[aria-current]{background:var(--surface);box-shadow:var(--sh-1);color:var(--ink);font-weight:600}
-.rail-mid{flex:0 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;display:flex;
-  flex-direction:column;align-items:center;width:100%;padding:4px 0}
+.rail-mid{flex:0 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
+  scroll-padding:24px 0;display:flex;flex-direction:column;align-items:center;width:100%;padding:4px 0}
 .rail-mid>.rail-group{flex:0 0 auto}
+/* The fade at a cut edge, here and on the short icon rail (`.side-mid`, 6.47). A mask: it has no colour, so it says
+   nothing about state. Only a scrolling box is ever given `data-more`. */
+.rail-mid[data-more],.side-mid[data-more]{mask-image:linear-gradient(to bottom,transparent,black var(--fade-up,0px),black calc(100% - var(--fade-down,0px)),transparent)}
+.rail-mid[data-more~="up"],.side-mid[data-more~="up"]{--fade-up:20px}
+.rail-mid[data-more~="down"],.side-mid[data-more~="down"]{--fade-down:20px}
 .rail .grow{flex:1 1 0}
 /* Shorter still, what stays (the L, the well, Inbox, Progress, the foot) would leave the screens no room, or
    push the foot past the window: the whole rail scrolls as one column instead, so every item can be reached
@@ -448,7 +455,7 @@ a{color:inherit;text-decoration:none}
 /* The icon rail in a short window (6.47). As drawn, Books' ten items need 807px. Under 808px every medium's rail
    closes up: 44px targets, no gaps. The logo, Search and the switch stay at the top (so the menu is never clipped)
    and Settings and the sync dot at the foot; what is between them scrolls when it doesn't fit (Books, under 765px).
-   No scrollbar, as the tablet's rail; a 20px fade marks an edge with more items beyond it. */
+   No scrollbar and a 20px fade at an edge with more items beyond it, as the tablet's rail (`.rail-mid` above). */
 @media (min-width:1024px) and (max-width:1279.98px) and (max-height:807.98px){
   .side{gap:0;padding:8px 0 4px}
   .side .brand{height:44px;margin-bottom:0}
@@ -463,9 +470,6 @@ a{color:inherit;text-decoration:none}
   .side-mid{display:flex;flex-direction:column;align-items:center;flex:0 1 auto;min-height:0;width:100%;padding:4px 0;
     overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;scroll-padding:24px 0}
   .side-media,.side-across{flex:none}
-  .side-mid[data-more]{mask-image:linear-gradient(to bottom,transparent,black var(--fade-up,0px),black calc(100% - var(--fade-down,0px)),transparent)}
-  .side-mid[data-more~="up"]{--fade-up:20px}
-  .side-mid[data-more~="down"]{--fade-down:20px}
   /* With no gap, the next item would cover the edge of a focus ring. */
   .side :is(a,button):focus-visible{z-index:1}
   .side-mid [data-tip]::after{display:none}

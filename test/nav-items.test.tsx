@@ -347,6 +347,35 @@ describe("NAV_ITEMS (AC-2)", () => {
     for (const [name, html] of Object.entries(bars())) expect(current(html), name).toBe(false);
   });
 
+  it("under Settings, Settings is the one current item in every bar (6.90, AC-4)", () => {
+    const current = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>/g)].map((m) => m[0]);
+    for (const path of ["/settings/calibre", "/settings/calibre/x"]) {
+      nav.pathname = path;
+      for (const [name, html] of Object.entries(bars())) {
+        expect(current(html), `${name} on ${path}`).toHaveLength(1);
+        expect(current(html)[0], `${name} on ${path}`).toContain('href="/settings"');
+      }
+    }
+    // A path that only begins with the same letters is not under it.
+    nav.pathname = "/settingsx";
+    for (const [name, html] of Object.entries(bars())) expect(current(html), name).toHaveLength(0);
+  });
+
+  it("on /books/list the dashboard's item isn't marked as well as the Library's (6.90, AC-4)", () => {
+    nav.pathname = "/books/list";
+    const links = (html: string) => [...html.matchAll(/<a [^>]*aria-current="page"[^>]*>(?:(?!<\/a>).)*<\/a>/g)].map((m) => m[0]);
+    const { "the phone bar": phone, "the tablet rail": rail, "the sidebar": side } = bars();
+    // The rail's well marks Books too (class rw): that is the medium, not the dashboard's item.
+    for (const [name, list] of [
+      ["the tablet rail", links(rail).filter((a) => /class="ri"/.test(a))],
+      ["the sidebar", links(side).filter((a) => /class="si"/.test(a))],
+      ["the tab row", links(tabRow(phone))],
+    ] as const) {
+      expect(list, name).toHaveLength(1);
+      expect(list[0], name).toContain(">Library<");
+    }
+  });
+
   it("Export has left the nav: Settings' Export everything is the plain link now (task 2.0)", () => {
     expect(NAV_ITEMS.find((i) => i.id === "export")).toBeUndefined();
     for (const [name, html] of Object.entries(bars())) expect(html, name).not.toContain("/api/export");

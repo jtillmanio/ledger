@@ -1013,3 +1013,114 @@ test("5.63 AC-3, AC-6: the sheet at every width, light and dark: a book out of o
       }
     });
   });
+
+// ---------------------------------------------------------------------------------------------------------
+// The sheet while *Finish this series* is still loading (task 6.90, TASK-400)
+
+const FS_READ = (url: URL) => url.pathname === "/api/plan/series";
+
+/**
+ * Holds the sheet's read until the answer is called, which lets it go and stops holding. `withSaga` asks through
+ * `page.request`, which isn't held.
+ */
+async function holdFinish(page: Page) {
+  let release!: () => void;
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route(FS_READ, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return async () => {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+  };
+}
+
+const fsHeading = (page: Page) => fsPanel(page).getByRole("heading", { level: 2, name: `Finish ${FS_NAME}` });
+
+/** Tab and Shift+Tab, three times each: focus stays on `on`. */
+async function held(page: Page, on: Locator) {
+  for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    await expect(on, key).toBeFocused();
+  }
+}
+
+test("6.90 Check, AC-5: while it loads, Tab and Shift+Tab stay in the sheet and Esc closes it; loaded, Tab reaches its buttons",
+  { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
+    await withSaga(page, async ({ q }) => {
+      await openPage(page, { id: fsId("s"), name: FS_NAME });
+      const button = page.getByRole("button", { name: "Finish this series" });
+      await hydrated(button);
+      const release = await holdFinish(page);
+      const open = async () => {
+        await button.focus();
+        await page.keyboard.press("Enter");
+        await expect(fsHeading(page)).toBeFocused();
+        await expect(fsPanel(page).locator(".ps-loading")).toBeVisible();
+      };
+      await open();
+      const url = page.url();
+      await held(page, fsHeading(page));
+      await expectNoAxeViolations(page, AXE);
+      await page.keyboard.press("Escape");
+      await expect(fsPanel(page)).toHaveCount(0);
+      await expect(button).toBeFocused();
+      expect(page.url()).toBe(url);
+
+      await open();
+      await release();
+      await expect(fsPanel(page).getByRole("button", { name: new RegExp(`^Put .* in ${q}`) })).toBeVisible();
+      await expect(fsHeading(page)).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(fsPanel(page).getByRole("button", { name: `Read fewer in ${q}` })).toBeFocused();
+    });
+  });
+
+test("6.90: while it loads from planning on a phone, Tab reaches Back to planning and stays there, and Esc closes the sheet (AC-1)",
+  ONCE, async ({ page }) => {
+    await withSaga(page, async ({ period }) => {
+      await page.goto(`/books/plan?year=${period.slice(0, 4)}&plan=${period}`);
+      const p = fsPanel(page);
+      const search = p.getByRole("searchbox");
+      await expect(search).toBeVisible();
+      await search.fill("E2E Fs Book 2");
+      await expect(p.locator("section.ps-matches")).toBeVisible();
+      const release = await holdFinish(page);
+      await p.getByRole("button", { name: "More for E2E Fs Book 2" }).press("Enter");
+      await page.getByRole("menuitem", { name: "Finish this series" }).press("Enter");
+      await expect(fsHeading(page)).toBeFocused();
+      await expect(p.locator(".ps-loading")).toBeVisible();
+      const back = p.getByRole("button", { name: "Back to planning" });
+      await page.keyboard.press("Tab");
+      await expect(back).toBeFocused();
+      await held(page, back);
+      await page.keyboard.press("Escape");
+      await expect(p).toHaveCount(0);
+      await release();
+    });
+  });
+
+test("6.90 AC-6: the loading sheet at every width, light and dark: no sideways scroll, contrast, axe, screenshots",
+  ONCE, async ({ page }, info) => {
+    test.setTimeout(120_000); // six widths, two themes
+    await withSaga(page, async () => {
+      await openPage(page, { id: fsId("s"), name: FS_NAME });
+      const button = page.getByRole("button", { name: "Finish this series" });
+      await hydrated(button);
+      const release = await holdFinish(page);
+      await button.click();
+      await expect(fsPanel(page).locator(".ps-loading")).toBeVisible();
+      for (const [width, height] of [[360, 780], [390, 844], [412, 915], [768, 1024], [1024, 768], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        for (const scheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          await expectNoHorizontalScroll(page);
+          expect(await contrastFailures(page), `${width}px ${scheme}`).toEqual([]);
+          await expectNoAxeViolations(page, AXE);
+          await screenshot(page, info, `6.90-finish-series-loading-${width}-${scheme}`);
+        }
+      }
+      await release();
+    });
+  });

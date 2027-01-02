@@ -57,7 +57,8 @@ const HEADING = "[data-sheet-heading]";
  * while it is mounted everything outside `host` is `inert` but the undo toast
  * (D-63), the dialog's heading (`[data-sheet-heading]`) takes focus, and on
  * the way out the page comes back and focus returns to `opener`. Answers the
- * dialog's keydown handler: Esc calls `close`, and Tab stays inside.
+ * dialog's keydown handler: Esc calls `close`, and Tab stays inside, however little is in the sheet: with no
+ * control it stays on the heading (a sheet still loading, 6.90).
  */
 export function useSheetFocus(
   host: React.RefObject<HTMLElement | null>,
@@ -83,19 +84,26 @@ export function useSheetFocus(
       return;
     }
     if (e.key !== "Tab" || !dialog.current) return;
+    const at = document.activeElement;
+    // A menu or a sheet drawn from this one reaches here through React, not the page: its Tab is its own.
+    if (!at || !dialog.current.contains(at)) return;
     const all = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)]
       // A step that hides the rest of the sheet (Add books' plan picker, task 2.3) leaves it out of the loop.
       .filter((el) => !el.hasAttribute("disabled") && !el.closest("[hidden], [inert]"));
-    if (all.length === 0) return;
+    // A sheet still loading has no control: focus stays on the heading, so Esc is still heard.
+    if (all.length === 0) {
+      e.preventDefault();
+      dialog.current.querySelector<HTMLElement>(HEADING)?.focus();
+      return;
+    }
+    // With nothing further the way the key goes, wrap; else the browser moves, as from the heading to a `lead` above it.
     const first = all[0], last = all.at(-1)!;
-    const at = document.activeElement;
-    const heading = dialog.current.querySelector(HEADING);
-    // With a control above the heading (`lead`), Shift+Tab from the heading reaches it, as the browser does.
-    const leads = heading !== null && (first.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-    if (e.shiftKey && (at === first || (at === heading && !leads))) {
+    const before = (at.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    const after = (at.compareDocumentPosition(last) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    if (e.shiftKey && !before) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && at === last) {
+    } else if (!e.shiftKey && !after) {
       e.preventDefault();
       first.focus();
     }

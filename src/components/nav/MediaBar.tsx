@@ -6,7 +6,7 @@ import { useState } from "react";
 import { LoadFailed, sheetCode } from "@/components/SheetCode";
 import { mediumOf, type Medium } from "@/lib/last-medium";
 import { Icon } from "./Icons";
-import { inGroup, itemPath, NAV_ITEMS, type NavItem } from "./items";
+import { inGroup, isOnOrUnder, NAV_ITEMS, type NavItem } from "./items";
 import { NavLink } from "./NavLink";
 import SearchButton from "./SearchButton";
 import TabRow from "./TabRow";
@@ -40,7 +40,7 @@ export default function MediaBar({ items = NAV_ITEMS, lastMedium = null, inbox =
       <MediumButton items={items} medium={medium} pathname={pathname} />
       <SearchButton className="iconbtn search" />
       {settings && (
-        <NavLink item={settings} current={pathname === itemPath(settings)} className="iconbtn gear">
+        <NavLink item={settings} current={isOnOrUnder(settings, pathname)} className="iconbtn gear">
           <Icon name="settings" />
           <span className="sr-only">{settings.label}</span>
         </NavLink>

@@ -1,7 +1,7 @@
 ---
 id: TASK-400
 title: 6.90 The navigation shows where you are, and a loading sheet holds the keyboard
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
@@ -244,6 +244,7 @@ CI runs every other sheet's spec.
 _Filled by /implement-task. One line per round._
 
 - Plan check (an agent that didn't write it): CHANGES, 5 findings (2 to change, 3 minor), all in the tests' descriptions, all settled in the plan; its second look: PASS
+- Build: new tests red on the old code (3 unit, 7 browser) for their reasons; Verify R1 PASS; touched specs 102 passed (w390-light and w360-light)
 
 ## Blocked
 

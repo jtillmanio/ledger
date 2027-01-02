@@ -592,6 +592,24 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
       return r.width < m || r.height < m ? [`${el.getAttribute("aria-label") ?? el.textContent?.trim()} ${r.width}×${r.height}`] : [];
     }), min);
 
+  /** The window alone. `screenshot()` takes the whole page, which makes the window as tall as the page: no longer short. */
+  const shootWindow = (page: Page, testInfo: TestInfo, name: string) => page.screenshot({
+    path: resolve(SCREENS_DIR, testInfo.project.name, `${name}.png`), style: "nextjs-portal { display: none !important; }",
+  });
+
+  /** How far `item`, with `ring` px round it, is out of what can be seen of it: below is positive, 0 is wholly in view.
+      What can be seen is the window and, for an item in a nav's scroll box, that box less the fade at a cut edge. */
+  const off = (item: Locator, ring = 0) => item.evaluate((el, pad) => {
+    const r = el.getBoundingClientRect();
+    const box = el.closest<HTMLElement>(".side-mid, .rail-mid");
+    const b = box && box.getClientRects().length > 0 ? box.getBoundingClientRect() : null;
+    const more = box?.dataset.more ?? "";
+    const top = Math.max(0, b ? b.top + (more.includes("up") ? 20 : 0) : 0);
+    const bottom = Math.min(innerHeight, b ? b.bottom - (more.includes("down") ? 20 : 0) : innerHeight);
+    if (r.top - pad < top - 0.5) return Math.floor(r.top - pad - top);
+    return r.bottom + pad > bottom + 0.5 ? Math.ceil(r.bottom + pad - bottom) : 0;
+  }, ring);
+
   test("at 834 the rail's well names every built medium, Books current on /books, then a rule, Inbox and Progress; Watch opens /watch; axe (AC-1, AC-2, AC-6)", THEMES, async ({ page }, testInfo) => {
     for (const width of [768, 834]) {
       await size(page, width, 1112);
@@ -931,6 +949,108 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     await page.goto("/comics"); // the last-medium cookie back where other specs expect it
   });
 
+  // 6.90 (TASK-400): on an upright tablet the rail's middle fades at a cut edge and arrives with the current screen
+  // in view, and Settings is marked on the pages under it, in every form of the nav.
+  test.describe("the tablet rail shows where you are (6.90)", () => {
+    const rail = (page: Page) => page.locator("nav.rail .rail-mid");
+    const link = (page: Page, href: string) => rail(page).locator(`a[href="${href}"]`);
+
+    test("at 768 × 1024 each books screen loads with its own item marked and in view, and the page stays (AC-1, AC-2)", ONCE, async ({ page }) => {
+      test.setTimeout(60_000); // ten screens
+      expect(BOOKS).toHaveLength(10);
+      await size(page, 768, 1024);
+      for (const i of BOOKS) {
+        await page.goto(i.href);
+        const current = rail(page).locator('[aria-current="page"]');
+        await expect(current, i.href).toHaveCount(1);
+        await expect(current, i.href).toHaveAttribute("href", i.href);
+        await expect.poll(() => off(current), { message: `${i.href} is in view` }).toBe(0);
+        expect(await page.evaluate(() => scrollY), `${i.href}: the page stays`).toBe(0);
+      }
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("going back brings the current item into view, and so does turning the tablet upright (AC-1, AC-2)", ONCE, async ({ page }) => {
+      await size(page, 768, 1024);
+      await page.goto("/books/status");
+      const status = link(page, "/books/status");
+      const add = link(page, "/books/add");
+      await hydrated(add);
+      await add.click(); // scrolls the rail to its end
+      await page.waitForURL("**/books/add");
+      await expect(add).toHaveAttribute("aria-current", "page");
+      await page.goBack();
+      await expect(status).toHaveAttribute("aria-current", "page");
+      await expect.poll(() => off(status)).toBe(0);
+
+      // From 1024px there is no rail, so nothing could be scrolled before the turn.
+      await size(page, 1024, 768);
+      await page.goto("/books/add");
+      await hydrated(page.locator('.side a[href="/settings"]'));
+      await size(page, 768, 1024);
+      await expect.poll(() => off(add)).toBe(0);
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("a fade marks the edge with more screens and is gone where all fit; a screen reached with Tab stops clear of it; axe (AC-1, AC-3, AC-6)", THEMES, async ({ page }, testInfo) => {
+      test.setTimeout(60_000);
+      await size(page, 768, 1024);
+      await page.goto("/books");
+      await hydrated(page.locator('nav.rail a[href="/settings"]'));
+      const box = rail(page);
+      const mask = () => box.evaluate((el) => getComputedStyle(el).maskImage);
+      await expect(box).toHaveAttribute("data-more", "down");
+      expect(await mask()).toContain("gradient");
+
+      // From the top of the scroll: from anywhere else the next item is clear of the fade without any help.
+      await link(page, "/books/top").focus();
+      await box.evaluate((el) => { el.scrollTop = 0; });
+      await page.keyboard.press("Tab");
+      await expect(link(page, "/books/releases")).toBeFocused();
+      await expect.poll(() => off(link(page, "/books/releases"))).toBe(0);
+
+      await box.evaluate((el) => { el.scrollTop = 40; });
+      await expect(box).toHaveAttribute("data-more", "up down");
+      await box.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+      await expect(box).toHaveAttribute("data-more", "up");
+
+      // Resized, not loaded again: a fresh page has no data-more until it measures.
+      await size(page, 768, 1400);
+      await expect(box).not.toHaveAttribute("data-more");
+      expect(await mask()).toBe("none");
+      await size(page, 768, 1024);
+      await expect(box).toHaveAttribute("data-more", "down");
+      await size(page, 834, 560); // the whole rail scrolls here (D-190)
+      await expect(box).not.toHaveAttribute("data-more");
+
+      // Loaded again for the checks and the picture of what you arrive at, without the focus left above.
+      await size(page, 768, 1024);
+      await page.goto("/books");
+      await expect(box).toHaveAttribute("data-more", "down");
+      expect(await small(page, "nav.rail", 44)).toEqual([]);
+      await expectNoAxeViolations(page, RULES, "nav.rail");
+      await shootWindow(page, testInfo, "tablet-rail-books");
+      await page.goto("/books/collection");
+      await expect.poll(() => off(rail(page).locator('[aria-current="page"]'))).toBe(0);
+      await shootWindow(page, testInfo, "tablet-rail-collection");
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+
+    test("on the Calibre page Settings is marked in the phone's bar, the rail and the sidebar; axe (AC-1, AC-4, AC-6)", THEMES, async ({ page }, testInfo) => {
+      for (const [width, height, nav] of [[390, 844, "header.bar"], [768, 1024, "nav.rail"], [1280, 800, "nav.side"]] as const) {
+        await size(page, width, height);
+        await page.goto("/settings/calibre");
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const current = page.locator(`${nav} [aria-current]`).locator("visible=true");
+        await expect(current, `${width}`).toHaveCount(1);
+        await expect(current, `${width}`).toHaveAccessibleName("Settings");
+        await expectNoAxeViolations(page, RULES, nav);
+        await shootWindow(page, testInfo, `settings-calibre-${width}`);
+      }
+      await page.goto("/comics"); // the last-medium cookie back where other specs expect it
+    });
+  });
+
   // 6.47 (TASK-438): from 1024 to 1279px wide and under 808px tall the icon rail closes up, and what sits between
   // the medium switch and Settings scrolls when it doesn't fit.
   test.describe("the icon rail in a short window (6.47)", () => {
@@ -939,24 +1059,6 @@ test.describe("the tablet rail, the icon rail's menu and the sidebar (6.25)", ()
     const railBox = (page: Page) => page.locator("nav.side .side-mid");
     const nameOf = (item: Locator) => item.evaluate((el) =>
       el.getAttribute("aria-label") ?? el.getAttribute("data-tip") ?? el.textContent!.trim());
-
-    /** The window alone. `screenshot()` takes the whole page, which makes the window as tall as the page: no longer short. */
-    const shootWindow = (page: Page, testInfo: TestInfo, name: string) => page.screenshot({
-      path: resolve(SCREENS_DIR, testInfo.project.name, `${name}.png`), style: "nextjs-portal { display: none !important; }",
-    });
-
-    /** How far `item`, with `ring` px round it, is out of what can be seen of it: below is positive, 0 is wholly in view.
-        What can be seen is the window and, for an item in the scroll box, that box less the fade at a cut edge. */
-    const off = (item: Locator, ring = 0) => item.evaluate((el, pad) => {
-      const r = el.getBoundingClientRect();
-      const box = el.closest<HTMLElement>(".side-mid");
-      const b = box && box.getClientRects().length > 0 ? box.getBoundingClientRect() : null;
-      const more = box?.dataset.more ?? "";
-      const top = Math.max(0, b ? b.top + (more.includes("up") ? 20 : 0) : 0);
-      const bottom = Math.min(innerHeight, b ? b.bottom - (more.includes("down") ? 20 : 0) : innerHeight);
-      if (r.top - pad < top - 0.5) return Math.floor(r.top - pad - top);
-      return r.bottom + pad > bottom + 0.5 ? Math.ceil(r.bottom + pad - bottom) : 0;
-    }, ring);
 
     /** `item`'s tooltip, whichever way it is drawn: seen, level with it, and whole. Both ends are hit-tested
         (`open` lets a tooltip take the pointer), so one that a box clips is not whole. */
