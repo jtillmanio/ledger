@@ -1,7 +1,7 @@
 ---
 id: TASK-410
 title: 6.98 Secondary buttons and the status badge have an outline you can see
-status: In progress
+status: Done
 depends_on: []
 size: S
 model: sonnet
@@ -32,17 +32,17 @@ A control looks like one, in light and in dark, on every dashboard and list.
 
 ## Acceptance criteria
 
-- [ ] AC-1 (roadmap **Check:**, verbatim):
+- [x] AC-1 (roadmap **Check:**, verbatim):
 (proposed; the owner agrees it by merging or edits it first)
 in the browser (0.11), light and dark: every secondary and icon button in the
 bottom bar, in a dashboard's header and on *Up next*'s posters, and the status
 badge that opens a control on books' and Watch's rows, has an outline of at
 least 3:1 against what is behind it; a badge that opens nothing has none; axe
 passes.
-- [ ] AC-2: The test reads each control's computed outline and background in both themes and works out the contrast; it fails on `main`.
-- [ ] AC-3: A row's height in the Library and on `/watch/list` is the same before and after, at 390px.
-- [ ] AC-4: An open badge, a closed one and a focused one can be told apart in both themes.
-- [ ] AC-5: The UX floor's contrast rule for controls (`docs/04-design.md` § 10) holds; screenshots at each `ui.viewports` width, light and dark.
+- [x] AC-2: The test reads each control's computed outline and background in both themes and works out the contrast; it fails on `main`.
+- [x] AC-3: A row's height in the Library and on `/watch/list` is the same before and after, at 390px.
+- [x] AC-4: An open badge, a closed one and a focused one can be told apart in both themes.
+- [x] AC-5: The UX floor's contrast rule for controls (`docs/04-design.md` § 10) holds; screenshots at each `ui.viewports` width, light and dark.
 
 ## Out of scope
 
@@ -64,8 +64,11 @@ passes.
 
 _Work noticed during this task and deliberately left out. Each bullet ends `→ <path> § <section>` (where it was placed) or `→ not tracked: <reason>`. See `.claude/skills/track-follow-ups/classify.md`; the PR's Follow-ups section is copied from here._
 
-- Three more controls still have a `--rule-2` outline, against D-71: *Reorder* and ‹ › in a slot's heading (`.slot-head .btn`), and the genre row's arrows (`.genre-arrow span`). No Check names them. An open question for that task's plan: fix them there or leave them (written there at close-out) → docs/tasks/TASK-412-shared-small-faults.md § Context
+- More controls still have a `--rule-2` outline, against D-71: *Reorder*, *All N* and ‹ › in a slot's heading (`.slot-head .btn`), and the genre row's arrows (`.genre-arrow span`). No Check names them. An open question for that task's plan: fix them there or leave them → docs/tasks/TASK-412-shared-small-faults.md § Context
 - `design/STYLE_GUIDE.md` still draws the bar's *+ batch* and a chip with `--rule-2`; D-71 is the later decision → not tracked: a protected file, for the design tool
+- On a run's page the *Resume …* button draws its text at the top of its box (seen at 1280px; not from this change) → docs/tasks/TASK-412-shared-small-faults.md § Context
+- The test audit doesn't count `.css` as implementation unless told to → not tracked: already tracked in docs/OWNER-CHECKLIST.md § Approvals from follow-ups
+- The phone top bar's search and Settings icons have no outline → not tracked: the Check's "dashboard's header" is read as the page header's verbs, as SA-41 lists them (a judgment call in the PR)
 
 ## Plan
 
@@ -212,6 +215,7 @@ _Filled by /implement-task. One line per round._
 
 - 2027-01-02, plan check by an agent that didn't write it: changes needed, all settled in the plan. The dark measure could read a colour mid-fade (reduced motion added); the suite's time limit (axe at two widths, not six); the green readiness badge's ring; the Reading book's seed; what to do with an axe fault `main` already has; four small wordings. CSS steps, level, files and figures confirmed.
 - 2027-01-02, build: the new tests failed on the old CSS (7 browser, 2 text) and pass on the new; the AC-3 guard failed on both lists with a 4px border (by 6px of badge width). Beyond the plan's files: `test/e2e/shard-times.json` (the new spec's time, or the balance test fails). The run page's axe pass leaves out `label-content-name-mismatch`, which `routes.spec.ts` already excuses for the next-issue strip. Verify R1 FAIL (`e2e-shards.test.ts` balance) → R2 PASS.
+- 2027-01-02, PR #761: CI R1 PASS (122d27f3) | Spec R1 APPROVE | Audit R1 PASS | UI R1 PASS (390 and 1280px, light and dark) | schema-reviewer n/a (CSS only) | Close-out check APPROVE | the docs-reading tests PASS (311).
 
 ## Blocked
 
@@ -219,7 +223,7 @@ _Only if status is Blocked: what failed, what was tried, best hypothesis, decisi
 
 ## Metrics
 
-- Verify rounds:
-- Review rounds:
-- First-pass AC FAILs:
-- Plan revisions after approval:
+- Verify rounds: 2
+- Review rounds: 1
+- First-pass AC FAILs: 0
+- Plan revisions after approval: 1 (`shard-times.json`)

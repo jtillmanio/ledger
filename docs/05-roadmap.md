@@ -9281,7 +9281,7 @@ it is converted.
     film's *Your record* says its status only on the pressed button, and a show's
     as *1 / 2 seasons*; at 1280px the rows are as today; axe passes.
 
-- ☐ 6.98 **Secondary buttons and the status badge have an outline you can see** · S.
+- ☑ 6.98 **Secondary buttons and the status badge have an outline you can see** · S.
   From the screen audit (batch P: SA-41, SA-43, `docs/review/screen-audit.md`;
   owner, 2026-12-26). *+ Add* in the bottom bar and the header, and *Start S1* on
   a poster, have an outline at about 1.5:1, where D-71 says 3:1. The badge that
