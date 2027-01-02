@@ -9,8 +9,8 @@ autonomy: unattended
 ui: true
 lane: shell
 merge: 3
-plan_status: none
-planned_at_commit:
+plan_status: checked
+planned_at_commit: a448c011
 ---
 
 # TASK-403 — 6.93 Every page names itself in the browser tab (1 of 2) — the pages' own names
@@ -28,6 +28,7 @@ Two Ledger tabs, or two lines of the browser's history, say which page each one 
 - The names are the headings' words where the page has a heading of its own.
 - TASK-321 changes `src/app/books/list/page.tsx`, elsewhere in the file.
 - *From PR #759 (TASK-400):* a browser test that visits books pages should end on `/comics`, as `shell.spec.ts` does: other specs rely on the last-medium cookie.
+- *Settled by the owner, 2027-01-02 (issue #760), so don't ask again:* the sign-in page (`src/app/login/page.tsx`) may go without a name of its own. AC-3's test excuses it by path, and its tab goes on saying *Ledger*.
 
 ## Acceptance criteria
 
@@ -65,12 +66,7 @@ _Work noticed during this task and deliberately left out. Each bullet ends `→ 
 
 **In short:** one fixed title in each of the ten pages and the four sheets, one fixed title reworded so that no two are alike, a test that finds every page by itself, and one browser test. Merge level 3 (`src/app/**`; tests are 1). No read, schema, style or config changes.
 
-**Open question for the owner (build nothing before the answer).** AC-3 lets only two kinds of page go without a name: one that only redirects, and `comics/[runId]` until TASK-404. The sign-in page, `src/app/login/page.tsx`, has none either, and Context doesn't list it. Its folder is on the *Owner merges* list (`docs/AUTO-MERGE.md` § *Levels*), so AC-3 can't be met as written at `merge: 3`.
-
-1. **(recommended)** The test excuses sign-in too, by path. Its tab goes on saying *Ledger*, which is also its heading, and the PR can merge itself. The steps below are written for this.
-2. Sign-in gets *Sign in · Ledger*, which is AC-3 as written. Step 3 gains that line in `src/app/login/page.tsx`, `EXCUSED` loses that path, the names table, the AC-2 test and the browser test gain it, the files become 18, and the owner merges the PR.
-
-*Once it is answered:* the session adds the answer to Context as *Settled by the owner, <date>*, removes this question, sets `plan_status: checked` and `planned_at_commit`, and goes on. It doesn't touch AC-3's text: only the owner changes a criterion. With option 1, the PR and the spec-reviewer are told that the owner allowed the one extra excuse.
+**Sign-in is excused** (the owner's answer in issue #760; see Context). AC-3's text allows only two exceptions and stays as it is, since only the owner changes a criterion: tell the spec-reviewer, and say in the PR, that the owner allowed this one more. Nothing under `src/app/login/` changes: that folder is on the *Owner merges* list.
 
 **Checked while planning (2027-01-01, `cd5f0234`)**, with throwaway code that is gone again:
 
@@ -176,13 +172,13 @@ A sheet says what kind of thing it shows, as *Franchise · Watch · Ledger* does
 
 - A sheet's tab says the kind of thing it shows, where the same item's own page says its name → `docs/tasks/TASK-404-item-names.md` § Context, as an open question for the plan: its Out of scope takes for granted that the tab keeps the list's name while a sheet is open, and it doesn't (it said *Ledger*, and says *Book · Ledger* after this task). Not a new roadmap item: an added **Check:** makes the PR the owner's to merge (`scripts/lib/merge-gate.mjs`).
 - `/books/series/[id]` says *One series · Ledger* for now → `docs/tasks/TASK-404-item-names.md` § Context, on the same note.
-- With option 1: sign-in says only *Ledger* in the tab → not tracked: it is the app's front door and its heading is *Ledger* too; the owner chose to excuse it.
+- Sign-in says only *Ledger* in the tab → not tracked: it is the app's front door and its heading is *Ledger* too; the owner chose to excuse it.
 
 ## Review log
 
 _Filled by /implement-task. One line per round._
 
-- Plan check R1 (an agent that didn't write the plan) CHANGES: a follow-up added a **Check:**, which makes the PR the owner's; no option met AC-3 as written; the browser test had no timeout → all three settled, and the sheets now get names. R2 CHANGES: the browser test tapped a row before it was hydrated → settled, with option 2's knock-on edits; the rest holds, and the question is the owner's. `plan_status` stays `none` until it is answered.
+- Plan check R1 (an agent that didn't write the plan) CHANGES: a follow-up added a **Check:**, which makes the PR the owner's; no option met AC-3 as written; the browser test had no timeout → all three settled, and the sheets now get names. R2 CHANGES: the browser test tapped a row before it was hydrated → settled; the rest holds, and whether sign-in may go unnamed is the owner's to say. Answered 2027-01-02 in issue #760: it may. The checked plan was written for that answer, so its steps didn't change.
 
 ## Blocked
 
