@@ -144,7 +144,7 @@ test("lists the runs newest first with counts, the newest open, and each change 
 test("a run's details open and close from the keyboard with a named summary", FLOOR, async ({ page }) => {
   await threeRuns();
   await open(page);
-  const back = page.locator(".calibre .lede .clink");
+  const back = page.locator("main").getByRole("link", { name: /Settings$/ });
   expect((await back.boundingBox())!.height, "the Settings link").toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 24);
   const second = summaries(page).nth(1);
   await second.focus();
@@ -239,6 +239,42 @@ test("the loading state draws the loaded rows' size (AC-5)", ONCE, async ({ page
     expect(Math.abs(s.height - loaded[n].height), `row ${n + 1} height (skeleton ${s.height}px, loaded ${loaded[n].height}px)`).toBeLessThanOrEqual(2);
   });
   expect(await page.locator("main .sk").count()).toBeGreaterThan(5);
+  // 6.101: the back line's bar holds its place above the title on a tablet, and the phone has none.
+  const bar = page.locator("main .cal-tablet .sk");
+  await expect(bar).toBeHidden();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(bar).toBeVisible();
+  expect((await bar.boundingBox())!.y).toBeLessThan((await page.locator("main .sk-h1").boundingBox())!.y);
+});
+
+test("6.101: on a tablet ‹ Settings is above the title and opens Settings; elsewhere it is in the line under it", ONCE, async ({ page }) => {
+  await threeRuns();
+  await open(page);
+  // A role query skips what `display:none` hides, so one is all there is.
+  const links = page.locator("main").getByRole("link", { name: /Settings$/ });
+  const lede = page.locator(".calibre .lede");
+  for (const [width, height] of [[390, 844], [1280, 800], [768, 1024], [834, 1112]]) {
+    const tablet = width >= 768 && width < 1024;
+    await page.setViewportSize({ width, height });
+    await expect(links, `${width}px`).toHaveCount(1);
+    await expect(links, `${width}px`).toHaveAccessibleName(tablet ? "‹ Settings" : "Settings");
+    const link = (await links.boundingBox())!;
+    const title = (await page.locator("h1").boundingBox())!;
+    if (tablet) expect(link.y + link.height, `${width}px: above the title`).toBeLessThanOrEqual(title.y);
+    else expect(link.y, `${width}px: under the title`).toBeGreaterThan(title.y);
+    await expect(lede, `${width}px`).toHaveText(tablet ? "Every sync run, newest first." : "Settings · every sync run, newest first", { useInnerText: true });
+    await expectNoHorizontalScroll(page);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await contrastFailures(page), `${width}px ${colorScheme}`).toEqual([]);
+      await expectNoAxeViolations(page, AXE);
+    }
+  }
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await hydrated(links);
+  await links.click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
 });
 
 test("the error state: a neutral line with a grey ×, a named Try again button, nothing red (AC-5)", ONCE, async ({ page }, info) => {
@@ -260,6 +296,13 @@ test("the error state: a neutral line with a grey ×, a named Try again button, 
   expect(await contrastFailures(page)).toEqual([]);
   await expectNoAxeViolations(page, AXE);
   await screenshot(page, info, "calibre-error");
+  // 6.101: a log that can't be read has the tablet's way back too.
+  const back = page.locator("main").getByRole("link", { name: /Settings$/ });
+  await expect(back).toHaveCount(0);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(back).toHaveAccessibleName("‹ Settings");
+  await expect(back).toHaveAttribute("href", "/settings");
+  expect((await back.boundingBox())!.y).toBeLessThan((await page.locator("h1").boundingBox())!.y);
 });
 
 // ---- deciding a waiting near spelling (task 4.6) ------------------------------------------------

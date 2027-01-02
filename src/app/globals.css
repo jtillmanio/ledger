@@ -2391,16 +2391,32 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 }
 
 /* --- Settings (task 2.0, F-21; mockup `settings`; STYLE_GUIDE §9) -------------
-   Pace on the left and data on the right from 1024px, as the inbox does. The stepper
+   One column on the phone. A tablet puts pace beside Appearance; from 1024px pace, Parked and
+   Plan are on the left, Appearance and data on the right, as the inbox does. The stepper
    sits on --sunk, as every stepper does (§9; the base `.stepper`, task 6.24, MR-D18). At a bound
    the stepper's reason is written beneath it. The phone bar's gear is the 44px .iconbtn. */
+/* The tablet, as drawn (6.101): pace and Appearance share a row, the other groups take the width. Tab follows the
+   grid, not the markup, which keeps the phone's and the desktop's order; reading-flow reaches only the grid's own
+   children, so the groups are flat. */
+@media (min-width:768px) and (max-width:1023px){
+  .settings-2up{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:1.5rem;align-items:start;reading-flow:grid-rows}
+  .settings-2up>*{grid-column:1/-1}
+  .settings-2up>.set-pace{grid-column:1;grid-row:2}
+  .settings-2up>.set-look{grid-column:2;grid-row:2}
+}
+/* The desktop: two columns, each its own height. Floats, since one grid would tie the two columns' rows together. */
 @media (min-width:1024px){
   main:has(> .settings-2up){max-width:var(--content-max)}
-  .settings-2up{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.5rem;align-items:start}
-  .settings-2up>div>h2.s:first-child{margin-top:.5rem}
+  .settings-2up{display:flow-root}
+  .settings-2up>*{float:left;clear:left;width:calc(50% - .75rem)}
+  .settings-2up>.set-right{float:none;clear:none;width:auto;margin-left:calc(50% + .75rem)}
 }
+/* In a grid or a float the title's margin no longer folds into the heading's under it. */
+@media (min-width:768px){ .settings-2up>h1{margin-bottom:0} }
 .settings h2.s{font-family:inherit;font-size:.8125rem;font-weight:600;color:var(--muted);margin:1.5rem 0 .5rem;
   display:flex;align-items:center;gap:.5rem}
+/* Appearance's heading is level with the title in the desktop's right column. */
+@media (min-width:1024px){ .settings-2up>.set-look>h2.s{margin-top:.5rem} }
 .settings .frow .v{margin-left:auto}
 .settings .frow .btn{flex:0 0 auto;min-height:32px;text-decoration:none;margin-left:auto}
 /* A row whose control is a three-way .seg (task 5.15, TASK-110: Review parked items): label and
@@ -2438,6 +2454,9 @@ textarea.txt.capture-field[aria-invalid="true"]{border-color:var(--danger)}
 .settings .set-link:hover{background:var(--raise)}
 .set-link .set-chev{margin-left:auto;color:var(--muted);font-size:1.25rem;line-height:1}
 .calibre .lede .clink{display:inline-flex;align-items:center;min-height:24px;margin-block:-2px;color:var(--muted);text-decoration:underline;text-underline-offset:.15em}
+/* The tablet's way back is above the title, as drawn; the phone's and the desktop's is in the line under it (6.101). */
+@media (max-width:767px),(min-width:1024px){ .cal-tablet{display:none} }
+@media (min-width:768px) and (max-width:1023px){ .cal-inline{display:none} }
 .crun{border-bottom:1px solid var(--line)}
 .crun:last-child{border-bottom:0}
 .crun>summary,.crun .csum{display:flex;align-items:center;gap:.75rem;min-height:44px;padding:.6875rem .875rem;box-sizing:border-box;cursor:pointer;list-style:none}
