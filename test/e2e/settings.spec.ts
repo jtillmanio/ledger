@@ -58,7 +58,9 @@ const output = (page: Page, name: string) => group(page, name).locator("output")
 const press = (page: Page, verb: "Increase" | "Decrease", name: string) =>
   page.getByRole("button", { name: `${verb} ${name.toLowerCase()}`, exact: true });
 
-const edit = (page: Page, name: string) => page.getByRole("button", { name: `Edit ${name.toLowerCase()}`, exact: true });
+/** The number's button, whatever number it says. */
+const edit = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^\\d+, edit ${name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) });
 const field = (page: Page, name: string) => group(page, name).locator("input");
 
 async function open(page: Page) {
@@ -1267,4 +1269,36 @@ test.describe("Suggest authors read in the past (TASK-223)", () => {
       }
     }
   });
+});
+
+test("a setting's number is named with its value, and the name follows a step (6.86)", ONCE, async ({ page }) => {
+  await reset();
+  await open(page);
+  await expect(page.getByRole("button", { name: "45, edit minutes a day", exact: true })).toBeVisible();
+  const shown: number[] = [];
+  for (const row of ["Minutes a day", "Words a minute", "Words per page", WEEKS, YEARS]) {
+    const number = group(page, row).locator("button.val");
+    const before = await output(page, row).innerText();
+    await expect(number).toHaveAccessibleName(`${before}, edit ${row.toLowerCase()}`);
+    // By keyboard: the Undo notice can cover the last row's + at 390px, and a covered click fails.
+    await press(page, "Increase", row).focus();
+    await page.keyboard.press("Enter");
+    await expect(output(page, row)).not.toHaveText(before);
+    const after = await output(page, row).innerText();
+    await expect(number).toHaveText(after);
+    await expect(number).toHaveAccessibleName(`${after}, edit ${row.toLowerCase()}`);
+    shown.push(Number(after));
+  }
+  // The five save on three separate timers: wait for all of them, or a late save puts the row back for the next test.
+  const sql = testSql();
+  try {
+    await expect.poll(async () => {
+      const [r] = await sql`SELECT minutes_per_day, words_per_minute, words_per_page, plan_opens_weeks, suggest_author_years
+                            FROM reading_settings WHERE user_id = ${E2E_USER}`;
+      return r ? [r.minutes_per_day, r.words_per_minute, r.words_per_page, r.plan_opens_weeks, r.suggest_author_years] : null;
+    }).toEqual(shown);
+  } finally {
+    await sql.end();
+  }
+  await reset();
 });

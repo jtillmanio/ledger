@@ -373,7 +373,7 @@ test.describe("the queue list", () => {
 });
 
 test.describe("adding (AC-3)", () => {
-  test("+ Up next appends, Read next goes to the top, and a queued run shows In Up next · #N everywhere", ONCE, async ({ page }) => {
+  test("+ Up next appends, Read next goes to the top, and a queued run shows In Up next · #N everywhere", { tag: ["@at-w390-light", "@at-w1280-light"] }, async ({ page }) => {
     await page.goto(`/comics/${ids[4]}`);
     const add = page.getByRole("button", { name: `Add ${titleOf(ids[4])} to Up next` });
     await hydrated(add);
@@ -381,10 +381,14 @@ test.describe("adding (AC-3)", () => {
     await expect(page.getByRole("link", { name: "In Up next · #1" })).toBeVisible();
 
     await page.goto(`/comics/${ids[5]}`);
-    const next = page.getByRole("button", { name: `Read ${titleOf(ids[5])} next` });
+    // The name starts with the words shown, before the press and after it (6.86).
+    const next = page.getByRole("button", { name: `Read next, ${titleOf(ids[5])}`, exact: true });
     await hydrated(next);
+    await expect(next).toHaveText("Read next");
     await next.click();
-    await expect(page.getByRole("link", { name: "In Up next · #1" })).toBeVisible();
+    const queued = page.getByRole("link", { name: "In Up next · #1", exact: true });
+    await expect(queued).toBeVisible();
+    await expect(queued).toHaveText("In Up next · #1");
     await expect.poll(stored).toEqual([`${ids[5]}:1`, `${ids[4]}:2`]);
 
     // The run list and the dashboard's Ready when you are rows.
@@ -512,7 +516,7 @@ test.describe("the keyboard's place (6.106)", () => {
 
   test("on a run's page, + Up next and Read next hand focus to the heading; Undo returns to the one pressed (AC-1)", ONCE, async ({ page }) => {
     const title = titleOf(ids[0]);
-    for (const name of [`Add ${title} to Up next`, `Read ${title} next`]) {
+    for (const name of [`Add ${title} to Up next`, `Read next, ${title}`]) {
       await page.goto(`/comics/${ids[0]}`);
       await press(page, button(page, name));
       await expect(page.getByRole("link", { name: "In Up next · #1" })).toBeVisible();

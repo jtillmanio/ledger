@@ -91,7 +91,7 @@ export default function QueueButton({ runId, title, ordinal, top = false }: {
       </HandOnButton>
       {top && (
         <HandOnButton focusId={`${TOP.kind}:${runId}`} to={TOP} className="btn sec sm" aria-disabled={busy || undefined}
-                      aria-label={`Read ${title} next`} onClick={(e) => !busy && void add("top", e.detail === 0)}>
+                      aria-label={`Read next, ${title}`} onClick={(e) => !busy && void add("top", e.detail === 0)}>
           Read next
         </HandOnButton>
       )}

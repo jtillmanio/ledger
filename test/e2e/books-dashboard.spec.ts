@@ -258,6 +258,8 @@ async function seedEmpty() {
 }
 
 const wide = (page: Page) => page.viewportSize()!.width >= 1024;
+/** The finish verb's name: the header shows *Finished it*, the thumb bar *✓ finished* (6.86). */
+const finishName = (page: Page, title: string) => (wide(page) ? `Finished it, ${title}` : `Finished ${title}`);
 /** The verbs on screen: the header's from 1024px, the thumb bar's below. */
 const verbs = (page: Page) => page.locator(wide(page) ? ".headverbs" : ".actionbar");
 const primary = (page: Page) => verbs(page).locator(wide(page) ? ":scope > :last-child" : ":scope > :first-child");
@@ -584,7 +586,10 @@ test.describe("reading", () => {
     const stack = strip(page).locator("button.stack");
     await expect(stack).toHaveCount(1);
     await hydrated(stack);
-    await expect(stack).toHaveAccessibleName("3 books, 60k words");
+    // The strip is scaled to what is left of the quarter, so this stack draws no words early on and does later:
+    // its name starts with whatever it draws (6.86).
+    const shown = await stack.locator(".ql").allTextContents();
+    await expect(stack).toHaveAccessibleName([...shown, "3 books, 60k words"].join(", "));
     await expect(stack).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(page.locator(".qnote")).toHaveCount(0);
     // The strip is laid out in fractions of the card, so a 24px box can measure 23.98 at 360px: whole px, as axe's target-size rounds.
@@ -1516,8 +1521,8 @@ test.describe("more than one in hand (5.29)", () => {
     expect((await computedStyle(names.nth(0), ["color"])).color).toBe(await tokenColour(page, "--ink"));
     expect((await computedStyle(also(page).locator(".now-also-kick"), ["color"])).color).toBe(await tokenColour(page, "--muted"));
     // The verbs still act on Now's book (AC-2): the thumb bar's below 1024px, the header's from there.
-    await expect(verbs(page).getByRole("button", { name: `Finished ${DEC}` })).toBeVisible();
-    await expect(verbs(page).getByRole("button", { name: new RegExp(`Finished (${NOV}|${EAR})`) })).toHaveCount(0);
+    await expect(verbs(page).getByRole("button", { name: finishName(page, DEC) })).toBeVisible();
+    await expect(verbs(page).getByRole("button", { name: new RegExp(`Finished (it, )?(${NOV}|${EAR})`) })).toHaveCount(0);
     // Targets (AC-4): each name 24px or more; the verb 44px on the phone, the style guide's 32px from the tablet.
     for (const link of await names.all()) expect((await link.boundingBox())!.height, "a name is 24px or more").toBeGreaterThanOrEqual(24);
     const verb = (await allInFlight(page).boundingBox())!;
@@ -1898,12 +1903,18 @@ test("6.106 AC-1: Finished it hands focus to what its own bar offers next, and U
   for (const [width, height] of [[390, 844], [1280, 800]] as const) {
     await page.setViewportSize({ width, height });
     await open(page);
-    const done = verbs(page).getByRole("button", { name: `Finished ${HERO}` });
+    // The name holds the words shown, before the press and after its Undo (6.86).
+    const shown = wide(page) ? "Finished it" : "✓ finished";
+    const done = verbs(page).getByRole("button", { name: finishName(page, HERO), exact: true });
+    await expect(done).toHaveText(shown);
     await press(page, done);
     await expect(page.locator(".between-title")).toHaveText("Between books.");
-    await expect(verbs(page).getByRole("button", { name: `Start ${ONE}` })).toBeFocused();
+    const next = verbs(page).getByRole("button", { name: `Start ${ONE}`, exact: true });
+    await expect(next).toBeFocused();
+    await expect(next).toHaveText(`Start ${ONE}`);
     await page.keyboard.press("Control+z");
     await expect(done).toBeFocused();
+    await expect(done).toHaveText(shown);
   }
 });
 

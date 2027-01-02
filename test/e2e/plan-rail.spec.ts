@@ -348,7 +348,8 @@ test.describe("at 360px", PHONE, () => {
   test("three adjacent small books are one stack button, a lone small one stays its own button (AC-1, AC-2, AC-3)", async ({ page }) => {
     const stack = page.locator(`.qcol[data-period="${q(3)}"] button.stack`);
     await expect(stack).toHaveCount(1);
-    await expect(stack).toHaveAccessibleName("3 books, 150k words");
+    // The words on the button first, then what it holds (6.86).
+    await expect(stack).toHaveAccessibleName("+3 · 150k, 3 books, 150k words");
     // Task 2.3: it opens the list sheet, so it is a live button and nothing explains why it does nothing.
     await expect(stack).not.toHaveAttribute("aria-disabled", /.*/);
     await expect(stack).toHaveAccessibleDescription("");
@@ -458,7 +459,7 @@ test.describe("at 360px", PHONE, () => {
   test("a lane taller than the column keeps the scale and folds its overflow into one +N more stack at the top (AC-1)", async ({ page }) => {
     const more = page.locator(".qcol.nq button.stack");
     await expect(more).toHaveCount(1);
-    await expect(more).toHaveAccessibleName("2 books, 160k words");
+    await expect(more).toHaveAccessibleName("+2 more · 160k, 2 books, 160k words");
     await expect(more).toContainText("+2 more · 160k");
     // The quarters did not move for it: Q1's first block is still its words at 1000k to the column.
     const a1 = await block(page, "a1").boundingBox();
@@ -700,14 +701,15 @@ test("the error state is a neutral line with a way to try again (AC-6)", ONCE, a
     return [s.color, s.backgroundColor, s.borderTopColor];
   }));
   for (const colour of danger) expect(colours.filter((c) => c === colour)).toEqual([]);
-  await expectNoAxeViolations(page, AXE, "main");
+  await expectNoAxeViolations(page, [...AXE, "label-content-name-mismatch"], "main");
 });
 
 // Every project: the page meets the UX floor in both themes at every width (AC-6).
 test("the page passes axe, holds 3:1 for the rail's hatch, rule and edges, and its words contrast 4.5:1 (AC-6)", FLOOR, async ({ page }, info) => {
   await seed();
   await open(page);
-  await expectNoAxeViolations(page, AXE, "main");
+  // This seed draws most of the rail's shapes: their names hold the words on them (6.86).
+  await expectNoAxeViolations(page, [...AXE, "label-content-name-mismatch"], "main");
   expect(await contrastFailures(page)).toEqual([]);
   await expectNoHorizontalScroll(page);
 
@@ -863,7 +865,7 @@ test("a book in hand you didn't plan meets the floor at every width, light and d
     expect(Math.min(block.width, block.height), `the block at ${width}px`).toBeGreaterThanOrEqual(24);
     // The phone's and the desktop's own type and labels: axe and the words' contrast, both themes each.
     if (width === 360 || width === 1280) {
-      await expectNoAxeViolations(page, AXE, "main");
+      await expectNoAxeViolations(page, [...AXE, "label-content-name-mismatch"], "main");
       expect(await contrastFailures(page)).toEqual([]);
     }
     await screenshot(page, info, `plan-in-hand-${width}`);

@@ -9117,7 +9117,7 @@ it is converted.
     *Mark* and *In flight*'s *Read* keep the issue number; an unstarted run says
     *Start*; a finished run has no *Mark through…*; axe passes.
 
-- ☐ 6.86 **A button answers to the words on it** · M. From the screen audit
+- ☑ 6.86 **A button answers to the words on it** · M. From the screen audit
   (batch C: SA-09, SA-59, `docs/review/screen-audit.md`). Someone using voice
   control says what the button shows, and several don't answer to it: *Read next*
   on a run, the read button on an issue, *Finished it* on the books dashboard
@@ -10873,14 +10873,12 @@ becomes a task once its open question is answered. None has a **Check:**, and
   or Add's search, so pasting becomes rare, and Calibre's series replaces a
   pasted one as soon as the book is there (D-90). The open question is whether
   you find yourself pasting series by hand after cutover.
-- **L-12 Two dashboard axe findings outside the specs' rule list**
+- **L-12 One dashboard axe finding outside the specs' rule list**
   (2026-11-12, TASK-065's ui-verifier, a full-ruleset run). On the books
   dashboard, `scrollable-region-focusable` on the *Up next* shelf (a full
-  shelf scrolls but cannot take focus) and `label-content-name-mismatch` on the
-  *Finished it* header button at 1024px and 1280px (its visible text is not
-  in its name). Neither involves the plan rail. The open question is whether
-  to add both rules to the dashboard spec's list and fix them there, or to
-  give the shelf another keyboard route.
+  shelf scrolls but cannot take focus). It doesn't involve the plan rail. The
+  open question is whether to add that rule to the dashboard spec's list and
+  fix it there, or to give the shelf another keyboard route.
 - **L-13 Automatic shelves** (2026-11-24 intake; owner: *why are there no
   automatic shelves?*, and 2026-11-25: *put it in later, we can brainstorm
   then*). Shelves are hand-made (5.1). A universe already has its page and

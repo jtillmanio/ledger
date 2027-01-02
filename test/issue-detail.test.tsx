@@ -159,12 +159,12 @@ describe("Your record (AC-2, AC-6)", () => {
     expect(text(doc.querySelector(".irec-count"))).toBe("1 of 3 runs read");
   });
 
-  it("each row's toggle is a real button named with its run and position, aria-pressed by its state", () => {
+  it("each row's toggle is a real button named for what it shows, its run and position, none aria-pressed (6.86)", () => {
     const buttons = [...render(issue()).querySelectorAll(".irec button")];
     expect(buttons.map((b) => [b.getAttribute("type"), b.getAttribute("aria-pressed"), b.getAttribute("aria-label")])).toEqual([
-      ["button", "false", "Mark read in Claremont — Uncanny X-Men, issue 43 of 381"],
-      ["button", "true", "Mark read in Days of Future Past (event), issue 6 of 10"],
-      ["button", "false", "Mark read in Byrne — X-Men, issue 12 of 60"],
+      ["button", null, "Mark read in Claremont — Uncanny X-Men, issue 43 of 381"],
+      ["button", null, "Read · Mar 2025, in Days of Future Past (event), issue 6 of 10"],
+      ["button", null, "Mark read in Byrne — X-Men, issue 12 of 60"],
     ]);
   });
 
@@ -180,6 +180,7 @@ describe("Your record (AC-2, AC-6)", () => {
   it("a read with no date says read, with no date", () => {
     const doc = render(issue({ placements: [PLACE({ completed: true, read_when: null, this_run: true })] }));
     expect(text(doc.querySelector(".irec button"))).toBe("✓ read");
+    expect(doc.querySelector(".irec button")!.getAttribute("aria-label")).toBe("Read, in Run, issue 1 of 1");
   });
 
   it("the tick is --ready and the ring grey; no literal colours", () => {

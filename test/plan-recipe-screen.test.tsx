@@ -407,10 +407,19 @@ describe("the editor", () => {
     answer = () => recipe(saved);
     await draw();
     await edit();
-    await click(by<HTMLButtonElement>('button[aria-label="Edit short"]')!);
+    await click(by<HTMLButtonElement>('button[aria-label="2, edit short"]')!);
     await key(by("input.val")!, "Escape");
     expect(editor()).not.toBeNull();
     expect(counts()).toEqual(["1", "2"]);
+  });
+
+  it("a count's name starts with the number shown and changes with it (6.86)", async () => {
+    answer = () => recipe(saved);
+    await draw();
+    await edit();
+    expect(by('button[aria-label="2, edit short"]')!.textContent).toBe("2");
+    await click(by<HTMLButtonElement>('button[aria-label="Increase short"]')!);
+    expect(by('button[aria-label="3, edit short"]')!.textContent).toBe("3");
   });
 
   it("holds a recipe at 12 books: the counts stop and the chips say why", async () => {

@@ -11,7 +11,7 @@ import type { PeriodCapacity } from "@/db/plan-queries";
 import { opensLabel, type Opens } from "@/lib/plan-open";
 import {
   COLUMN_WORDS, MIN_HIT, PHONE_COLUMN, STRIP_LENGTH, genreHue, kWords, labelFit, layoutColumn, layoutLane, railName,
-  stackLabelParts, stackName, stripFrame,
+  stackLabel, stackLabelParts, stackName, stripFrame,
   type DropTarget, type Fit, type RailBook, type RailItem, type RailStack,
 } from "@/lib/plan-rail";
 
@@ -287,26 +287,28 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
     </>
   );
 
-  // On the strip a stack under 24px would cover its neighbour's label: its name says the count.
-  const stackLabel = item.kind === "stack" && !(axis === "row" && small)
-    && <StackLabel stack={item} short={axis === "row" && item.size < STACK_WORDS_PX} lane={lane} />;
-
-  if (item.kind === "stack" && item.books[0].unplanned) {
-    return (
-      <Link href={IN_FLIGHT_HREF} prefetch={false} draggable={false} className={cls("qb", "stack", "hand", small && "sm")} style={place}
-        data-stack={item.books[0].id} aria-label={stackName(item.books)}>
-        {stackLabel}
-      </Link>
-    );
-  }
-
   if (item.kind === "stack") {
+    // On the strip a stack under 24px would cover its neighbour's label: its name says the count.
+    const drawn = !(axis === "row" && small);
+    const short = axis === "row" && item.size < STACK_WORDS_PX;
+    const face = drawn && <StackLabel stack={item} short={short} lane={lane} />;
+    // A name starts with the words on its button (6.86, Voice Access), then says them in full.
+    const name = drawn ? `${stackLabel(item, short)}, ${stackName(item.books)}` : stackName(item.books);
+
+    if (item.books[0].unplanned) {
+      return (
+        <Link href={IN_FLIGHT_HREF} prefetch={false} draggable={false} className={cls("qb", "stack", "hand", small && "sm")} style={place}
+          data-stack={item.books[0].id} aria-label={name}>
+          {face}
+        </Link>
+      );
+    }
     return (
       <button type="button" className={cls("qb", "stack", item.over && "over", small && "sm")} style={place}
-        data-stack={item.books[0].id} aria-label={stackName(item.books)}
+        data-stack={item.books[0].id} aria-label={name}
         onClick={(e) => onPress(itemKey(item), e.currentTarget, { books: item.books })}>
         {body}
-        {stackLabel}
+        {face}
       </button>
     );
   }
@@ -322,8 +324,9 @@ function Item({ item, length, axis, lane = false, inHand, onPress, pointer }: {
   const classes = cls("qb", item.over && "over", lane && "un", small && "sm");
   const label = (phone > 0 || desk > 0) && (
     <>
-      {/* The title only on a column, and only the part of it that fits: CSS ellipsises it. */}
-      {axis === "column" && (phone === 2 || desk === 2) && <span className="qt">{book.title}</span>}
+      {/* The title only on a column, and only the part of it that fits: CSS ellipsises it. The space after it
+          keeps title and words two words to whatever reads the button's text, not one run together (6.86). */}
+      {axis === "column" && (phone === 2 || desk === 2) && <><span className="qt">{book.title}</span>{" "}</>}
       <span className="ql mono">{book.estimated ? "~" : ""}{kWords(book.words)}</span>
     </>
   );

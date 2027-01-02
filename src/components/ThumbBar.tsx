@@ -145,7 +145,9 @@ function FinishVerb({ book, label, where }: { book: BookRef & { status: "reading
     { back: id },
   );
   return (
-    <button type="button" ref={el} className="btn sec" aria-label={`Finished ${book.title}`} data-hand-on={to.kind}
+    <button type="button" ref={el} className="btn sec" data-hand-on={to.kind}
+      // The name holds the words shown, and the two places show different ones (6.86).
+      aria-label={where === "header" ? `Finished it, ${book.title}` : `Finished ${book.title}`}
       onClick={() => void run()} onKeyDown={(e) => { if (e.repeat) e.preventDefault(); }}>
       <span className="verb-text">{label}</span>
     </button>

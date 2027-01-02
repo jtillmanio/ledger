@@ -11,7 +11,7 @@ const SPEED_UP_AFTER_MS = 1000;
 
 /**
  * A number you step, or type (STYLE_GUIDE § 9, changed by D-123): a named group of a − button,
- * the number and a + button. The number is a button named for its row; a tap swaps it for a
+ * the number and a + button. The number is a button named with its value and its row; a tap swaps it for a
  * numeric input, so a phone opens its numpad. Enter or leaving the field commits, Esc puts the
  * old value back, and anything that isn't a whole number changes nothing. Holding − or + repeats
  * after 400 ms and speeds up; a tap or a key press is one step. At a bound the button stays a
@@ -157,11 +157,11 @@ export default function Stepper({ label, value, min, max, step, onChange }: {
                  }}
                  onBlur={() => finish(true, false)} />
         ) : (
-          <button ref={numberBtn} type="button" className="val" aria-label={`Edit ${noun}`} onClick={startEditing}>
+          <button ref={numberBtn} type="button" className="val" aria-label={`${value}, edit ${noun}`} onClick={startEditing}>
             {value}
           </button>
         )}
-        {/* The number's button is named for its row, so its value is announced from here. */}
+        {/* A step made with − or + leaves focus on that button, so the new number is said from here. */}
         <output className="sr-only">{value}</output>
         <button type="button" aria-label={`Increase ${noun}`} aria-disabled={atMax || undefined}
                 aria-describedby={atMax ? why : undefined}

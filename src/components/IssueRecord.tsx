@@ -10,8 +10,9 @@ import { markPlacement } from "@/lib/mark";
  * The issue sheet's *Your record* (task 3.5, TASK-080; mockup `issuedetail`,
  * data model 2.14): every run that places the issue, its position and its read
  * state in that run, a green ✓ with the date or a grey ○, the run you came from
- * marked *this run*. Each row's toggle (`aria-pressed`, named with its run and
- * position) marks that placement and no other, through the spine's own write
+ * marked *this run*. Each row's toggle (its name starts with what it shows, which
+ * says its state, then its run and position; no `aria-pressed`) marks that
+ * placement and no other, through the spine's own write
  * (`markPlacement`: one request, one undo entry, a failed write snapped back
  * with *Retry*). There is no *mark all*: carrying a read across runs is one
  * placement at a time (`.claude/rules/schema.md`, *Read state is per run*).
@@ -78,8 +79,7 @@ export function IssueRecord({ heading: H, label, placements }: {
             <button
               type="button"
               className="btn sec sm irec-toggle"
-              aria-pressed={p.completed}
-              aria-label={`Mark read in ${p.run_title}, issue ${p.sequence} of ${p.run_total}`}
+              aria-label={`${p.completed ? (p.read_when ? `Read · ${p.read_when},` : "Read,") : "Mark read"} in ${p.run_title}, issue ${p.sequence} of ${p.run_total}`}
               onClick={() => toggle(p)}
             >
               <span className="irec-glyph" aria-hidden="true">{p.completed ? "✓" : "○"}</span>{" "}

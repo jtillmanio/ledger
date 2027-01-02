@@ -45,7 +45,7 @@ function mount(props: Parameters<typeof Harness>[0]) {
   act(() => root.render(<Harness {...props} />));
 }
 
-const numberBtn = () => container.querySelector('button[aria-label="Edit minutes a day"]') as HTMLButtonElement;
+const numberBtn = () => container.querySelector("button.val") as HTMLButtonElement;
 const input = () => container.querySelector("input") as HTMLInputElement | null;
 const plus = () => container.querySelector('button[aria-label="Increase minutes a day"]') as HTMLButtonElement;
 const minus = () => container.querySelector('button[aria-label="Decrease minutes a day"]') as HTMLButtonElement;
@@ -80,6 +80,19 @@ function open() {
 }
 
 describe("typing a number (AC-1, AC-2)", () => {
+  it("the number's name starts with the value shown and changes with it (6.86)", () => {
+    mount({ start: 45, seen: [] });
+    const name = () => numberBtn().getAttribute("aria-label");
+    expect(name()).toBe("45, edit minutes a day");
+    tap(plus());
+    expect(numberBtn().textContent).toBe("46");
+    expect(name()).toBe("46, edit minutes a day");
+    open();
+    type("120");
+    key("Enter");
+    expect(name()).toBe("120, edit minutes a day");
+  });
+
   it("the number is a button named for its row; a tap swaps it for a numeric input with the text selected", () => {
     mount({ start: 45, seen: [] });
     expect(numberBtn().textContent).toBe("45");
