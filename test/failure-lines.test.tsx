@@ -23,6 +23,7 @@ import FranchiseTree from "../src/components/FranchiseTree";
 import GotIt from "../src/components/GotIt";
 import HardcoverDate from "../src/components/HardcoverDate";
 import RunSpine from "../src/components/IssueRow";
+import { IssueRecord } from "../src/components/IssueRecord";
 import IssueSearch from "../src/components/IssueSearch";
 import MusicSearch from "../src/components/MusicSearch";
 import NewFranchise from "../src/components/NewFranchise";
@@ -52,6 +53,7 @@ import WatchSearch from "../src/components/WatchSearch";
 import { PutBack, ViewsRow, WatchViewsProvider } from "../src/components/WatchViews";
 import WhereToWatch, { RefreshWhereToWatch } from "../src/components/WhereToWatch";
 import YearDecision from "../src/components/YearDecision";
+import type { IssuePlacement } from "../src/db/comics-queries";
 import { deckChip, offerChips } from "../src/lib/follow-offer";
 import { EMPTY_NOTE } from "../src/lib/inbox";
 import type { RailBook } from "../src/lib/plan-rail";
@@ -697,6 +699,23 @@ describe("a comics write", () => {
     expect(text()).toContain("Retry");
     expect(text()).not.toContain("internal words");
     expect(document.querySelector("button.chk")!.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  // One array for every render: a new one would read as fresh data and reset the rows.
+  const RECORD: IssuePlacement[] = [{
+    placement_id: 1, run_id: "r", run_title: "Run", sequence: 1, run_total: 1, completed: false, read_when: null, this_run: false,
+  }];
+  it.each<[string, Failure]>([["a 400", [400, { error: "internal words" }]], ...COULDNT])("a mark from the issue sheet: %s", async (_name, failure) => {
+    writes.POST = failure;
+    await show(<IssueRecord heading="h2" label="#1" placements={RECORD} />);
+    await press("Mark read");
+    await says("That didn't save");
+    expect(text()).toContain("Retry");
+    expect(text()).not.toContain("internal words");
+    // The button is back as it was, by its words and its name.
+    const toggle = document.querySelector(".irec-toggle")!;
+    expect(toggle.textContent).toBe("○ Mark read");
+    expect(toggle.getAttribute("aria-label")).toBe("Mark read in Run, issue 1 of 1");
   });
 
   it("a mark's Undo, refused with a reason, says only that it couldn't, and the row stays read", async () => {

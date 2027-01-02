@@ -25,7 +25,7 @@ const ONCE = { tag: "@at-w390-light" };
 const AXE = [
   "nested-interactive", "button-name", "link-name", "color-contrast", "aria-allowed-attr", "aria-allowed-role",
   "aria-prohibited-attr", "aria-valid-attr-value", "aria-hidden-focus", "aria-dialog-name", "landmark-unique",
-  "duplicate-id-aria", "target-size", "label", "list", "listitem",
+  "duplicate-id-aria", "target-size", "label", "list", "listitem", "label-content-name-mismatch",
 ];
 
 const X = { id: "e2e-isd-x", label: "E2E Isd Uncanny (1963) #142" };
@@ -103,8 +103,9 @@ test.afterEach(unreadExceptDays);
 const sheet = (page: Page) => page.getByRole("dialog");
 const rowLink = (page: Page, label: string) => page.locator(".iss .lbl").getByRole("link", { name: label, exact: true });
 const record = (page: Page) => page.locator(".detail:not([aria-busy]) .irec > li");
-const toggleFor = (page: Page, run: string, n: number, of: number) =>
-  page.getByRole("button", { name: `Mark read in ${run}, issue ${n} of ${of}`, exact: true });
+/** A run's button, found by its row: its name changes with what it shows (6.86). */
+const toggleFor = (page: Page, run: string) =>
+  record(page).filter({ has: page.locator(".irec-run", { hasText: run }) }).getByRole("button");
 
 /** Open an issue's sheet from its row in the run's spine, as a tap does, once the link is live. */
 async function openFrom(page: Page, label: string) {
@@ -159,21 +160,31 @@ test("an issue in three runs, read in one, lists three runs with one read; marki
   await expect(page.locator(".irec-count")).toHaveText("1 of 3 runs read");
   expect(await xReads()).toEqual([DAYS.id]);
 
-  const byrne = toggleFor(page, BYRNE.title, 2, 2);
-  await expect(byrne).toHaveAttribute("aria-pressed", "false");
+  // Each name starts with what the button shows, which says its state: none is a pressed toggle (6.86).
+  await expect(page.locator(".irec-toggle[aria-pressed]")).toHaveCount(0);
+  await expect(toggleFor(page, DAYS.title)).toHaveAccessibleName(`Read · Mar 2025, in ${DAYS.title}, issue 1 of 1`);
+
+  const byrne = toggleFor(page, BYRNE.title);
+  const unread = `Mark read in ${BYRNE.title}, issue 2 of 2`;
+  await expect(byrne).toHaveAccessibleName(unread);
+  await expect(byrne).toHaveText("○ Mark read");
   await byrne.click();
-  await expect(byrne).toHaveAttribute("aria-pressed", "true");
+  await expect(byrne).toHaveText(/^✓ read · \w{3} \d{4}$/);
+  // The button lays its glyph and its words out apart, so the date is taken from the end of what it holds.
+  const when = /\w{3} \d{4}$/.exec((await byrne.textContent())!)![0];
+  await expect(byrne).toHaveAccessibleName(`Read · ${when}, in ${BYRNE.title}, issue 2 of 2`);
   await expect(page.locator(".irec-count")).toHaveText("2 of 3 runs read");
   // Exactly one row, for Byrne's placement; the run you came from is untouched.
   await expect.poll(xReads).toEqual([BYRNE.id, DAYS.id]);
   const [placement] = await withSql((sql) => sql<{ id: number }[]>`
     SELECT id FROM run_issues WHERE run_id = ${BYRNE.id} AND issue_id = ${X.id}`);
   expect(posts).toEqual([{ placementId: placement.id, completed: true }]);
-  await expect(toggleFor(page, LONG.title, 45, 47)).toHaveAttribute("aria-pressed", "false");
+  await expect(toggleFor(page, LONG.title)).toHaveText("○ Mark read");
 
   // Its Undo removes that row and nothing else.
   await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
-  await expect(byrne).toHaveAttribute("aria-pressed", "false");
+  await expect(byrne).toHaveText("○ Mark read");
+  await expect(byrne).toHaveAccessibleName(unread);
   await expect.poll(xReads).toEqual([DAYS.id]);
   await expect(page.locator(".irec-count")).toHaveText("1 of 3 runs read");
 });
@@ -181,9 +192,9 @@ test("an issue in three runs, read in one, lists three runs with one read; marki
 test("marking this run from the sheet reaches the spine behind it; Undo after the sheet closed puts the spine back (manual check, automated)", async ({ page }) => {
   await page.goto(`/comics/${LONG.id}`);
   await openFrom(page, X.label);
-  const mine = toggleFor(page, LONG.title, 45, 47);
+  const mine = toggleFor(page, LONG.title);
   await mine.click();
-  await expect(mine).toHaveAttribute("aria-pressed", "true");
+  await expect(mine).toHaveText(/^✓ read/);
   await expect.poll(xReads).toEqual([DAYS.id, LONG.id]);
 
   await page.keyboard.press("Escape");
@@ -287,7 +298,7 @@ test("the sheet and the page at 360, 834 and 1280px, light and dark: names, 44px
       const toggles = sheet(page).locator(".irec button");
       await expect(toggles, at).toHaveCount(3);
       for (const t of await toggles.all()) {
-        await expect(t, at).toHaveAttribute("aria-pressed", /^(true|false)$/);
+        await expect(t, at).toHaveAccessibleName(/^(Mark read|Read( · \w{3} \d{4})?,) in /);
         const box = (await t.boundingBox())!;
         // 44px on the phone; never under 24 anywhere (WCAG 2.5.8).
         expect(box.height, at).toBeGreaterThanOrEqual(width < 768 ? 44 : 24);

@@ -5,7 +5,9 @@
 // need no layout run once (the w390-light project); the screenshots and the
 // sideways-scroll check run at every width, light and dark.
 import { expect, test } from "@playwright/test";
-import { E2E_RUN_ID, E2E_RUN_TITLE, E2E_UNLISTED_ID, FLOOR, expectNoHorizontalScroll, screenshot } from "./helpers";
+import { E2E_USER } from "../../scripts/lib/e2e.mjs";
+import { testSql } from "../db";
+import { E2E_RUN_ID, E2E_RUN_TITLE, E2E_UNLISTED_ID, FLOOR, axeBuilder, expectNoHorizontalScroll, screenshot } from "./helpers";
 
 // A check with no layout in it: runs once, in w390-light.
 const ONCE = { tag: "@at-w390-light" };
@@ -148,6 +150,58 @@ test("no same-origin link on any page answers 404", ONCE, async ({ page }) => {
   for (const href of ["/", "/comics", "/books/list", "/inbox", "/comics/runs", "/books/list", `/comics/${E2E_RUN_ID}/add`, "/books/list?status=to_read"]) {
     expect(checked, href).toContain(href);
   }
+});
+
+// Saying the words on a button presses it only when its name holds them (6.86). axe judges a page as it
+// stands, and skips a button whose words are only symbols: the pressed state and the open sheets are
+// asserted by their own screens' specs.
+test("a button's name holds the words on it, on every page at 390 and 1280px (6.86)", ONCE, async ({ page }) => {
+  test.setTimeout(120_000);
+  const run = `/comics/${E2E_RUN_ID}`;
+  const books = [
+    "list", "list?status=to_read&level=someday", "add", "collection", "plan", "releases", "series", "shelves",
+    "started", "status", "status?tab=next", "status?tab=done", "top", "universes",
+  ];
+  const watch = ["add", "franchises", "list", "shelves", "status", "status?tab=next", "status?tab=done"];
+  const pages = [
+    "/comics", "/comics/runs", "/comics/status", "/comics/status?tab=next", "/comics/status?tab=done",
+    run, `${run}/add`, `${run}/issue/e2e-comic-1`, `${run}/issue/e2e-comic-5`,
+    "/books", ...books.map((p) => `/books/${p}`), `/book/${E2E_UNLISTED_ID}`,
+    "/watch", ...watch.map((p) => `/watch/${p}`),
+    "/inbox", "/login", "/music", "/music/add", "/parked", "/progress", "/settings", "/settings/calibre",
+  ];
+  const phone = { width: 390, height: 844 };
+  const desktop = { width: 1280, height: 844 };
+  const bad: string[] = [];
+  const sql = testSql();
+  try {
+    // A book in hand, or nothing draws *Finished it*.
+    await sql`INSERT INTO book_status (user_id, book_id, status) VALUES (${E2E_USER}, 'e2e-book-1', 'reading')`;
+    await page.setViewportSize(phone);
+    for (const path of pages) {
+      await page.goto(path);
+      // Without the wait, axe judges the loading skeleton.
+      await expect(page.locator('[aria-busy="true"]'), path).toHaveCount(0);
+      // CSS alone chooses the thumb bar or the header, so a resize needs no reload.
+      for (const size of [phone, desktop]) {
+        await page.setViewportSize(size);
+        // The words shown, not the names: what the sweep has to find to judge.
+        if (path === run) await expect(page.locator(".queue-verbs button", { hasText: "Read next" })).toBeVisible();
+        if (path === `${run}/issue/e2e-comic-1`) await expect(page.locator(".irec-toggle", { hasText: "✓ read" })).toBeVisible();
+        if (path === "/settings") await expect(page.locator(".stepper button.val")).toHaveCount(5);
+        if (path === "/books" && size === desktop) await expect(page.locator(".headverbs button", { hasText: "Finished it" })).toBeVisible();
+        // Excused: the next-issue strip shows *4 / 12* and is named *4 of 12*.
+        const results = await (await axeBuilder(page))
+          .withRules(["label-content-name-mismatch"]).exclude('a.nextis[aria-label^="Next: "]').analyze();
+        for (const node of results.violations.flatMap((v) => v.nodes)) bad.push(`${path} at ${size.width}: ${node.html}`);
+      }
+      await page.setViewportSize(phone);
+    }
+  } finally {
+    await sql`DELETE FROM book_status WHERE user_id = ${E2E_USER} AND book_id = 'e2e-book-1'`;
+    await sql.end();
+  }
+  expect(bad).toEqual([]);
 });
 
 for (const [name, path] of [["comics-dashboard", "/comics"], ["comics-runs", "/comics/runs"], ["books-list", "/books/list"]]) {

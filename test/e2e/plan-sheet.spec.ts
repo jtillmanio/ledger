@@ -1306,7 +1306,9 @@ test("5.60 AC-1 (browser): a recipe is made and changed by keyboard, an open slo
   await page.keyboard.press("Enter");
   await expect(editor.locator(".pr-word")).toHaveText(["A new author", "Short"]);
   await expect(editor.getByRole("button", { name: "Move or remove: A new author" })).toBeFocused();
-  await expectNoAxeViolations(page, AXE);
+  // A slot's count is named with the number it shows, and its buttons' names hold their words (6.86).
+  await expect(editor.getByRole("button", { name: "3, edit short", exact: true })).toHaveText("3");
+  await expectNoAxeViolations(page, [...AXE, "label-content-name-mismatch"]);
   await enter(page, editor.getByRole("button", { name: "Save recipe" }));
   await expect(editor).toHaveCount(0);
   await expect(p.getByRole("button", { name: "Change recipe" })).toBeFocused();

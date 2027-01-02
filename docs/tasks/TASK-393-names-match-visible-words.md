@@ -1,7 +1,7 @@
 ---
 id: TASK-393
 title: 6.86 A button answers to the words on it
-status: Ready
+status: In progress
 depends_on: []
 size: M
 model: sonnet
@@ -166,6 +166,9 @@ The words, then a comma, then which one: the form of *Mark S2 watched, Andor* an
 _Filled by /implement-task. One line per round._
 
 - Plan check R1 CHANGES (8 points: 2 must fix, 6 minor; all settled) → R2 PASS.
+- Plan freshness: only the task file changed since `f647c3ff`.
+- One file past the plan's list: `test/settings-leave.test.tsx` finds a setting's number by its old name, so it changes with it (the Context's rule for specs).
+- Browser specs R1 FAIL(1, `issue-detail.spec.ts:174`, the test's own reading of the date) → fixed, 10 passed. Verify R1 FAIL(3, `settings-leave.test.tsx`) → fixed.
 
 ## Blocked
 

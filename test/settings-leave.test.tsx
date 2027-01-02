@@ -59,8 +59,9 @@ const sent = () => fetchMock.mock.calls.map(([, init]) => JSON.parse((init as Re
 /** Not awaited: what isn't sent by the time the listeners return is never sent, as the page is gone. */
 const leave = () => { act(() => { window.dispatchEvent(new Event("pagehide")); }); return sent(); };
 
+/** The number's button is named with whatever it shows, then *edit* and the row (6.86). */
 function type(noun: string, value: string) {
-  act(() => button("Edit", noun).click());
+  act(() => container.querySelector<HTMLButtonElement>(`button[aria-label$=", edit ${noun}"]`)!.click());
   const el = container.querySelector("input")!;
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
   act(() => { set.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });

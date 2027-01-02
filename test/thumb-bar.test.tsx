@@ -115,7 +115,7 @@ describe("the slots are fixed (AC-2)", () => {
     const dashboards: [BarConfig, string[]][] = [
       [comics(), ["+ batch", "Mark #141 read"]],
       [{ kind: "empty", verb: { label: "Start Uncanny X-Men", href: "/comics/uncanny" } }, ["Start Uncanny X-Men"]],
-      [reading, ["Finished The Fifth Season", "Log pages"]],
+      [reading, ["Finished it, The Fifth Season", "Log pages"]],
       [{ kind: "books", book: null, next: { id: "lhd", title: "The Left Hand of Darkness", status: "to_read" } }, ["Start The Left Hand of Darkness"]],
       [{ kind: "books", book: null, next: null }, ["Pick a book"]],
       [watching(), ["+ Add", "Mark S2 watched"]],
@@ -167,7 +167,8 @@ describe("the slots are fixed (AC-2)", () => {
     draw(reading);
     expect(bar()).toEqual(["Log progress", "Finished The Fifth Season"]);
     expect([...container.querySelectorAll(".actionbar > *")].map((el) => el.textContent)).toEqual(["Log progress", "✓ finished"]);
-    expect(header()).toEqual(["Finished The Fifth Season", "Log pages"]);
+    // The name holds the words shown, which the two places say differently (6.86).
+    expect(header()).toEqual(["Finished it, The Fifth Season", "Log pages"]);
     expect(container.querySelector(".headverbs > .btn.sec")!.textContent).toBe("Finished it");
   });
 
